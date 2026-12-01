@@ -66,6 +66,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [liveOpen, setLiveOpen] = useState(false);
   const [pdfContext, setPdfContext] = useState<PdfSelection | null>(null);
   const [agentBatch, setAgentBatch] = useState<AgentBatch | null>(null);
+  const [agentUndoSeq, setAgentUndoSeq] = useState(0);
   const docRef = useRef<BoardDoc | null>(null);
   const titleRef = useRef(title);
   useEffect(() => {
@@ -231,6 +232,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
         onLiveOpen={guest ? undefined : () => setLiveOpen(true)}
         agentBatch={agentBatch}
+        undoAgentSeq={agentUndoSeq}
       />
       {!guest && agentOpen && (
         <AgentPanel
@@ -240,6 +242,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           pdfContext={pdfContext}
           onClearPdf={() => setPdfContext(null)}
           onApply={(commands) => setAgentBatch((previous) => ({ seq: (previous?.seq ?? 0) + 1, commands }))}
+          onUndoAgent={() => setAgentUndoSeq((value) => value + 1)}
           onClose={() => setAgentOpen(false)}
         />
       )}
