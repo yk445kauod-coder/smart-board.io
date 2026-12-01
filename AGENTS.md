@@ -218,3 +218,9 @@ Set up this app on Neon.
 - البث: `POST /api/orgs/:orgId/ai/lesson/stream` (SSE) + `shared/ai/scanner.ts`.
 - العميل: `src/ai/stream.ts`، والإيقاف عبر `AbortController`؛ «أكمل» يرسل `mode=continue` مع `doc`.
 - لا fallback بعد بث جزء؛ المزودون الحقيقيون غير مختبرين، والـ mock يبث أجزاء للاختبار.
+
+## Phase 2 — STT (2026-12-01)
+
+- `src/ai/recognition.ts` يغلّف Web Speech API خلف `SpeechRecognizer` (لا مفاتيح في المتصفح).
+- زر «استمع» في `AgentPanel` يضيف النص النهائي للطلب؛ غير مختبر بميكروفون حقيقي.
+- Whisper على Workers AI لم يُنفّذ بعد.
