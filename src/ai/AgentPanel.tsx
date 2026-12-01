@@ -5,6 +5,7 @@ import { apiFetch } from '../app/api';
 import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
 import { streamLesson } from './stream';
+import { appendTranscript, createSpeechRecognizer, type SpeechRecognizer } from './recognition';
 
 interface AgentPanelProps {
   orgId: string;
@@ -39,9 +40,40 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [stopped, setStopped] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [speechError, setSpeechError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const recognizerRef = useRef<SpeechRecognizer | null>(null);
 
-  useEffect(() => () => controllerRef.current?.abort(), []);
+  useEffect(() => {
+    recognizerRef.current = createSpeechRecognizer({
+      onFinal: (text) => setPrompt((current) => appendTranscript(current, text)),
+      onInterim: setInterim,
+      onError: setSpeechError,
+      onEnd: () => {
+        setListening(false);
+        setInterim('');
+      },
+    });
+    return () => {
+      controllerRef.current?.abort();
+      recognizerRef.current?.stop();
+    };
+  }, []);
+
+  const toggleListening = () => {
+    if (listening) {
+      recognizerRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    setSpeechError(null);
+    setInterim('');
+    const started = recognizerRef.current?.start('ar-SA') ?? false;
+    setListening(started);
+    if (!started) setSpeechError('التعرف على الكلام غير مدعوم في هذا المتصفح. استخدم Chrome أو اكتب الطلب.');
+  };
 
   const search = async () => {
     if (!prompt.trim() || !token) return;
@@ -137,6 +169,21 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
         className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         aria-label="طلب الدرس"
       />
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleListening}
+          disabled={busy}
+          aria-pressed={listening}
+          className={`rounded-xl border px-3 py-1.5 text-xs disabled:opacity-50 ${listening ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 text-slate-600'}`}
+        >
+          {listening ? 'إيقاف الاستماع' : '🎙 استمع'}
+        </button>
+        {interim && <span className="truncate text-[11px] text-slate-500">{interim}</span>}
+        {listening && <span className="text-[11px] text-red-600">جارٍ الاستماع…</span>}
+      </div>
+      {speechError && <p className="text-[11px] text-amber-700">{speechError}</p>}
 
       <div className="flex items-center gap-2">
         <button

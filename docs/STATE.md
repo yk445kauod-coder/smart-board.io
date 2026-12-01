@@ -55,6 +55,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Browser TTS | ✅ | `src/ai/speech.ts`؛ لا Piper |
 | AI feature flag + production provider approval gate | ✅ | `FEATURE_AI_AGENT` + `AI_APPROVED_PROVIDERS` |
 | SSE رسم تدريجي + إيقاف + أكمل | ✅ | `/ai/lesson/stream` + `LessonStepScanner` + E2E يعيد الطلب الثاني 200 |
+| إدخال صوتي (Web Speech) | [~] | `src/ai/recognition.ts` + 3 اختبارات + زر «استمع»؛ غير مختبر بميكروفون حقيقي |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
@@ -120,12 +121,12 @@ x-request-id: <uuid>
 ### المرحلة 2 — AI (2026-12-01)
 
 ```
-pnpm test           → 4 files · 36 tests passed (منها 12 AI + 3 scanner)
+pnpm test           → 5 files · 39 tests passed (منها 12 AI + 3 scanner + 3 recognition)
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
 pnpm build          → ✓ 691 modules · built in 4.68s
-auth E2E            → 1 passed (13.0s) مع بحث Wikipedia + بث خطوات + إيقاف/أكمل
+auth E2E            → 1 passed (15.9s) مع بحث Wikipedia + بث خطوات + إيقاف/أكمل
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
