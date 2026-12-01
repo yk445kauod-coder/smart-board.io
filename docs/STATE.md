@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `05da8c0` (PR #10–#19). المرحلة 2 مدموجة تدريجياً على `main`.
+`main` @ `932c88b` + PR #21 (Live). المرحلة 2 مدموجة تدريجياً على `main`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -44,7 +44,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | إعدادات المؤسسة: أعضاء/أدوار/مساحات/تدقيق | ✅ | `/app/settings` + auth E2E يفتحها ويتحقق من «الأعضاء» |
 | zoom/fit + offline للضيف | ✅ | guest E2E: `120%` ثم «ملاءمة»؛ 3 عناصر بعد قطع الشبكة وإعادة التحميل |
 | رفع/تنزيل ملفات (Neon Object Storage) | ✅ | رفع 201 + تنزيل bytes متطابقة (جلسة سابقة) |
-| Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف (جلسة سابقة) |
+| Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف؛ Live UI: زر Live، رابط، ومشاهد read-only (E2E) |
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
 | CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
 | AI protocol `{title,say,ops}` → BoardCommand | ✅ | `shared/ai/protocol.ts` + 4 اختبارات protocol |
@@ -59,6 +59,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | PDF Lab | ✅ | `src/pdf/PdfLab.tsx` + `src/pdf/text.ts`؛ عرض/تنقل/تكبير/نص/إرسال للوكيل؛ E2E على PDF حقيقي |
 | OCR داخل المتصفح | ✅ | Tesseract.js 7 + اختيار لغة + زر OCR؛ E2E على PDF ممسوح إنجليزي (Water cycle OCR test) |
 | Lesson mode | ✅ | مؤقت مدة/تقدم + جمهور طالب/فصل + `audience` في الطلب؛ 3 اختبارات وحدة + E2E |
+| Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر نسخ الرابط؛ E2E بصفحتين |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
@@ -124,17 +125,18 @@ x-request-id: <uuid>
 ### المرحلة 2 — AI (2026-12-01)
 
 ```
-pnpm test           → 7 files · 47 tests passed (منها 14 AI + 3 lesson clock + 3 scanner + 3 recognition + 3 PDF)
+pnpm test           → 8 files · 49 tests passed (منها 14 AI + 3 lesson clock + 2 live + 3 scanner + 3 recognition + 3 PDF)
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 724 modules · built in 4.63s
-auth E2E            → 1 passed (19.5s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
+pnpm build          → ✓ 764 modules · built in 4.88s؛ Live chunk 31.8KB gzip lazy
+auth E2E            → 1 passed (19.2s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
+live E2E            → 1 passed (12.2s): مدرس يرسم ← viewer يستقبل عبر Realtime؛ أدوات التحرير مخفية
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
 **قيد/حدود المرحلة 2 الحالية:** البث والإيقاف/أكمل وWeb Speech وPDF Lab وOCR وLesson timer موجودة ومختبرة،
-لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وLive وAgent control غير مختبرة/غير منفذة،
+لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وAgent control غير مختبر/غير منفذ،
 وOCR العربي غير مقاس/غير مختبر بجودة كافية. تقييم نقل المهام في `docs/OFFLOAD.md`.
 كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
 
@@ -181,11 +183,11 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 1. **`worker/`**: أرشفة أم حذف بعد إثبات عدم الاستخدام؟ (يحتاج موافقتك)
 2. **SMTP للإنتاج**: Brevo/Resend free tier أم مزود آخر؟ (المرحلة 2)
 3. **حدود أقل من 18**: مراجعة قانونية + موافقة ولي أمر قبل الإطلاق.
-4. **Live UI**: الطبقة الخلفية جاهزة؛ الواجهة في المرحلة 2.
+4. **Live UI**: منفذ read-only عبر Realtime؛ لا حضور/مؤشرات/طلاب مجهولون بعد.
 5. **Billing**: الدفع اليدوي وأكواد التفعيل في المرحلة 3.
 
 ## 9. الخطوة التالية
 
 إكمال المرحلة 2 بالترتيب: (1) streaming/OpScanner + مقاطعة/إكمال ✅، (2) STT + بحث Wikipedia بمصادر ✅،
-(3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live وAgent control، (5) مراجعة شروط المزودين وbenchmark عربي،
+(3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live ✅ / Agent control، (5) مراجعة شروط المزودين وbenchmark عربي،
 (6) بوابة الإطلاق. تقييم نقل المهام في `docs/OFFLOAD.md`. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.
