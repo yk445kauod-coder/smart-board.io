@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-11-27 · الفرع: `main` @ `9e13803` · الحالة: **المرحلة 1 مدموجة**.
-PR #10 مدموج، وCI على `main` ناجح: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46152185451
+آخر تحديث: 2026-11-27 · الفرع: `phase-1-completion` · الحالة: **دفعة إكمال المرحلة 1 قيد الدمج**.
+`main` عند `1ead7e3` (PR #10 و#11 مدموجان). PR الإكمال: #12.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -40,6 +40,9 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | السبورة Konva + BoardCommand واحد | ✅ | 16 اختبار reducer/geometry/history + E2E |
 | Sticky notes + autosave + استرجاع بعد reload | ✅ | E2E: عنصران بعد reload؛ auth sticky + PATCH 200 |
 | المشاريع + المكتبة | ✅ | auth E2E: إنشاء مشروع/سبورة، حفظ في المكتبة، ظهورها في `/app/library` |
+| بحث/فرز المشاريع | ✅ | auth E2E: بحث بالعنوان + فرز + حالة لا نتائج |
+| إعدادات المؤسسة: أعضاء/أدوار/مساحات/تدقيق | ✅ | `/app/settings` + auth E2E يفتحها ويتحقق من «الأعضاء» |
+| zoom/fit + offline للضيف | ✅ | guest E2E: `120%` ثم «ملاءمة»؛ 3 عناصر بعد قطع الشبكة وإعادة التحميل |
 | رفع/تنزيل ملفات (Neon Object Storage) | ✅ | رفع 201 + تنزيل bytes متطابقة (جلسة سابقة) |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف (جلسة سابقة) |
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
@@ -54,8 +57,8 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 2 passed (2) · Tests 21 passed (21)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 686 modules transformed · built in 4.63s
-pnpm e2e       → 2 passed (13.3s)
+pnpm build     → ✓ 688 modules transformed · built in 4.68s
+pnpm e2e       → 2 passed (16.2s)
 exit code      → 0
 ```
 
@@ -73,8 +76,8 @@ pnpm e2e       → 2 passed (auth-board + guest-board)
 ### أحجام البناء
 
 ```
-dist/assets/main-*.js        227.80 kB │ gzip:  67.62 kB
-dist/assets/styles-*.css      89.09 kB │ gzip:  14.88 kB
+dist/assets/main-*.js        238.75 kB │ gzip:  69.99 kB
+dist/assets/styles-*.css      89.51 kB │ gzip:  14.95 kB
 dist/assets/konva-*.js       347.28 kB │ gzip: 107.82 kB
 dist/assets/pdf.worker.min   1,375.84 kB
 ```
@@ -102,17 +105,16 @@ x-request-id: <uuid>
 ### E2E مع بيانات دخول
 
 ```
-2 passed (13.2s)
+2 passed (16.2s)
 ```
 
 ## 5. ما هو ناقص/غير مختبر (بصراحة)
 
 - **موبايل/تابلت/قلم/لمس** غير مختبرة فعلياً؛ E2E سطح مكتب فقط.
-- **offline/reconnect**: الرسم يُحفظ في IndexedDB، لكن سيناريو قطع الشبكة والعودة غير مختبر.
-- **zoom/pan/fit** منفذة بلا E2E.
-- **بحث/فرز المشاريع** غير منفذ.
-- **إدارة الأعضاء من الواجهة** غير منفذة (API فقط).
-- **تبديل المؤسسة/إنشاء أنواع مؤسسات** من الواجهة غير منفذ.
+- **offline/reconnect للحساب**: الضيف مختبَر (3 عناصر بعد قطع الشبكة)؛ إعادة اتصال API غير مختبرة.
+- **لمس/قلم حقيقي**: Pointer Events موجودة، لكن E2E سطح مكتب فقط.
+- **إضافة عضو ثانٍ من الواجهة**: تحتاج حساباً ثانياً؛ الصفحة والـ API يعملان، والتدفق الكامل غير مختبر.
+- **`platform` org**: غير متاح من الواجهة؛ يحتاج صلاحية مالك منصة (المرحلة 3).
 - **حذف الحساب والبيانات** غير منفذ (بند بوابة الإطلاق).
 - **billing/plans/admin/push/api keys** مؤجلة للمرحلة 3.
 - **Neon Functions `hello`** لم يُعد اختباره في هذه الجلسة.

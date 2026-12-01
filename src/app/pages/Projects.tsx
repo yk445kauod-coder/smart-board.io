@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
@@ -16,6 +16,22 @@ export function ProjectsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<'updated' | 'created' | 'title'>('updated');
+
+  const visibleProjects = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase('ar');
+    const filtered = needle
+      ? projects.filter((project) =>
+          `${project.title} ${project.description}`.toLocaleLowerCase('ar').includes(needle),
+        )
+      : projects;
+    return [...filtered].sort((a, b) => {
+      if (sort === 'title') return a.title.localeCompare(b.title, 'ar');
+      const key = sort === 'created' ? 'createdAt' : 'updatedAt';
+      return new Date(b[key]).getTime() - new Date(a[key]).getTime();
+    });
+  }, [projects, query, sort]);
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -78,6 +94,36 @@ export function ProjectsPage() {
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      {projects.length > 0 && (
+        <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs text-slate-500">
+            بحث في المشاريع
+            <input
+              type="search"
+              aria-label="بحث في المشاريع"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800"
+              placeholder="ابحث بالعنوان أو الوصف…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-slate-500">
+            ترتيب حسب
+            <select
+              aria-label="ترتيب المشاريع"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as 'updated' | 'created' | 'title')}
+            >
+              <option value="updated">آخر تحديث</option>
+              <option value="created">الأحدث إنشاءً</option>
+              <option value="title">العنوان</option>
+            </select>
+          </label>
+          <span className="pb-2 text-xs text-slate-500">{visibleProjects.length} من {projects.length}</span>
+        </div>
+      )}
+
       {creating && (
         <form onSubmit={create} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_1fr_auto]">
           <input
@@ -106,9 +152,17 @@ export function ProjectsPage() {
           <p className="font-semibold text-slate-700">لا مشاريع بعد</p>
           <p className="mt-1 text-sm text-slate-500">أنشئ مشروعاً أولاً، ثم أضف سبورة داخل المشروع.</p>
         </div>
+      ) : visibleProjects.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p className="font-semibold text-slate-700">لا نتائج مطابقة</p>
+          <p className="mt-1 text-sm text-slate-500">جرّب كلمة بحث أخرى أو امسح البحث.</p>
+          <button type="button" onClick={() => setQuery('')} className="mt-4 rounded-xl border border-slate-200 px-4 py-2 text-sm">
+            مسح البحث
+          </button>
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((project) => (
+          {visibleProjects.map((project) => (
             <Link
               key={project.id}
               to={`/app/projects/${project.id}`}
