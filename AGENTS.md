@@ -298,3 +298,9 @@ Set up this app on Neon.
 - `.deb`/`.rpm` are the school distribution path; AppImage is for testing.
 - No Windows/macOS school release without signing/notarization; no webOS/ROS claims without
   a defined target. See `docs/PLATFORMS.md`.
+
+## Android (Tauri 2)
+- `pnpm android:init` then `pnpm android:build`; needs JDK 21, Android SDK, NDK 27.
+- Debug/release APK is one app; roles gate student/teacher/centre/admin.
+- Release APK must be signed with a production keystore kept outside git; test keys are not distribution.
+- APK Studio is not a build tool and must not be used to repackage the app.

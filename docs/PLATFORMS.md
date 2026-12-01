@@ -14,7 +14,7 @@
 | LG webOS TV | حزمة web app (`ares-package`) | ❓ يحتاج تحديد المنصة |
 | webOS OSE | Chromium web app | ❓ يحتاج تحديد العتاد |
 | ROS 2 | `ros2/` bridge | ❓ يحتاج distro والعتاد |
-| Android phone | Tauri 2 Android (APK) | ❌ لم يبدأ؛ يحتاج Android SDK/NDK |
+| Android phone | Tauri 2 Android (APK) | 🟡 release APK 18.5MB (unsigned) + test-signed 19MB؛ لم يُختبر على جهاز |
 | MCP | سيرفر TypeScript | ❌ لم يبدأ |
 
 ## Tauri — القرار والقيود
@@ -72,3 +72,18 @@ pnpm desktop:build    # Linux bundles (VITE_API_BASE production)
 Tauri Android على أجهزة المدرسة. تطبيق واحد بمسارات حسب الدور (طالب/مدرس/سنتر/إدارة)،
 لا خمسة تطبيقات منفصلة. بناء APK مباشر مجاني؛ Google Play له رسم تسجيل لمرة واحدة
 (ليس صفر ميزانية)، لذلك التوزيع المدرسي المباشر أو MDM أولاً.
+
+### Android build evidence (2026-12-01)
+
+```text
+pnpm tauri android build --apk --target aarch64 --ci
+→ app-universal-release-unsigned.apk 18.5 MB
+apksigner sign (test key) → 19 MB
+apksigner verify → v2/v3 true
+aapt dump badging → io.smartboard.ai, versionName 1.0.0, minSdk 24, targetSdk 37
+```
+
+**ليس جاهزاً للتوزيع:** الـAPK الموقّع استُخدم بمفتاح اختبار في `/tmp` فقط، ولم يُثبّت
+على جهاز/محاكي. يلزم keystore إنتاجي في Cloudflare secrets، واختبار جهاز حقيقي،
+وتوقيع release موثّق. واجهة الطالب/المدرس/السنتر/الإدارة هي نفس التطبيق بمسارات
+حسب الدور؛ لا خمسة APKs منفصلة.
