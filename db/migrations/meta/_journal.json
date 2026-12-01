@@ -15,6 +15,13 @@
       "when": 1795816838670,
       "tag": "0001_luxuriant_tyger_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796137226805,
+      "tag": "0002_ai_usage",
+      "breakpoints": true
     }
   ]
 }

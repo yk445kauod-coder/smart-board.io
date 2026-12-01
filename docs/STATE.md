@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-11-27 · الفرع: `main` @ `ed9066a` · الحالة: **المرحلة 1 مكتملة ومدموجة**.
-PR #10 و#11 و#12 مدموجة. CI على `main` ناجح: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569
+آخر تحديث: 2026-12-01 · الفرع: `phase-2` · الحالة: **المرحلة 1 مكتملة ومدموجة؛ المرحلة 2 قيد التنفيذ**.
+`main` @ `f7c0208` (PR #10–#13). عمل المرحلة 2 على فرع `phase-2`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -47,6 +47,13 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف (جلسة سابقة) |
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
 | CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
+| AI protocol `{title,say,ops}` → BoardCommand | ✅ | `shared/ai/protocol.ts` + 4 اختبارات protocol |
+| AI router: task/fallback/validation retry/circuit breaker | ✅ | `shared/ai/router.ts` + 5 اختبارات |
+| Workers AI/OpenRouter/Pollinations/CodeCraft adapters | ✅ | `api/ai/providers.ts`؛ mock للتطوير بلا مفاتيح |
+| AI usage ledger + RLS + daily limits | ✅ | migration `0002_ai_usage`؛ `ISOLATION PASS`؛ صف `mock/success` في DB |
+| Agent panel (توليد درس وتطبيقه على السبورة) | ✅ | auth E2E: POST `/ai/lesson` 200 + زيادة `data-element-count` + PATCH 200 |
+| Browser TTS | ✅ | `src/ai/speech.ts`؛ لا Piper |
+| AI feature flag + production provider approval gate | ✅ | `FEATURE_AI_AGENT` + `AI_APPROVED_PROVIDERS` |
 
 ## 4. سجل التحقق (ناتج الأوامر)
 
@@ -108,6 +115,21 @@ x-request-id: <uuid>
 2 passed (16.2s)
 ```
 
+### المرحلة 2 — AI (2026-12-01)
+
+```
+pnpm test           → 3 files · 30 tests passed (منها 9 AI)
+pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
+pnpm typecheck      → exit 0
+pnpm lint           → exit 0
+pnpm build          → ✓ 691 modules · built in 4.68s
+auth E2E            → 1 passed (12.2s) مع طلب AI mock وتطبيق 6 عناصر
+ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
+```
+
+**قيد/حدود المرحلة 2 الحالية:** لا streaming حقيقي، لا مقاطعة/إكمال، لا STT/بحث/PDF/Live،
+ولا مراجعة شروط المزودين بعد. كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
+
 ## 5. ما هو ناقص/غير مختبر (بصراحة)
 
 - **موبايل/تابلت/قلم/لمس** غير مختبرة فعلياً؛ E2E سطح مكتب فقط.
@@ -118,6 +140,11 @@ x-request-id: <uuid>
 - **حذف الحساب والبيانات** غير منفذ (بند بوابة الإطلاق).
 - **billing/plans/admin/push/api keys** مؤجلة للمرحلة 3.
 - **Neon Functions `hello`** لم يُعد اختباره في هذه الجلسة.
+- **AI**: لا streaming/مقاطعة/إكمال؛ لا STT/بحث/PDF Lab/Live؛ لا benchmark عربي للموديلات.
+- **AI providers**: لم تُراجع شروط Workers AI/OpenRouter/Pollinations؛ لا provider في production
+  حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة. `AI_MOCK=1` للتطوير فقط.
+- **AI binding**: `[ai]` أُزيل من `wrangler-api.toml` لأن `wrangler dev` يطلب توكن Cloudflare
+  لفتح remote proxy؛ Workers AI يعمل عبر REST عند وجود `CLOUDFLARE_ACCOUNT_ID`+`CLOUDFLARE_API_TOKEN`.
 - **الرفع** يمر عبر الـ API (proxy) وليس presigned URL مباشراً؛ يعمل لكنه يستهلك Worker.
 - **Rate limit** لكل isolate وليس موزعاً؛ الحماية الحقيقية تحتاج Cloudflare WAF/rate rules.
 - **CORS** يعتمد `APP_ORIGIN`؛ في الإنتاج يجب ضبطه على نطاق Pages.
@@ -149,5 +176,6 @@ x-request-id: <uuid>
 
 ## 9. الخطوة التالية
 
-المرحلة 2 — المدرس الذكي: راوتر النماذج، الوكيل (رسم/مقاطعة/تعديل/إكمال)، الصوت، البحث بمصادر،
-PDF Lab، Lesson/Live/Agent control. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.
+إكمال المرحلة 2 بالترتيب: (1) streaming/OpScanner + مقاطعة/إكمال، (2) STT + بحث Wikipedia بمصادر،
+(3) PDF Lab/OCR، (4) Lesson/Live/Agent control، (5) مراجعة شروط المزودين وbenchmark عربي،
+(6) بوابة الإطلاق. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.

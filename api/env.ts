@@ -1,6 +1,10 @@
 import type { OrgContext } from '../db/scoped';
 import type { Pool } from '@neondatabase/serverless';
 
+export interface AiBinding {
+  run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
+}
+
 export interface Env {
   DATABASE_URL: string;
   NEON_AUTH_JWKS_URL: string;
@@ -14,6 +18,18 @@ export interface Env {
   NEON_REALTIME_DB?: string;
   APP_ORIGIN?: string;
   ENVIRONMENT?: string;
+  AI?: AiBinding;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_API_TOKEN?: string;
+  OPENROUTER_API_KEY?: string;
+  POLLINATIONS_API_KEY?: string;
+  CODECRAFT_API_KEY?: string;
+  AI_MODEL?: string;
+  AI_MOCK?: string;
+  FEATURE_AI_AGENT?: string;
+  AI_APPROVED_PROVIDERS?: string;
+  AI_DAILY_ORG_LIMIT?: string;
+  AI_DAILY_USER_LIMIT?: string;
 }
 
 export interface AuthUser {
