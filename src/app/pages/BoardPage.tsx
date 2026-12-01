@@ -74,6 +74,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   }, [title]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cacheKey = guest ? 'guest:main' : `board:${orgId}:${boardId}`;
+  const cacheTitleKey = `${cacheKey}:title`;
 
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +100,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         docRef.current = result.board.doc;
         setTitle(result.board.title);
         await cacheSet(cacheKey, result.board.doc);
+        await cacheSet(cacheTitleKey, result.board.title);
       } catch (err) {
         const cached = await cacheGet<BoardDoc>(cacheKey);
         const fallback = cached ? parseDoc(cached) : null;
@@ -106,7 +108,8 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         if (fallback) {
           setDoc(fallback);
           docRef.current = fallback;
-          setTitle('نسخة محفوظة محلياً');
+          const cachedTitle = await cacheGet<string>(cacheTitleKey);
+          setTitle(cachedTitle ?? 'نسخة محفوظة محلياً');
           setSaveState('offline');
         } else {
           setError(err instanceof Error ? err.message : 'تعذّر تحميل السبورة');
@@ -119,11 +122,12 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     return () => {
       cancelled = true;
     };
-  }, [guest, orgId, boardId, token, cacheKey]);
+  }, [guest, orgId, boardId, token, cacheKey, cacheTitleKey]);
 
   const persist = useCallback(async (nextDoc: BoardDoc, nextTitle: string) => {
     setSaveState('saving');
     await cacheSet(cacheKey, nextDoc);
+    await cacheSet(cacheTitleKey, nextTitle);
     if (guest) {
       try {
         localStorage.setItem(GUEST_DOC_KEY, JSON.stringify(nextDoc));
@@ -148,7 +152,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     } catch (err) {
       setSaveState(err instanceof ApiError && err.status === 401 ? 'error' : 'offline');
     }
-  }, [guest, cacheKey, token, orgId, boardId]);
+  }, [guest, cacheKey, cacheTitleKey, token, orgId, boardId]);
 
   const onDocChange = useCallback((nextDoc: BoardDoc) => {
     docRef.current = nextDoc;
@@ -163,6 +167,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const onTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
     titleRef.current = nextTitle;
+    void cacheSet(cacheTitleKey, nextTitle);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       if (docRef.current) void persist(docRef.current, nextTitle);
@@ -176,6 +181,12 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     window.addEventListener('online', online);
     return () => window.removeEventListener('online', online);
   }, [saveState, persist]);
+
+  useEffect(() => {
+    if (token && saveState === 'offline' && docRef.current) {
+      void persist(docRef.current, titleRef.current);
+    }
+  }, [token, saveState, persist]);
 
   useEffect(() => () => {
     if (!timer.current) return;
