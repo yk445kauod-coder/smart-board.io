@@ -44,6 +44,8 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | إعدادات المؤسسة: أعضاء/أدوار/مساحات/تدقيق | ✅ | `/app/settings` + auth E2E يفتحها ويتحقق من «الأعضاء» |
 | zoom/fit + offline للضيف | ✅ | guest E2E: `120%` ثم «ملاءمة»؛ 3 عناصر بعد قطع الشبكة وإعادة التحميل |
 | ملفات (Neon Object Storage) | ✅ | `/app/files`: رفع/قائمة/تنزيل/حذف، عزل `orgId/`، 10 MB، cache خاص immutable + ETag/304؛ E2E يثبت الدورة كاملة |
+| ديسكتوب Linux (Tauri 2) | ✅ | `src-tauri` + `.deb`/`.rpm`/`.AppImage`؛ `cargo check` و`pnpm desktop:build` نجحا؛ تشغيل تحت Xvfb ولقطة `docs/assets/tauri-linux.png`؛ binary 3.5MB |
+| Windows/macOS/webOS/ROS/MCP/Android | ❌ | لم تبدأ؛ تنتظر قرارات المنصة والتوقيع في `docs/PLATFORMS.md`؛ APK Studio مرفوض كأداة بناء |
 | سقف تخزين ذري (Q-01) | ✅ | `storage_usage` + `storage_budget`، 4.5 GB/مؤسسة ومنصة، حجز/commit/release، RLS، واجهة نسبة الاستخدام؛ 10 حجوزات متوازية → 5 فقط، والثاني على سقف المنصة يُرفض |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف؛ Live UI: زر Live، رابط، ومشاهد read-only (E2E) |
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
