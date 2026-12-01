@@ -31,6 +31,9 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
   const [zoom, setZoom] = useState(1);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [ocrLang, setOcrLang] = useState('ara+eng');
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textRef = useRef<HTMLTextAreaElement | null>(null);
@@ -117,6 +120,35 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
     onSend({ title: name || 'ملف PDF', text: clean, pages });
   };
 
+  const runOcr = async () => {
+    const canvas = canvasRef.current;
+    if (!pdf || !canvas || ocrBusy) return;
+    setOcrBusy(true);
+    setOcrProgress(0);
+    setError(null);
+    let worker: Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>> | null = null;
+    try {
+      const { createWorker } = await import('tesseract.js');
+      worker = await createWorker(ocrLang, 1, {
+        logger: (message) => {
+          if (message.status === 'recognizing text') setOcrProgress(Math.round(message.progress * 100));
+        },
+      });
+      const result = await worker.recognize(canvas);
+      const text = result.data.text.trim();
+      if (!text) {
+        setError('لم يتعرف OCR على نص في هذه الصفحة. جرّب تكبير الصفحة أو لغة أخرى.');
+      } else {
+        setPageText(text);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? `تعذّر OCR: ${reason.message}` : 'تعذّر تشغيل OCR');
+    } finally {
+      await worker?.terminate();
+      setOcrBusy(false);
+    }
+  };
+
   const sendPage = () => send(pageText, page);
   const sendSelected = () => {
     const area = textRef.current;
@@ -200,6 +232,21 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
               aria-label="نص صفحة PDF"
               className="min-h-48 flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700"
             />
+            <div className="flex gap-2">
+              <select
+                value={ocrLang}
+                onChange={(event) => setOcrLang(event.target.value)}
+                aria-label="لغة OCR"
+                className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+              >
+                <option value="ara+eng">العربية + الإنجليزية</option>
+                <option value="ara">العربية</option>
+                <option value="eng">English</option>
+              </select>
+              <button type="button" onClick={() => void runOcr()} disabled={!pdf || busy || ocrBusy} className="rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-800 disabled:opacity-50">
+                {ocrBusy ? `OCR… ${ocrProgress}%` : 'OCR الصفحة'}
+              </button>
+            </div>
             <div className="grid gap-2">
               <button type="button" onClick={sendSelected} disabled={!pdf || busy} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 أرسل المحدد للوكيل
@@ -211,7 +258,7 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
                 أرسل كل النص
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">حد السياق المرسل 12,000 حرف. الصور الممسوحة تحتاج OCR (غير منفّذ بعد).</p>
+            <p className="text-[11px] text-slate-400">حد السياق المرسل 12,000 حرف. OCR يعمل داخل المتصفح ويحمّل بيانات اللغة مرة واحدة من CDN.</p>
           </aside>
         </div>
       </section>

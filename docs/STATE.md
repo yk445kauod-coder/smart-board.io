@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `0fa5c7a` (PR #10–#17). المرحلة 2 مدموجة تدريجياً على `main`.
+`main` @ `b2eae3f` (PR #10–#18). المرحلة 2 مدموجة تدريجياً على `main`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -57,6 +57,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | SSE رسم تدريجي + إيقاف + أكمل | ✅ | `/ai/lesson/stream` + `LessonStepScanner` + E2E يعيد الطلب الثاني 200 |
 | إدخال صوتي (Web Speech) | [~] | `src/ai/recognition.ts` + 3 اختبارات + زر «استمع»؛ غير مختبر بميكروفون حقيقي |
 | PDF Lab | ✅ | `src/pdf/PdfLab.tsx` + `src/pdf/text.ts`؛ عرض/تنقل/تكبير/نص/إرسال للوكيل؛ E2E على PDF حقيقي |
+| OCR داخل المتصفح | ✅ | Tesseract.js 7 + اختيار لغة + زر OCR؛ E2E على PDF ممسوح إنجليزي (Water cycle OCR test) |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
@@ -126,13 +127,14 @@ pnpm test           → 6 files · 43 tests passed (منها 13 AI + 3 scanner +
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 696 modules · built in 4.53s
-auth E2E            → 1 passed (16.8s) مع PDF حقيقي + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
+pnpm build          → ✓ 723 modules · built in 4.58s
+auth E2E            → 1 passed (17.9s) مع PDF حقيقي + OCR + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
-**قيد/حدود المرحلة 2 الحالية:** البث والإيقاف/أكمل وWeb Speech وPDF Lab موجودة ومختبرة،
-لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وOCR وLive غير مختبرة/غير منفذة.
+**قيد/حدود المرحلة 2 الحالية:** البث والإيقاف/أكمل وWeb Speech وPDF Lab وOCR موجودة ومختبرة،
+لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وLive غير مختبرة/غير منفذة،
+وOCR العربي غير مقاس/غير مختبر بجودة كافية.
 كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
 
 ## 5. ما هو ناقص/غير مختبر (بصراحة)
