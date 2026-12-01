@@ -84,8 +84,8 @@
   - القبول: E2E.
 - [x] **P1-PRJ-03** المكتبة: حفظ سبورة/قالب، استعراض، فتح، حذف. — دليل: auth E2E يحفظ عنصراً ويفتح `/app/library`.
   - القبول: اختبار API + E2E.
-- [x] **P1-PRJ-04** رفع صورة/PDF إلى object storage خلف واجهة تخزين قابلة للتبديل (presigned URL). — دليل: رفع 201 واسترجاع bytes متطابقة؛ التنزيل عبر API وليس presigned URL.
-  - القبول: رفع حقيقي إلى Neon Object Storage واسترجاع؛ الحدود موثقة.
+- [x] **P1-PRJ-04** رفع/قائمة/تنزيل/حذف صورة أو PDF إلى object storage خلف واجهة تخزين قابلة للتبديل. — دليل: واجهة `/app/files` + API list/delete + E2E يرفع PNG ويسترجع bytes متطابقة ويحذفه؛ الكاش `private, immutable` وETag/304.
+  - القبول: رفع حقيقي إلى Neon Object Storage واسترجاع؛ حدود النوع/الحجم/المفتاح وcache موثقة.
 - [x] **P1-PRJ-05** Realtime: قناة مزامنة لسبورة (اشتراك/بث) — أساس Live. — دليل: realtime script اشتراك + تحديث؛ UI Live في المرحلة 2.
   - القبول: عميلان يريان نفس التغيير؛ توكن قصير العمر من الـ API.
 
@@ -141,7 +141,7 @@
 - [x] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` + CI workflow؛ CI لم يُشغّل بعد.
 - [ ] **G-02** staging و production بداتابيز منفصلة.
 - [ ] **G-03** backup واسترجاع مجرّبان فعلاً + rollback موثق.
-- [x] **G-04** اختبارات صلاحيات لكل endpoint. — 28 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.
+- [x] **G-04** اختبارات صلاحيات لكل endpoint. — 31 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.
 - [x] **G-05** validation + rate limiting + security headers. — Zod + body limit + rate limit + headers.
 - [~] **G-06** الأسرار في Cloudflare secrets فقط. — `pnpm check:secrets` داخل `verify`: يرفض تتبع `.env`/`.dev.vars` وأي نمط مفتاح معروف؛ لم يُتحقق من قائمة Cloudflare secrets نفسها (لا توكن نشر في بيئة الاختبار).
 - [x] **G-07** error logging + health check. — health + onError مع requestId.

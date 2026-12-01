@@ -20,6 +20,17 @@ test('a new account can delete its account and data', async ({ page }) => {
   await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
   await page.waitForURL('**/app/projects', { timeout: 30_000 });
 
+  await page.goto('/app/files');
+  const uploadResponse = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/uploads'),
+  );
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'delete-me.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=', 'base64'),
+  });
+  expect((await uploadResponse).status()).toBe(201);
+
   await page.goto('/app/settings');
   await expect(page.getByTestId('danger-zone')).toBeVisible();
   await page.getByRole('button', { name: 'حذف حسابي' }).click();
@@ -28,7 +39,9 @@ test('a new account can delete its account and data', async ({ page }) => {
   );
   await page.getByLabel('تأكيد حذف الحساب').fill('حذف');
   await page.getByRole('button', { name: 'تأكيد الحذف' }).click();
-  expect((await deleted).status()).toBe(200);
+  const deletion = await deleted;
+  expect(deletion.status()).toBe(200);
+  expect((await deletion.json()).filesDeleted).toBe(1);
   await page.waitForURL('**/login', { timeout: 30_000 });
 
   await page.getByRole('textbox', { name: 'الإيميل' }).fill(disposableEmail);

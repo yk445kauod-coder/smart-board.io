@@ -59,3 +59,10 @@ export interface LibraryItem {
   createdBy: string;
   createdAt: string;
 }
+
+export interface StoredFile {
+  key: string;
+  size: number;
+  lastModified: string;
+  etag: string | null;
+}

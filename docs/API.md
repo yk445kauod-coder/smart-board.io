@@ -38,7 +38,9 @@
 | POST | `/api/orgs/:orgId/library` | `library.write` | حفظ `{title, kind, payload, boardId?}` |
 | DELETE | `/api/orgs/:orgId/library/:id` | `library.write` | حذف |
 | POST | `/api/orgs/:orgId/boards/:id/live` | `board.read` | sealed query لـ Realtime |
-| POST | `/api/orgs/:orgId/uploads` | `storage.write` | رفع ملف (multipart `file`) |
+| POST | `/api/orgs/:orgId/uploads` | `storage.write` | رفع ملف (body خام + `content-type`؛ ≤10 MB) |
+| GET | `/api/orgs/:orgId/files` | عضو | قائمة الملفات؛ مع `?key=` تنزيل |
+| DELETE | `/api/orgs/:orgId/files?key=` | `storage.write` | حذف ملف |
 | GET | `/api/orgs/:orgId/files?key=` | عضو | تنزيل موقّع قصير العمر |
 
 كل مسارات `/api/orgs/:orgId/*` تمر بـ `requireAuth` + `withOrgContext` (عضوية + دور).
@@ -62,7 +64,8 @@ curl -X PATCH "$API/api/orgs/$ORG/boards/$BOARD" \
 
 ## الحدود والأخطاء
 
-- JSON body ≤ 2 MB؛ الرفع ≤ `MAX_UPLOAD_BYTES` (انظر `api/storage.ts`).
+- JSON body ≤ 2 MB؛ الرفع ≤ `MAX_UPLOAD_BYTES` (10 MB، انظر `api/storage.ts`).
+- التنزيل `Cache-Control: private, max-age=31536000, immutable` + `ETag`؛ `If-None-Match` يعيد 304. لا تُستخدم روابط S3 عامة.
 - Rate limit داخلي: 240 طلب/دقيقة/IP لـ `/api/*`، وأضيق للإنشاء/الرفع (best-effort لكل isolate).
 - شكل الخطأ: `{ "error": { "code", "message", "requestId" } }`.
 - 401 بلا توكن/توكن غير صالح؛ 403 صلاحية؛ 404 خارج المؤسسة (لا نكشف الوجود)؛ 429 حد؛ 400 Zod.

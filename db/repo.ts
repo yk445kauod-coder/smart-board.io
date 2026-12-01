@@ -388,6 +388,7 @@ export interface AccountDeletionResult {
   orgsDeleted: number;
   orgsLeft: number;
   ownershipTransferred: number;
+  deletedOrgIds: string[];
 }
 
 /**
@@ -401,6 +402,7 @@ export async function deleteAccountData(pool: Pool, userId: string): Promise<Acc
   let orgsDeleted = 0;
   let orgsLeft = 0;
   let ownershipTransferred = 0;
+  const deletedOrgIds: string[] = [];
 
   for (const org of orgs) {
     await withOrg(pool, { orgId: org.id, userId, role: org.role }, async (db) => {
@@ -417,6 +419,7 @@ export async function deleteAccountData(pool: Pool, userId: string): Promise<Acc
           .where(and(eq(auditLog.orgId, org.id), eq(auditLog.actorUserId, userId)));
         await db.delete(organizations).where(eq(organizations.id, org.id));
         orgsDeleted += 1;
+        deletedOrgIds.push(org.id);
         return;
       }
 
@@ -462,7 +465,19 @@ export async function deleteAccountData(pool: Pool, userId: string): Promise<Acc
     });
   }
 
-  return { orgsDeleted, orgsLeft, ownershipTransferred };
+  return { orgsDeleted, orgsLeft, ownershipTransferred, deletedOrgIds };
+}
+
+export async function recordAudit(
+  pool: Pool,
+  ctx: OrgContext,
+  action: string,
+  target: string,
+  meta: Record<string, unknown> = {},
+): Promise<void> {
+  await withOrg(pool, ctx, async (db) => {
+    await db.insert(auditLog).values({ orgId: ctx.orgId, actorUserId: ctx.userId, action, target, meta });
+  });
 }
 
 export async function deleteAuthUser(pool: Pool, userId: string): Promise<boolean> {

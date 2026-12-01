@@ -276,3 +276,11 @@ Set up this app on Neon.
 - `DELETE /api/me` يحتاج `{confirm:"DELETE"}` ويحذف البيانات ثم مستخدم Neon Auth عبر
   `public.delete_auth_user(uuid)` (security definer) لأن `/delete-user` العام يعيد 404.
 - أي تغيير في مخطط `neon_auth` يتطلب مراجعة الدالة؛ لا تمنح `app_user` صلاحية مباشرة على schema المصادقة.
+
+## Phase 2 — Storage (2026-12-01)
+
+- `api/storage.ts` هو الحد الوحيد: `put/get/list/delete`، `S3Storage` و`MemoryStorage`.
+- كل ملف تحت `${orgId}/`؛ ارفض أي مفتاح لا يبدأ بالبادئة أو يفشل `assertSafeKey`.
+- الكاش: `private, max-age=31536000, immutable` + ETag/304. لا تضف CDN cache عاماً
+  للملفات الخاصة؛ استخدم Cache API بعد المصادقة إن لزم.
+- الرفع ≤10 MB وأنواع `ALLOWED_UPLOADS` فقط؛ لا مفاتيح S3 في المتصفح.

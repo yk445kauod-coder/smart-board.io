@@ -51,6 +51,7 @@
 | 🏢 **حسابات ومؤسسات** | تسجيل ودخول عبر Neon Auth، أدوار وصلاحيات، عزل كل استعلام بـ`org_id`، وRLS على الجداول الأساسية. |
 | 🗂️ **مشاريع ومكتبة** | مشاريع، سبورات متعددة، حفظ في المكتبة، تخزين محلي مؤقت (IndexedDB)، وعمل بدون شبكة قدر الإمكان. |
 | 🔐 **خصوصية وحذف** | صفحات خصوصية/شروط/موافقة ولي أمر (مسودات)، وحذف حساب وبيانات ذاتي يجهّل المراجع في المساحات المشتركة. |
+| 📎 **ملفات المؤسسة** | رفع/قائمة/تنزيل/حذف PNG/JPG/WebP/PDF حتى 10 MB في Neon Object Storage، مع كاش خاص immutable وETag/304. |
 
 > **ليس بعد:** Atlas التفاعلي، Science Lab، `/admin`، الخطط والدفع، وWhisper.
 > هذه في المرحلتين 2 و3، وليست مخفية خلف واجهة تدّعي أنها جاهزة.
@@ -126,15 +127,15 @@ pnpm verify
 ```
 
 وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: فحص أسرار، lint، typecheck،
-57 اختبار وحدة، عزل مؤسسات، build، و11 اختبار E2E (3 تُتخطى بدون بيانات الدخول).
+68 اختبار وحدة، عزل مؤسسات، build، و12 اختبار E2E (4 تُتخطى بدون بيانات الدخول).
 
 ```text
 lint      → 0
 typecheck → 0
-tests     → 57 passed
+tests     → 68 passed
 isolation → PASS
-build     → 764 modules · Live chunk lazy 31.76KB gzip
-e2e       → 11 passed (auth + guest + live + offline + responsive + touch + legal + deletion)
+build     → 766 modules · Live chunk lazy 31.76KB gzip
+e2e       → 12 passed (auth + guest + live + offline + responsive + touch + legal + deletion + storage)
 ```
 
 اختبارات E2E تحتاج `E2E_EMAIL` و`E2E_PASSWORD`، وإلا تُتخطى. يشغّل Playwright نسخة production
@@ -207,7 +208,7 @@ through Neon Realtime. Phase 2 is still in progress: the release gate is not don
 pnpm install
 pnpm api:dev   # terminal 1
 pnpm dev       # terminal 2
-pnpm verify    # secret scan + lint + typecheck + 57 tests + isolation + build + 11 E2E
+pnpm verify    # secret scan + lint + typecheck + 68 tests + isolation + build + 12 E2E
 ```
 
 ---

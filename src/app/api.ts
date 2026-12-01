@@ -51,3 +51,18 @@ export async function uploadFile(token: string, orgId: string, file: File): Prom
   }
   return payload as { key: string; url: string };
 }
+
+export async function downloadFile(token: string, orgId: string, key: string): Promise<{ blob: Blob; filename: string }> {
+  const base = (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
+  const response = await fetch(`${base}/api/orgs/${orgId}/files?key=${encodeURIComponent(key)}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    const error = payload && typeof payload === 'object' ? (payload as { error?: { message?: string } }).error : undefined;
+    throw new ApiError(response.status, 'download_failed', error?.message ?? response.statusText);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = disposition.match(/filename="([^"]+)"/);
+  return { blob: await response.blob(), filename: match?.[1] ?? key.split('/').pop() ?? 'file' };
+}
