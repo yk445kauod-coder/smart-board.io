@@ -230,3 +230,9 @@ Set up this app on Neon.
 - `src/pdf/PdfLab.tsx` يحمّل `pdfjs-dist` ديناميكياً ويعرض/يستخرج نصاً في المتصفح.
 - `pdfText` يمر إلى `AgentPanel` ثم `POST /ai/lesson[/stream]` بحد 12k/20k، ويُوسم كبيانات غير موثوقة.
 - OCR (P2-PDF-02) غير منفذ؛ PDF الممسوح يعرض رسالة «لا يوجد نص».
+
+## Phase 2 — OCR (2026-12-01)
+
+- `tesseract.js` 7 يُحمَّل ديناميكياً داخل PDF Lab؛ OCR للصفحة الحالية مع اختيار `ara+eng`/`ara`/`eng`.
+- بيانات اللغة من CDN (`@tesseract.js-data`) وليست مضمونة؛ العربية غير مقاسة.
+- `tests/fixtures/scanned.pdf` صورة بلا طبقة نص، وE2E يتحقق من OCR ومن وصول النص للوكيل.

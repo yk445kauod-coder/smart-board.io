@@ -263,3 +263,15 @@ IndexedDB يُستخدم لنسخة السبورة محلياً، لا لتخز�
 يُوسم كبيانات مرجعية غير موثوقة في الـ prompt، لكن لا يوجد ضمان ضد prompt injection كامل.
 **التحقق:** E2E يستورد `tests/fixtures/simple.pdf`، يتأكد من ظهور `Water cycle`، ويرسل الطلب ويتحقق
 من وجود النص في `POST /ai/lesson/stream`.
+
+## ADR-023 — OCR عبر Tesseract.js داخل المتصفح
+
+**القرار:** OCR للصفحة الحالية في PDF Lab عبر `tesseract.js` 7، مع اختيار لغة (`ara+eng` افتراضياً،
+`ara`، `eng`). يُرسم canvas الحالي ويُمرر إلى worker التابع لـ Tesseract، ثم يُستبدل نص الصفحة
+بالنتيجة ويمكن إرسالها للوكيل بنفس مسار `pdfText`.
+**الرخصة:** Tesseract.js **Apache-2.0**. بيانات اللغة تُحمّل من `@tesseract.js-data/*` (MIT حسب npm،
+مستودع naptha/tessdata) عبر jsDelivr. لا خدمة مدفوعة ولا مفتاح.
+**الحدود:** التحميل الأول للغة يحتاج شبكة؛ jsDelivr/CDN بلا ضمان SLA. OCR للعربية لم يُقس؛
+الاختبار E2E على صورة إنجليزية مولدة (`tests/fixtures/scanned.pdf`). الصفحات المتعددة تحتاج OCR لكل صفحة.
+**التحقق:** E2E يرفع PDF بلا طبقة نص، يشغل OCR بلغة `eng`، يتحقق من `Water cycle OCR test`،
+ثم يتحقق من وصول النص إلى `POST /ai/lesson/stream`.

@@ -6,6 +6,7 @@ const password = process.env.E2E_PASSWORD;
 test.skip(!email || !password, 'set E2E_EMAIL and E2E_PASSWORD to run authenticated E2E');
 
 test('sign in, create a project and board, autosave, and save to the library', async ({ page }) => {
+  test.setTimeout(120_000);
   const projectTitle = `مشروع E2E ${Date.now()}`;
   const libraryTitle = `عنصر E2E ${Date.now()}`;
   page.on('dialog', (dialog) => void dialog.accept(libraryTitle));
@@ -65,8 +66,13 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await expect(pdfDialog).toBeVisible();
   await pdfDialog.locator('input[type=file]').setInputFiles('tests/fixtures/simple.pdf');
   await expect(pdfDialog.getByLabel('نص صفحة PDF')).toHaveValue(/Water cycle/);
+  await pdfDialog.locator('input[type=file]').setInputFiles('tests/fixtures/scanned.pdf');
+  await expect(pdfDialog.getByLabel('نص صفحة PDF')).toHaveValue('');
+  await pdfDialog.getByLabel('لغة OCR').selectOption('eng');
+  await pdfDialog.getByRole('button', { name: 'OCR الصفحة' }).click();
+  await expect(pdfDialog.getByLabel('نص صفحة PDF')).toHaveValue(/Water cycle OCR test/, { timeout: 120_000 });
   await pdfDialog.getByRole('button', { name: 'أرسل نص الصفحة' }).click();
-  await expect(page.getByText(/PDF:.*simple\.pdf/)).toBeVisible();
+  await expect(page.getByText(/PDF:.*scanned\.pdf/)).toBeVisible();
 
   const aiSaved = page.waitForResponse(
     (response) => response.request().method() === 'PATCH' && response.url().includes('/boards/') && response.status() === 200,
@@ -88,7 +94,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   expect((await searchResponse).status()).toBe(200);
   await expect(page.getByText(/مصادر/)).toBeVisible();
   await page.getByRole('button', { name: 'حضّر السبورة' }).click();
-  expect((await aiRequest).postData()).toContain('Water cycle');
+  expect((await aiRequest).postData()).toContain('Water cycle OCR test');
   expect((await aiResponse).status()).toBe(200);
   await expect(page.getByText('مقدمة')).toBeVisible();
   await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeAgent);
