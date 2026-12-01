@@ -6,11 +6,14 @@ import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
 import { streamLesson } from './stream';
 import { appendTranscript, createSpeechRecognizer, type SpeechRecognizer } from './recognition';
+import type { PdfSelection } from '../pdf/PdfLab';
 
 interface AgentPanelProps {
   orgId: string;
   token: string | null;
   getDoc: () => BoardDoc;
+  pdfContext?: PdfSelection | null;
+  onClearPdf?: () => void;
   onApply: (commands: BoardCommand[]) => void;
   onClose: () => void;
 }
@@ -29,7 +32,7 @@ function boardSummary(doc: BoardDoc): string {
   return [`العنوان: ${doc.title}`, `عدد العناصر: ${doc.elements.length}`, ...texts].join('\n');
 }
 
-export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPanelProps) {
+export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApply, onClose }: AgentPanelProps) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(10);
   const [script, setScript] = useState<LessonScript | null>(null);
@@ -45,6 +48,7 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
   const [speechError, setSpeechError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
+  const effectivePrompt = prompt.trim() || (pdfContext ? `اشرح محتوى ملف ${pdfContext.title}` : '');
 
   useEffect(() => {
     recognizerRef.current = createSpeechRecognizer({
@@ -76,12 +80,12 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
   };
 
   const search = async () => {
-    if (!prompt.trim() || !token) return;
+    if (!effectivePrompt || !token) return;
     setSearching(true);
     setSearchError(null);
     try {
       const result = await apiFetch<{ sources: Source[] }>(
-        `/api/orgs/${orgId}/ai/search?q=${encodeURIComponent(prompt.trim())}&lang=ar`,
+        `/api/orgs/${orgId}/ai/search?q=${encodeURIComponent(effectivePrompt)}&lang=ar`,
         { token },
       );
       setSources(result.sources);
@@ -101,7 +105,7 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
   };
 
   const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
-    if (!prompt.trim() || !token || busy) return;
+    if (!effectivePrompt || !token || busy) return;
     const controller = new AbortController();
     controllerRef.current = controller;
     setBusy(true);
@@ -115,12 +119,14 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
         token,
         signal: controller.signal,
         body: {
-          prompt: prompt.trim(),
+          prompt: effectivePrompt,
           durationMinutes: duration,
           language: 'ar',
           mode,
           boardSummary: boardSummary(getDoc()),
           doc: getDoc(),
+          pdfText: pdfContext?.text,
+          pdfPages: pdfContext?.pages,
           sources: sources.map((source) => ({ title: source.title, url: source.url })),
         },
         onStep: (step, commands) => {
@@ -160,12 +166,23 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      {pdfContext && (
+        <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-2 text-[11px] text-sky-900">
+          <span className="min-w-0 flex-1">
+            PDF: <strong>{pdfContext.title}</strong> · {pdfContext.pages} صفحة · {pdfContext.text.length} حرف
+          </span>
+          {onClearPdf && (
+            <button type="button" onClick={onClearPdf} aria-label="إزالة PDF" className="rounded px-1 text-sky-600 hover:bg-sky-100">×</button>
+          )}
+        </div>
+      )}
+
       <textarea
         value={prompt}
         onChange={(event) => setPrompt(event.target.value)}
         rows={3}
         maxLength={2000}
-        placeholder="مثال: اشرح دورة الماء لطلاب الصف الخامس في 10 دقائق"
+        placeholder={pdfContext ? 'اكتب طلباً، أو اتركه فارغاً لشرح محتوى PDF' : 'مثال: اشرح دورة الماء لطلاب الصف الخامس في 10 دقائق'}
         className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         aria-label="طلب الدرس"
       />
@@ -189,7 +206,7 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
         <button
           type="button"
           onClick={() => void search()}
-          disabled={searching || !prompt.trim()}
+          disabled={searching || !effectivePrompt}
           className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600 disabled:opacity-50"
         >
           {searching ? 'جارٍ البحث…' : 'ابحث في ويكيبيديا'}
@@ -227,7 +244,7 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
         <button
           type="button"
           onClick={() => (busy ? stop() : void generate('lesson'))}
-          disabled={!prompt.trim()}
+          disabled={!effectivePrompt}
           className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
           {busy ? 'إيقاف الرسم' : 'حضّر السبورة'}

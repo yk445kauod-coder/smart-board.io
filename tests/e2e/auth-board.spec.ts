@@ -60,6 +60,14 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await note.press('Enter');
   await saved;
 
+  await page.getByRole('button', { name: 'PDF Lab' }).click();
+  const pdfDialog = page.getByRole('dialog', { name: 'PDF Lab' });
+  await expect(pdfDialog).toBeVisible();
+  await pdfDialog.locator('input[type=file]').setInputFiles('tests/fixtures/simple.pdf');
+  await expect(pdfDialog.getByLabel('نص صفحة PDF')).toHaveValue(/Water cycle/);
+  await pdfDialog.getByRole('button', { name: 'أرسل نص الصفحة' }).click();
+  await expect(page.getByText(/PDF:.*simple\.pdf/)).toBeVisible();
+
   const aiSaved = page.waitForResponse(
     (response) => response.request().method() === 'PATCH' && response.url().includes('/boards/') && response.status() === 200,
   );
@@ -70,6 +78,9 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await page.getByRole('button', { name: 'المدرس الذكي' }).click();
   await page.getByLabel('طلب الدرس').fill('اشرح دورة الماء لطلاب الصف الخامس');
   await expect(page.getByRole('button', { name: /استمع/ })).toBeVisible();
+  const aiRequest = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().includes('/ai/lesson/stream'),
+  );
   const searchResponse = page.waitForResponse(
     (response) => response.request().method() === 'GET' && response.url().includes('/ai/search'),
   );
@@ -77,6 +88,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   expect((await searchResponse).status()).toBe(200);
   await expect(page.getByText(/مصادر/)).toBeVisible();
   await page.getByRole('button', { name: 'حضّر السبورة' }).click();
+  expect((await aiRequest).postData()).toContain('Water cycle');
   expect((await aiResponse).status()).toBe(200);
   await expect(page.getByText('مقدمة')).toBeVisible();
   await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeAgent);
