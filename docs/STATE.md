@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `035eadc` + PR #25 (offline shell). المرحلة 2 مدموجة تدريجياً على `main`.
+`main` @ `2b47664` بعد دمج PR #25 (offline shell). المرحلة 2 مدموجة تدريجياً على `main`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -61,11 +61,14 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Lesson mode | ✅ | مؤقت مدة/تقدم + جمهور طالب/فصل + `audience` في الطلب؛ 3 اختبارات وحدة + E2E |
 | Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر نسخ الرابط؛ E2E بصفحتين |
 | Agent control | ✅ | مفتاح تعديل/معاينة، سجل خطوات، وتراجع لآخر خطوة كمعاملة واحدة؛ E2E |
-| API permission gate | ✅ | 28 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
+| API permission gate | ✅ | 29 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
 | Secret scan | ✅ | `pnpm check:secrets` داخل `verify`؛ لا `.env`/`.dev.vars` متعقّبة؛ قائمة Cloudflare secrets نفسها غير متحققة |
 | Responsive layout | ✅ | E2E phone/tablet/desktop بلا overflow + رسم + لمس مُحاكى؛ جهاز/قلم فعلي غير مختبر |
 | Offline shell | ✅ | Service Worker v6 + precache للأصول + كاش جلسة/مؤسسات + إعادة تحميل offline ومزامنة عند العودة؛ 2 E2E |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
+| صفحات قانونية | [~] | `/privacy` و`/terms` و`/guardian-consent` مسودات واضحة؛ تحتاج مراجعة قانونية بشرية |
+| حذف الحساب والبيانات | ✅ | `DELETE /api/me` + `delete_auth_user`؛ E2E بحساب جديد: 200، تحويل ملكية/تجهيل، ثم فشل الدخول 401 |
+| موافقة ولي الأمر | [~] | اختيار العمر + إقرار موافقة إلزامي في التسجيل؛ إقرار ذاتي بلا تحقق من هوية الولي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
 
@@ -76,8 +79,8 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 10 passed (10) · Tests 57 passed (57)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 764 modules transformed · built in 4.96s
-pnpm e2e       → 8 passed (57.0s)
+pnpm build     → ✓ 765 modules transformed · built in 5.03s
+pnpm e2e       → 11 passed (1.0m)
 exit code      → 0
 ```
 
@@ -88,8 +91,8 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 10 passed (10) · Tests 57 passed (57)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 764 modules transformed · built in 4.96s
-pnpm e2e       → 8 passed (auth + guest + live + offline + 3 responsive + touch)
+pnpm build     → ✓ 764 modules transformed · built in 5.03s
+pnpm e2e       → 11 passed (auth + guest + live + offline + 3 responsive + touch + 2 legal + account deletion)
 ```
 
 ### أحجام البناء
@@ -118,13 +121,13 @@ x-request-id: <uuid>
 ### E2E بدون بيانات دخول
 
 ```
-1 skipped (auth) · 1 passed (guest)
+3 skipped (auth, live, account deletion) · 8 passed
 ```
 
 ### E2E مع بيانات دخول
 
 ```
-8 passed (57.0s)
+11 passed (1.0m)
 ```
 
 ### المرحلة 2 — AI (2026-12-01)
@@ -134,7 +137,7 @@ pnpm test           → 10 files · 57 tests passed (منها 18 board + 14 AI +
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 764 modules · built in 4.96s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
+pnpm build          → ✓ 764 modules · built in 5.03s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
 auth E2E            → 1 passed (19.8s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
 live E2E            → 1 passed (12.0s)
 offline E2E         → 1 passed (2.8s)
@@ -150,9 +153,10 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 
 ## 5. ما هو ناقص/غير مختبر (بصراحة)
 
-- **موبايل/تابلت/قلم/لمس** غير مختبرة فعلياً؛ E2E سطح مكتب فقط.
-- **offline/reconnect للحساب**: الضيف مختبَر (3 عناصر بعد قطع الشبكة)؛ إعادة اتصال API غير مختبرة.
-- **لمس/قلم حقيقي**: Pointer Events موجودة، لكن E2E سطح مكتب فقط.
+- **موبايل/تابلت/لمس** مختبرة بمحاكاة Playwright فقط؛ جهاز وقلم فعليان غير مختبرين.
+- **offline/reconnect للحساب**: إعادة تحميل offline ومزامنة العودة مختبرتان؛ صفحات لم تُزر من قبل offline غير متاحة.
+- **قانوني**: الصفحات مسودات والموافقة إقرار ذاتي؛ لا تحقق من ولي الأمر ولا مراجعة قانونية.
+- **حذف حساب**: E2E بحساب جديد يثبت حذف مستخدم Neon Auth عبر دالة security-definer؛ سبب تعطيل `/delete-user` موثق في ADR-031.
 - **إضافة عضو ثانٍ من الواجهة**: تحتاج حساباً ثانياً؛ الصفحة والـ API يعملان، والتدفق الكامل غير مختبر.
 - **`platform` org**: غير متاح من الواجهة؛ يحتاج صلاحية مالك منصة (المرحلة 3).
 - **حذف الحساب والبيانات** غير منفذ (بند بوابة الإطلاق).

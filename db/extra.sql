@@ -26,3 +26,42 @@ drop policy if exists ai_usage_org on ai_usage;
 create policy ai_usage_org on ai_usage
   using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
   with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+
+-- Phase 2 / G-09: account erasure needs to anonymise creator ids and audit
+-- actors without granting broad update rights. Column-level grants only.
+grant update (actor_user_id) on audit_log to app_user;
+grant update (user_id) on ai_usage to app_user;
+
+-- Neon Auth's public /delete-user endpoint is not exposed on this deployment
+-- (404). This SECURITY DEFINER routine performs the same cleanup inside the
+-- auth schema, while app_user receives no direct schema privileges.
+create or replace function public.delete_auth_user(p_user_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = neon_auth, public
+as $$
+declare
+  v_id uuid := p_user_id::uuid;
+  v_email text;
+begin
+  if p_user_id is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'auth user mismatch';
+  end if;
+  select u.email into v_email from neon_auth."user" u where u.id = v_id;
+  if v_email is null then
+    return false;
+  end if;
+  delete from neon_auth.session where "userId" = v_id;
+  delete from neon_auth.account where "userId" = v_id;
+  delete from neon_auth.member where "userId" = v_id;
+  delete from neon_auth.invitation where "inviterId" = v_id or email = v_email;
+  delete from neon_auth.verification where identifier = v_email;
+  delete from neon_auth."user" where id = v_id;
+  return true;
+end;
+$$;
+
+revoke all on function public.delete_auth_user(text) from public;
+grant execute on function public.delete_auth_user(text) to app_user;

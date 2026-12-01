@@ -382,6 +382,97 @@ export async function deleteLibraryItem(pool: Pool, ctx: OrgContext, id: string)
   });
 }
 
+const DELETED_ACTOR = 'deleted-user';
+
+export interface AccountDeletionResult {
+  orgsDeleted: number;
+  orgsLeft: number;
+  ownershipTransferred: number;
+}
+
+/**
+ * Erases a user's personal data without deleting shared organisational work.
+ * Sole-member workspaces are removed with their boards and files; shared
+ * workspaces keep their content, promote a new owner when needed, and
+ * anonymise the departing user's creator/audit references.
+ */
+export async function deleteAccountData(pool: Pool, userId: string): Promise<AccountDeletionResult> {
+  const orgs = await listOrgs(pool, userId);
+  let orgsDeleted = 0;
+  let orgsLeft = 0;
+  let ownershipTransferred = 0;
+
+  for (const org of orgs) {
+    await withOrg(pool, { orgId: org.id, userId, role: org.role }, async (db) => {
+      const members = await db
+        .select({ userId: memberships.userId, role: memberships.role, createdAt: memberships.createdAt })
+        .from(memberships)
+        .where(eq(memberships.orgId, org.id))
+        .orderBy(asc(memberships.createdAt));
+
+      if (org.role === 'owner' && members.length <= 1) {
+        await db
+          .update(auditLog)
+          .set({ actorUserId: DELETED_ACTOR })
+          .where(and(eq(auditLog.orgId, org.id), eq(auditLog.actorUserId, userId)));
+        await db.delete(organizations).where(eq(organizations.id, org.id));
+        orgsDeleted += 1;
+        return;
+      }
+
+      await db
+        .update(projects)
+        .set({ createdBy: DELETED_ACTOR })
+        .where(and(eq(projects.orgId, org.id), eq(projects.createdBy, userId)));
+      await db
+        .update(boards)
+        .set({ createdBy: DELETED_ACTOR })
+        .where(and(eq(boards.orgId, org.id), eq(boards.createdBy, userId)));
+      await db
+        .update(libraryItems)
+        .set({ createdBy: DELETED_ACTOR })
+        .where(and(eq(libraryItems.orgId, org.id), eq(libraryItems.createdBy, userId)));
+      await db
+        .update(aiUsage)
+        .set({ userId: DELETED_ACTOR })
+        .where(and(eq(aiUsage.orgId, org.id), eq(aiUsage.userId, userId)));
+      await db
+        .update(auditLog)
+        .set({ actorUserId: DELETED_ACTOR })
+        .where(and(eq(auditLog.orgId, org.id), eq(auditLog.actorUserId, userId)));
+
+      if (org.role === 'owner') {
+        const successor = members.find((member) => member.userId !== userId);
+        if (!successor) throw new RepoError(409, 'last_owner', 'cannot transfer the last owner');
+        await db
+          .update(organizations)
+          .set({ ownerUserId: successor.userId, updatedAt: new Date() })
+          .where(eq(organizations.id, org.id));
+        await db
+          .update(memberships)
+          .set({ role: 'owner' })
+          .where(and(eq(memberships.orgId, org.id), eq(memberships.userId, successor.userId)));
+        ownershipTransferred += 1;
+      }
+
+      await db
+        .delete(memberships)
+        .where(and(eq(memberships.orgId, org.id), eq(memberships.userId, userId)));
+      orgsLeft += 1;
+    });
+  }
+
+  return { orgsDeleted, orgsLeft, ownershipTransferred };
+}
+
+export async function deleteAuthUser(pool: Pool, userId: string): Promise<boolean> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.delete_auth_user(${userId}) as deleted`);
+    const row = result.rows[0] as { deleted?: boolean } | undefined;
+    return row?.deleted === true;
+  });
+}
+
 export async function listAudit(pool: Pool, ctx: OrgContext, limit = 100) {
   return withOrg(pool, ctx, async (db) =>
     db
