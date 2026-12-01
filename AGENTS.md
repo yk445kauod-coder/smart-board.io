@@ -262,3 +262,10 @@ Set up this app on Neon.
 - `pnpm verify` يبدأ بـ`check:secrets`؛ لا تتجاوز فشله.
 - عند إضافة مسار API، أضفه إلى `tests/unit/api-permissions.test.ts` ومصفوفة RBAC إن كان محموماً.
 - E2E `responsive.spec.ts` يغطي 390/768/1440؛ لا تدّعِ دعم قلم/لمس حقيقي بلا اختبار جهاز.
+
+## Phase 2 — Offline shell (2026-12-01)
+
+- `pnpm e2e` يبني ثم يشغّل `vite preview` (4173)؛ لا تفترض dev server. E2E يحتاج API على 8787.
+- Service Worker يسجّل في production فقط ويستخدم `ignoreVary: true` عند مطابقة أصول Vite.
+- عند تغيير shell/assets ارفع `CACHE` في `public/sw.js`، وإلا بقي عميل قديم على نسخة قديمة.
+- لا تخزّن التوكن في localStorage؛ المخزّن هو معرف/بريد المستخدم وملخص المؤسسات فقط.

@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+async function waitForServiceWorker(page: import('@playwright/test').Page): Promise<void> {
+  await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) throw new Error('service workers unavailable');
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((resolve) => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true }));
+    }
+  });
+}
+
 const email = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
 
@@ -119,6 +129,33 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await page.getByRole('button', { name: 'أكمل' }).click();
   expect((await continued).status()).toBe(200);
   await page.getByRole('button', { name: 'إغلاق' }).click();
+
+  await waitForServiceWorker(page);
+  const boardTitle = await page.getByLabel('عنوان السبورة').inputValue();
+  const beforeOffline = Number(await page.locator('.board-shell').getAttribute('data-element-count'));
+  const offlineCanvas = page.locator('.konvajs-content canvas').first();
+  const canvasBox = await offlineCanvas.boundingBox();
+  if (!canvasBox) throw new Error('canvas has no box');
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'قلم', exact: true }).click();
+  await page.mouse.move(canvasBox.x + 320, canvasBox.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox.x + 430, canvasBox.y + 380, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeOffline);
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(offlineCanvas).toBeVisible();
+  await expect(page.getByLabel('عنوان السبورة')).toHaveValue(boardTitle);
+  expect(Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeOffline);
+
+  const resync = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().includes('/boards/') && response.status() === 200,
+  );
+  await page.context().setOffline(false);
+  await resync;
+  await page.reload();
+  await expect(offlineCanvas).toBeVisible();
 
   const library = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes('/library') && response.status() === 201,

@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `379f049` + PR #24 (gate hardening). المرحلة 2 مدموجة تدريجياً على `main`.
+`main` @ `035eadc` + PR #25 (offline shell). المرحلة 2 مدموجة تدريجياً على `main`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -63,7 +63,8 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Agent control | ✅ | مفتاح تعديل/معاينة، سجل خطوات، وتراجع لآخر خطوة كمعاملة واحدة؛ E2E |
 | API permission gate | ✅ | 28 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
 | Secret scan | ✅ | `pnpm check:secrets` داخل `verify`؛ لا `.env`/`.dev.vars` متعقّبة؛ قائمة Cloudflare secrets نفسها غير متحققة |
-| Responsive layout | ✅ | E2E phone/tablet/desktop بلا overflow + رسم؛ offline لحساب مسجّل/لمس حقيقي غير مختبر |
+| Responsive layout | ✅ | E2E phone/tablet/desktop بلا overflow + رسم + لمس مُحاكى؛ جهاز/قلم فعلي غير مختبر |
+| Offline shell | ✅ | Service Worker v6 + precache للأصول + كاش جلسة/مؤسسات + إعادة تحميل offline ومزامنة عند العودة؛ 2 E2E |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
@@ -75,8 +76,8 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 10 passed (10) · Tests 57 passed (57)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 764 modules transformed · built in 4.88s
-pnpm e2e       → 6 passed (48.7s)
+pnpm build     → ✓ 764 modules transformed · built in 4.96s
+pnpm e2e       → 8 passed (57.0s)
 exit code      → 0
 ```
 
@@ -87,8 +88,8 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 10 passed (10) · Tests 57 passed (57)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 686 modules transformed · built in ~4.4s
-pnpm e2e       → 6 passed (auth + guest + live + 3 responsive)
+pnpm build     → ✓ 764 modules transformed · built in 4.96s
+pnpm e2e       → 8 passed (auth + guest + live + offline + 3 responsive + touch)
 ```
 
 ### أحجام البناء
@@ -123,7 +124,7 @@ x-request-id: <uuid>
 ### E2E مع بيانات دخول
 
 ```
-6 passed (48.7s)
+8 passed (57.0s)
 ```
 
 ### المرحلة 2 — AI (2026-12-01)
@@ -133,10 +134,12 @@ pnpm test           → 10 files · 57 tests passed (منها 18 board + 14 AI +
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 764 modules · built in 4.88s؛ main 78.07KB gzip، Live chunk 31.76KB gzip lazy
-auth E2E            → 1 passed (20.1s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
-live E2E            → 1 passed (12.7s)
-responsive E2E      → 3 passed (8.4s): مدرس يرسم ← viewer يستقبل عبر Realtime؛ أدوات التحرير مخفية
+pnpm build          → ✓ 764 modules · built in 4.96s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
+auth E2E            → 1 passed (19.8s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
+live E2E            → 1 passed (12.0s)
+offline E2E         → 1 passed (2.8s)
+responsive E2E      → 3 passed (7.8s)
+touch E2E           → 1 passed (2.6s): مدرس يرسم ← viewer يستقبل عبر Realtime؛ أدوات التحرير مخفية
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
