@@ -98,6 +98,11 @@ export function LoginPage() {
         ليس لديك حساب؟{' '}
         <Link className="font-semibold text-emerald-700" to="/signup">أنشئ حساباً</Link>
       </p>
+      <p className="mt-3 text-center text-xs text-slate-400">
+        <Link className="hover:underline" to="/privacy">الخصوصية</Link>
+        {' · '}
+        <Link className="hover:underline" to="/terms">الشروط</Link>
+      </p>
     </AuthShell>
   );
 }
@@ -108,12 +113,27 @@ export function SignupPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [adult, setAdult] = useState<boolean | null>(null);
+  const [guardianConsent, setGuardianConsent] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    if (adult === null) {
+      setError('حدّد عمرك قبل إنشاء الحساب.');
+      return;
+    }
+    if (!legalAccepted) {
+      setError('يجب الموافقة على الشروط وسياسة الخصوصية.');
+      return;
+    }
+    if (!adult && !guardianConsent) {
+      setError('من هم أقل من 18 يحتاجون إقرار موافقة ولي الأمر. راجع صفحة موافقة ولي الأمر.');
+      return;
+    }
     setBusy(true);
     try {
       const display = name.trim() || email.split('@')[0] || 'مدرّس';
@@ -166,6 +186,34 @@ export function SignupPage() {
           />
           <span className="text-xs text-slate-400">8 أحرف على الأقل.</span>
         </label>
+        <fieldset className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-medium text-slate-700">العمر</legend>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="radio" name="age" checked={adult === true} onChange={() => setAdult(true)} />
+            18 سنة أو أكثر
+          </label>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="radio" name="age" checked={adult === false} onChange={() => setAdult(false)} />
+            أقل من 18
+          </label>
+        </fieldset>
+        {adult === false && (
+          <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+            <input className="mt-1" type="checkbox" checked={guardianConsent} onChange={(e) => setGuardianConsent(e.target.checked)} />
+            <span>
+              أقر بأن ولي أمري اطّلع على الشروط وسياسة الخصوصية ووافق على إنشاء الحساب.
+              هذا إقرار ذاتي مؤقت حتى اعتماد آلية تحقق قانونية.{' '}
+              <Link className="font-semibold underline" to="/guardian-consent">التفاصيل</Link>
+            </span>
+          </label>
+        )}
+        <label className="flex items-start gap-2 text-sm leading-6 text-slate-600">
+          <input className="mt-1" type="checkbox" checked={legalAccepted} onChange={(e) => setLegalAccepted(e.target.checked)} />
+          <span>
+            أوافق على <Link className="font-semibold text-emerald-700 underline" to="/terms">شروط الاستخدام</Link>{' '}
+            و<Link className="font-semibold text-emerald-700 underline" to="/privacy">سياسة الخصوصية</Link>.
+          </span>
+        </label>
         <button
           className="mt-2 rounded-xl bg-emerald-600 px-4 py-3 font-semibold text-white disabled:opacity-60"
           type="submit"
@@ -177,6 +225,13 @@ export function SignupPage() {
       <p className="mt-5 text-center text-sm text-slate-500">
         لديك حساب؟{' '}
         <Link className="font-semibold text-emerald-700" to="/login">دخول</Link>
+      </p>
+      <p className="mt-3 text-center text-xs text-slate-400">
+        <Link className="hover:underline" to="/privacy">الخصوصية</Link>
+        {' · '}
+        <Link className="hover:underline" to="/terms">الشروط</Link>
+        {' · '}
+        <Link className="hover:underline" to="/guardian-consent">موافقة ولي الأمر</Link>
       </p>
     </AuthShell>
   );

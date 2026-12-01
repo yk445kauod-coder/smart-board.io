@@ -269,3 +269,10 @@ Set up this app on Neon.
 - Service Worker يسجّل في production فقط ويستخدم `ignoreVary: true` عند مطابقة أصول Vite.
 - عند تغيير shell/assets ارفع `CACHE` في `public/sw.js`، وإلا بقي عميل قديم على نسخة قديمة.
 - لا تخزّن التوكن في localStorage؛ المخزّن هو معرف/بريد المستخدم وملخص المؤسسات فقط.
+
+## Phase 2 — Legal + account erasure (2026-12-01)
+
+- الصفحات `/privacy`, `/terms`, `/guardian-consent` مسودات؛ لا تقدمها كنهائية.
+- `DELETE /api/me` يحتاج `{confirm:"DELETE"}` ويحذف البيانات ثم مستخدم Neon Auth عبر
+  `public.delete_auth_user(uuid)` (security definer) لأن `/delete-user` العام يعيد 404.
+- أي تغيير في مخطط `neon_auth` يتطلب مراجعة الدالة؛ لا تمنح `app_user` صلاحية مباشرة على schema المصادقة.

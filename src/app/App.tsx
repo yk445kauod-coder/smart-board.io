@@ -11,6 +11,7 @@ import { LibraryPage } from './pages/Library';
 import { SettingsPage } from './pages/Settings';
 import { BoardPage, GuestBoardPage } from './pages/BoardPage';
 import { NotFoundPage } from './pages/NotFound';
+import { GuardianConsentPage, PrivacyPage, TermsPage } from './pages/Legal';
 
 function LegacyRedirect() {
   useEffect(() => {
@@ -43,6 +44,9 @@ export default function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/board" element={<GuestBoardPage />} />
         <Route path="/legacy" element={<LegacyRedirect />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/guardian-consent" element={<GuardianConsentPage />} />
         <Route
           path="/app"
           element={

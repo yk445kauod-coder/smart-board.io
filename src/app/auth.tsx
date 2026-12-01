@@ -1,4 +1,5 @@
 import { createAuthClient } from '@neon/auth';
+import { apiFetch } from './api';
 import {
   createContext,
   useCallback,
@@ -77,6 +78,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -164,9 +166,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
+    if (!token) throw new Error('انتهت الجلسة؛ سجّل الدخول ثم أعد المحاولة');
+    await apiFetch('/api/me', { method: 'DELETE', token, body: { confirm: 'DELETE' } });
+    try { localStorage.removeItem(AUTH_CACHE_KEY); } catch { /* ignore */ }
+    setUser(null);
+    setToken(null);
+  }, [token]);
+
   const value = useMemo(
-    () => ({ user, token, loading, signIn, signUp, signOut, refresh }),
-    [user, token, loading, signIn, signUp, signOut, refresh],
+    () => ({ user, token, loading, signIn, signUp, signOut, deleteAccount, refresh }),
+    [user, token, loading, signIn, signUp, signOut, deleteAccount, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

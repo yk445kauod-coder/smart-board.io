@@ -135,6 +135,11 @@ export function LandingPage() {
       </main>
 
       <footer className="border-t border-white/10 py-6 text-center text-xs text-slate-500">
+        <div className="mb-2 flex flex-wrap justify-center gap-4">
+          <Link className="hover:text-slate-300" to="/privacy">الخصوصية</Link>
+          <Link className="hover:text-slate-300" to="/terms">الشروط</Link>
+          <Link className="hover:text-slate-300" to="/guardian-consent">موافقة ولي الأمر</Link>
+        </div>
         SmartBoard AI — المرحلة 1 · عربي أولاً · مبنية على Neon و Cloudflare
       </footer>
     </div>

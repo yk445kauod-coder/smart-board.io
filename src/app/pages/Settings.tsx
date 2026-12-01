@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { can, ORG_KINDS, ROLES, type OrgKind, type Role } from '../../../shared/auth/roles';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
@@ -24,7 +25,8 @@ const ROLE_LABEL: Record<Role, string> = {
 const CREATE_KINDS = ORG_KINDS.filter((kind) => kind !== 'platform');
 
 export function SettingsPage() {
-  const { token } = useAuth();
+  const { token, deleteAccount } = useAuth();
+  const navigate = useNavigate();
   const { org, orgs, orgId, setOrgId, refresh } = useWorkspace();
   const [members, setMembers] = useState<Member[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
@@ -36,6 +38,9 @@ export function SettingsPage() {
   const [orgName, setOrgName] = useState('');
   const [orgKind, setOrgKind] = useState<OrgKind>('independent');
   const [busy, setBusy] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const canManage = org ? can(org.role, 'members.manage') : false;
   const canAudit = org ? can(org.role, 'audit.read') : false;
@@ -143,6 +148,19 @@ export function SettingsPage() {
       setError(err instanceof Error ? err.message : 'تعذّر إنشاء مساحة العمل');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const removeAccount = async () => {
+    setDeleteBusy(true);
+    setError(null);
+    try {
+      await deleteAccount();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر حذف الحساب');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -285,6 +303,56 @@ export function SettingsPage() {
             إنشاء
           </button>
         </form>
+      </section>
+
+      <section className="rounded-2xl border border-rose-200 bg-rose-50/40 p-5" data-testid="danger-zone">
+        <h2 className="font-semibold text-rose-800">حذف الحساب</h2>
+        <p className="mt-1 text-sm leading-7 text-rose-700">
+          يحذف هذا الإجراء بيانات حسابك ومساحات العمل التي أنت عضوها الوحيد وكل سبوراتها.
+          في المساحات المشتركة يبقى محتوى المؤسسة، ويُنقل الملك إلى عضو آخر عند الحاجة،
+          وتُستبدل مراجع اسمك بـ«deleted-user». لا يمكن التراجع.
+        </p>
+        {!showDelete ? (
+          <button
+            type="button"
+            onClick={() => setShowDelete(true)}
+            className="mt-3 rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+          >
+            حذف حسابي
+          </button>
+        ) : (
+          <div className="mt-3 flex flex-col gap-2 sm:max-w-md">
+            <label className="text-sm font-medium text-rose-800" htmlFor="delete-confirm">
+              اكتب «حذف» للتأكيد
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input
+                id="delete-confirm"
+                aria-label="تأكيد حذف الحساب"
+                className="min-w-0 flex-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm"
+                value={deleteText}
+                onChange={(event) => setDeleteText(event.target.value)}
+                disabled={deleteBusy}
+              />
+              <button
+                type="button"
+                disabled={deleteText.trim() !== 'حذف' || deleteBusy}
+                onClick={() => void removeAccount()}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {deleteBusy ? 'جارٍ الحذف…' : 'تأكيد الحذف'}
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => { setShowDelete(false); setDeleteText(''); }}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {canAudit && (
