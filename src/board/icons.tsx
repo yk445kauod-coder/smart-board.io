@@ -4,7 +4,7 @@ export type IconName =
   | 'select' | 'pen' | 'highlighter' | 'eraser' | 'text' | 'sticky'
   | 'rect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'pan'
   | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'fit' | 'trash'
-  | 'copy' | 'save' | 'back' | 'download' | 'library' | 'check' | 'cloud-off' | 'sparkles' | 'pdf';
+  | 'copy' | 'save' | 'back' | 'download' | 'library' | 'check' | 'cloud-off' | 'sparkles' | 'pdf' | 'live';
 
 const paths: Record<IconName, ReactNode> = {
   select: <path d="M5 3l14 9-6 1.5L10 20 5 3z" />,
@@ -34,6 +34,7 @@ const paths: Record<IconName, ReactNode> = {
   'cloud-off': <><path d="M3 3l18 18" /><path d="M7 18a5 5 0 01-1-9.9A6 6 0 0118 9a4 4 0 011 7.9" /></>,
   sparkles: <><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" /><path d="M5 14l.6 1.4L7 16l-1.4.6L5 18l-.6-1.4L3 16l1.4-.6L5 14z" /></>,
   pdf: <><path d="M6 2h8l4 4v16H6z" /><path d="M14 2v5h5" /><path d="M8 13h8M8 17h5" /></>,
+  live: <><circle cx="12" cy="12" r="2" /><path d="M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.5 5.5a9 9 0 000 13M18.5 5.5a9 9 0 010 13" /></>,
 };
 
 export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {

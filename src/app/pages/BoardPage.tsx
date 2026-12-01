@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BoardDoc, emptyDoc } from '../../../shared/board/model';
 import { BoardEditor, type AgentBatch, type SaveState } from '../../board/BoardEditor';
 import { AgentPanel } from '../../ai/AgentPanel';
@@ -10,6 +10,8 @@ import { useWorkspace } from '../workspace';
 import { cacheGet, cacheSet } from '../idb';
 import type { BoardRecord } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+const LiveBoardPage = lazy(() => import('../../live/LiveBoardPage').then((module) => ({ default: module.LiveBoardPage })));
+const LivePanel = lazy(() => import('../../live/LivePanel').then((module) => ({ default: module.LivePanel })));
 
 const PdfLab = lazy(() => import('../../pdf/PdfLab').then((module) => ({ default: module.PdfLab })));
 
@@ -38,6 +40,15 @@ export function GuestBoardPage() {
 export function BoardPage() {
   const { orgId } = useWorkspace();
   const { boardId = '' } = useParams();
+  const [search] = useSearchParams();
+  const { token } = useAuth();
+  if (search.get('live') === '1') {
+    return (
+      <Suspense fallback={<Splash label="جارٍ فتح العرض المباشر…" />}>
+        <LiveBoardPage orgId={orgId} boardId={boardId} token={token} />
+      </Suspense>
+    );
+  }
   return <BoardScreen orgId={orgId} boardId={boardId} />;
 }
 
@@ -52,6 +63,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [agentOpen, setAgentOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const [pdfContext, setPdfContext] = useState<PdfSelection | null>(null);
   const [agentBatch, setAgentBatch] = useState<AgentBatch | null>(null);
   const docRef = useRef<BoardDoc | null>(null);
@@ -217,6 +229,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onSaveToLibrary={guest ? undefined : saveToLibrary}
         onAgentOpen={guest ? undefined : () => setAgentOpen(true)}
         onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
+        onLiveOpen={guest ? undefined : () => setLiveOpen(true)}
         agentBatch={agentBatch}
       />
       {!guest && agentOpen && (
@@ -229,6 +242,11 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           onApply={(commands) => setAgentBatch((previous) => ({ seq: (previous?.seq ?? 0) + 1, commands }))}
           onClose={() => setAgentOpen(false)}
         />
+      )}
+      {liveOpen && !guest && (
+        <Suspense fallback={null}>
+          <LivePanel boardId={boardId} onClose={() => setLiveOpen(false)} />
+        </Suspense>
       )}
       {pdfOpen && !guest && (
         <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 text-sm text-white">جارٍ تحميل PDF Lab…</div>}>
