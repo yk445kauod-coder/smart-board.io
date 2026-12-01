@@ -101,9 +101,17 @@ test('sign in, create a project and board, autosave, and save to the library', a
   expect((await aiRequest).postData()).toContain('Water cycle OCR test');
   expect((await aiRequest).postData()).toContain('"audience":"class"');
   expect((await aiResponse).status()).toBe(200);
-  await expect(page.getByText('مقدمة')).toBeVisible();
+  await expect(page.getByText('مقدمة').first()).toBeVisible();
   await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeAgent);
   await aiSaved;
+  await expect(page.getByLabel('السماح للوكيل بتعديل السبورة')).toBeChecked();
+  await expect(page.locator('[aria-label="سجل الوكيل"]')).toContainText('مقدمة');
+  const beforeUndo = Number(await page.locator('.board-shell').getAttribute('data-element-count'));
+  await page.getByRole('button', { name: 'تراجع عن آخر خطوة للوكيل' }).click();
+  await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeLessThan(beforeUndo);
+  await page.getByLabel('السماح للوكيل بتعديل السبورة').uncheck();
+  await expect(page.getByRole('button', { name: 'أعد الرسم' })).toBeDisabled();
+  await page.getByLabel('السماح للوكيل بتعديل السبورة').check();
   await expect(page.getByRole('button', { name: 'أكمل' })).toBeVisible();
   const continued = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes('/ai/lesson/stream') && response.status() === 200,

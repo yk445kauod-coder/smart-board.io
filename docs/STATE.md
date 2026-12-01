@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `eb6b173` (PR #21 Live). المرحلة 2 مدموجة تدريجياً على `main`.
+`main` @ `443a074` + PR #23 (Agent control). المرحلة 2 مدموجة تدريجياً على `main`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -60,6 +60,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | OCR داخل المتصفح | ✅ | Tesseract.js 7 + اختيار لغة + زر OCR؛ E2E على PDF ممسوح إنجليزي (Water cycle OCR test) |
 | Lesson mode | ✅ | مؤقت مدة/تقدم + جمهور طالب/فصل + `audience` في الطلب؛ 3 اختبارات وحدة + E2E |
 | Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر نسخ الرابط؛ E2E بصفحتين |
+| Agent control | ✅ | مفتاح تعديل/معاينة، سجل خطوات، وتراجع لآخر خطوة كمعاملة واحدة؛ E2E |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
@@ -69,10 +70,10 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 ```
 pnpm lint      → exit 0
 pnpm typecheck → exit 0
-pnpm test      → Test Files 2 passed (2) · Tests 21 passed (21)
+pnpm test      → Test Files 8 passed (8) · Tests 51 passed (51)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 688 modules transformed · built in 4.68s
-pnpm e2e       → 2 passed (16.2s)
+pnpm build     → ✓ 764 modules transformed · built in 4.83s
+pnpm e2e       → 3 passed (41.6s)
 exit code      → 0
 ```
 
@@ -81,10 +82,10 @@ exit code      → 0
 ```
 pnpm lint      → exit 0
 pnpm typecheck → exit 0
-pnpm test      → Test Files 2 passed (2) · Tests 21 passed (21)
+pnpm test      → Test Files 8 passed (8) · Tests 51 passed (51)
 pnpm test:isolation → ISOLATION PASS
 pnpm build     → ✓ 686 modules transformed · built in ~4.4s
-pnpm e2e       → 2 passed (auth-board + guest-board)
+pnpm e2e       → 3 passed (auth-board + guest-board + live-board)
 ```
 
 ### أحجام البناء
@@ -119,24 +120,24 @@ x-request-id: <uuid>
 ### E2E مع بيانات دخول
 
 ```
-2 passed (16.2s)
+3 passed (41.6s)
 ```
 
 ### المرحلة 2 — AI (2026-12-01)
 
 ```
-pnpm test           → 8 files · 49 tests passed (منها 14 AI + 3 lesson clock + 2 live + 3 scanner + 3 recognition + 3 PDF)
+pnpm test           → 8 files · 51 tests passed (منها 18 board + 14 AI + 3 lesson clock + 2 live + 3 scanner + 3 recognition + 3 PDF)
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 764 modules · built in 4.88s؛ Live chunk 31.8KB gzip lazy
-auth E2E            → 1 passed (19.2s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
-live E2E            → 1 passed (12.2s): مدرس يرسم ← viewer يستقبل عبر Realtime؛ أدوات التحرير مخفية
+pnpm build          → ✓ 764 modules · built in 4.83s؛ main 78.07KB gzip، Live chunk 31.76KB gzip lazy
+auth E2E            → 1 passed (20.8s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
+live E2E            → 1 passed (13.1s): مدرس يرسم ← viewer يستقبل عبر Realtime؛ أدوات التحرير مخفية
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
 **قيد/حدود المرحلة 2 الحالية:** البث والإيقاف/أكمل وWeb Speech وPDF Lab وOCR وLesson timer موجودة ومختبرة،
-لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وAgent control غير مختبر/غير منفذ،
+لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper غير مختبرة/غير منفذة،
 وOCR العربي غير مقاس/غير مختبر بجودة كافية. تقييم نقل المهام في `docs/OFFLOAD.md`.
 كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
 
@@ -150,8 +151,8 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 - **حذف الحساب والبيانات** غير منفذ (بند بوابة الإطلاق).
 - **billing/plans/admin/push/api keys** مؤجلة للمرحلة 3.
 - **Neon Functions `hello`** لم يُعد اختباره في هذه الجلسة.
-- **AI**: streaming وإيقاف/أكمل منفذان ومختبران بـ mock؛ لا STT/PDF Lab/Live؛ لا benchmark عربي للموديلات.
-  المزودون الحقيقيون لم يُختبروا، ولا rollback للخطوات إذا فشل المزود بعد إرسال جزء.
+- **AI**: streaming وإيقاف/أكمل وSTT وPDF Lab/Live وAgent control منفذة ومختبرة بـ mock؛
+  لا benchmark عربي للموديلات. المزودون الحقيقيون لم يُختبروا، ولا rollback للخطوات إذا فشل المزود بعد إرسال جزء.
   بحث Wikipedia يعمل ويعرض المصادر، لكن المصادر لا تُرسم على السبورة بعد.
 - **AI providers**: لم تُراجع شروط Workers AI/OpenRouter/Pollinations؛ لا provider في production
   حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة. `AI_MOCK=1` للتطوير فقط.
@@ -189,5 +190,5 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 ## 9. الخطوة التالية
 
 إكمال المرحلة 2 بالترتيب: (1) streaming/OpScanner + مقاطعة/إكمال ✅، (2) STT + بحث Wikipedia بمصادر ✅،
-(3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live ✅ / Agent control، (5) مراجعة شروط المزودين وbenchmark عربي،
+(3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live ✅ / Agent control ✅، (5) مراجعة شروط المزودين وbenchmark عربي،
 (6) بوابة الإطلاق. تقييم نقل المهام في `docs/OFFLOAD.md`. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.

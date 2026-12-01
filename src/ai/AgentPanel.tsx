@@ -16,7 +16,16 @@ interface AgentPanelProps {
   pdfContext?: PdfSelection | null;
   onClearPdf?: () => void;
   onApply: (commands: BoardCommand[]) => void;
+  onUndoAgent?: () => void;
   onClose: () => void;
+}
+
+interface AgentLogEntry {
+  id: number;
+  title: string;
+  ops: number;
+  applied: boolean;
+  at: number;
 }
 
 interface Source {
@@ -33,7 +42,7 @@ function boardSummary(doc: BoardDoc): string {
   return [`العنوان: ${doc.title}`, `عدد العناصر: ${doc.elements.length}`, ...texts].join('\n');
 }
 
-export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApply, onClose }: AgentPanelProps) {
+export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApply, onUndoAgent, onClose }: AgentPanelProps) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(10);
   const [audience, setAudience] = useState<'class' | 'student'>('class');
@@ -51,6 +60,10 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
   const [speechError, setSpeechError] = useState<string | null>(null);
+  const [agentControl, setAgentControl] = useState(true);
+  const [agentLog, setAgentLog] = useState<AgentLogEntry[]>([]);
+  const [logNotice, setLogNotice] = useState<string | null>(null);
+  const logSeq = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
   const timerStartedAtRef = useRef<number | null>(null);
@@ -166,7 +179,11 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     setStopped(false);
     setError(null);
     setMeta(null);
-    if (mode === 'lesson') setScript(null);
+    setLogNotice(null);
+    if (mode === 'lesson') {
+      setScript(null);
+      setAgentLog([]);
+    }
     try {
       await streamLesson({
         orgId,
@@ -189,7 +206,15 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             title: previous?.title,
             steps: [...(previous?.steps ?? []), step],
           }));
-          onApply(commands);
+          logSeq.current += 1;
+          setAgentLog((previous) => [...previous, {
+            id: logSeq.current,
+            title: step.title,
+            ops: step.ops.length,
+            applied: agentControl,
+            at: Date.now(),
+          }]);
+          if (agentControl) onApply(commands);
           speak(step.say, { interrupt: false });
         },
         onDone: (done) => {
@@ -356,6 +381,22 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
         {timerFinished && <p className="mt-1.5 text-[11px] font-semibold text-amber-700">انتهى وقت الدرس.</p>}
       </div>
 
+      <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-2.5 py-2 text-xs">
+        <span className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={agentControl}
+            onChange={(event) => setAgentControl(event.target.checked)}
+            aria-label="السماح للوكيل بتعديل السبورة"
+            className="h-4 w-4 accent-emerald-600"
+          />
+          <span className="font-semibold text-slate-700">تحكم الوكيل</span>
+        </span>
+        <span className={agentControl ? 'text-emerald-700' : 'text-amber-700'}>
+          {agentControl ? 'يعدّل السبورة' : 'معاينة فقط'}
+        </span>
+      </label>
+
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -377,7 +418,8 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             <button
               type="button"
               onClick={() => onApply(opsToCommands(script, getDoc()))}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              disabled={!agentControl}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
             >
               أعد الرسم
             </button>
@@ -408,6 +450,33 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             </li>
           ))}
         </ol>
+      )}
+
+      {agentLog.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5" aria-label="سجل الوكيل">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-700">سجل الوكيل</span>
+            <span className="text-[10px] text-slate-400">{agentLog.length} خطوة</span>
+          </div>
+          <ol className="mt-2 max-h-36 space-y-1 overflow-auto text-[11px]">
+            {agentLog.map((entry) => (
+              <li key={entry.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1">
+                <span className="min-w-0 truncate text-slate-700">{entry.title}</span>
+                <span className="shrink-0 text-slate-400">{entry.ops} op · {entry.applied ? 'طُبقت' : 'معاينة'} · {new Date(entry.at).toLocaleTimeString('ar-EG')}</span>
+              </li>
+            ))}
+          </ol>
+          {onUndoAgent && agentLog.some((entry) => entry.applied) && (
+            <button
+              type="button"
+              onClick={() => { setLogNotice('طلب التراجع عن آخر خطوة — استخدم زر التراجع إذا عدّلت بعد الوكيل.'); onUndoAgent(); }}
+              className="mt-2 w-full rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] font-semibold text-amber-800"
+            >
+              تراجع عن آخر خطوة للوكيل
+            </button>
+          )}
+          {logNotice && <p className="mt-1.5 text-[10px] text-amber-700">{logNotice}</p>}
+        </div>
       )}
     </aside>
   );
