@@ -1,8 +1,17 @@
-const CACHE = 'smartboard-shell-v2';
+const CACHE = 'smartboard-shell-v6';
 const APP_SHELL = ['/', '/index.html', '/smartboard-logo.png', '/world-countries-110m.json', '/atlas-hero.png'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const index = await fetch('/index.html');
+    const copy = index.clone();
+    const html = await index.text();
+    const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]);
+    await cache.put('/index.html', copy);
+    await cache.addAll([...new Set([...APP_SHELL, ...assets])]);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -27,25 +36,21 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE).then(cache => cache.put('/index.html', copy));
           return response;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match('/index.html', { ignoreVary: true }))
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      const network = fetch(event.request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
+  event.respondWith((async () => {
+    const cached = await caches.match(event.request, { ignoreVary: true });
+    if (cached) return cached;
+    const response = await fetch(event.request);
+    if (response.ok) {
+      const copy = response.clone();
+      caches.open(CACHE).then(cache => cache.put(event.request, copy));
+    }
+    return response;
+  })());
 });
 
 self.addEventListener('push', event => {

@@ -24,6 +24,17 @@ function LegacyRedirect() {
 }
 
 export default function App() {
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    const register = () => {
+      void navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+        console.warn('service_worker_registration_failed', error instanceof Error ? error.message : 'unknown');
+      });
+    };
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
+  }, []);
+
   return (
     <AuthProvider>
       <Routes>
