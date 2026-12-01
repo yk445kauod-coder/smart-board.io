@@ -243,3 +243,10 @@ Set up this app on Neon.
 - `audience` (`class`/`student`) يمر في `AiLessonRequest` ويظهر في `buildLessonMessages`.
 - **لا تنقل PDF/OCR إلى الخادم** بدون موافقة/خصوصية؛ راجع `docs/OFFLOAD.md`.
 - Neon Functions مجانية لكنها للمهام الطويلة، وليست حلاً لثقل حزمة الواجهة.
+
+## Phase 2 — Live mode (2026-12-01)
+
+- `src/live/useLiveBoard.ts` يشترك في sealed query؛ تحقق من `doc` بـ`BoardDoc.safeParse` قبل العرض.
+- `BoardEditor readOnly` يمنع التحرير/الأدوات ويستقبل تحديثات `initialDoc` دون فقدان العرض.
+- Live chunk lazy في `BoardPage`؛ لا تستورد `@neon/realtime/client` في الحزمة الأساسية.
+- الرابط يتطلب حساباً وعضوية في نفس المؤسسة؛ لا تبنِ مشاركة مجهولة بدون قرار أمني.
