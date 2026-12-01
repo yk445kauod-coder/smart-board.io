@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BoardDoc, emptyDoc } from '../../../shared/board/model';
 import { BoardEditor, type AgentBatch, type SaveState } from '../../board/BoardEditor';
 import { AgentPanel } from '../../ai/AgentPanel';
+import type { PdfSelection } from '../../pdf/PdfLab';
 import { apiFetch, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import { cacheGet, cacheSet } from '../idb';
 import type { BoardRecord } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+
+const PdfLab = lazy(() => import('../../pdf/PdfLab').then((module) => ({ default: module.PdfLab })));
 
 const GUEST_DOC_KEY = 'smartboard:guest-doc';
 const GUEST_TITLE_KEY = 'smartboard:guest-title';
@@ -48,6 +51,8 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [notice, setNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [agentOpen, setAgentOpen] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfContext, setPdfContext] = useState<PdfSelection | null>(null);
   const [agentBatch, setAgentBatch] = useState<AgentBatch | null>(null);
   const docRef = useRef<BoardDoc | null>(null);
   const titleRef = useRef(title);
@@ -211,6 +216,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onBack={() => navigate(guest ? '/' : '/app/projects')}
         onSaveToLibrary={guest ? undefined : saveToLibrary}
         onAgentOpen={guest ? undefined : () => setAgentOpen(true)}
+        onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
         agentBatch={agentBatch}
       />
       {!guest && agentOpen && (
@@ -218,9 +224,23 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           orgId={orgId}
           token={token}
           getDoc={() => docRef.current ?? doc}
+          pdfContext={pdfContext}
+          onClearPdf={() => setPdfContext(null)}
           onApply={(commands) => setAgentBatch((previous) => ({ seq: (previous?.seq ?? 0) + 1, commands }))}
           onClose={() => setAgentOpen(false)}
         />
+      )}
+      {pdfOpen && !guest && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 text-sm text-white">جارٍ تحميل PDF Lab…</div>}>
+          <PdfLab
+            onClose={() => setPdfOpen(false)}
+            onSend={(selection) => {
+              setPdfContext(selection);
+              setPdfOpen(false);
+              setAgentOpen(true);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

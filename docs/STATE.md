@@ -56,6 +56,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | AI feature flag + production provider approval gate | ✅ | `FEATURE_AI_AGENT` + `AI_APPROVED_PROVIDERS` |
 | SSE رسم تدريجي + إيقاف + أكمل | ✅ | `/ai/lesson/stream` + `LessonStepScanner` + E2E يعيد الطلب الثاني 200 |
 | إدخال صوتي (Web Speech) | [~] | `src/ai/recognition.ts` + 3 اختبارات + زر «استمع»؛ غير مختبر بميكروفون حقيقي |
+| PDF Lab | ✅ | `src/pdf/PdfLab.tsx` + `src/pdf/text.ts`؛ عرض/تنقل/تكبير/نص/إرسال للوكيل؛ E2E على PDF حقيقي |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
@@ -121,17 +122,17 @@ x-request-id: <uuid>
 ### المرحلة 2 — AI (2026-12-01)
 
 ```
-pnpm test           → 5 files · 39 tests passed (منها 12 AI + 3 scanner + 3 recognition)
+pnpm test           → 6 files · 43 tests passed (منها 13 AI + 3 scanner + 3 recognition + 3 PDF)
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 693 modules · built in 4.63s
-auth E2E            → 1 passed (15.9s) مع بحث Wikipedia + بث خطوات + إيقاف/أكمل + زر الميكروفون
+pnpm build          → ✓ 696 modules · built in 4.53s
+auth E2E            → 1 passed (16.8s) مع PDF حقيقي + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
-**قيد/حدود المرحلة 2 الحالية:** البث والإيقاف/أكمل وWeb Speech موجودة ومختبرة بـ mock،
-لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وPDF/Live غير مختبرة/غير منفذة.
+**قيد/حدود المرحلة 2 الحالية:** البث والإيقاف/أكمل وWeb Speech وPDF Lab موجودة ومختبرة،
+لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وOCR وLive غير مختبرة/غير منفذة.
 كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
 
 ## 5. ما هو ناقص/غير مختبر (بصراحة)

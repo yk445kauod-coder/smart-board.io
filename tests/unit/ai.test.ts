@@ -4,6 +4,7 @@ import { parseLessonScript, opsToCommands, AiProtocolError } from '../../shared/
 import { CircuitBreaker, ModelRouter, RouterError, type ProviderAdapter } from '../../shared/ai/router';
 import { buildProviders } from '../../api/ai/providers';
 import { searchWikipedia } from '../../api/ai/search';
+import { buildLessonMessages } from '../../shared/ai/prompt';
 
 const valid = {
   title: 'دورة الماء',
@@ -191,6 +192,12 @@ describe('AI router', () => {
     const script = parseLessonScript(result.text);
     expect(script.steps.length).toBeGreaterThan(0);
     expect(opsToCommands(script, emptyDoc()).length).toBeGreaterThan(0);
+  });
+
+  it('includes bounded PDF text in the lesson context', () => {
+    const messages = buildLessonMessages({ prompt: 'اشرح الملف', pdfText: 'Water cycle', pdfPages: 2 });
+    expect(messages[1]?.content).toContain('Water cycle');
+    expect(messages[1]?.content).toContain('2 صفحات');
   });
 
   it('blocks every provider in production until it is explicitly approved', () => {
