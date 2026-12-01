@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-11-27 · الفرع: `phase-1-completion` · الحالة: **دفعة إكمال المرحلة 1 قيد الدمج**.
-`main` عند `1ead7e3` (PR #10 و#11 مدموجان). PR الإكمال: #12.
+آخر تحديث: 2026-11-27 · الفرع: `main` @ `ed9066a` · الحالة: **المرحلة 1 مكتملة ومدموجة**.
+PR #10 و#11 و#12 مدموجة. CI على `main` ناجح: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -46,7 +46,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | رفع/تنزيل ملفات (Neon Object Storage) | ✅ | رفع 201 + تنزيل bytes متطابقة (جلسة سابقة) |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف (جلسة سابقة) |
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
-| CI GitHub Actions | ✅ | run ناجح: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46076819282 |
+| CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
 
 ## 4. سجل التحقق (ناتج الأوامر)
 
