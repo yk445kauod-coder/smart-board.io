@@ -18,6 +18,23 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface Member {
+  id: string;
+  userId: string;
+  email: string;
+  role: Role;
+  createdAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorUserId: string;
+  action: string;
+  target: string;
+  meta: Record<string, unknown>;
+  createdAt: string;
+}
+
 export interface BoardSummary {
   id: string;
   title: string;

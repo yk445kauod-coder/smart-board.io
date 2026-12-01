@@ -40,8 +40,21 @@ test('landing page and guest board survive a reload', async ({ page }) => {
 
   await expect.poll(() => guestElements(page)).toBe(2);
 
+  await page.getByRole('button', { name: 'تكبير' }).click();
+  await expect(page.getByText('120%')).toBeVisible();
+  await page.getByRole('button', { name: 'ملاءمة' }).click();
+
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'قلم', exact: true }).click();
+  await page.mouse.move(box.x + 360, box.y + 420);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 480, box.y + 470, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => guestElements(page)).toBe(3);
+  await page.context().setOffline(false);
+
   await page.reload();
   await expect(canvas).toBeVisible();
-  expect(await guestElements(page)).toBe(2);
+  expect(await guestElements(page)).toBe(3);
   expect(errors).toEqual([]);
 });
