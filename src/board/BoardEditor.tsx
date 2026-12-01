@@ -5,6 +5,7 @@ import { Arrow, Ellipse, Group, Layer, Line, Rect, Stage, Text as KonvaText, Tra
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
+  type BoardCommand,
   type BoardDoc,
   type BoardElement,
 } from '../../shared/board/model';
@@ -86,6 +87,11 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+export interface AgentBatch {
+  seq: number;
+  commands: BoardCommand[];
+}
+
 export interface BoardEditorProps {
   initialDoc: BoardDoc;
   title: string;
@@ -94,6 +100,8 @@ export interface BoardEditorProps {
   onDocChange: (doc: BoardDoc) => void;
   onBack?: () => void;
   onSaveToLibrary?: (doc: BoardDoc) => void;
+  onAgentOpen?: () => void;
+  agentBatch?: AgentBatch | null;
 }
 
 export function BoardEditor({
@@ -104,6 +112,8 @@ export function BoardEditor({
   onDocChange,
   onBack,
   onSaveToLibrary,
+  onAgentOpen,
+  agentBatch,
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
   const doc = history.present;
@@ -127,6 +137,7 @@ export function BoardEditor({
   const eraseRef = useRef<Set<string>>(new Set());
   const firstRender = useRef(true);
   const editorRef = useRef<EditorState | null>(null);
+  const appliedBatch = useRef(0);
 
   useEffect(() => {
     editorRef.current = editor;
@@ -151,6 +162,22 @@ export function BoardEditor({
       }
     });
   }, []);
+
+  useEffect(() => {
+    if (!agentBatch || agentBatch.seq === appliedBatch.current) return;
+    appliedBatch.current = agentBatch.seq;
+    setHistory((current) => {
+      let next = current;
+      for (const command of agentBatch.commands) {
+        try {
+          next = commit(next, command);
+        } catch (error) {
+          console.warn('agent command rejected', error);
+        }
+      }
+      return next;
+    });
+  }, [agentBatch]);
 
   useEffect(() => {
     if (firstRender.current) {
@@ -633,7 +660,7 @@ export function BoardEditor({
     : null;
 
   return (
-    <div className="board-shell bg-slate-100">
+    <div className="board-shell bg-slate-100" data-element-count={doc.elements.length}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
         {onBack && (
           <button type="button" onClick={onBack} className="tool-btn !text-slate-700 hover:!bg-slate-100" aria-label="رجوع">
@@ -671,6 +698,11 @@ export function BoardEditor({
           <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={download} aria-label="تنزيل صورة" title="تنزيل PNG">
             <Icon name="download" className="h-5 w-5" />
           </button>
+          {onAgentOpen && (
+            <button type="button" className="tool-btn !text-emerald-700 hover:!bg-emerald-50" onClick={onAgentOpen} aria-label="المدرس الذكي" title="المدرس الذكي">
+              <Icon name="sparkles" className="h-5 w-5" />
+            </button>
+          )}
         </div>
       </div>
 

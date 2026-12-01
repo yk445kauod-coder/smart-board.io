@@ -30,6 +30,8 @@ import {
   listMembers,
   listOrgs,
   listProjects,
+  countAiUsageToday,
+  recordAiUsage,
   removeMember,
   resolveUserId,
   updateBoard,
@@ -41,6 +43,10 @@ import type { AppEnv } from './env';
 import { requireAuth } from './auth';
 import { ALLOWED_UPLOADS, MAX_UPLOAD_BYTES, S3Storage } from './storage';
 import { createRealtime, rawSql } from '@neon/realtime/server';
+import { buildLessonMessages } from '../shared/ai/prompt';
+import { parseLessonScript } from '../shared/ai/protocol';
+import { RouterError } from '../shared/ai/router';
+import { createRouter, providerStatus } from './ai/providers';
 
 const app = new Hono<AppEnv>();
 
@@ -157,6 +163,14 @@ const LibraryCreate = z.object({
   payload: BoardDoc,
   boardId: z.string().uuid().nullish(),
 });
+const AiLessonRequest = z.object({
+  prompt: z.string().trim().min(3).max(2000),
+  mode: z.enum(['draw', 'explain', 'lesson']).default('lesson'),
+  language: z.enum(['ar', 'en']).default('ar'),
+  durationMinutes: z.number().int().min(1).max(90).default(10),
+  grade: z.string().trim().max(60).optional(),
+  boardSummary: z.string().max(4000).optional(),
+});
 
 app.get('/health', async (c) => {
   try {
@@ -197,6 +211,77 @@ app.get('/api/orgs/:orgId', async (c) => {
   const found = all.find((o) => o.id === org.orgId);
   if (!found) throw new HTTPException(404, { message: 'organisation not found' });
   return c.json({ org: found });
+});
+
+function requireAiEnabled(c: Context<AppEnv>): void {
+  if (c.env.ENVIRONMENT === 'production' && c.env.FEATURE_AI_AGENT !== '1') {
+    throw new HTTPException(404, { message: 'ai_disabled' });
+  }
+}
+
+app.get('/api/orgs/:orgId/ai/providers', (c) => {
+  requireAiEnabled(c);
+  return c.json({ providers: providerStatus(c.env) });
+});
+
+app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
+  requireAiEnabled(c);
+  limit(c, 'ai-lesson', 20, 60_000);
+  const org = c.get('org');
+  const orgLimit = Number(c.env.AI_DAILY_ORG_LIMIT ?? 300);
+  const userLimit = Number(c.env.AI_DAILY_USER_LIMIT ?? 60);
+  const [orgUsed, userUsed] = await Promise.all([
+    countAiUsageToday(pool(c), org, 'org'),
+    countAiUsageToday(pool(c), org, 'user'),
+  ]);
+  if (orgUsed >= orgLimit || userUsed >= userLimit) {
+    throw new HTTPException(429, { message: 'ai_daily_limit_reached' });
+  }
+  const started = Date.now();
+  const body = await jsonBody(c, AiLessonRequest);
+  const messages = buildLessonMessages({
+    prompt: body.prompt,
+    language: body.language,
+    durationMinutes: body.durationMinutes,
+    grade: body.grade,
+    boardSummary: body.boardSummary,
+  });
+  try {
+    const result = await createRouter(c.env).complete({
+      task: 'draw',
+      messages,
+      validate: (text) => {
+        parseLessonScript(text);
+      },
+    });
+    const script = parseLessonScript(result.text);
+    await recordAiUsage(pool(c), org, {
+      provider: result.provider,
+      model: result.model,
+      task: 'draw',
+      status: 'success',
+      latencyMs: result.latencyMs,
+    }).catch((error) => console.error('ai_usage_write_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'));
+    return c.json({
+      script,
+      provider: result.provider,
+      model: result.model,
+      latencyMs: result.latencyMs,
+    });
+  } catch (error) {
+    await recordAiUsage(pool(c), org, {
+      provider: 'router',
+      model: 'none',
+      task: 'draw',
+      status: 'error',
+      latencyMs: Date.now() - started,
+    }).catch(() => undefined);
+    if (error instanceof RouterError) {
+      console.error('ai_router_failed', c.get('requestId'), error.attempts.join(' | '));
+      throw new HTTPException(503, { message: 'ai_unavailable' });
+    }
+    throw error;
+  }
 });
 
 app.get('/api/orgs/:orgId/members', async (c) => c.json({ members: await listMembers(pool(c), c.get('org')) }));

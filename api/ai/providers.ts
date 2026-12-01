@@ -1,0 +1,219 @@
+import type { Env } from '../env';
+import type { AiTask, CompletionRequest, ProviderAdapter, ProviderCompletion } from '../../shared/ai/router';
+import { ModelRouter } from '../../shared/ai/router';
+
+const ALL_TASKS: AiTask[] = ['draw', 'explain', 'vision', 'audio'];
+
+function textFrom(payload: unknown): string {
+  if (typeof payload === 'string') return payload.trim();
+  if (!payload || typeof payload !== 'object') return '';
+  const record = payload as Record<string, unknown>;
+  const choices = record.choices;
+  if (Array.isArray(choices) && choices[0] && typeof choices[0] === 'object') {
+    const message = (choices[0] as Record<string, unknown>).message;
+    if (message && typeof message === 'object') {
+      const content = (message as Record<string, unknown>).content;
+      if (typeof content === 'string') return content.trim();
+    }
+  }
+  for (const key of ['response', 'result', 'text', 'content']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (value && typeof value === 'object') {
+      const nested = textFrom(value);
+      if (nested) return nested;
+    }
+  }
+  return '';
+}
+
+function workersAiAdapter(env: Env): ProviderAdapter | null {
+  const model = env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
+  const canRest = Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
+  if (!env.AI?.run && !canRest) return null;
+
+  return {
+    id: 'workers-ai',
+    label: `Cloudflare Workers AI (${model})`,
+    tasks: ALL_TASKS,
+    async complete(request: CompletionRequest): Promise<ProviderCompletion> {
+      const body = {
+        messages: request.messages,
+        temperature: request.temperature ?? 0.4,
+        max_tokens: request.maxTokens ?? 4096,
+      };
+      if (env.AI?.run) {
+        const result = await env.AI.run(model, body);
+        const text = textFrom(result);
+        if (!text) throw new Error('Workers AI returned empty content');
+        return { text, provider: 'workers-ai', model };
+      }
+      const response = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+          },
+          body: JSON.stringify(body),
+          signal: request.signal,
+        },
+      );
+      const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!response.ok) {
+        const errors = payload.errors;
+        const message = Array.isArray(errors) && errors[0] && typeof errors[0] === 'object'
+          ? String((errors[0] as Record<string, unknown>).message ?? 'Workers AI error')
+          : `Workers AI HTTP ${response.status}`;
+        throw new Error(message);
+      }
+      const text = textFrom(payload.result ?? payload);
+      if (!text) throw new Error('Workers AI returned empty content');
+      return { text, provider: 'workers-ai', model };
+    },
+  };
+}
+
+interface OpenAiAdapterConfig {
+  id: string;
+  label: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  tasks?: AiTask[];
+  extraHeaders?: Record<string, string>;
+}
+
+function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
+  return {
+    id: config.id,
+    label: config.label,
+    tasks: config.tasks ?? ALL_TASKS,
+    async complete(request: CompletionRequest): Promise<ProviderCompletion> {
+      const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${config.apiKey}`,
+          ...config.extraHeaders,
+        },
+        body: JSON.stringify({
+          model: config.model,
+          messages: request.messages,
+          temperature: request.temperature ?? 0.4,
+          max_tokens: request.maxTokens ?? 4096,
+          response_format: { type: 'json_object' },
+        }),
+        signal: request.signal,
+      });
+      const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!response.ok) {
+        const error = payload.error;
+        const message = error && typeof error === 'object'
+          ? String((error as Record<string, unknown>).message ?? `${config.id} error`)
+          : `${config.id} HTTP ${response.status}`;
+        throw new Error(message);
+      }
+      const text = textFrom(payload);
+      if (!text) throw new Error(`${config.id} returned empty content`);
+      return { text, provider: config.id, model: config.model };
+    },
+  };
+}
+
+function mockAdapter(): ProviderAdapter {
+  return {
+    id: 'mock',
+    label: 'Mock lesson (development only)',
+    tasks: ALL_TASKS,
+    async complete(request: CompletionRequest): Promise<ProviderCompletion> {
+      const prompt = request.messages.filter((message) => message.role === 'user').at(-1)?.content ?? 'درس';
+      const topic = prompt.replace(/\s+/g, ' ').slice(0, 80);
+      const script = {
+        title: topic || 'درس تجريبي',
+        steps: [
+          {
+            title: 'مقدمة',
+            say: `سنتعلم اليوم ${topic}. سنبدأ بالفكرة الأساسية ثم نرسم مثالاً.`,
+            ops: [
+              { op: 'title', title: topic || 'درس تجريبي' },
+              { op: 'write', text: `الفكرة الأساسية: ${topic}`, x: 80, y: 120, fontSize: 36, bold: true },
+            ],
+          },
+          {
+            title: 'مثال',
+            say: 'نرسم مستطيلاً يمثل الفكرة، ثم نضيف سهماً يوضح العلاقة.',
+            ops: [
+              { op: 'rect', x: 120, y: 280, w: 420, h: 190, color: '#059669' },
+              { op: 'write', text: 'مثال تطبيقي', x: 160, y: 350, fontSize: 28 },
+              { op: 'line', x1: 560, y1: 375, x2: 820, y2: 375, arrow: true, color: '#059669' },
+            ],
+          },
+          {
+            title: 'خلاصة',
+            say: 'نلخص الدرس في ملاحظة واحدة ونترك سؤالاً للطالب.',
+            ops: [
+              { op: 'sticky', text: `تذكّر: ${topic}`, x: 900, y: 300 },
+            ],
+          },
+        ],
+      };
+      return { text: JSON.stringify(script), provider: 'mock', model: 'mock-lesson-v1' };
+    },
+  };
+}
+
+function approved(env: Env, id: string): boolean {
+  if (env.ENVIRONMENT !== 'production') return true;
+  const list = (env.AI_APPROVED_PROVIDERS ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+  return list.includes(id);
+}
+
+export function buildProviders(env: Env): ProviderAdapter[] {
+  const providers: ProviderAdapter[] = [];
+  const workers = workersAiAdapter(env);
+  if (workers && approved(env, 'workers-ai')) providers.push(workers);
+
+  if (env.OPENROUTER_API_KEY && approved(env, 'openrouter')) {
+    providers.push(openAiCompatibleAdapter({
+      id: 'openrouter',
+      label: 'OpenRouter (free models)',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: env.OPENROUTER_API_KEY,
+      model: 'openrouter/free',
+      extraHeaders: { 'HTTP-Referer': env.APP_ORIGIN ?? 'https://smartboard.local', 'X-Title': 'SmartBoard AI' },
+    }));
+  }
+
+  if (env.POLLINATIONS_API_KEY && approved(env, 'pollinations')) {
+    providers.push(openAiCompatibleAdapter({
+      id: 'pollinations',
+      label: 'Pollinations',
+      baseUrl: 'https://text.pollinations.ai',
+      apiKey: env.POLLINATIONS_API_KEY,
+      model: 'openai',
+    }));
+  }
+
+  if (env.CODECRAFT_API_KEY && env.ENVIRONMENT !== 'production') {
+    providers.push(openAiCompatibleAdapter({
+      id: 'codecraft',
+      label: 'CodeCraft (development only)',
+      baseUrl: 'https://codecraftapi.com/v1',
+      apiKey: env.CODECRAFT_API_KEY,
+      model: 'gpt-4o-mini',
+    }));
+  }
+
+  if (env.ENVIRONMENT !== 'production' || env.AI_MOCK === '1') providers.push(mockAdapter());
+  return providers;
+}
+
+export function createRouter(env: Env): ModelRouter {
+  return new ModelRouter(buildProviders(env));
+}
+
+export function providerStatus(env: Env): Array<{ id: string; label: string; tasks: AiTask[] }> {
+  return buildProviders(env).map((provider) => ({ id: provider.id, label: provider.label, tasks: provider.tasks }));
+}

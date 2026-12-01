@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  integer,
   index,
   jsonb,
   pgTable,
@@ -122,6 +123,30 @@ export const libraryItems = pgTable(
   ],
 );
 
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    task: text('task').notNull(),
+    status: text('status').notNull(),
+    latencyMs: integer('latency_ms').notNull().default(0),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('ai_usage_status_check', sql`${t.status} in ('success','error')`),
+    index('ai_usage_org_created_idx').on(t.orgId, t.createdAt),
+    index('ai_usage_user_created_idx').on(t.userId, t.createdAt),
+  ],
+);
+
 export const auditLog = pgTable(
   'audit_log',
   {
@@ -142,6 +167,7 @@ export type Project = typeof projects.$inferSelect;
 export type Board = typeof boards.$inferSelect;
 export type LibraryItem = typeof libraryItems.$inferSelect;
 export type AuditEntry = typeof auditLog.$inferSelect;
+export type AiUsage = typeof aiUsage.$inferSelect;
 export type OrgKind = (typeof ORG_KINDS)[number];
 export type Role = (typeof ROLES)[number];
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];

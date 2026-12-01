@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BoardDoc, emptyDoc } from '../../../shared/board/model';
-import { BoardEditor, type SaveState } from '../../board/BoardEditor';
+import { BoardEditor, type AgentBatch, type SaveState } from '../../board/BoardEditor';
+import { AgentPanel } from '../../ai/AgentPanel';
 import { apiFetch, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
@@ -46,6 +47,8 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [agentBatch, setAgentBatch] = useState<AgentBatch | null>(null);
   const docRef = useRef<BoardDoc | null>(null);
   const titleRef = useRef(title);
   useEffect(() => {
@@ -207,7 +210,18 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onDocChange={onDocChange}
         onBack={() => navigate(guest ? '/' : '/app/projects')}
         onSaveToLibrary={guest ? undefined : saveToLibrary}
+        onAgentOpen={guest ? undefined : () => setAgentOpen(true)}
+        agentBatch={agentBatch}
       />
+      {!guest && agentOpen && (
+        <AgentPanel
+          orgId={orgId}
+          token={token}
+          getDoc={() => docRef.current ?? doc}
+          onApply={(commands) => setAgentBatch({ seq: Date.now(), commands })}
+          onClose={() => setAgentOpen(false)}
+        />
+      )}
     </div>
   );
 }

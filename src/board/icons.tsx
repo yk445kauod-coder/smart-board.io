@@ -4,7 +4,7 @@ export type IconName =
   | 'select' | 'pen' | 'highlighter' | 'eraser' | 'text' | 'sticky'
   | 'rect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'pan'
   | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'fit' | 'trash'
-  | 'copy' | 'save' | 'back' | 'download' | 'library' | 'check' | 'cloud-off';
+  | 'copy' | 'save' | 'back' | 'download' | 'library' | 'check' | 'cloud-off' | 'sparkles';
 
 const paths: Record<IconName, ReactNode> = {
   select: <path d="M5 3l14 9-6 1.5L10 20 5 3z" />,
@@ -32,6 +32,7 @@ const paths: Record<IconName, ReactNode> = {
   library: <><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 4l4 1-2 15-4-1z" /></>,
   check: <path d="M4 12l5 5L20 6" />,
   'cloud-off': <><path d="M3 3l18 18" /><path d="M7 18a5 5 0 01-1-9.9A6 6 0 0118 9a4 4 0 011 7.9" /></>,
+  sparkles: <><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" /><path d="M5 14l.6 1.4L7 16l-1.4.6L5 18l-.6-1.4L3 16l1.4-.6L5 14z" /></>,
 };
 
 export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {
