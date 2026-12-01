@@ -224,3 +224,9 @@ Set up this app on Neon.
 - `src/ai/recognition.ts` يغلّف Web Speech API خلف `SpeechRecognizer` (لا مفاتيح في المتصفح).
 - زر «استمع» في `AgentPanel` يضيف النص النهائي للطلب؛ غير مختبر بميكروفون حقيقي.
 - Whisper على Workers AI لم يُنفّذ بعد.
+
+## Phase 2 — PDF Lab (2026-12-01)
+
+- `src/pdf/PdfLab.tsx` يحمّل `pdfjs-dist` ديناميكياً ويعرض/يستخرج نصاً في المتصفح.
+- `pdfText` يمر إلى `AgentPanel` ثم `POST /ai/lesson[/stream]` بحد 12k/20k، ويُوسم كبيانات غير موثوقة.
+- OCR (P2-PDF-02) غير منفذ؛ PDF الممسوح يعرض رسالة «لا يوجد نص».
