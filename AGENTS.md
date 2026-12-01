@@ -284,3 +284,10 @@ Set up this app on Neon.
 - الكاش: `private, max-age=31536000, immutable` + ETag/304. لا تضف CDN cache عاماً
   للملفات الخاصة؛ استخدم Cache API بعد المصادقة إن لزم.
 - الرفع ≤10 MB وأنواع `ALLOWED_UPLOADS` فقط؛ لا مفاتيح S3 في المتصفح.
+
+## Phase 2 — Storage quotas (2026-12-01)
+- `storage_usage` (per org) + `storage_budget` (single project row) are the hard free-tier guard.
+- Every upload must call `reserveStorage` before S3, then `commitStorage`; on S3 failure
+  `releaseStorage`; on delete `releaseCommittedStorage`. Do not write to S3 outside this path.
+- Defaults are 4.5 GB per org/platform; override only with `STORAGE_*_LIMIT_BYTES` and document.
+- `pnpm storage:backfill` reconciles S3 → accounting; pause uploads first.

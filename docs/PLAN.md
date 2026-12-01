@@ -123,6 +123,10 @@
 - [x] **P2-LIVE-01** Live mode: مزامنة realtime للمدرس والطلاب. — زر Live + رابط عرض + مشاهد read-only عبر sealed query؛ E2E بمدرسين/صفحتين. لا حضور/مؤشرات ولا طلاب مجهولون.
 - [ ] **P2-OFF-01** نقل المهام الطويلة إلى Neon Functions عند الحاجة (وكيل طويل/تقارير). — تقييم في `docs/OFFLOAD.md`؛ لا نقل إنتاجي الآن.
 - [~] **P2-FLG-01** Feature flags لكل ميزة وكيل جديدة، مقفولة افتراضياً عند الشك. — `FEATURE_AI_AGENT` (مقفول في production افتراضياً)؛ لا flags لكل ميزة فرعية.
+- [x] **P2-QTA-01** سقف تخزين 5 GB ذري على مستوى المؤسسة والمنصة (4.5 GB هامش أمان)، مع حجز قبل الرفع وتحرير عند الفشل/الحذف. — جدول `storage_usage` + `storage_budget`، RLS، اختبار 10 رفعات متزامنة لا تتجاوز السقف، وواجهة تعرض المستخدم/السقف. دليل: `ISOLATION PASS` + E2E storage.
+  - القبول: لا يمكن لعملية رفع أن تتجاوز `used + reserved + size`; فشل S3 يحرر الحجز؛ الحذف ينقص الرصيد.
+- [ ] **P2-QTA-02** سقف AI يومي على مستوى المنصة + حجز ذري قبل الطلب + زر إيقاف عام. — التالي.
+- [ ] **P2-ERR-01** مصفوفة أخطاء/fallback: S3/Neon/AI/بحث، مع retry ورسائل واضحة وعدم فقدان السبورة. — التالي بعد QTA-02.
 - [ ] **P2-GATE-01** بوابة الإطلاق كاملة قبل نهاية المرحلة. — لم تبدأ.
 
 ## المرحلة 3 — المنصة والمعامل
@@ -141,7 +145,7 @@
 - [x] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` + CI workflow؛ CI لم يُشغّل بعد.
 - [ ] **G-02** staging و production بداتابيز منفصلة.
 - [ ] **G-03** backup واسترجاع مجرّبان فعلاً + rollback موثق.
-- [x] **G-04** اختبارات صلاحيات لكل endpoint. — 31 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.
+- [x] **G-04** اختبارات صلاحيات لكل endpoint. — 32 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.
 - [x] **G-05** validation + rate limiting + security headers. — Zod + body limit + rate limit + headers.
 - [~] **G-06** الأسرار في Cloudflare secrets فقط. — `pnpm check:secrets` داخل `verify`: يرفض تتبع `.env`/`.dev.vars` وأي نمط مفتاح معروف؛ لم يُتحقق من قائمة Cloudflare secrets نفسها (لا توكن نشر في بيئة الاختبار).
 - [x] **G-07** error logging + health check. — health + onError مع requestId.

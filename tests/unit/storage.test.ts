@@ -38,6 +38,8 @@ describe('MemoryStorage', () => {
     expect(result.object?.contentType).toBe('image/png');
     expect(result.object?.cacheControl).toBe(STORAGE_CACHE_CONTROL);
     expect(new TextDecoder().decode(result.object?.body)).toBe('png');
+    expect((await storage.head('org-a/a.png'))?.size).toBe(3);
+    expect(await storage.head('org-a/missing.png')).toBeNull();
 
     await storage.delete('org-a/a.png');
     expect((await storage.get('org-a/a.png')).object).toBeNull();

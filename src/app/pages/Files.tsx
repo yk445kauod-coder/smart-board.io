@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, downloadFile, uploadFile } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
-import type { StoredFile } from '../types';
+import type { StoredFile, StorageUsage } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -23,6 +23,7 @@ export function FilesPage() {
   const { orgId } = useWorkspace();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<StoredFile[]>([]);
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -34,8 +35,12 @@ export function FilesPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await apiFetch<{ files: StoredFile[] }>(`/api/orgs/${orgId}/files`, { token });
+      const [result, usageResult] = await Promise.all([
+        apiFetch<{ files: StoredFile[] }>(`/api/orgs/${orgId}/files`, { token }),
+        apiFetch<StorageUsage>(`/api/orgs/${orgId}/storage`, { token }),
+      ]);
       setFiles(result.files);
+      setUsage(usageResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذّر تحميل الملفات');
     } finally {
@@ -144,6 +149,20 @@ export function FilesPage() {
           </div>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">{files.length} ملف</span>
         </div>
+        {usage && (
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>{formatBytes(usage.usedBytes)} مستخدم من {formatBytes(usage.orgLimitBytes)}</span>
+              <span>{Math.min(100, Math.round((usage.usedBytes / usage.orgLimitBytes) * 100))}%</span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-emerald-500"
+                style={{ width: `${Math.min(100, (usage.usedBytes / usage.orgLimitBytes) * 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {files.length === 0 ? (
           <div className="mt-5 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
