@@ -200,6 +200,13 @@ describe('AI router', () => {
     expect(messages[1]?.content).toContain('2 صفحات');
   });
 
+  it('tells the model whether the lesson is for one student or a class', () => {
+    const student = buildLessonMessages({ prompt: 'اشرح', audience: 'student' });
+    const classroom = buildLessonMessages({ prompt: 'اشرح', audience: 'class' });
+    expect(student[1]?.content).toContain('الجمهور: طالب واحد');
+    expect(classroom[1]?.content).toContain('الجمهور: فصل');
+  });
+
   it('blocks every provider in production until it is explicitly approved', () => {
     const blocked = buildProviders({
       ENVIRONMENT: 'production',

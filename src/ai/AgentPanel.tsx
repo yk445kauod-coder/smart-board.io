@@ -6,6 +6,7 @@ import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
 import { streamLesson } from './stream';
 import { appendTranscript, createSpeechRecognizer, type SpeechRecognizer } from './recognition';
+import { createLessonClock, formatLessonClock, type LessonClock } from './lessonClock';
 import type { PdfSelection } from '../pdf/PdfLab';
 
 interface AgentPanelProps {
@@ -35,6 +36,10 @@ function boardSummary(doc: BoardDoc): string {
 export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApply, onClose }: AgentPanelProps) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(10);
+  const [audience, setAudience] = useState<'class' | 'student'>('class');
+  const [clock, setClock] = useState<LessonClock | null>(null);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerFinished, setTimerFinished] = useState(false);
   const [script, setScript] = useState<LessonScript | null>(null);
   const [meta, setMeta] = useState<{ provider: string; model: string; latencyMs: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,6 +53,8 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   const [speechError, setSpeechError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
+  const timerStartedAtRef = useRef<number | null>(null);
+  const timerElapsedRef = useRef(0);
   const effectivePrompt = prompt.trim() || (pdfContext ? `اشرح محتوى ملف ${pdfContext.title}` : '');
 
   useEffect(() => {
@@ -65,6 +72,53 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
       recognizerRef.current?.stop();
     };
   }, []);
+
+  const startTimer = () => {
+    timerElapsedRef.current = 0;
+    timerStartedAtRef.current = Date.now();
+    setClock(createLessonClock(duration));
+    setTimerRunning(true);
+    setTimerFinished(false);
+  };
+
+  const pauseTimer = () => {
+    if (timerStartedAtRef.current) {
+      timerElapsedRef.current += (Date.now() - timerStartedAtRef.current) / 1000;
+      timerStartedAtRef.current = null;
+    }
+    setTimerRunning(false);
+  };
+
+  const resumeTimer = () => {
+    timerStartedAtRef.current = Date.now();
+    setTimerRunning(true);
+    setTimerFinished(false);
+  };
+
+  const resetTimer = () => {
+    timerStartedAtRef.current = null;
+    timerElapsedRef.current = 0;
+    setTimerRunning(false);
+    setTimerFinished(false);
+    setClock(null);
+  };
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => {
+      const started = timerStartedAtRef.current;
+      if (!started) return;
+      const next = createLessonClock(duration, timerElapsedRef.current + (Date.now() - started) / 1000);
+      setClock(next);
+      if (next.remainingSeconds === 0) {
+        timerStartedAtRef.current = null;
+        setTimerRunning(false);
+        setTimerFinished(true);
+        stopSpeaking();
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [duration, timerRunning]);
 
   const toggleListening = () => {
     if (listening) {
@@ -121,6 +175,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
         body: {
           prompt: effectivePrompt,
           durationMinutes: duration,
+          audience,
           language: 'ar',
           mode,
           boardSummary: boardSummary(getDoc()),
@@ -155,7 +210,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   };
 
   return (
-    <aside className="absolute bottom-24 left-3 z-30 flex w-[min(22rem,calc(100%-1.5rem))] flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-elev-3" aria-label="المدرس الذكي">
+    <aside className="absolute bottom-24 left-3 z-30 flex max-h-[calc(100dvh-7rem)] w-[min(22rem,calc(100%-1.5rem))] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-elev-3" aria-label="المدرس الذكي">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-semibold text-slate-900">المدرس الذكي</h2>
@@ -227,18 +282,79 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
         </ul>
       )}
 
-      <label className="flex items-center justify-between gap-2 text-xs text-slate-500">
-        المدة بالدقائق
+      <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+        <span>المدة بالدقائق</span>
         <input
           type="number"
           min={1}
           max={90}
           value={duration}
-          onChange={(event) => setDuration(Number(event.target.value))}
+          onChange={(event) => {
+            const value = Number(event.target.value);
+            setDuration(Number.isFinite(value) ? Math.min(90, Math.max(1, Math.round(value))) : 1);
+            resetTimer();
+          }}
           className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-800"
           aria-label="مدة الدرس"
         />
+      </div>
+
+      <label className="flex items-center justify-between gap-2 text-xs text-slate-500">
+        الجمهور
+        <select
+          value={audience}
+          onChange={(event) => setAudience(event.target.value as 'class' | 'student')}
+          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-slate-800"
+          aria-label="جمهور الدرس"
+        >
+          <option value="class">فصل</option>
+          <option value="student">طالب واحد</option>
+        </select>
       </label>
+
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5" aria-label="مؤقت الدرس">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-700">
+            درس {audience === 'student' ? 'لطالب واحد' : 'لفصل'}
+          </span>
+          <span className="font-mono text-lg font-bold tabular-nums text-slate-900" role="timer" aria-live="polite" dir="ltr">
+            {formatLessonClock(clock?.remainingSeconds ?? duration * 60)}
+          </span>
+        </div>
+        {clock && (
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+            <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${clock.progress}%` }} />
+          </div>
+        )}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {!clock && (
+            <button type="button" onClick={startTimer} className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white">
+              ابدأ المؤقت
+            </button>
+          )}
+          {clock && timerRunning && (
+            <button type="button" onClick={pauseTimer} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700">
+              إيقاف مؤقت
+            </button>
+          )}
+          {clock && !timerRunning && !timerFinished && (
+            <button type="button" onClick={resumeTimer} className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800">
+              استئناف
+            </button>
+          )}
+          {timerFinished && (
+            <button type="button" onClick={startTimer} className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white">
+              ابدأ من جديد
+            </button>
+          )}
+          {clock && (
+            <button type="button" onClick={resetTimer} className="rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-100">
+              تصفير
+            </button>
+          )}
+        </div>
+        {timerFinished && <p className="mt-1.5 text-[11px] font-semibold text-amber-700">انتهى وقت الدرس.</p>}
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <button
