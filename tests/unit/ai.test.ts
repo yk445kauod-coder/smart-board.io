@@ -1,0 +1,216 @@
+import { describe, expect, it, vi } from 'vitest';
+import { emptyDoc } from '../../shared/board/model';
+import { parseLessonScript, opsToCommands, AiProtocolError } from '../../shared/ai/protocol';
+import { CircuitBreaker, ModelRouter, RouterError, type ProviderAdapter } from '../../shared/ai/router';
+import { buildProviders } from '../../api/ai/providers';
+import { searchWikipedia } from '../../api/ai/search';
+
+const valid = {
+  title: 'دورة الماء',
+  steps: [
+    {
+      title: 'مقدمة',
+      say: 'سنتعلم دورة الماء.',
+      ops: [
+        { op: 'title', title: 'دورة الماء' },
+        { op: 'write', text: 'الماء يتبخر ثم يتكاثف ثم يهطل', x: 80, y: 120, bold: true },
+      ],
+    },
+    {
+      title: 'الرسم',
+      say: 'نرسم الدورة.',
+      ops: [
+        { op: 'rect', x: 120, y: 320, w: 300, h: 160 },
+        { op: 'line', x1: 420, y1: 400, x2: 700, y2: 400, arrow: true },
+        { op: 'sticky', text: 'تبخر', x: 900, y: 320 },
+      ],
+    },
+  ],
+};
+
+function provider(id: string, complete: ProviderAdapter['complete']): ProviderAdapter {
+  return { id, label: id, tasks: ['draw'], complete };
+}
+
+describe('AI lesson protocol', () => {
+  it('parses fenced JSON and produces BoardCommands', () => {
+    const script = parseLessonScript(`\`\`\`json\n${JSON.stringify(valid)}\n\`\`\``);
+    const commands = opsToCommands(script, emptyDoc());
+    expect(commands.map((command) => command.type)).toEqual([
+      'board.title',
+      'element.add',
+      'element.add',
+      'element.add',
+      'element.add',
+    ]);
+    const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
+    expect(elements.map((element) => element.kind)).toEqual(['text', 'shape', 'line', 'sticky']);
+    expect(elements[0]?.id).toMatch(/^ai-1-2-text/);
+  });
+
+  it('keeps generated text boxes from overlapping', () => {
+    const script = parseLessonScript({
+      steps: [
+        {
+          title: 'a',
+          say: 'a',
+          ops: [
+            { op: 'write', text: 'first', x: 100, y: 100 },
+            { op: 'write', text: 'second', x: 100, y: 100 },
+          ],
+        },
+      ],
+    });
+    const commands = opsToCommands(script, emptyDoc());
+    const boxes = commands.flatMap((command) => (command.type === 'element.add' && command.element.kind === 'text' ? [command.element] : []));
+    expect(boxes).toHaveLength(2);
+    expect({ x: boxes[0]?.x, y: boxes[0]?.y }).not.toEqual({ x: boxes[1]?.x, y: boxes[1]?.y });
+  });
+
+  it('rejects a malformed op instead of returning an empty board', () => {
+    expect(() => parseLessonScript({ steps: [{ title: 'a', say: 'a', ops: [{ op: 'write' }] }] })).toThrow(AiProtocolError);
+    expect(() => parseLessonScript('not json')).toThrow(AiProtocolError);
+  });
+});
+
+describe('Wikipedia source adapter', () => {
+  it('returns attributed sources and allow-lists the language host', async () => {
+    const fake = vi.fn(async () => new Response(JSON.stringify({
+      query: {
+        pages: {
+          11: { pageid: 11, title: 'الماء', extract: 'الماء سائل.', index: 2 },
+          12: { pageid: 12, title: 'دورة الماء', extract: 'دورة الماء.', index: 1 },
+        },
+      },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const sources = await searchWikipedia('دورة الماء', 'ar', fake as unknown as typeof fetch);
+    expect(sources.map((source) => source.title)).toEqual(['دورة الماء', 'الماء']);
+    expect(sources[0]?.url).toBe('https://ar.wikipedia.org/?curid=12');
+    expect(String(fake.mock.calls[0]?.[0])).toContain('ar.wikipedia.org');
+    expect(String(fake.mock.calls[0]?.[0])).not.toContain('en.wikipedia.org');
+  });
+});
+
+describe('AI router', () => {
+  it('falls back to the next provider on failure', async () => {
+    const router = new ModelRouter([
+      provider('bad', async () => { throw new Error('429 rate limited'); }),
+      provider('good', async () => ({ text: JSON.stringify(valid), provider: 'good', model: 'm' })),
+    ]);
+    const result = await router.complete({ task: 'draw', messages: [{ role: 'user', content: 'x' }] });
+    expect(result.provider).toBe('good');
+    expect(result.text).toContain('steps');
+  });
+
+  it('retries a provider once when validation fails, then succeeds', async () => {
+    const complete = vi.fn()
+      .mockResolvedValueOnce({ text: 'not-json', provider: 'retry', model: 'm' })
+      .mockResolvedValueOnce({ text: JSON.stringify(valid), provider: 'retry', model: 'm' });
+    const router = new ModelRouter([provider('retry', complete)]);
+    const result = await router.complete({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      validate: (text) => parseLessonScript(text),
+    });
+    expect(result.provider).toBe('retry');
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+
+  it('streams validated chunks and returns the full lesson', async () => {
+    const text = JSON.stringify(valid);
+    const streamer: ProviderAdapter = {
+      id: 'stream',
+      label: 'stream',
+      tasks: ['draw'],
+      complete: async () => ({ text, provider: 'stream', model: 'm' }),
+      stream: async (_request, onDelta) => {
+        for (let index = 0; index < text.length; index += 20) onDelta(text.slice(index, index + 20));
+        return { text, provider: 'stream', model: 'm' };
+      },
+    };
+    const seen: string[] = [];
+    const result = await new ModelRouter([streamer]).stream({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      onDelta: (chunk) => seen.push(chunk),
+      validate: (value) => parseLessonScript(value),
+    });
+    expect(seen.join('')).toBe(text);
+    expect(result.text).toBe(text);
+    expect(result.provider).toBe('stream');
+  });
+
+  it('falls back when a stream fails before emitting, but not after emitting', async () => {
+    const before: ProviderAdapter = {
+      id: 'before',
+      label: 'before',
+      tasks: ['draw'],
+      complete: async () => ({ text: JSON.stringify(valid), provider: 'before', model: 'm' }),
+      stream: async () => { throw new Error('429'); },
+    };
+    const good = provider('good', async () => ({ text: JSON.stringify(valid), provider: 'good', model: 'm' }));
+    const fallback = await new ModelRouter([before, good]).stream({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      validate: (value) => parseLessonScript(value),
+    });
+    expect(fallback.provider).toBe('good');
+
+    const partial: ProviderAdapter = {
+      id: 'partial',
+      label: 'partial',
+      tasks: ['draw'],
+      complete: async () => ({ text: JSON.stringify(valid), provider: 'partial', model: 'm' }),
+      stream: async (_request, onDelta) => {
+        onDelta('{"steps":[');
+        throw new Error('connection reset');
+      },
+    };
+    const after = provider('after', async () => ({ text: JSON.stringify(valid), provider: 'after', model: 'm' }));
+    await expect(new ModelRouter([partial, after]).stream({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      validate: (value) => parseLessonScript(value),
+    })).rejects.toBeInstanceOf(RouterError);
+  });
+
+  it('opens the circuit after repeated failures', async () => {
+    const breaker = new CircuitBreaker({ threshold: 2, cooldownMs: 60_000, now: () => 1000 });
+    const bad = provider('bad', async () => { throw new Error('down'); });
+    const router = new ModelRouter([bad], { breaker, maxValidationAttempts: 1 });
+    await expect(router.complete({ task: 'draw', messages: [] })).rejects.toBeInstanceOf(RouterError);
+    await expect(router.complete({ task: 'draw', messages: [] })).rejects.toBeInstanceOf(RouterError);
+    expect(breaker.allow('bad')).toBe(false);
+  });
+
+  it('provides a valid mock lesson in development without keys', async () => {
+    const providers = buildProviders({ ENVIRONMENT: 'development' } as never);
+    const mock = providers.find((item) => item.id === 'mock');
+    expect(mock).toBeDefined();
+    const result = await mock!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+    const script = parseLessonScript(result.text);
+    expect(script.steps.length).toBeGreaterThan(0);
+    expect(opsToCommands(script, emptyDoc()).length).toBeGreaterThan(0);
+  });
+
+  it('blocks every provider in production until it is explicitly approved', () => {
+    const blocked = buildProviders({
+      ENVIRONMENT: 'production',
+      OPENROUTER_API_KEY: 'test-key',
+      POLLINATIONS_API_KEY: 'test-key',
+    } as never);
+    expect(blocked).toHaveLength(0);
+
+    const allowed = buildProviders({
+      ENVIRONMENT: 'production',
+      OPENROUTER_API_KEY: 'test-key',
+      AI_APPROVED_PROVIDERS: 'openrouter',
+    } as never);
+    expect(allowed.map((item) => item.id)).toEqual(['openrouter']);
+  });
+
+  it('throws when no provider supports the task', async () => {
+    const router = new ModelRouter([provider('text-only', async () => ({ text: 'x', provider: 'x', model: 'm' }))]);
+    await expect(router.complete({ task: 'vision', messages: [] })).rejects.toBeInstanceOf(RouterError);
+  });
+});

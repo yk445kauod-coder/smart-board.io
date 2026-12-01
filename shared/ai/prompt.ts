@@ -1,0 +1,68 @@
+import type { AiMessage } from './router';
+
+export interface LessonPromptInput {
+  prompt: string;
+  language?: 'ar' | 'en';
+  durationMinutes?: number;
+  grade?: string;
+  boardSummary?: string;
+  sources?: Array<{ title: string; url: string }>;
+  mode?: 'lesson' | 'continue';
+}
+
+const OPS = `العمليات المسموحة (ops) — استخدم أسماء الحقول كما هي:
+- {"op":"title","title":"عنوان الدرس"}
+- {"op":"write","text":"نص","x":80,"y":120,"fontSize":32,"bold":true}
+- {"op":"sticky","text":"فكرة","x":1000,"y":140}
+- {"op":"line","x1":100,"y1":200,"x2":400,"y2":200,"arrow":true}
+- {"op":"rect","x":100,"y":250,"w":300,"h":160}
+- {"op":"ellipse","x":500,"y":250,"w":220,"h":160}
+- {"op":"path","points":[{"x":100,"y":500},{"x":160,"y":540},{"x":220,"y":500}]}
+- {"op":"clear"}
+- {"op":"erase","ids":["ai-1-1-text"]}
+
+قواعد الرسم:
+- اللوحة 1600×900. اترك هامشاً 60 على الأقل، ولا تضع نصاً فوق نص.
+- استخدم 3–8 خطوات، وكل خطوة فيها 1–5 عمليات فقط.
+- اكتب نصوصاً قصيرة (سطر إلى ثلاثة أسطر). الشرح الكامل يوضع في "say" وليس على السبورة.
+- لا تكتب إحداثيات سالبة أو أكبر من 1600/900.
+- لا تستخدم Markdown داخل JSON.`;
+
+export function buildLessonMessages(input: LessonPromptInput): AiMessage[] {
+  const language = input.language ?? 'ar';
+  const duration = input.durationMinutes ?? 10;
+  const sources = input.sources?.length
+    ? `\nمصادر موثوقة (اذكرها في say عند استخدامها):\n${input.sources
+        .map((source) => `- ${source.title}: ${source.url}`)
+        .join('\n')}`
+    : '';
+  const continuation = input.mode === 'continue'
+    ? '\nهذه متابعة لدرس جارٍ: لا تعد رسم ما هو موجود، وابدأ من حالة السبورة الحالية وأكمل الخطوات الناقصة.'
+    : '';
+  const system = `أنت SmartBoard AI، مدرّس يشرح على سبورة رقمية.
+مهمتك: إنتاج درس عربي/إنجليزي على شكل JSON فقط، بلا أي نص خارج JSON.${continuation}
+أعد كائناً بالشكل:
+{"title":"عنوان","steps":[{"title":"عنوان الخطوة","say":"ما تقوله بصوتك","ops":[...]}]}
+
+${OPS}
+
+اكتب "say" بلغة ${language === 'ar' ? 'العربية' : 'الإنجليزية'} وبأسلوب مدرّس واضح.
+اجعل مدة الشرح حوالي ${duration} دقيقة.${sources}`;
+
+  const context = [
+    input.grade ? `الصف: ${input.grade}` : '',
+    input.boardSummary ? `حالة السبورة الحالية:\n${input.boardSummary}` : '',
+    `طلب المدرس: ${input.prompt}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: context },
+  ];
+}
+
+export function buildRepairPrompt(reason: string): string {
+  return `الرد السابق غير صالح (${reason}). أعد إخراج الدرس الآن بصيغة JSON صالحة فقط، بنفس المخطط، دون شرح.`;
+}

@@ -60,6 +60,34 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await note.press('Enter');
   await saved;
 
+  const aiSaved = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.url().includes('/boards/') && response.status() === 200,
+  );
+  const aiResponse = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/ai/lesson'),
+  );
+  const beforeAgent = Number(await page.locator('.board-shell').getAttribute('data-element-count'));
+  await page.getByRole('button', { name: 'المدرس الذكي' }).click();
+  await page.getByLabel('طلب الدرس').fill('اشرح دورة الماء لطلاب الصف الخامس');
+  const searchResponse = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().includes('/ai/search'),
+  );
+  await page.getByRole('button', { name: 'ابحث في ويكيبيديا' }).click();
+  expect((await searchResponse).status()).toBe(200);
+  await expect(page.getByText(/مصادر/)).toBeVisible();
+  await page.getByRole('button', { name: 'حضّر السبورة' }).click();
+  expect((await aiResponse).status()).toBe(200);
+  await expect(page.getByText('مقدمة')).toBeVisible();
+  await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeAgent);
+  await aiSaved;
+  await expect(page.getByRole('button', { name: 'أكمل' })).toBeVisible();
+  const continued = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/ai/lesson/stream') && response.status() === 200,
+  );
+  await page.getByRole('button', { name: 'أكمل' }).click();
+  expect((await continued).status()).toBe(200);
+  await page.getByRole('button', { name: 'إغلاق' }).click();
+
   const library = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes('/library') && response.status() === 201,
   );
