@@ -114,6 +114,20 @@ export function commit(history: History, input: unknown): History {
   return { past, present: next, future: [] };
 }
 
+/** Applies an agent step as one undoable transaction; no partial write on failure. */
+export function commitBatch(history: History, inputs: unknown[]): History {
+  if (inputs.length === 0) return history;
+  let next = history.present;
+  for (const input of inputs) {
+    next = applyCommand(next, BoardCommand.parse(input));
+  }
+  return {
+    past: [...history.past, history.present].slice(-HISTORY_LIMIT),
+    present: next,
+    future: [],
+  };
+}
+
 export function undo(history: History): History {
   const previous = history.past[history.past.length - 1];
   if (!previous) return history;

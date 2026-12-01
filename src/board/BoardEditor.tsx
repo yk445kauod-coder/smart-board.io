@@ -13,6 +13,7 @@ import {
   canRedo,
   canUndo,
   commit,
+  commitBatch,
   createHistory,
   redo,
   undo,
@@ -104,6 +105,7 @@ export interface BoardEditorProps {
   onPdfOpen?: () => void;
   onLiveOpen?: () => void;
   readOnly?: boolean;
+  undoAgentSeq?: number;
   agentBatch?: AgentBatch | null;
 }
 
@@ -119,6 +121,7 @@ export function BoardEditor({
   onPdfOpen,
   onLiveOpen,
   readOnly = false,
+  undoAgentSeq = 0,
   agentBatch,
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
@@ -145,6 +148,8 @@ export function BoardEditor({
   const editorRef = useRef<EditorState | null>(null);
   const appliedBatch = useRef(0);
   const lastLiveDoc = useRef(initialDoc);
+  const lastAgentPastLength = useRef<number | null>(null);
+  const lastUndoAgent = useRef(0);
 
   useEffect(() => {
     editorRef.current = editor;
@@ -182,17 +187,28 @@ export function BoardEditor({
     if (readOnly || !agentBatch || agentBatch.seq === appliedBatch.current) return;
     appliedBatch.current = agentBatch.seq;
     setHistory((current) => {
-      let next = current;
-      for (const command of agentBatch.commands) {
-        try {
-          next = commit(next, command);
-        } catch (error) {
-          console.warn('agent command rejected', error);
-        }
+      try {
+        const next = commitBatch(current, agentBatch.commands);
+        if (next === current) return current;
+        lastAgentPastLength.current = next.past.length;
+        return next;
+      } catch (error) {
+        console.warn('agent batch rejected', error);
+        return current;
       }
-      return next;
     });
   }, [agentBatch, readOnly]);
+
+  useEffect(() => {
+    if (!undoAgentSeq || undoAgentSeq === lastUndoAgent.current) return;
+    lastUndoAgent.current = undoAgentSeq;
+    setHistory((current) => {
+      const expected = lastAgentPastLength.current;
+      if (expected === null || current.past.length !== expected) return current;
+      lastAgentPastLength.current = null;
+      return undo(current);
+    });
+  }, [undoAgentSeq]);
 
   useEffect(() => {
     if (firstRender.current) {
