@@ -46,12 +46,13 @@
 | 🎙️ **صوت وفهم** | شرح صوتي عبر Web Speech، إدخال صوتي عربي، وبحث Wikipedia مع عرض المصادر وتمريرها للوكيل. |
 | 📚 **PDF Lab + OCR** | عرض PDF وتحديد واستخراج نص، و OCR عربي/إنجليزي داخل المتصفح عبر Tesseract؛ لا رفع للملف. |
 | ⏱️ **Lesson mode** | مدة 1–90 دقيقة، مؤقت بدء/إيقاف/استئناف/تصفير، شريط تقدم، واختيار جمهور `فصل` أو `طالب واحد`. |
+| 🎛️ **Agent control** | مفتاح «تحكم الوكيل» (تعديل/معاينة)، سجل لكل خطوة مع عدد العمليات والوقت، وتراجع لآخر خطوة كمعاملة واحدة. |
 | 🔴 **Live mode** | رابط مشاهدة للطلاب في نفس المؤسسة، عرض **للقراءة فقط** عبر Neon Realtime، وتحديث بعد حفظ المدرس. |
 | 🏢 **حسابات ومؤسسات** | تسجيل ودخول عبر Neon Auth، أدوار وصلاحيات، عزل كل استعلام بـ`org_id`، وRLS على الجداول الأساسية. |
 | 🗂️ **مشاريع ومكتبة** | مشاريع، سبورات متعددة، حفظ في المكتبة، تخزين محلي مؤقت (IndexedDB)، وعمل بدون شبكة قدر الإمكان. |
 
-> **ليس بعد:** Agent control الكامل، Atlas التفاعلي، Science Lab، `/admin`، الخطط والدفع،
-> وWhisper. هذه في المرحلتين 2 و3، وليست مخفية خلف واجهة تدّعي أنها جاهزة.
+> **ليس بعد:** Atlas التفاعلي، Science Lab، `/admin`، الخطط والدفع، وWhisper.
+> هذه في المرحلتين 2 و3، وليست مخفية خلف واجهة تدّعي أنها جاهزة.
 
 ## كيف يعمل
 
@@ -129,7 +130,7 @@ pnpm verify
 ```text
 lint      → 0
 typecheck → 0
-tests     → 49 passed
+tests     → 51 passed
 isolation → PASS
 build     → 764 modules · Live chunk lazy 31.76KB gzip
 e2e       → 3 passed (auth + guest + live)
@@ -158,7 +159,7 @@ brand-assets/   الشعار، الهوية، الصور، design tokens
 | المرحلة | الحالة |
 | :--- | :--- |
 | **1 — الأساس** | ✅ السبورة، الأدوات، الحسابات، المؤسسات، الأدوار، المشاريع، المكتبة، CI |
-| **2 — المدرس الذكي** | 🟡 بث، إيقاف/إكمال، PDF/OCR، Lesson، Live، بحث بمصادر — **Agent control وبوابة الإطلاق متبقيان** |
+| **2 — المدرس الذكي** | 🟡 بث، إيقاف/إكمال، PDF/OCR، Lesson، Live، Agent control، بحث بمصادر — **بوابة الإطلاق متبقية** |
 | **3 — المنصة والمعامل** | ⏳ الخطط والأرصدة، `/admin`، Atlas، Science Lab |
 
 التفاصيل الكاملة في [`docs/PLAN.md`](docs/PLAN.md)، وما تم التحقق منه في [`docs/STATE.md`](docs/STATE.md).
@@ -198,13 +199,13 @@ brand-assets/   الشعار، الهوية، الصور، design tokens
 SmartBoard AI is an Arabic-first classroom whiteboard with an AI teacher that draws a validated
 `BoardCommand` script on a 1600×900 canvas, explains aloud, and stays interruptible. It runs on
 Cloudflare Workers + Neon Postgres, keeps PDF/OCR in the browser, and ships a read-only Live view
-through Neon Realtime. Phase 2 is still in progress: Agent control and the release gate are not done.
+through Neon Realtime. Phase 2 is still in progress: the release gate is not done.
 
 ```bash
 pnpm install
 pnpm api:dev   # terminal 1
 pnpm dev       # terminal 2
-pnpm verify    # lint + typecheck + 49 tests + isolation + build + 3 E2E
+pnpm verify    # lint + typecheck + 51 tests + isolation + build + 3 E2E
 ```
 
 ---

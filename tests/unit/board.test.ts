@@ -7,7 +7,7 @@ import {
   emptyDoc,
   type BoardElement,
 } from '../../shared/board/model';
-import { applyCommand, canRedo, canUndo, commit, createHistory, redo, undo, BoardError } from '../../shared/board/reducer';
+import { applyCommand, canRedo, canUndo, commit, commitBatch, createHistory, redo, undo, BoardError } from '../../shared/board/reducer';
 import { elementBounds, findFreeSpot, hitTest } from '../../shared/board/geometry';
 
 const stroke = (id: string, x = 100, y = 100): BoardElement => ({
@@ -167,5 +167,28 @@ describe('geometry', () => {
       const overlap = !(box.x + box.w <= b.x || b.x + b.w <= box.x || box.y + box.h <= b.y || b.y + b.h <= box.y);
       expect(overlap).toBe(false);
     }
+  });
+});
+
+
+describe('agent batch history', () => {
+  it('undoes a whole agent step with one undo', () => {
+    const start = emptyDoc();
+    const history = commitBatch(createHistory(start), [
+      { type: 'board.title', title: 'درس' },
+      { type: 'element.add', element: { id: 'a', kind: 'text', x: 40, y: 40, w: 200, h: 60, text: 'مرحبا', color: '#0f172a', fontSize: 24, align: 'start', bold: false } },
+    ]);
+    expect(history.present.title).toBe('درس');
+    expect(history.present.elements).toHaveLength(1);
+    const back = undo(history);
+    expect(back.present).toEqual(start);
+  });
+
+  it('rejects the whole step when one command is invalid', () => {
+    const history = createHistory(emptyDoc());
+    expect(() => commitBatch(history, [
+      { type: 'board.title', title: 'x' },
+      { type: 'element.delete', ids: ['missing'] },
+    ])).toThrow();
   });
 });
