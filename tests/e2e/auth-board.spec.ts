@@ -69,6 +69,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   const beforeAgent = Number(await page.locator('.board-shell').getAttribute('data-element-count'));
   await page.getByRole('button', { name: 'المدرس الذكي' }).click();
   await page.getByLabel('طلب الدرس').fill('اشرح دورة الماء لطلاب الصف الخامس');
+  await expect(page.getByRole('button', { name: /استمع/ })).toBeVisible();
   const searchResponse = page.waitForResponse(
     (response) => response.request().method() === 'GET' && response.url().includes('/ai/search'),
   );
