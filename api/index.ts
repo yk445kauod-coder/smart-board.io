@@ -47,6 +47,7 @@ import { buildLessonMessages } from '../shared/ai/prompt';
 import { parseLessonScript } from '../shared/ai/protocol';
 import { RouterError } from '../shared/ai/router';
 import { createRouter, providerStatus } from './ai/providers';
+import { searchWikipedia } from './ai/search';
 
 const app = new Hono<AppEnv>();
 
@@ -170,6 +171,10 @@ const AiLessonRequest = z.object({
   durationMinutes: z.number().int().min(1).max(90).default(10),
   grade: z.string().trim().max(60).optional(),
   boardSummary: z.string().max(4000).optional(),
+  sources: z.array(z.object({
+    title: z.string().trim().min(1).max(200),
+    url: z.string().url().max(500),
+  })).max(5).default([]),
 });
 
 app.get('/health', async (c) => {
@@ -224,6 +229,20 @@ app.get('/api/orgs/:orgId/ai/providers', (c) => {
   return c.json({ providers: providerStatus(c.env) });
 });
 
+app.get('/api/orgs/:orgId/ai/search', async (c) => {
+  requireAiEnabled(c);
+  limit(c, 'ai-search', 20, 60_000);
+  const q = (c.req.query('q') ?? '').trim();
+  if (q.length < 2) throw new HTTPException(400, { message: 'query too short' });
+  const lang = c.req.query('lang') === 'en' ? 'en' : 'ar';
+  try {
+    return c.json({ sources: await searchWikipedia(q, lang) });
+  } catch (error) {
+    console.error('wikipedia_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(502, { message: 'search_unavailable' });
+  }
+});
+
 app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
   requireAiEnabled(c);
   limit(c, 'ai-lesson', 20, 60_000);
@@ -245,6 +264,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
     durationMinutes: body.durationMinutes,
     grade: body.grade,
     boardSummary: body.boardSummary,
+    sources: body.sources,
   });
   try {
     const result = await createRouter(c.env).complete({

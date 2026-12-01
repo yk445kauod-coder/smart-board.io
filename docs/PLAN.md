@@ -117,7 +117,7 @@
 - [ ] **P2-AGT-06** Agent control mode (تفويض كامل مع سجل وخطوات قابلة للتراجع). — لم يبدأ.
 - [~] **P2-AUD-01** TTS عربي/إنجليزي عبر المتصفح خلف interface، مع بديل Piper (مراجعة رخصة الصوت). — `src/ai/speech.ts` (Web Speech)؛ لا Piper.
 - [ ] **P2-AUD-02** STT عبر Web Speech API ثم Whisper على Workers AI خلف interface. — لم يبدأ.
-- [ ] **P2-SRC-01** بحث Wikipedia API مع ذكر المصادر داخل السبورة/الشرح. — لم يبدأ.
+- [~] **P2-SRC-01** بحث Wikipedia API مع ذكر المصادر داخل السبورة/الشرح. — endpoint `/ai/search` + عرض المصادر في لوحة الوكيل وتمريرها للـ prompt؛ لا تُرسم على السبورة بعد.
 - [ ] **P2-PDF-01** PDF Lab: استيراد pdf.js، عرض/تحديد/استخراج نص، وربط بالوكيل. — لم يبدأ.
 - [ ] **P2-PDF-02** OCR عبر Tesseract.js داخل المتصفح. — لم يبدأ.
 - [ ] **P2-LIVE-01** Live mode: مزامنة realtime للمدرس والطلاب. — لم يبدأ.
