@@ -291,3 +291,10 @@ Set up this app on Neon.
   `releaseStorage`; on delete `releaseCommittedStorage`. Do not write to S3 outside this path.
 - Defaults are 4.5 GB per org/platform; override only with `STORAGE_*_LIMIT_BYTES` and document.
 - `pnpm storage:backfill` reconciles S3 → accounting; pause uploads first.
+
+## Desktop (Tauri 2)
+- `src-tauri/` wraps the existing web build; do not fork the board UI.
+- `pnpm desktop:dev` / `pnpm desktop:build`; Linux needs `libwebkit2gtk-4.1-dev`.
+- `.deb`/`.rpm` are the school distribution path; AppImage is for testing.
+- No Windows/macOS school release without signing/notarization; no webOS/ROS claims without
+  a defined target. See `docs/PLATFORMS.md`.

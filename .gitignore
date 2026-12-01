@@ -44,3 +44,7 @@ _worker.bundle
 test-results/
 playwright-report/
 coverage/
+
+# Tauri build output
+src-tauri/target/
+src-tauri/gen/

@@ -36,7 +36,9 @@
     "test:legacy:push": "tsx tests/push.test.ts",
     "test:isolation": "tsx tests/integration/isolation.ts",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "storage:backfill": "tsx scripts/storage-backfill.ts"
+    "storage:backfill": "tsx scripts/storage-backfill.ts",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri build"
   },
   "dependencies": {
     "@google/genai": "^1.31.0",
@@ -74,6 +76,7 @@
     "@eslint/js": "^9.39.1",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^22.14.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
