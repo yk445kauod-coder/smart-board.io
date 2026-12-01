@@ -101,6 +101,7 @@ export interface BoardEditorProps {
   onBack?: () => void;
   onSaveToLibrary?: (doc: BoardDoc) => void;
   onAgentOpen?: () => void;
+  onPdfOpen?: () => void;
   agentBatch?: AgentBatch | null;
 }
 
@@ -113,6 +114,7 @@ export function BoardEditor({
   onBack,
   onSaveToLibrary,
   onAgentOpen,
+  onPdfOpen,
   agentBatch,
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
@@ -698,6 +700,11 @@ export function BoardEditor({
           <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={download} aria-label="تنزيل صورة" title="تنزيل PNG">
             <Icon name="download" className="h-5 w-5" />
           </button>
+          {onPdfOpen && (
+            <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={onPdfOpen} aria-label="PDF Lab" title="PDF Lab">
+              <Icon name="pdf" className="h-5 w-5" />
+            </button>
+          )}
           {onAgentOpen && (
             <button type="button" className="tool-btn !text-emerald-700 hover:!bg-emerald-50" onClick={onAgentOpen} aria-label="المدرس الذكي" title="المدرس الذكي">
               <Icon name="sparkles" className="h-5 w-5" />
