@@ -102,6 +102,8 @@ export interface BoardEditorProps {
   onSaveToLibrary?: (doc: BoardDoc) => void;
   onAgentOpen?: () => void;
   onPdfOpen?: () => void;
+  onLiveOpen?: () => void;
+  readOnly?: boolean;
   agentBatch?: AgentBatch | null;
 }
 
@@ -115,6 +117,8 @@ export function BoardEditor({
   onSaveToLibrary,
   onAgentOpen,
   onPdfOpen,
+  onLiveOpen,
+  readOnly = false,
   agentBatch,
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
@@ -140,6 +144,7 @@ export function BoardEditor({
   const firstRender = useRef(true);
   const editorRef = useRef<EditorState | null>(null);
   const appliedBatch = useRef(0);
+  const lastLiveDoc = useRef(initialDoc);
 
   useEffect(() => {
     editorRef.current = editor;
@@ -166,7 +171,15 @@ export function BoardEditor({
   }, []);
 
   useEffect(() => {
-    if (!agentBatch || agentBatch.seq === appliedBatch.current) return;
+    if (!readOnly || initialDoc === lastLiveDoc.current) return;
+    lastLiveDoc.current = initialDoc;
+    setHistory(createHistory(initialDoc));
+    setSelectedId(null);
+    setEditor(null);
+  }, [initialDoc, readOnly]);
+
+  useEffect(() => {
+    if (readOnly || !agentBatch || agentBatch.seq === appliedBatch.current) return;
     appliedBatch.current = agentBatch.seq;
     setHistory((current) => {
       let next = current;
@@ -179,7 +192,7 @@ export function BoardEditor({
       }
       return next;
     });
-  }, [agentBatch]);
+  }, [agentBatch, readOnly]);
 
   useEffect(() => {
     if (firstRender.current) {
@@ -275,6 +288,7 @@ export function BoardEditor({
   }, []);
 
   const handlePointerDown = (event: KonvaEventObject<PointerEvent>) => {
+    if (readOnly) return;
     const stage = event.target.getStage();
     if (!stage) return;
     if (editorRef.current) commitEditor();
@@ -318,6 +332,7 @@ export function BoardEditor({
   };
 
   const handlePointerMove = (event: KonvaEventObject<PointerEvent>) => {
+    if (readOnly) return;
     const stage = event.target.getStage();
     if (!stage) return;
     const point = toBoard(stage);
@@ -343,6 +358,7 @@ export function BoardEditor({
   };
 
   const handlePointerUp = () => {
+    if (readOnly) return;
     if (tool === 'eraser') {
       const ids = Array.from(eraseRef.current);
       eraseRef.current = new Set();
@@ -459,6 +475,7 @@ export function BoardEditor({
   };
 
   useEffect(() => {
+    if (readOnly) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
@@ -514,11 +531,11 @@ export function BoardEditor({
   const renderElement = (element: BoardElement) => {
     const common = {
       id: element.id,
-      draggable: tool === 'select' && !editor,
-      onClick: () => { if (tool === 'select') setSelectedId(element.id); },
-      onTap: () => { if (tool === 'select') setSelectedId(element.id); },
-      onDblClick: () => openEditorFor(element),
-      onDblTap: () => openEditorFor(element),
+      draggable: !readOnly && tool === 'select' && !editor,
+      onClick: () => { if (!readOnly && tool === 'select') setSelectedId(element.id); },
+      onTap: () => { if (!readOnly && tool === 'select') setSelectedId(element.id); },
+      onDblClick: () => { if (!readOnly) openEditorFor(element); },
+      onDblTap: () => { if (!readOnly) openEditorFor(element); },
     };
 
     if (element.kind === 'stroke') {
@@ -672,27 +689,32 @@ export function BoardEditor({
         <input
           className="min-w-0 flex-1 rounded-lg border border-transparent px-2 py-1 text-base font-semibold text-slate-900 outline-none hover:border-slate-200 focus:border-emerald-400"
           value={title}
-          onChange={(e) => onTitleChange?.(e.target.value)}
+          onChange={(e) => { if (!readOnly) onTitleChange?.(e.target.value); }}
+          readOnly={readOnly}
           aria-label="عنوان السبورة"
           maxLength={200}
         />
-        <span className={`rounded-full px-2.5 py-1 text-xs ${saveState === 'error' ? 'bg-rose-100 text-rose-700' : saveState === 'offline' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
-          {SAVE_LABEL[saveState]}
-        </span>
+        {readOnly ? (
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700">عرض مباشر</span>
+        ) : (
+          <span className={`rounded-full px-2.5 py-1 text-xs ${saveState === 'error' ? 'bg-rose-100 text-rose-700' : saveState === 'offline' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+            {SAVE_LABEL[saveState]}
+          </span>
+        )}
         <div className="flex items-center gap-1">
-          <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={() => setHistory((h) => undo(h))} disabled={!canUndo(history)} aria-label="تراجع">
+          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={() => setHistory((h) => undo(h))} disabled={!canUndo(history)} aria-label="تراجع">
             <Icon name="undo" className="h-5 w-5" />
-          </button>
-          <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={() => setHistory((h) => redo(h))} disabled={!canRedo(history)} aria-label="إعادة">
+          </button>}
+          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={() => setHistory((h) => redo(h))} disabled={!canRedo(history)} aria-label="إعادة">
             <Icon name="redo" className="h-5 w-5" />
-          </button>
-          <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={duplicateSelected} disabled={!selectedId} aria-label="نسخ">
+          </button>}
+          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={duplicateSelected} disabled={!selectedId} aria-label="نسخ">
             <Icon name="copy" className="h-5 w-5" />
-          </button>
-          <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={deleteSelected} disabled={!selectedId} aria-label="حذف">
+          </button>}
+          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={deleteSelected} disabled={!selectedId} aria-label="حذف">
             <Icon name="trash" className="h-5 w-5" />
-          </button>
-          {onSaveToLibrary && (
+          </button>}
+          {!readOnly && onSaveToLibrary && (
             <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={() => onSaveToLibrary(doc)} aria-label="حفظ في المكتبة" title="حفظ في المكتبة">
               <Icon name="library" className="h-5 w-5" />
             </button>
@@ -700,14 +722,19 @@ export function BoardEditor({
           <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={download} aria-label="تنزيل صورة" title="تنزيل PNG">
             <Icon name="download" className="h-5 w-5" />
           </button>
-          {onPdfOpen && (
+          {!readOnly && onPdfOpen && (
             <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={onPdfOpen} aria-label="PDF Lab" title="PDF Lab">
               <Icon name="pdf" className="h-5 w-5" />
             </button>
           )}
-          {onAgentOpen && (
+          {!readOnly && onAgentOpen && (
             <button type="button" className="tool-btn !text-emerald-700 hover:!bg-emerald-50" onClick={onAgentOpen} aria-label="المدرس الذكي" title="المدرس الذكي">
               <Icon name="sparkles" className="h-5 w-5" />
+            </button>
+          )}
+          {!readOnly && onLiveOpen && (
+            <button type="button" className="tool-btn !text-sky-700 hover:!bg-sky-50" onClick={onLiveOpen} aria-label="Live" title="Live">
+              <Icon name="live" className="h-5 w-5" />
             </button>
           )}
         </div>
@@ -722,24 +749,24 @@ export function BoardEditor({
           scaleY={scale}
           x={stagePos.x}
           y={stagePos.y}
-          draggable={tool === 'pan'}
+          draggable={readOnly || tool === 'pan'}
           onDragEnd={(e) => setStagePos({ x: e.target.x(), y: e.target.y() })}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onMouseLeave={handlePointerUp}
+          onPointerDown={readOnly ? undefined : handlePointerDown}
+          onPointerMove={readOnly ? undefined : handlePointerMove}
+          onPointerUp={readOnly ? undefined : handlePointerUp}
+          onMouseLeave={readOnly ? undefined : handlePointerUp}
           onWheel={onWheel}
-          style={{ cursor: tool === 'pan' ? 'grab' : tool === 'select' ? 'default' : 'crosshair' }}
+          style={{ cursor: readOnly || tool === 'pan' ? 'grab' : tool === 'select' ? 'default' : 'crosshair' }}
         >
           <Layer listening={false}>
             <Rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={doc.background} shadowColor="#0f172a" shadowOpacity={0.12} shadowBlur={24} />
           </Layer>
-          <Layer>
+          <Layer listening={!readOnly}>
             {doc.elements.map(renderElement)}
-            <Transformer ref={transformerRef} rotateEnabled={false} borderStroke="#059669" anchorStroke="#059669" anchorFill="#ffffff" anchorSize={9} />
+            {!readOnly && <Transformer ref={transformerRef} rotateEnabled={false} borderStroke="#059669" anchorStroke="#059669" anchorFill="#ffffff" anchorSize={9} />}
           </Layer>
           <Layer listening={false}>
-            {selected && (() => {
+            {!readOnly && selected && (() => {
               const box = elementBounds(selected);
               return <Rect x={box.x} y={box.y} width={box.w} height={box.h} stroke="#059669" strokeWidth={2 / scale} dash={[8 / scale, 6 / scale]} />;
             })()}
@@ -761,13 +788,13 @@ export function BoardEditor({
         {doc.elements.length === 0 && !editor && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
             <div className="rounded-2xl bg-white/90 px-5 py-4 text-center shadow-elev-2">
-              <p className="text-sm font-semibold text-slate-700">ابدأ بالرسم أو أضف ملاحظة</p>
-              <p className="mt-1 text-xs text-slate-500">قلم، نص، أشكال، وملاحظات لاصقة — كلها تُحفظ تلقائياً</p>
+              <p className="text-sm font-semibold text-slate-700">{readOnly ? 'بانتظار محتوى السبورة' : 'ابدأ بالرسم أو أضف ملاحظة'}</p>
+              <p className="mt-1 text-xs text-slate-500">{readOnly ? 'سيظهر هنا ما يكتبه المدرس مباشرة.' : 'قلم، نص، أشكال، وملاحظات لاصقة — كلها تُحفظ تلقائياً'}</p>
             </div>
           </div>
         )}
 
-        {editor && editorScreen && (
+        {!readOnly && editor && editorScreen && (
           <textarea
             ref={editorInputRef}
             dir="auto"
@@ -798,7 +825,7 @@ export function BoardEditor({
         )}
       </div>
 
-      <div className="border-t border-slate-800 bg-[#080d1e] px-2 py-2">
+      {!readOnly && <div className="border-t border-slate-800 bg-[#080d1e] px-2 py-2">
         <div className="flex flex-wrap items-center justify-center gap-1">
           {TOOLS.map((item) => (
             <button
@@ -866,7 +893,7 @@ export function BoardEditor({
             <Icon name="fit" className="h-5 w-5" />
           </button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
