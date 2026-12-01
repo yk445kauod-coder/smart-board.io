@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test';
+
+const VIEWPORTS = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'tablet', width: 768, height: 1024 },
+  { name: 'desktop', width: 1440, height: 900 },
+];
+
+for (const viewport of VIEWPORTS) {
+  test(`${viewport.name} keeps the board usable without horizontal overflow`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto('/board');
+    const canvas = page.locator('.konvajs-content canvas').first();
+    await expect(canvas).toBeVisible();
+    await expect(page.getByRole('button', { name: 'قلم', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'ملاحظة', exact: true })).toBeVisible();
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${viewport.name} horizontal overflow`).toBeLessThanOrEqual(1);
+
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('canvas has no box');
+    await page.getByRole('button', { name: 'قلم', exact: true }).click();
+    await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => page.evaluate(() => {
+      const raw = localStorage.getItem('smartboard:guest-doc');
+      return raw ? (JSON.parse(raw) as { elements?: unknown[] }).elements?.length ?? 0 : 0;
+    })).toBeGreaterThan(0);
+  });
+}

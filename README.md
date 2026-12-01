@@ -124,13 +124,13 @@ pnpm dev
 pnpm verify
 ```
 
-وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: lint، typecheck، 49 اختبار وحدة،
-عزل مؤسسات، build، و3 اختبارات E2E.
+وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: فحص أسرار، lint، typecheck،
+57 اختبار وحدة، عزل مؤسسات، build، و6 اختبارات E2E.
 
 ```text
 lint      → 0
 typecheck → 0
-tests     → 51 passed
+tests     → 57 passed
 isolation → PASS
 build     → 764 modules · Live chunk lazy 31.76KB gzip
 e2e       → 3 passed (auth + guest + live)
@@ -205,7 +205,7 @@ through Neon Realtime. Phase 2 is still in progress: the release gate is not don
 pnpm install
 pnpm api:dev   # terminal 1
 pnpm dev       # terminal 2
-pnpm verify    # lint + typecheck + 51 tests + isolation + build + 3 E2E
+pnpm verify    # secret scan + lint + typecheck + 57 tests + isolation + build + 6 E2E
 ```
 
 ---
