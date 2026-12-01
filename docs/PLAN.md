@@ -141,10 +141,10 @@
 - [x] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` + CI workflow؛ CI لم يُشغّل بعد.
 - [ ] **G-02** staging و production بداتابيز منفصلة.
 - [ ] **G-03** backup واسترجاع مجرّبان فعلاً + rollback موثق.
-- [~] **G-04** اختبارات صلاحيات لكل endpoint. — 401/403 يدوي + roles unit؛ ليس لكل endpoint.
+- [x] **G-04** اختبارات صلاحيات لكل endpoint. — 28 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.
 - [x] **G-05** validation + rate limiting + security headers. — Zod + body limit + rate limit + headers.
-- [ ] **G-06** الأسرار في Cloudflare secrets فقط.
+- [~] **G-06** الأسرار في Cloudflare secrets فقط. — `pnpm check:secrets` داخل `verify`: يرفض تتبع `.env`/`.dev.vars` وأي نمط مفتاح معروف؛ لم يُتحقق من قائمة Cloudflare secrets نفسها (لا توكن نشر في بيئة الاختبار).
 - [x] **G-07** error logging + health check. — health + onError مع requestId.
-- [~] **G-08** موبايل/تابلت/شاشة كبيرة + نت ضعيف/مقطوع + لا ضياع بيانات عند التحديث. — سطح مكتب فقط؛ موبايل/offline غير مختبر.
+- [~] **G-08** موبايل/تابلت/شاشة كبيرة + نت ضعيف/مقطوع + لا ضياع بيانات عند التحديث. — E2E لثلاثة مقاسات بلا overflow + رسم؛ الضيف offline/reload مختبَر؛ حساب مسجل offline/reload وقلم/لمس حقيقي غير مختبرين (لا Service Worker مسجّل بعد).
 - [ ] **G-09** مسودة خصوصية وشروط + حذف الحساب والبيانات + موافقة ولي الأمر (مراجعة قانونية بشرية).
 - [ ] **G-10** `docs/RELEASE_REPORT.md` بكل بند: ناجح/فاشل/غير مختبر.
