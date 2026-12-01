@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { can, ORG_KINDS, ROLES, type OrgKind, type Role } from '../../../shared/auth/roles';
+import { apiFetch } from '../api';
+import { useAuth } from '../auth';
+import { useWorkspace } from '../workspace';
+import type { AuditEntry, Member, OrgSummary } from '../types';
+import { ErrorNote, Splash } from '../components/Shell';
+
+const KIND_LABEL: Record<string, string> = {
+  platform: 'مالك المنصة',
+  school: 'مدرسة',
+  center: 'سنتر',
+  independent: 'مدرس مستقل',
+  shared: 'حساب مشترك',
+};
+
+const ROLE_LABEL: Record<Role, string> = {
+  owner: 'مالك',
+  admin: 'أدمن',
+  teacher: 'مدرس',
+  student: 'طالب',
+};
+
+const CREATE_KINDS = ORG_KINDS.filter((kind) => kind !== 'platform');
+
+export function SettingsPage() {
+  const { token } = useAuth();
+  const { org, orgs, orgId, setOrgId, refresh } = useWorkspace();
+  const [members, setMembers] = useState<Member[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [newRole, setNewRole] = useState<Role>('teacher');
+  const [orgName, setOrgName] = useState('');
+  const [orgKind, setOrgKind] = useState<OrgKind>('independent');
+  const [busy, setBusy] = useState(false);
+
+  const canManage = org ? can(org.role, 'members.manage') : false;
+  const canAudit = org ? can(org.role, 'audit.read') : false;
+
+  const load = useCallback(async () => {
+    if (!orgId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [memberResult, auditResult] = await Promise.all([
+        apiFetch<{ members: Member[] }>(`/api/orgs/${orgId}/members`, { token }),
+        canAudit
+          ? apiFetch<{ entries: AuditEntry[] }>(`/api/orgs/${orgId}/audit`, { token })
+          : Promise.resolve({ entries: [] as AuditEntry[] }),
+      ]);
+      setMembers(memberResult.members);
+      setAudit(auditResult.entries);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر تحميل إعدادات المؤسسة');
+    } finally {
+      setLoading(false);
+    }
+  }, [orgId, token, canAudit]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async fetch
+    void load();
+  }, [load]);
+
+  const flash = (message: string) => {
+    setNotice(message);
+    setTimeout(() => setNotice(null), 3000);
+  };
+
+  const addMember = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!email.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/orgs/${orgId}/members`, {
+        method: 'POST',
+        token,
+        body: { email: email.trim().toLowerCase(), role: newRole },
+      });
+      setEmail('');
+      flash('تمت إضافة العضو');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر إضافة العضو');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeRole = async (member: Member, role: Role) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/orgs/${orgId}/members/${member.id}`, {
+        method: 'PATCH',
+        token,
+        body: { role },
+      });
+      flash('تم تحديث الدور');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر تحديث الدور');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeMember = async (member: Member) => {
+    if (!window.confirm(`إزالة ${member.email} من المؤسسة؟`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/orgs/${orgId}/members/${member.id}`, { method: 'DELETE', token });
+      flash('تمت إزالة العضو');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر إزالة العضو');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createOrg = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!orgName.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await apiFetch<{ org: OrgSummary }>('/api/orgs', {
+        method: 'POST',
+        token,
+        body: { name: orgName.trim(), kind: orgKind },
+      });
+      setOrgName('');
+      await refresh();
+      setOrgId(result.org.id);
+      flash('تم إنشاء مساحة العمل');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر إنشاء مساحة العمل');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading && !org) return <Splash label="جارٍ تحميل إعدادات المؤسسة…" />;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">المؤسسة</h1>
+        <p className="text-sm text-slate-500">الأعضاء والأدوار ومساحات العمل والتدقيق.</p>
+      </div>
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {notice && <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</div>}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold text-slate-900">{org?.name ?? 'مساحة العمل'}</h2>
+            <p className="text-xs text-slate-500">
+              {KIND_LABEL[org?.kind ?? ''] ?? org?.kind} · دورك: {org ? ROLE_LABEL[org.role] : '—'}
+            </p>
+          </div>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">{members.length} عضو</span>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="font-semibold text-slate-900">الأعضاء</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          {canManage ? 'أضف مدرساً أو طالباً بالبريد، وحدّد دوره.' : 'إدارة الأعضاء متاحة للمالك والأدمن فقط.'}
+        </p>
+
+        {canManage && (
+          <form onSubmit={addMember} className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+            <input
+              type="email"
+              required
+              aria-label="بريد العضو"
+              placeholder="teacher@example.com"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+            <select
+              aria-label="دور العضو الجديد"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              value={newRole}
+              onChange={(event) => setNewRole(event.target.value as Role)}
+            >
+              {ROLES.map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
+            </select>
+            <button type="submit" disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+              إضافة
+            </button>
+          </form>
+        )}
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-right text-xs text-slate-500">
+                <th className="px-2 py-2 font-medium">البريد</th>
+                <th className="px-2 py-2 font-medium">الدور</th>
+                <th className="px-2 py-2 font-medium">أضيف</th>
+                {canManage && <th className="px-2 py-2" />}
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member) => (
+                <tr key={member.id} className="border-b border-slate-100 last:border-0">
+                  <td className="px-2 py-3 text-slate-700">{member.email}</td>
+                  <td className="px-2 py-3">
+                    {canManage ? (
+                      <select
+                        aria-label={`دور ${member.email}`}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+                        value={member.role}
+                        disabled={busy}
+                        onChange={(event) => void changeRole(member, event.target.value as Role)}
+                      >
+                        {ROLES.map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
+                      </select>
+                    ) : (
+                      <span className="text-xs text-slate-600">{ROLE_LABEL[member.role]}</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-3 text-xs text-slate-500">
+                    {new Date(member.createdAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}
+                  </td>
+                  {canManage && (
+                    <td className="px-2 py-3 text-left">
+                      <button type="button" onClick={() => void removeMember(member)} className="text-xs text-rose-500 hover:underline">
+                        إزالة
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="font-semibold text-slate-900">مساحات العمل</h2>
+        <p className="mt-1 text-sm text-slate-500">بدّل بين مؤسساتك أو أنشئ مساحة جديدة.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {orgs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setOrgId(item.id)}
+              className={`rounded-xl border px-3 py-2 text-sm ${
+                item.id === orgId ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+        <form onSubmit={createOrg} className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <input
+            required
+            aria-label="اسم مساحة العمل"
+            placeholder="اسم المدرسة أو السنتر"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            value={orgName}
+            onChange={(event) => setOrgName(event.target.value)}
+          />
+          <select
+            aria-label="نوع مساحة العمل"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            value={orgKind}
+            onChange={(event) => setOrgKind(event.target.value as OrgKind)}
+          >
+            {CREATE_KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABEL[kind]}</option>)}
+          </select>
+          <button type="submit" disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+            إنشاء
+          </button>
+        </form>
+      </section>
+
+      {canAudit && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold text-slate-900">سجل التدقيق</h2>
+          <p className="mt-1 text-sm text-slate-500">آخر العمليات الحساسة في المؤسسة.</p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-right text-xs text-slate-500">
+                  <th className="px-2 py-2 font-medium">الحدث</th>
+                  <th className="px-2 py-2 font-medium">الهدف</th>
+                  <th className="px-2 py-2 font-medium">التاريخ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {audit.map((entry) => (
+                  <tr key={entry.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-2 py-2 font-mono text-xs text-slate-700">{entry.action}</td>
+                    <td className="px-2 py-2 text-xs text-slate-500">{entry.target || '—'}</td>
+                    <td className="px-2 py-2 text-xs text-slate-500">
+                      {new Date(entry.createdAt).toLocaleString('ar-EG')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

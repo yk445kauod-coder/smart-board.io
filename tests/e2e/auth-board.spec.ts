@@ -16,9 +16,23 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await page.getByRole('button', { name: 'دخول' }).click();
   await page.waitForURL('**/app/projects');
 
+  await page.getByRole('link', { name: 'المؤسسة' }).click();
+  await page.waitForURL('**/app/settings');
+  await expect(page.getByRole('heading', { name: 'المؤسسة' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
+  await page.goto('/app/projects');
+  await page.waitForURL('**/app/projects');
+
   await page.getByRole('button', { name: 'مشروع جديد' }).click();
   await page.locator('input[placeholder="عنوان المشروع"]').fill(projectTitle);
   await page.getByRole('button', { name: 'إنشاء', exact: true }).click();
+
+  const search = page.getByLabel('بحث في المشاريع');
+  await search.fill(projectTitle);
+  await expect(page.getByRole('link', { name: new RegExp(projectTitle) })).toBeVisible();
+  await page.getByLabel('ترتيب المشاريع').selectOption('title');
+  await expect(page.getByRole('link', { name: new RegExp(projectTitle) })).toBeVisible();
+  await search.fill('');
   await page.getByRole('link', { name: new RegExp(projectTitle) }).click();
   await page.waitForURL('**/app/projects/**');
 
