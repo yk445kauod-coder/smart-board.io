@@ -95,7 +95,7 @@ app.use('*', async (c, next) => {
 app.use('*', cors({
   origin: (origin, c) => {
     const env = c.env as AppEnv['Bindings'];
-    const allowed: string[] = (env.APP_ORIGIN ?? 'http://localhost:3000,http://127.0.0.1:3000')
+    const allowed: string[] = (env.APP_ORIGIN ?? 'http://localhost:3000,http://127.0.0.1:3000,tauri://localhost,http://tauri.localhost')
       .split(',')
       .map((s: string) => s.trim())
       .filter(Boolean);
