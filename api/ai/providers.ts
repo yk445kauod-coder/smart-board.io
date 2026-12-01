@@ -27,6 +27,46 @@ function textFrom(payload: unknown): string {
   return '';
 }
 
+async function readSse(response: Response, onData: (data: string) => void): Promise<void> {
+  const body = response.body;
+  if (!body) throw new Error('stream has no body');
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const consume = (line: string) => {
+    const clean = line.replace(/\r$/, '');
+    if (!clean.startsWith('data:')) return;
+    const data = clean.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    onData(data);
+  };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let newline = buffer.indexOf('\n');
+    while (newline >= 0) {
+      consume(buffer.slice(0, newline));
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf('\n');
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer) consume(buffer);
+}
+
+function providerError(payload: Record<string, unknown>, fallback: string): string {
+  const error = payload.error;
+  if (error && typeof error === 'object') {
+    return String((error as Record<string, unknown>).message ?? fallback);
+  }
+  const errors = payload.errors;
+  if (Array.isArray(errors) && errors[0] && typeof errors[0] === 'object') {
+    return String((errors[0] as Record<string, unknown>).message ?? fallback);
+  }
+  return fallback;
+}
+
 function workersAiAdapter(env: Env): ProviderAdapter | null {
   const model = env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
   const canRest = Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
@@ -72,6 +112,48 @@ function workersAiAdapter(env: Env): ProviderAdapter | null {
       if (!text) throw new Error('Workers AI returned empty content');
       return { text, provider: 'workers-ai', model };
     },
+    ...(canRest ? {
+      async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
+        const response = await fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+            },
+            body: JSON.stringify({
+              messages: request.messages,
+              temperature: request.temperature ?? 0.4,
+              max_tokens: request.maxTokens ?? 4096,
+              stream: true,
+            }),
+            signal: request.signal,
+          },
+        );
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+          throw new Error(providerError(payload, `Workers AI HTTP ${response.status}`));
+        }
+        let text = '';
+        await readSse(response, (data) => {
+          let payload: Record<string, unknown> = {};
+          try {
+            payload = JSON.parse(data) as Record<string, unknown>;
+          } catch {
+            return;
+          }
+          const delta = typeof payload.response === 'string'
+            ? payload.response
+            : textFrom(payload);
+          if (!delta) return;
+          text += delta;
+          onDelta(delta);
+        });
+        if (!text) throw new Error('Workers AI returned empty stream');
+        return { text, provider: 'workers-ai', model };
+      },
+    } : {}),
   };
 }
 
@@ -119,7 +201,84 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
       if (!text) throw new Error(`${config.id} returned empty content`);
       return { text, provider: config.id, model: config.model };
     },
+    async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
+      const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${config.apiKey}`,
+          ...config.extraHeaders,
+        },
+        body: JSON.stringify({
+          model: config.model,
+          messages: request.messages,
+          temperature: request.temperature ?? 0.4,
+          max_tokens: request.maxTokens ?? 4096,
+          stream: true,
+        }),
+        signal: request.signal,
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+        throw new Error(providerError(payload, `${config.id} HTTP ${response.status}`));
+      }
+      let text = '';
+      await readSse(response, (data) => {
+        let payload: Record<string, unknown> = {};
+        try {
+          payload = JSON.parse(data) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        const choices = payload.choices;
+        if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== 'object') return;
+        const delta = (choices[0] as Record<string, unknown>).delta;
+        if (!delta || typeof delta !== 'object') return;
+        const content = (delta as Record<string, unknown>).content;
+        if (typeof content === 'string' && content) {
+          text += content;
+          onDelta(content);
+        }
+      });
+      if (!text) throw new Error(`${config.id} returned empty stream`);
+      return { text, provider: config.id, model: config.model };
+    },
   };
+}
+
+function mockScript(request: CompletionRequest): ProviderCompletion {
+  const prompt = request.messages.filter((message) => message.role === 'user').at(-1)?.content ?? 'درس';
+  const topic = prompt.replace(/\s+/g, ' ').slice(0, 80);
+  const script = {
+    title: topic || 'درس تجريبي',
+    steps: [
+      {
+        title: 'مقدمة',
+        say: `سنتعلم اليوم ${topic}. سنبدأ بالفكرة الأساسية ثم نرسم مثالاً.`,
+        ops: [
+          { op: 'title', title: topic || 'درس تجريبي' },
+          { op: 'write', text: `الفكرة الأساسية: ${topic}`, x: 80, y: 120, fontSize: 36, bold: true },
+        ],
+      },
+      {
+        title: 'مثال',
+        say: 'نرسم مستطيلاً يمثل الفكرة، ثم نضيف سهماً يوضح العلاقة.',
+        ops: [
+          { op: 'rect', x: 120, y: 280, w: 420, h: 190, color: '#059669' },
+          { op: 'write', text: 'مثال تطبيقي', x: 160, y: 350, fontSize: 28 },
+          { op: 'line', x1: 560, y1: 375, x2: 820, y2: 375, arrow: true, color: '#059669' },
+        ],
+      },
+      {
+        title: 'خلاصة',
+        say: 'نلخص الدرس في ملاحظة واحدة ونترك سؤالاً للطالب.',
+        ops: [
+          { op: 'sticky', text: `تذكّر: ${topic}`, x: 900, y: 300 },
+        ],
+      },
+    ],
+  };
+  return { text: JSON.stringify(script), provider: 'mock', model: 'mock-lesson-v1' };
 }
 
 function mockAdapter(): ProviderAdapter {
@@ -128,38 +287,14 @@ function mockAdapter(): ProviderAdapter {
     label: 'Mock lesson (development only)',
     tasks: ALL_TASKS,
     async complete(request: CompletionRequest): Promise<ProviderCompletion> {
-      const prompt = request.messages.filter((message) => message.role === 'user').at(-1)?.content ?? 'درس';
-      const topic = prompt.replace(/\s+/g, ' ').slice(0, 80);
-      const script = {
-        title: topic || 'درس تجريبي',
-        steps: [
-          {
-            title: 'مقدمة',
-            say: `سنتعلم اليوم ${topic}. سنبدأ بالفكرة الأساسية ثم نرسم مثالاً.`,
-            ops: [
-              { op: 'title', title: topic || 'درس تجريبي' },
-              { op: 'write', text: `الفكرة الأساسية: ${topic}`, x: 80, y: 120, fontSize: 36, bold: true },
-            ],
-          },
-          {
-            title: 'مثال',
-            say: 'نرسم مستطيلاً يمثل الفكرة، ثم نضيف سهماً يوضح العلاقة.',
-            ops: [
-              { op: 'rect', x: 120, y: 280, w: 420, h: 190, color: '#059669' },
-              { op: 'write', text: 'مثال تطبيقي', x: 160, y: 350, fontSize: 28 },
-              { op: 'line', x1: 560, y1: 375, x2: 820, y2: 375, arrow: true, color: '#059669' },
-            ],
-          },
-          {
-            title: 'خلاصة',
-            say: 'نلخص الدرس في ملاحظة واحدة ونترك سؤالاً للطالب.',
-            ops: [
-              { op: 'sticky', text: `تذكّر: ${topic}`, x: 900, y: 300 },
-            ],
-          },
-        ],
-      };
-      return { text: JSON.stringify(script), provider: 'mock', model: 'mock-lesson-v1' };
+      return mockScript(request);
+    },
+    async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
+      const result = mockScript(request);
+      for (let index = 0; index < result.text.length; index += 96) {
+        onDelta(result.text.slice(index, index + 96));
+      }
+      return result;
     },
   };
 }

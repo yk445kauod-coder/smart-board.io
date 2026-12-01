@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BoardCommand, BoardDoc } from '../../shared/board/model';
 import { opsToCommands, type LessonScript } from '../../shared/ai/protocol';
 import { apiFetch } from '../app/api';
 import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
+import { streamLesson } from './stream';
 
 interface AgentPanelProps {
   orgId: string;
@@ -11,13 +12,6 @@ interface AgentPanelProps {
   getDoc: () => BoardDoc;
   onApply: (commands: BoardCommand[]) => void;
   onClose: () => void;
-}
-
-interface LessonResponse {
-  script: LessonScript;
-  provider: string;
-  model: string;
-  latencyMs: number;
 }
 
 interface Source {
@@ -44,6 +38,10 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
   const [sources, setSources] = useState<Source[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [stopped, setStopped] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
 
   const search = async () => {
     if (!prompt.trim() || !token) return;
@@ -62,31 +60,58 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
     }
   };
 
-  const generate = async () => {
-    if (!prompt.trim() || !token) return;
+  const stop = () => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setBusy(false);
+    setStopped(true);
+    stopSpeaking();
+  };
+
+  const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
+    if (!prompt.trim() || !token || busy) return;
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setBusy(true);
+    setStopped(false);
     setError(null);
+    setMeta(null);
+    if (mode === 'lesson') setScript(null);
     try {
-      const result = await apiFetch<LessonResponse>(`/api/orgs/${orgId}/ai/lesson`, {
-        method: 'POST',
+      await streamLesson({
+        orgId,
         token,
+        signal: controller.signal,
         body: {
           prompt: prompt.trim(),
           durationMinutes: duration,
           language: 'ar',
-          mode: 'lesson',
+          mode,
           boardSummary: boardSummary(getDoc()),
+          doc: getDoc(),
           sources: sources.map((source) => ({ title: source.title, url: source.url })),
         },
+        onStep: (step, commands) => {
+          setScript((previous) => ({
+            title: previous?.title,
+            steps: [...(previous?.steps ?? []), step],
+          }));
+          onApply(commands);
+          speak(step.say, { interrupt: false });
+        },
+        onDone: (done) => {
+          setScript(done.script);
+          setMeta({ provider: done.provider, model: done.model, latencyMs: done.latencyMs });
+        },
       });
-      setScript(result.script);
-      setMeta({ provider: result.provider, model: result.model, latencyMs: result.latencyMs });
-      onApply(opsToCommands(result.script, getDoc()));
-      const first = result.script.steps[0]?.say;
-      if (first) speak(first);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر توليد الدرس');
+      if (controller.signal.aborted) {
+        setStopped(true);
+      } else {
+        setError(err instanceof Error ? err.message : 'تعذّر توليد الدرس');
+      }
     } finally {
+      if (controllerRef.current === controller) controllerRef.current = null;
       setBusy(false);
     }
   };
@@ -154,14 +179,21 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => void generate()}
-          disabled={busy || !prompt.trim()}
+          onClick={() => (busy ? stop() : void generate('lesson'))}
+          disabled={!prompt.trim()}
           className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {busy ? 'جارٍ التحضير…' : 'حضّر السبورة'}
+          {busy ? 'إيقاف الرسم' : 'حضّر السبورة'}
         </button>
-        {script && (
+        {script && !busy && (
           <>
+            <button
+              type="button"
+              onClick={() => void generate('continue')}
+              className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+            >
+              أكمل
+            </button>
             <button
               type="button"
               onClick={() => onApply(opsToCommands(script, getDoc()))}
@@ -179,9 +211,11 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
           </>
         )}
         <button type="button" onClick={stopSpeaking} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-500">
-          إيقاف
+          كتم
         </button>
       </div>
+      {busy && <p className="text-[11px] text-emerald-700">جارٍ رسم الخطوات… يمكنك الإيقاف في أي وقت ثم «أكمل».</p>}
+      {stopped && !busy && <p className="text-[11px] text-amber-700">تم الإيقاف. «أكمل» يبني على حالة السبورة الحالية.</p>}
 
       {meta && <p className="text-[11px] text-slate-400">{meta.provider} · {meta.model} · {meta.latencyMs}ms</p>}
 

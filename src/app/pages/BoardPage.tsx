@@ -218,7 +218,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           orgId={orgId}
           token={token}
           getDoc={() => docRef.current ?? doc}
-          onApply={(commands) => setAgentBatch({ seq: Date.now(), commands })}
+          onApply={(commands) => setAgentBatch((previous) => ({ seq: (previous?.seq ?? 0) + 1, commands }))}
           onClose={() => setAgentOpen(false)}
         />
       )}

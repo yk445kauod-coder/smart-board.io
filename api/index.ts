@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
-import { BoardDoc } from '../shared/board/model';
+import { BoardDoc, emptyDoc } from '../shared/board/model';
 import { ORG_KINDS, ROLES, can, type Action } from '../shared/auth/roles';
 import { createPool } from '../db/client';
 import type { OrgContext } from '../db/scoped';
@@ -44,10 +44,12 @@ import { requireAuth } from './auth';
 import { ALLOWED_UPLOADS, MAX_UPLOAD_BYTES, S3Storage } from './storage';
 import { createRealtime, rawSql } from '@neon/realtime/server';
 import { buildLessonMessages } from '../shared/ai/prompt';
-import { parseLessonScript } from '../shared/ai/protocol';
+import { opsToCommands, parseLessonScript, type LessonStep } from '../shared/ai/protocol';
+import { LessonStepScanner } from '../shared/ai/scanner';
 import { RouterError } from '../shared/ai/router';
 import { createRouter, providerStatus } from './ai/providers';
 import { searchWikipedia } from './ai/search';
+import { streamSSE } from 'hono/streaming';
 
 const app = new Hono<AppEnv>();
 
@@ -166,11 +168,12 @@ const LibraryCreate = z.object({
 });
 const AiLessonRequest = z.object({
   prompt: z.string().trim().min(3).max(2000),
-  mode: z.enum(['draw', 'explain', 'lesson']).default('lesson'),
   language: z.enum(['ar', 'en']).default('ar'),
   durationMinutes: z.number().int().min(1).max(90).default(10),
   grade: z.string().trim().max(60).optional(),
   boardSummary: z.string().max(4000).optional(),
+  doc: BoardDoc.optional(),
+  mode: z.enum(['lesson', 'continue']).default('lesson'),
   sources: z.array(z.object({
     title: z.string().trim().min(1).max(200),
     url: z.string().url().max(500),
@@ -302,6 +305,143 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
     }
     throw error;
   }
+});
+
+function recordAiUsageLater(
+  c: Context<AppEnv>,
+  org: OrgContext,
+  data: { provider: string; model: string; task: string; status: 'success' | 'error'; latencyMs: number },
+): void {
+  const run = async () => {
+    const db = createPool(c.env.DATABASE_URL);
+    try {
+      await recordAiUsage(db, org, data);
+    } catch (error) {
+      console.error('ai_usage_write_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    } finally {
+      await db.end();
+    }
+  };
+  try {
+    c.executionCtx.waitUntil(run());
+  } catch {
+    void run();
+  }
+}
+
+app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) => {
+  requireAiEnabled(c);
+  limit(c, 'ai-lesson', 20, 60_000);
+  const org = c.get('org');
+  const orgLimit = Number(c.env.AI_DAILY_ORG_LIMIT ?? 300);
+  const userLimit = Number(c.env.AI_DAILY_USER_LIMIT ?? 60);
+  const [orgUsed, userUsed] = await Promise.all([
+    countAiUsageToday(pool(c), org, 'org'),
+    countAiUsageToday(pool(c), org, 'user'),
+  ]);
+  if (orgUsed >= orgLimit || userUsed >= userLimit) {
+    throw new HTTPException(429, { message: 'ai_daily_limit_reached' });
+  }
+
+  const body = await jsonBody(c, AiLessonRequest);
+  const baseDoc = body.doc ?? emptyDoc();
+  const messages = buildLessonMessages({
+    prompt: body.prompt,
+    language: body.language,
+    durationMinutes: body.durationMinutes,
+    grade: body.grade,
+    boardSummary: body.boardSummary,
+    sources: body.sources,
+    mode: body.mode,
+  });
+  const router = createRouter(c.env);
+  const started = Date.now();
+
+  return streamSSE(c, async (stream) => {
+    const scanner = new LessonStepScanner();
+    const steps: LessonStep[] = [];
+    let sentCommands = 0;
+    let aborted = false;
+    let writeChain: Promise<void> = Promise.resolve();
+    stream.onAbort(() => {
+      aborted = true;
+    });
+
+    const writeStep = (step: LessonStep) => {
+      if (aborted) return;
+      writeChain = writeChain.then(async () => {
+        if (aborted) return;
+        steps.push(step);
+        const all = opsToCommands({ steps: [...steps] }, baseDoc);
+        const commands = all.slice(sentCommands);
+        sentCommands = all.length;
+        await stream.writeSSE({
+          event: 'step',
+          data: JSON.stringify({ index: steps.length - 1, step, commands }),
+        });
+      }).catch((error) => {
+        console.error('ai_stream_write_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+      });
+    };
+
+    try {
+      const result = await router.stream({
+        task: 'draw',
+        messages,
+        signal: c.req.raw.signal,
+        validate: (text) => parseLessonScript(text),
+        onDelta: (text) => {
+          for (const step of scanner.push(text)) writeStep(step);
+        },
+      });
+      await writeChain;
+      const script = parseLessonScript(result.text);
+      for (let index = steps.length; index < script.steps.length; index += 1) {
+        const step = script.steps[index];
+        if (step) writeStep(step);
+        await writeChain;
+      }
+      await writeChain;
+      if (!aborted) {
+        await stream.writeSSE({
+          event: 'done',
+          data: JSON.stringify({
+            script,
+            provider: result.provider,
+            model: result.model,
+            latencyMs: result.latencyMs,
+          }),
+        });
+      }
+      recordAiUsageLater(c, org, {
+        provider: result.provider,
+        model: result.model,
+        task: 'draw',
+        status: aborted ? 'error' : 'success',
+        latencyMs: result.latencyMs,
+      });
+    } catch (error) {
+      await writeChain;
+      if (!aborted) {
+        await stream.writeSSE({
+          event: 'error',
+          data: JSON.stringify({ message: 'ai_unavailable' }),
+        }).catch(() => undefined);
+      }
+      recordAiUsageLater(c, org, {
+        provider: 'router',
+        model: 'none',
+        task: 'draw',
+        status: 'error',
+        latencyMs: Date.now() - started,
+      });
+      if (error instanceof RouterError) {
+        console.error('ai_stream_failed', c.get('requestId'), error.attempts.join(' | '));
+      } else {
+        console.error('ai_stream_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+      }
+    }
+  });
 });
 
 app.get('/api/orgs/:orgId/members', async (c) => c.json({ members: await listMembers(pool(c), c.get('org')) }));

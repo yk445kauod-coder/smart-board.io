@@ -11,6 +11,8 @@ export interface CompletionRequest {
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Receives model text as it arrives (used by the SSE lesson route). */
+  onDelta?: (text: string) => void;
   /** Throws when the response cannot be used (for example invalid BoardCommand JSON). */
   validate?: (text: string) => void;
 }
@@ -33,6 +35,8 @@ export interface ProviderAdapter {
   label: string;
   tasks: AiTask[];
   complete(request: CompletionRequest): Promise<ProviderCompletion>;
+  /** Optional token stream. Must return the full text as well. */
+  stream?(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion>;
 }
 
 export class RouterError extends Error {
@@ -128,6 +132,65 @@ export class ModelRouter {
     this.providers = providers;
     this.breaker = options.breaker ?? new CircuitBreaker();
     this.maxValidationAttempts = Math.max(1, options.maxValidationAttempts ?? 2);
+  }
+
+  /**
+   * Streams tokens from the first healthy provider. If a provider has already
+   * emitted text, a failure is surfaced instead of retrying: the caller cannot
+   * safely un-draw partial steps. Providers that do not stream emit once.
+   */
+  async stream(request: CompletionRequest): Promise<CompletionResult> {
+    const candidates = this.providers.filter((provider) => provider.tasks.includes(request.task));
+    if (candidates.length === 0) throw new RouterError(`no provider configured for task ${request.task}`);
+
+    const attempts: string[] = [];
+    for (const provider of candidates) {
+      if (!this.breaker.allow(provider.id)) {
+        attempts.push(`${provider.id}: circuit open`);
+        continue;
+      }
+      let messages = request.messages;
+      for (let attempt = 1; attempt <= this.maxValidationAttempts; attempt += 1) {
+        const started = Date.now();
+        let text = '';
+        let emitted = false;
+        const emit = (chunk: string) => {
+          if (!chunk) return;
+          text += chunk;
+          emitted = true;
+          request.onDelta?.(chunk);
+        };
+        try {
+          if (provider.stream) {
+            const result = await provider.stream({ ...request, messages }, emit);
+            const output = text || result.text;
+            if (request.validate) request.validate(output);
+            if (!emitted && result.text) request.onDelta?.(result.text);
+            this.breaker.success(provider.id);
+            return { ...result, text: output, latencyMs: Date.now() - started };
+          }
+          const result = await provider.complete({ ...request, messages });
+          if (request.validate) request.validate(result.text);
+          request.onDelta?.(result.text);
+          this.breaker.success(provider.id);
+          return { ...result, latencyMs: Date.now() - started };
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          attempts.push(`${provider.id}#${attempt}: ${reason}`);
+          if (emitted) {
+            this.breaker.failure(provider.id);
+            throw new RouterError('stream failed after partial output', attempts);
+          }
+          if (request.validate && attempt < this.maxValidationAttempts) {
+            messages = [...request.messages, repairMessage(reason)];
+            continue;
+          }
+          break;
+        }
+      }
+      this.breaker.failure(provider.id);
+    }
+    throw new RouterError('all AI providers failed', attempts);
   }
 
   async complete(request: CompletionRequest): Promise<CompletionResult> {
