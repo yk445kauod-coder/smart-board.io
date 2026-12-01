@@ -16,6 +16,8 @@ import {
   createLibraryItem,
   createOrg,
   createProject,
+  deleteAccountData,
+  deleteAuthUser,
   deleteBoard,
   deleteLibraryItem,
   deleteProject,
@@ -205,6 +207,19 @@ app.get('/api/me', requireAuth, async (c) => {
   const user = c.get('user');
   const orgs = await ensureWorkspace(pool(c), user);
   return c.json({ user: { id: user.id, email: user.email, name: user.name }, orgs });
+});
+
+const DeleteAccount = z.object({ confirm: z.literal('DELETE') });
+
+app.delete('/api/me', requireAuth, async (c) => {
+  limit(c, 'account-delete', 3, 60_000);
+  await jsonBody(c, DeleteAccount);
+  const user = c.get('user');
+  const result = await deleteAccountData(pool(c), user.id);
+  if (!(await deleteAuthUser(pool(c), user.id))) {
+    throw new HTTPException(500, { message: 'account data removed but auth user was not found' });
+  }
+  return c.json({ ok: true, ...result });
 });
 
 app.post('/api/orgs', requireAuth, async (c) => {

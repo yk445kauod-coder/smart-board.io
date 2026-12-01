@@ -16,6 +16,7 @@
 |---|---|---|---|
 | GET | `/health`, `/api/health` | عام | فحص DB؛ 200 أو 503 |
 | GET | `/api/me` | مستخدم | المستخدم + مؤسساته (ينشئ مساحة أول مرة) |
+| DELETE | `/api/me` | مستخدم | حذف الحساب والبيانات؛ body `{confirm:"DELETE"}` |
 | POST | `/api/orgs` | مستخدم | إنشاء مؤسسة (`name`, `kind`) |
 | GET | `/api/orgs/:orgId` | عضو | بيانات المؤسسة |
 | GET | `/api/orgs/:orgId/members` | عضو | قائمة الأعضاء |
