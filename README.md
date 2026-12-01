@@ -1,204 +1,214 @@
+<div align="center">
+
+<img src="brand-assets/readme/logo-256.png" width="112" alt="SmartBoard AI" />
+
 # SmartBoard AI
 
-SmartBoard AI is a bilingual (Arabic/English) classroom whiteboard for teachers. It combines a clean infinite canvas with an AI teacher, PDF notes, an interactive atlas, a chemistry lab, and practical classroom tools.
+**سبورة صفية تفهم الدرس، ترسمه، وتشرحه بصوتها.**
 
-The project is a Vite + React + TypeScript app. It keeps the board and preferences in the browser so a lesson can continue working locally even when the network is unavailable.
+مبنية للعربي أولاً، ومصممة لتُستخدم بيد واحدة على سبورة رقمية أو تابلت.
+ليست عرض شرائح جديداً؛ هي مساحة عمل للمدرس والطالب، مع وكيل ذكاء اصطناعي يكتب على السبورة فعلياً.
 
-## What is included
+[![Status](https://img.shields.io/badge/status-phase%202%20%C2%B7%20beta-00E5FF?style=flat-square)](#الحالة-والخطة)
+[![Stack](https://img.shields.io/badge/stack-React%2019%20%2B%20Hono%20%2B%20Neon-080D1E?style=flat-square)](#التقنيات)
+[![Verify](https://img.shields.io/badge/one%20command-pnpm%20verify-059669?style=flat-square)](#التحقق)
 
-- **Interactive whiteboard** — pen, highlighter, eraser, text, notes, shapes, arrows, undo/redo, slides, themes, and PDF export.
-- **Protocol Studio** — an AI teacher that streams a JSON drawing protocol onto the board, saves lessons to D1, and exports SVG/PNG/JSON. Open it at `/?protocol=1` or from the board toolbar.
-- **AI Teacher** — creates board content, explains topics, summarizes, translates, asks practice questions, and uses selected board/PDF context.
-- **PDF workspace** — reads PDF or text material, supports annotations, and sends pages to the board.
-- **Smart Lab** — periodic table, formula parsing, reaction balancing, reactivity checks, and chemistry presets.
-- **Interactive Atlas** — world, regional, Middle East, and Egypt views with map pins.
-- **Classroom toolkit** — student picker, geometry tools, scientific calculator, lesson timer, fullscreen mode, and Arabic RTL support.
+[النسخة التجريبية](https://smartboard-eg.pages.dev) ·
+[الخطة](docs/PLAN.md) ·
+[الحالة](docs/STATE.md) ·
+[القرارات](docs/DECISIONS.md) ·
+[API](docs/API.md)
 
-## SaaS platform (new)
+</div>
 
-SmartBoard is now a multi-tenant SaaS, not only a demo:
+![SmartBoard AI — تصور بصري للرؤية](brand-assets/readme/hero.jpg)
 
-- **Workspaces, roles, plans** — Free / Pro / School / Enterprise with seats, daily AI turns, lesson caps, and API-key caps.
-- **Manual payments for Egypt** — InstaPay, cash wallet, or bank transfer. The founder approves the transfer in `/admin` and issues a one-time activation code; the teacher redeems it in the app.
-- **Public API + MCP** — OpenAPI 3.1 at `/v1/openapi.json`, API keys (`sb_live_…`), and an MCP server at `/mcp`.
-- **OmniRouter** — `model: "auto"` routes across FreeLLMAPI, OpenRouter, Gemini, Anthropic, DeepSeek, Workers AI, and keyless Pollinations, with a deterministic offline fallback.
-- **Platform console** — `/admin` for users, workspaces, subscriptions, usage, providers, API keys, payment requests, activation codes, and audit.
-- **Developer docs** — `/docs` in the worker and `docs/` in the repo.
-- **Web Push** — zero-budget VAPID notifications (no FCM account); see `docs/PUSH.md`.
-- **Tenant isolation** — every tenant query is org-scoped; see `docs/RLS.md`.
-- **In-app billing** — the **Plan** button in the top bar opens plans, manual payment, activation, and API-key management.
+<sub align="center">تصور بصري للرؤية، وليس لقطة من الإصدار الحالي. الميزات المنفذة مدرجة أدناه.</sub>
 
-Start here:
+---
 
-| Doc | What it covers |
+## لماذا SmartBoard؟
+
+السبورة هي المكان الذي يحدث فيه الدرس، لكن معظم أدوات الـ AI تخرج منه: تفتح نافذة دردشة،
+تكتب نصاً، ثم تطلب من المدرس أن ينقله إلى السبورة. SmartBoard تعكس الاتجاه:
+
+> **الوكيل يرسم على السبورة، والمدرس يبقى صاحب القرار.**
+
+كل تغيير — من المستخدم أو الوكيل أو أي أداة — يمر عبر `BoardCommand` واحد ومخطط Zod واحد.
+من هذا المسار الواحد يأتي التراجع، والإعادة، والحفظ التلقائي، والتشغيل، والتدقيق.
+
+## ما الموجود فعلاً الآن
+
+| | |
 | :--- | :--- |
-| [`docs/GAP_ANALYSIS.md`](docs/GAP_ANALYSIS.md) | What was missing and what this phase added |
-| [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md) | Architecture, data model, flows, security |
-| [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) | Tokens, type, components, RTL, accessibility |
-| [`docs/SAAS_MODEL.md`](docs/SAAS_MODEL.md) | Pricing, unit economics, GTM, metrics |
-| [`docs/API.md`](docs/API.md) | Endpoints, auth, SSE, errors |
-| [`docs/MCP.md`](docs/MCP.md) | MCP tools and client setup |
-| [`docs/OMNIROUTER.md`](docs/OMNIROUTER.md) | Provider chain, keyless providers, FreeLLMAPI |
-| [`docs/ADMIN.md`](docs/ADMIN.md) | Platform console and manual payment runbook |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Env vars, migrations, deploy, incidents |
-| [`docs/RLS.md`](docs/RLS.md) | D1 tenant isolation (application-level row security) |
-| [`docs/PUSH.md`](docs/PUSH.md) | Zero-budget Web Push (VAPID) setup and limits |
+| 🖊️ **سبورة كاملة** | قلم، هايلايتر، ممحاة، نص، ملاحظات لاصقة، مستطيل/دائرة/مثلث، خط/سهم، تحديد وتحريك وتحجيم، ألوان، أحجام، تكبير/تصغير، PNG، تراجع/إعادة. |
+| 🤖 **وكيل يرسم** | بروتوكول `{title, say, ops}`، بث SSE خطوة بخطوة، إيقاف، إكمال من حالة السبورة، تحقق من كل عملية، وإصلاح/رفض الردود غير الصالحة. |
+| 🎙️ **صوت وفهم** | شرح صوتي عبر Web Speech، إدخال صوتي عربي، وبحث Wikipedia مع عرض المصادر وتمريرها للوكيل. |
+| 📚 **PDF Lab + OCR** | عرض PDF وتحديد واستخراج نص، و OCR عربي/إنجليزي داخل المتصفح عبر Tesseract؛ لا رفع للملف. |
+| ⏱️ **Lesson mode** | مدة 1–90 دقيقة، مؤقت بدء/إيقاف/استئناف/تصفير، شريط تقدم، واختيار جمهور `فصل` أو `طالب واحد`. |
+| 🔴 **Live mode** | رابط مشاهدة للطلاب في نفس المؤسسة، عرض **للقراءة فقط** عبر Neon Realtime، وتحديث بعد حفظ المدرس. |
+| 🏢 **حسابات ومؤسسات** | تسجيل ودخول عبر Neon Auth، أدوار وصلاحيات، عزل كل استعلام بـ`org_id`، وRLS على الجداول الأساسية. |
+| 🗂️ **مشاريع ومكتبة** | مشاريع، سبورات متعددة، حفظ في المكتبة، تخزين محلي مؤقت (IndexedDB)، وعمل بدون شبكة قدر الإمكان. |
 
-## Run locally
+> **ليس بعد:** Agent control الكامل، Atlas التفاعلي، Science Lab، `/admin`، الخطط والدفع،
+> وWhisper. هذه في المرحلتين 2 و3، وليست مخفية خلف واجهة تدّعي أنها جاهزة.
 
-Requirements:
+## كيف يعمل
 
-- Node.js 20 or newer
-- npm
-
-Install dependencies and start the development server:
-
-```bash
-npm install
-npm run dev
+```mermaid
+flowchart TD
+  B["المتصفح<br/>React 19 + Konva"] -->|JWT| A["Cloudflare Worker<br/>Hono + Zod"]
+  A -->|Drizzle| P[("Neon Postgres")]
+  A -->|SSE| B
+  A --> R["موجّه النماذج"]
+  R --> W["Workers AI<br/>الأساسي"]
+  R --> O["OpenRouter<br/>:free"]
+  R --> L["Pollinations"]
+  R -.-> M["Mock / تطوير"]
+  B -->|Sealed query| RT["Neon Realtime"] --> P
+  B -->|PDF.js + Tesseract| F["Web Workers<br/>داخل المتصفح"]
 ```
 
-The app opens on the port printed by Vite. The Replit workflow runs it on port `5000` for the preview.
+- **لا مفاتيح في المتصفح.** المتصفح يتحدث إلى الـ API فقط، والمفاتيح في Cloudflare secrets.
+- **لا D1.** القرار المعتمد هو Neon Postgres + Drizzle، والـ Worker القديم على D1 مؤرشف للقراءة.
+- **لا Gemini.** شروط API الخاصة به لا تناسب تطبيقاً يُرجّح استخدامه من هم أقل من 18.
+- **PDF/OCR لا يغادران الجهاز** في هذه المرحلة؛ هذا قرار خصوصية قبل أن يكون قرار أداء.
 
-## Backend: Cloudflare Worker + D1
+## التقنيات
 
-The authenticated API and lesson storage live in `worker/` (Hono + Cloudflare Workers + D1). The protocol types, scanner, validator, and prompt builder in `src/protocol/` are shared by the Worker and the frontend.
+| الطبقة | الاختيار |
+| :--- | :--- |
+| الواجهة | React 19، Vite 6، TypeScript 5.8، Tailwind 4، React Router 7 |
+| السبورة | Konva + react-konva، `perfect-freehand` |
+| الـ API | Cloudflare Workers، Hono، Zod |
+| البيانات | Neon Postgres، Drizzle ORM، Neon Auth |
+| المزامنة | Neon Realtime (sealed queries) |
+| الملفات | Neon Object Storage خلف واجهة تخزين، وIndexedDB محلياً |
+| PDF | `pdfjs-dist` 4 + Tesseract.js 7 (Web Workers) |
+| الاختبار | Vitest، Playwright، فحص عزل متعدد المؤسسات |
+| النشر | Cloudflare Pages + Workers، مع Neon للبيانات |
 
-Local development:
+## تشغيل محلي
+
+**المتطلبات:** Node.js 22.20+ و pnpm 10.20+.
 
 ```bash
-cp worker/.dev.vars.example worker/.dev.vars   # add provider keys
-npm run db:migrate:local
-npm run worker:dev                             # http://localhost:8787
-npm run dev                                    # http://localhost:3000
+corepack enable
+pnpm install
+
+# يسحب متغيرات Neon إلى .env.local (أو استخدم متغيراتك)
+npx neon@latest deploy
+
+# Terminal 1 — API
+pnpm api:dev
+
+# Terminal 2 — الواجهة
+pnpm dev
 ```
 
-Vite proxies `/api/*` to the Worker in development, so the frontend uses same-origin cookies and no CORS setup is needed. Open `http://localhost:3000/?protocol=1` for Protocol Studio.
+افتح `http://localhost:3000`. لا تحتاج مفاتيح AI لتجربة السبورة؛ الوكيل يعمل بـ mock
+عند غياب المفاتيح.
 
-API surface:
+### المتغيرات
+
+- `.env.local`: `DATABASE_URL`، `NEON_AUTH_BASE_URL`، `NEON_REALTIME_URL`، `NEON_REALTIME_SECRET`، `VITE_NEON_AUTH_BASE_URL`، `VITE_NEON_REALTIME_URL`.
+- `.dev.vars`: أسرار الـ Worker مثل `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `OPENROUTER_API_KEY`، `POLLINATIONS_API_KEY`.
+- **ممنوع** وضع أي مفتاح في `VITE_*` أو في أي ملف متعقّب. القيم لا تُطبع في السجلات.
+
+## التحقق
+
+أمر واحد يشغّل كل شيء:
+
+```bash
+pnpm verify
+```
+
+وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: lint، typecheck، 49 اختبار وحدة،
+عزل مؤسسات، build، و3 اختبارات E2E.
 
 ```text
-GET  /health                 service + D1 health
-GET  /v1/openapi.json        OpenAPI 3.1
-GET  /docs                   developer docs
-GET  /admin                  platform console
-POST /auth/register          create account, workspace, free plan
-POST /auth/login             sign in
-POST /auth/logout            clear session
-GET  /auth/me                user, workspace, plan
-GET  /v1/models              models + provider availability
-GET  /v1/lessons             list workspace lessons
-POST /v1/lessons             save a validated protocol script
-GET  /v1/lessons/:id         load one lesson
-PUT  /v1/lessons/:id         replace a lesson
-DELETE /v1/lessons/:id       delete a lesson
-POST /v1/chat/stream         SSE stream; model "auto" uses OmniRouter
-GET  /v1/api-keys            list keys
-POST /v1/api-keys            create key (raw key shown once)
-DELETE /v1/api-keys/:id      revoke key
-GET  /v1/billing/plans       public plans
-POST /v1/billing/manual-request  submit InstaPay/wallet/bank reference
-POST /v1/billing/redeem      redeem an activation code
-GET  /v1/admin/*             platform admin (KPIs, orgs, payments, audit)
-POST /mcp                    MCP JSON-RPC (initialize, tools/list, tools/call)
+lint      → 0
+typecheck → 0
+tests     → 49 passed
+isolation → PASS
+build     → 764 modules · Live chunk lazy 31.76KB gzip
+e2e       → 3 passed (auth + guest + live)
 ```
 
-Production setup:
+اختبارات E2E تحتاج `E2E_EMAIL` و`E2E_PASSWORD`، وإلا تُتخطى.
 
-```bash
-wrangler d1 create smartboard
-# Put the returned database_id into worker/wrangler.toml.
-npm run db:migrate:remote
-wrangler secret put OPENROUTER_API_KEY --config worker/wrangler.toml
-# Repeat for GEMINI_API_KEY, DEEPSEEK_API_KEY, ANTHROPIC_API_KEY as needed.
-# Optional: FREELLMAPI_BASE_URL + FREELLMAPI_API_KEY, STRIPE_*.
-npm run worker:deploy
-```
-
-The app works with **zero AI keys**: OmniRouter falls back to keyless
-Pollinations, the Workers AI binding, and a deterministic offline lesson
-builder. See [`docs/OMNIROUTER.md`](docs/OMNIROUTER.md).
-
-The SPA calls `/api` and Pages Functions proxy it to the Worker, so cookies stay first-party. Do not build with `VITE_API_BASE` pointing at the Worker host. `APP_ORIGIN` in `worker/wrangler.toml` stays the Pages origin. `AUTH_RATE_LIMIT`, `REGISTER_RATE_LIMIT`, and `DAILY_CHAT_LIMIT` are tunable per deployment.
-
-## Verify the project
-
-Run the production build:
-
-```bash
-npm run build
-```
-
-Run the type checker:
-
-```bash
-npm run typecheck
-```
-
-Run all smoke and edge-case tests:
-
-```bash
-npm test
-```
-
-Individual checks are also available:
-
-```bash
-npm run test:data
-npm run test:ai
-npm run test:lab
-npm run test:toolkit
-npm run test:edge
-```
-
-## AI and speech services
-
-The whiteboard, local persistence, chemistry tools, atlas, calculator, and PDF UI can be explored without API keys.
-
-AI and server-side text-to-speech use the existing API routes in `functions/api/`. Configure provider secrets in the runtime environment, never in committed files:
+## بنية الريبو
 
 ```text
-CLOUDFLARE_ACCOUNT_ID=
-CLOUDFLARE_API_TOKEN=
-OPENROUTER_API_KEY=
-POLLINATIONS_API_KEY=
-GEMINI_API_KEY=
+src/app/        الصفحات، التوجيه، المصادقة، مساحة العمل
+src/board/      محرر Konva، الأدوات، التاريخ، والواجهة
+src/ai/         الوكيل، البث، الصوت، التعرف، مؤقت الدرس
+src/live/       مشاهدة Live للقراءة فقط عبر Realtime
+src/pdf/        PDF Lab واستخراج النص وOCR
+shared/         عقد السبورة، بروتوكول AI، Zod، الهندسة
+api/            Hono + Drizzle + Neon Auth + Routes
+db/             schema، migrations، RLS، بيانات إضافية
+tests/          وحدة، E2E، عزل مؤسسات، fixtures
+docs/           الخطة، الحالة، القرارات، التشغيل، الأمان
+brand-assets/   الشعار، الهوية، الصور، design tokens
 ```
 
-`.env.example` lists the supported variable names. The frontend does not need a `.env` file for the basic board experience.
+## الحالة والخطة
 
-## Project layout
+| المرحلة | الحالة |
+| :--- | :--- |
+| **1 — الأساس** | ✅ السبورة، الأدوات، الحسابات، المؤسسات، الأدوار، المشاريع، المكتبة، CI |
+| **2 — المدرس الذكي** | 🟡 بث، إيقاف/إكمال، PDF/OCR، Lesson، Live، بحث بمصادر — **Agent control وبوابة الإطلاق متبقيان** |
+| **3 — المنصة والمعامل** | ⏳ الخطط والأرصدة، `/admin`، Atlas، Science Lab |
 
-```text
-App.tsx                 Main application state and board orchestration
-components/             Whiteboard, onboarding, panels, dialogs, and toolbar
-data/                   Periodic table, chemistry, atlas, and theme data
-services/               AI routing, PDF/RAG, speech, and image services
-src/protocol/           Shared protocol types, scanner, validator, prompt
-src/api/                Typed frontend client and SSE parser
-worker/                 Hono API, D1 migrations, Worker configuration
-worker/src/admin.html   Platform console UI (served at /admin)
-worker/src/docs.html    Developer docs UI (served at /docs)
-worker/src/omni.ts      OmniRouter + offline protocol builder
-worker/src/manual.ts    Manual payments + activation codes
-functions/api/          Legacy Pages API routes for chat and TTS
-tests/                  Data, AI command, chemistry, protocol, and auth tests
-public/                 Logo, map data, PWA metadata, and static assets
-```
+التفاصيل الكاملة في [`docs/PLAN.md`](docs/PLAN.md)، وما تم التحقق منه في [`docs/STATE.md`](docs/STATE.md).
+أي بند غير مختبر مكتوب أنه غير مختبر؛ لا ندّعي أن المرحلة 2 جاهزة للإنتاج قبل بوابة الإطلاق.
 
-## Deployment
+## قرارات وحدود مهمة
 
-The existing deployment target is Cloudflare Pages:
+- **ميزانية صفر:** Workers Free (100k طلب/يوم، 10ms CPU)، Neon Free للمنصة.
+- **Neon Functions** متاحة للمهام الطويلة (1M استدعاء، 2GB RAM، 15 دقيقة)، لكنها لا تحل ثقل حزمة الواجهة؛
+  تقييمها في [`docs/OFFLOAD.md`](docs/OFFLOAD.md).
+- **القراءة فقط في Live** على مستوى الواجهة؛ الاشتراك نفسه يمر بصلاحية `board.read` وsealed query.
+- **حدود أقل من 18** تحتاج مراجعة قانونية وموافقة ولي أمر قبل الإطلاق.
+- **مزودو AI** تحتاج شروطهم مراجعة وbenchmark عربي قبل الإنتاج؛ لا مزود غير واضح الشروط.
+
+## الأمان
+
+- كل طلب محمي يتحقق من جلسة Neon Auth في Hono.
+- كل استعلام يمر بطبقة واحدة تفرض `org_id`، مع RLS على الجداول الأساسية.
+- `board_live` استثناء موثق: بلا RLS، لكن لا يُقرأ إلا عبر sealed query موقّع ومفلتر.
+- لا أسرار في المتصفح، ولا في Git، ولا في اللوجات.
+- التفاصيل: [`docs/RLS.md`](docs/RLS.md) و[`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## التوثيق
+
+| الملف | لماذا تقرأه |
+| :--- | :--- |
+| [`docs/PLAN.md`](docs/PLAN.md) | كل ميزة ومعيار قبولها، على 3 مراحل |
+| [`docs/STATE.md`](docs/STATE.md) | أين وصلنا، وما اختُبر فعلاً، وما تعطّل |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | قرارات معمارية وأسبابها، بما فيها المرفوض |
+| [`docs/API.md`](docs/API.md) | المسارات، الصلاحيات، SSE، الأخطاء |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | البيئة، migrations، النشر، الحوادث |
+| [`docs/OFFLOAD.md`](docs/OFFLOAD.md) | Workers أم Neon Functions؟ |
+| [`docs/MIGRATION_D1_TO_NEON.md`](docs/MIGRATION_D1_TO_NEON.md) | تعارض D1/Neon وكيف حُل |
+
+## English at a glance
+
+SmartBoard AI is an Arabic-first classroom whiteboard with an AI teacher that draws a validated
+`BoardCommand` script on a 1600×900 canvas, explains aloud, and stays interruptible. It runs on
+Cloudflare Workers + Neon Postgres, keeps PDF/OCR in the browser, and ships a read-only Live view
+through Neon Realtime. Phase 2 is still in progress: Agent control and the release gate are not done.
 
 ```bash
-npm run deploy
+pnpm install
+pnpm api:dev   # terminal 1
+pnpm dev       # terminal 2
+pnpm verify    # lint + typecheck + 49 tests + isolation + build + 3 E2E
 ```
 
-Before deploying, add the required Cloudflare and AI secrets to the deployment environment. Do not commit `.env`, API keys, or generated build output.
+---
 
-## Design notes
-
-- Arabic is supported as a first-class RTL interface, while the AI language can be configured independently.
-- The board has white, cream, chalkboard, and black themes.
-- Lesson content is stored locally in the browser for the main board. Protocol Studio lessons are also saved to D1 for signed-in users; clearing browser storage does not delete D1 lessons.
-- PDF parsing uses `pdfjs-dist` 4.x to remain compatible with the project's Node 20 runtime.
+<div align="center">
+<sub>صُنعت لتخفيف الحمل عن المدرس، لا لإضافة أداة أخرى إلى حقيبته.</sub>
+</div>
