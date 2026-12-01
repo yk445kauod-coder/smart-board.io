@@ -125,7 +125,7 @@ pnpm verify
 ```
 
 وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: فحص أسرار، lint، typecheck،
-57 اختبار وحدة، عزل مؤسسات، build، و6 اختبارات E2E.
+57 اختبار وحدة، عزل مؤسسات، build، و8 اختبارات E2E.
 
 ```text
 lint      → 0
@@ -133,10 +133,11 @@ typecheck → 0
 tests     → 57 passed
 isolation → PASS
 build     → 764 modules · Live chunk lazy 31.76KB gzip
-e2e       → 3 passed (auth + guest + live)
+e2e       → 8 passed (auth + guest + live + offline + responsive + touch)
 ```
 
-اختبارات E2E تحتاج `E2E_EMAIL` و`E2E_PASSWORD`، وإلا تُتخطى.
+اختبارات E2E تحتاج `E2E_EMAIL` و`E2E_PASSWORD`، وإلا تُتخطى. يشغّل Playwright نسخة production
+(`build + preview`) حتى يختبر Service Worker والـ offline shell فعلياً.
 
 ## بنية الريبو
 
@@ -205,7 +206,7 @@ through Neon Realtime. Phase 2 is still in progress: the release gate is not don
 pnpm install
 pnpm api:dev   # terminal 1
 pnpm dev       # terminal 2
-pnpm verify    # secret scan + lint + typecheck + 57 tests + isolation + build + 6 E2E
+pnpm verify    # secret scan + lint + typecheck + 57 tests + isolation + build + 8 E2E
 ```
 
 ---

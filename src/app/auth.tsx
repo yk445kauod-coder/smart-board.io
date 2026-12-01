@@ -23,6 +23,7 @@ interface AuthClientLike {
 }
 
 const baseUrl = (import.meta.env.VITE_NEON_AUTH_BASE_URL as string | undefined) ?? '';
+const AUTH_CACHE_KEY = 'smartboard:auth-user';
 const client = baseUrl ? (createAuthClient(baseUrl) as unknown as AuthClientLike) : null;
 
 export const authConfigured = Boolean(client);
@@ -79,6 +80,22 @@ interface AuthContextValue {
   refresh: () => Promise<void>;
 }
 
+function readCachedUser(): SessionUser | null {
+  try {
+    const raw = localStorage.getItem(AUTH_CACHE_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof value.id !== 'string') return null;
+    return {
+      id: value.id,
+      email: typeof value.email === 'string' ? value.email : '',
+      name: typeof value.name === 'string' ? value.name : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -95,6 +112,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const session = await client.getSession().catch(() => null);
     const nextUser = extractUser(session);
+    if (nextUser) {
+      try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify(nextUser)); } catch { /* storage may be disabled */ }
+    } else if (navigator.onLine) {
+      try { localStorage.removeItem(AUTH_CACHE_KEY); } catch { /* ignore */ }
+    } else {
+      const cached = readCachedUser();
+      if (cached) {
+        setUser(cached);
+        setToken(null);
+        setLoading(false);
+        return;
+      }
+    }
     setUser(nextUser);
     setToken(nextUser ? await readToken() : null);
     setLoading(false);
@@ -103,6 +133,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async fetch
     void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    const onOnline = () => { void refresh(); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
   }, [refresh]);
 
   const signIn = useCallback(async (email: string, password: string) => {
@@ -123,6 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (client) await client.signOut().catch(() => undefined);
+    try { localStorage.removeItem(AUTH_CACHE_KEY); } catch { /* ignore */ }
     setUser(null);
     setToken(null);
   }, []);
