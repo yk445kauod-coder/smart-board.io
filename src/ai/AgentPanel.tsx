@@ -20,6 +20,12 @@ interface LessonResponse {
   latencyMs: number;
 }
 
+interface Source {
+  title: string;
+  url: string;
+  extract: string;
+}
+
 function boardSummary(doc: BoardDoc): string {
   const texts = doc.elements
     .filter((element) => element.kind === 'text' || element.kind === 'sticky')
@@ -35,6 +41,26 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
   const [meta, setMeta] = useState<{ provider: string; model: string; latencyMs: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const search = async () => {
+    if (!prompt.trim() || !token) return;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const result = await apiFetch<{ sources: Source[] }>(
+        `/api/orgs/${orgId}/ai/search?q=${encodeURIComponent(prompt.trim())}&lang=ar`,
+        { token },
+      );
+      setSources(result.sources);
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : 'تعذّر البحث');
+    } finally {
+      setSearching(false);
+    }
+  };
 
   const generate = async () => {
     if (!prompt.trim() || !token) return;
@@ -50,6 +76,7 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
           language: 'ar',
           mode: 'lesson',
           boardSummary: boardSummary(getDoc()),
+          sources: sources.map((source) => ({ title: source.title, url: source.url })),
         },
       });
       setScript(result.script);
@@ -85,6 +112,31 @@ export function AgentPanel({ orgId, token, getDoc, onApply, onClose }: AgentPane
         className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         aria-label="طلب الدرس"
       />
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void search()}
+          disabled={searching || !prompt.trim()}
+          className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-600 disabled:opacity-50"
+        >
+          {searching ? 'جارٍ البحث…' : 'ابحث في ويكيبيديا'}
+        </button>
+        {sources.length > 0 && <span className="text-[11px] text-emerald-700">{sources.length} مصادر</span>}
+      </div>
+      {searchError && <ErrorNote>{searchError}</ErrorNote>}
+      {sources.length > 0 && (
+        <ul className="max-h-32 space-y-1 overflow-auto text-[11px]">
+          {sources.map((source) => (
+            <li key={source.url} className="rounded-lg bg-emerald-50 px-2 py-1">
+              <a href={source.url} target="_blank" rel="noreferrer" className="font-semibold text-emerald-800 underline">
+                {source.title}
+              </a>
+              <span className="block line-clamp-2 text-slate-500">{source.extract}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <label className="flex items-center justify-between gap-2 text-xs text-slate-500">
         المدة بالدقائق

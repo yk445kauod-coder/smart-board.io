@@ -3,6 +3,7 @@ import { emptyDoc } from '../../shared/board/model';
 import { parseLessonScript, opsToCommands, AiProtocolError } from '../../shared/ai/protocol';
 import { CircuitBreaker, ModelRouter, RouterError, type ProviderAdapter } from '../../shared/ai/router';
 import { buildProviders } from '../../api/ai/providers';
+import { searchWikipedia } from '../../api/ai/search';
 
 const valid = {
   title: 'دورة الماء',
@@ -69,6 +70,24 @@ describe('AI lesson protocol', () => {
   it('rejects a malformed op instead of returning an empty board', () => {
     expect(() => parseLessonScript({ steps: [{ title: 'a', say: 'a', ops: [{ op: 'write' }] }] })).toThrow(AiProtocolError);
     expect(() => parseLessonScript('not json')).toThrow(AiProtocolError);
+  });
+});
+
+describe('Wikipedia source adapter', () => {
+  it('returns attributed sources and allow-lists the language host', async () => {
+    const fake = vi.fn(async () => new Response(JSON.stringify({
+      query: {
+        pages: {
+          11: { pageid: 11, title: 'الماء', extract: 'الماء سائل.', index: 2 },
+          12: { pageid: 12, title: 'دورة الماء', extract: 'دورة الماء.', index: 1 },
+        },
+      },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const sources = await searchWikipedia('دورة الماء', 'ar', fake as unknown as typeof fetch);
+    expect(sources.map((source) => source.title)).toEqual(['دورة الماء', 'الماء']);
+    expect(sources[0]?.url).toBe('https://ar.wikipedia.org/?curid=12');
+    expect(String(fake.mock.calls[0]?.[0])).toContain('ar.wikipedia.org');
+    expect(String(fake.mock.calls[0]?.[0])).not.toContain('en.wikipedia.org');
   });
 });
 
