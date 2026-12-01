@@ -8,6 +8,7 @@ import { LoginPage, SignupPage } from './pages/Auth';
 import { ProjectsPage } from './pages/Projects';
 import { ProjectPage } from './pages/Project';
 import { LibraryPage } from './pages/Library';
+import { FilesPage } from './pages/Files';
 import { SettingsPage } from './pages/Settings';
 import { BoardPage, GuestBoardPage } from './pages/BoardPage';
 import { NotFoundPage } from './pages/NotFound';
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="projects/:projectId" element={<ProjectPage />} />
           <Route path="boards/:boardId" element={<BoardPage />} />
           <Route path="library" element={<LibraryPage />} />
+          <Route path="files" element={<FilesPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

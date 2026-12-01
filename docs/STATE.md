@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `2b47664` بعد دمج PR #25 (offline shell). المرحلة 2 مدموجة تدريجياً على `main`.
+`main` @ `0bc3d3e` بعد دمج PR #25 وPR #26. المرحلة 2 مدموجة تدريجياً على `main`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -43,7 +43,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | بحث/فرز المشاريع | ✅ | auth E2E: بحث بالعنوان + فرز + حالة لا نتائج |
 | إعدادات المؤسسة: أعضاء/أدوار/مساحات/تدقيق | ✅ | `/app/settings` + auth E2E يفتحها ويتحقق من «الأعضاء» |
 | zoom/fit + offline للضيف | ✅ | guest E2E: `120%` ثم «ملاءمة»؛ 3 عناصر بعد قطع الشبكة وإعادة التحميل |
-| رفع/تنزيل ملفات (Neon Object Storage) | ✅ | رفع 201 + تنزيل bytes متطابقة (جلسة سابقة) |
+| ملفات (Neon Object Storage) | ✅ | `/app/files`: رفع/قائمة/تنزيل/حذف، عزل `orgId/`، 10 MB، cache خاص immutable + ETag/304؛ E2E يثبت الدورة كاملة |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف؛ Live UI: زر Live، رابط، ومشاهد read-only (E2E) |
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
 | CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
@@ -61,7 +61,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Lesson mode | ✅ | مؤقت مدة/تقدم + جمهور طالب/فصل + `audience` في الطلب؛ 3 اختبارات وحدة + E2E |
 | Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر نسخ الرابط؛ E2E بصفحتين |
 | Agent control | ✅ | مفتاح تعديل/معاينة، سجل خطوات، وتراجع لآخر خطوة كمعاملة واحدة؛ E2E |
-| API permission gate | ✅ | 29 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
+| API permission gate | ✅ | 31 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
 | Secret scan | ✅ | `pnpm check:secrets` داخل `verify`؛ لا `.env`/`.dev.vars` متعقّبة؛ قائمة Cloudflare secrets نفسها غير متحققة |
 | Responsive layout | ✅ | E2E phone/tablet/desktop بلا overflow + رسم + لمس مُحاكى؛ جهاز/قلم فعلي غير مختبر |
 | Offline shell | ✅ | Service Worker v6 + precache للأصول + كاش جلسة/مؤسسات + إعادة تحميل offline ومزامنة عند العودة؛ 2 E2E |
@@ -77,10 +77,10 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 ```
 pnpm lint      → exit 0
 pnpm typecheck → exit 0
-pnpm test      → Test Files 10 passed (10) · Tests 57 passed (57)
+pnpm test      → Test Files 11 passed (11) · Tests 68 passed (68)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 765 modules transformed · built in 5.03s
-pnpm e2e       → 11 passed (1.0m)
+pnpm build     → ✓ 766 modules transformed · built in 4.99s
+pnpm e2e       → 12 passed (1.2m)
 exit code      → 0
 ```
 
@@ -89,10 +89,10 @@ exit code      → 0
 ```
 pnpm lint      → exit 0
 pnpm typecheck → exit 0
-pnpm test      → Test Files 10 passed (10) · Tests 57 passed (57)
+pnpm test      → Test Files 11 passed (11) · Tests 68 passed (68)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 764 modules transformed · built in 5.03s
-pnpm e2e       → 11 passed (auth + guest + live + offline + 3 responsive + touch + 2 legal + account deletion)
+pnpm build     → ✓ 766 modules transformed · built in 4.99s
+pnpm e2e       → 12 passed (auth + guest + live + offline + 3 responsive + touch + 2 legal + account deletion + storage)
 ```
 
 ### أحجام البناء
@@ -105,6 +105,17 @@ dist/assets/pdf.worker.min   1,375.84 kB
 ```
 
 `legacy` و`pdf` chunks منفصلة، فلا تُحمّل مع المسار الرئيسي.
+
+### Storage cache (curl مع توكن E2E)
+
+```
+POST /api/orgs/:orgId/uploads          → 201 · cacheControl=private, max-age=31536000, immutable
+GET  /api/orgs/:orgId/files            → 200 · files[] (key, size, lastModified, etag)
+GET  /api/orgs/:orgId/files?key=…      → 200 · Cache-Control: private, max-age=31536000, immutable
+                                          ETag: "651afacf…" · Content-Type: image/png · Content-Length: 68
+GET  …?key=… (If-None-Match)           → 304 · bytes=0
+DELETE …?key=…                         → 200 · list afterwards []
+```
 
 ### Security headers (API)
 
@@ -121,23 +132,23 @@ x-request-id: <uuid>
 ### E2E بدون بيانات دخول
 
 ```
-3 skipped (auth, live, account deletion) · 8 passed
+4 skipped (auth, live, account deletion, storage) · 8 passed
 ```
 
 ### E2E مع بيانات دخول
 
 ```
-11 passed (1.0m)
+12 passed (1.2m)
 ```
 
 ### المرحلة 2 — AI (2026-12-01)
 
 ```
-pnpm test           → 10 files · 57 tests passed (منها 18 board + 14 AI + 6 API permissions + 3 lesson clock + 2 live + 3 scanner + 3 recognition + 3 PDF + 5 roles)
+pnpm test           → 11 files · 68 tests passed (منها 18 board + 14 AI + 6 API permissions + 3 lesson clock + 2 live + 3 scanner + 3 recognition + 3 PDF + 5 roles)
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 764 modules · built in 5.03s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
+pnpm build          → ✓ 766 modules · built in 4.99s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
 auth E2E            → 1 passed (19.8s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
 live E2E            → 1 passed (12.0s)
 offline E2E         → 1 passed (2.8s)
@@ -159,7 +170,6 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 - **حذف حساب**: E2E بحساب جديد يثبت حذف مستخدم Neon Auth عبر دالة security-definer؛ سبب تعطيل `/delete-user` موثق في ADR-031.
 - **إضافة عضو ثانٍ من الواجهة**: تحتاج حساباً ثانياً؛ الصفحة والـ API يعملان، والتدفق الكامل غير مختبر.
 - **`platform` org**: غير متاح من الواجهة؛ يحتاج صلاحية مالك منصة (المرحلة 3).
-- **حذف الحساب والبيانات** غير منفذ (بند بوابة الإطلاق).
 - **billing/plans/admin/push/api keys** مؤجلة للمرحلة 3.
 - **Neon Functions `hello`** لم يُعد اختباره في هذه الجلسة.
 - **AI**: streaming وإيقاف/أكمل وSTT وPDF Lab/Live وAgent control منفذة ومختبرة بـ mock؛
@@ -169,7 +179,7 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
   حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة. `AI_MOCK=1` للتطوير فقط.
 - **AI binding**: `[ai]` أُزيل من `wrangler-api.toml` لأن `wrangler dev` يطلب توكن Cloudflare
   لفتح remote proxy؛ Workers AI يعمل عبر REST عند وجود `CLOUDFLARE_ACCOUNT_ID`+`CLOUDFLARE_API_TOKEN`.
-- **الرفع** يمر عبر الـ API (proxy) وليس presigned URL مباشراً؛ يعمل لكنه يستهلك Worker.
+- **الملفات** تمر عبر الـ API (proxy) وليس presigned URL؛ cache المتصفح `private, immutable` + ETag/304 يقلل egress، ولا كاش CDN عام لأن الملفات خاصة بالمؤسسة. الحذف عند إغلاق الحساب يقتصر على 40 كائناً/مساحة في هذه النسخة.
 - **Rate limit** لكل isolate وليس موزعاً؛ الحماية الحقيقية تحتاج Cloudflare WAF/rate rules.
 - **CORS** يعتمد `APP_ORIGIN`؛ في الإنتاج يجب ضبطه على نطاق Pages.
 - **JWT منتهي** لم يُختبر (401 بلا توكن/200 بتوكن فقط).
@@ -186,7 +196,7 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 
 - Workers Free: 10ms CPU/طلب، 100k طلب/يوم، 50 subrequest → المعالجة الثقيلة في المتصفح.
 - Neon Free: عند نفاد CU-hours/الشبكة يتوقف الاتصال (SQLSTATE 53000 / HTTP 402)؛ البيانات محفوظة.
-- Object storage: bucket خاص؛ روابط التنزيل عبر API بمدة قصيرة.
+- Object storage: bucket خاص؛ روابط التنزيل عبر API مع cache خاص immutable وETag/304.
 - Neon Auth في التطوير يستخدم SMTP مشتركاً؛ الإنتاج يحتاج SMTP مخصصاً.
 - لا أسرار في الريبو: `.env`, `.env.local`, `.dev.vars` gitignored.
 
