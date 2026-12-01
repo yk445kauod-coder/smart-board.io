@@ -10,6 +10,7 @@ export interface LessonPromptInput {
   pdfText?: string;
   pdfPages?: number;
   mode?: 'lesson' | 'continue';
+  audience?: 'student' | 'class';
 }
 
 const OPS = `العمليات المسموحة (ops) — استخدم أسماء الحقول كما هي:
@@ -56,6 +57,7 @@ ${OPS}
     : '';
   const context = [
     input.grade ? `الصف: ${input.grade}` : '',
+    input.audience ? `الجمهور: ${input.audience === 'student' ? 'طالب واحد' : 'فصل'}` : '',
     input.boardSummary ? `حالة السبورة الحالية:\n${input.boardSummary}` : '',
     pdf,
     `طلب المدرس: ${input.prompt}`,

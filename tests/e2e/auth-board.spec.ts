@@ -82,6 +82,10 @@ test('sign in, create a project and board, autosave, and save to the library', a
   );
   const beforeAgent = Number(await page.locator('.board-shell').getAttribute('data-element-count'));
   await page.getByRole('button', { name: 'المدرس الذكي' }).click();
+  await page.getByRole('button', { name: 'ابدأ المؤقت' }).click();
+  await expect(page.getByRole('timer')).toHaveText(/09:5\d/, { timeout: 5_000 });
+  await page.getByRole('button', { name: 'إيقاف مؤقت' }).click();
+  await expect(page.getByRole('button', { name: 'استئناف' })).toBeVisible();
   await page.getByLabel('طلب الدرس').fill('اشرح دورة الماء لطلاب الصف الخامس');
   await expect(page.getByRole('button', { name: /استمع/ })).toBeVisible();
   const aiRequest = page.waitForRequest(
@@ -95,6 +99,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await expect(page.getByText(/مصادر/)).toBeVisible();
   await page.getByRole('button', { name: 'حضّر السبورة' }).click();
   expect((await aiRequest).postData()).toContain('Water cycle OCR test');
+  expect((await aiRequest).postData()).toContain('"audience":"class"');
   expect((await aiResponse).status()).toBe(200);
   await expect(page.getByText('مقدمة')).toBeVisible();
   await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeAgent);
