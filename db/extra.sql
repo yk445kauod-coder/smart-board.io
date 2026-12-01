@@ -65,3 +65,25 @@ $$;
 
 revoke all on function public.delete_auth_user(text) from public;
 grant execute on function public.delete_auth_user(text) to app_user;
+
+
+-- Phase 2 / Q-01: object-storage quota accounting.
+grant select, insert, update on storage_usage to app_user;
+alter table storage_usage enable row level security;
+alter table storage_usage force row level security;
+drop policy if exists storage_usage_org on storage_usage;
+create policy storage_usage_org on storage_usage
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+grant select, insert, update on storage_budget to app_user;
+alter table storage_budget enable row level security;
+alter table storage_budget force row level security;
+drop policy if exists storage_budget_app on storage_budget;
+create policy storage_budget_app on storage_budget
+  using (true)
+  with check (true);
+
+insert into storage_budget (id, used_bytes, reserved_bytes)
+values (true, 0, 0)
+on conflict (id) do nothing;

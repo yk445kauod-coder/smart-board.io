@@ -45,6 +45,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'POST', path: '/api/orgs/:orgId/library' },
   { method: 'DELETE', path: '/api/orgs/:orgId/library/:itemId' },
   { method: 'POST', path: '/api/orgs/:orgId/uploads' },
+  { method: 'GET', path: '/api/orgs/:orgId/storage' },
   { method: 'GET', path: '/api/orgs/:orgId/files' },
   { method: 'DELETE', path: '/api/orgs/:orgId/files' },
 ];

@@ -44,6 +44,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | إعدادات المؤسسة: أعضاء/أدوار/مساحات/تدقيق | ✅ | `/app/settings` + auth E2E يفتحها ويتحقق من «الأعضاء» |
 | zoom/fit + offline للضيف | ✅ | guest E2E: `120%` ثم «ملاءمة»؛ 3 عناصر بعد قطع الشبكة وإعادة التحميل |
 | ملفات (Neon Object Storage) | ✅ | `/app/files`: رفع/قائمة/تنزيل/حذف، عزل `orgId/`، 10 MB، cache خاص immutable + ETag/304؛ E2E يثبت الدورة كاملة |
+| سقف تخزين ذري (Q-01) | ✅ | `storage_usage` + `storage_budget`، 4.5 GB/مؤسسة ومنصة، حجز/commit/release، RLS، واجهة نسبة الاستخدام؛ 10 حجوزات متوازية → 5 فقط، والثاني على سقف المنصة يُرفض |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف؛ Live UI: زر Live، رابط، ومشاهد read-only (E2E) |
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
 | CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
@@ -61,7 +62,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Lesson mode | ✅ | مؤقت مدة/تقدم + جمهور طالب/فصل + `audience` في الطلب؛ 3 اختبارات وحدة + E2E |
 | Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر نسخ الرابط؛ E2E بصفحتين |
 | Agent control | ✅ | مفتاح تعديل/معاينة، سجل خطوات، وتراجع لآخر خطوة كمعاملة واحدة؛ E2E |
-| API permission gate | ✅ | 31 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
+| API permission gate | ✅ | 32 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
 | Secret scan | ✅ | `pnpm check:secrets` داخل `verify`؛ لا `.env`/`.dev.vars` متعقّبة؛ قائمة Cloudflare secrets نفسها غير متحققة |
 | Responsive layout | ✅ | E2E phone/tablet/desktop بلا overflow + رسم + لمس مُحاكى؛ جهاز/قلم فعلي غير مختبر |
 | Offline shell | ✅ | Service Worker v6 + precache للأصول + كاش جلسة/مؤسسات + إعادة تحميل offline ومزامنة عند العودة؛ 2 E2E |
@@ -79,7 +80,7 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 11 passed (11) · Tests 68 passed (68)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 766 modules transformed · built in 4.99s
+pnpm build     → ✓ 766 modules transformed · built in 4.96s
 pnpm e2e       → 12 passed (1.2m)
 exit code      → 0
 ```
@@ -91,7 +92,7 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 11 passed (11) · Tests 68 passed (68)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 766 modules transformed · built in 4.99s
+pnpm build     → ✓ 766 modules transformed · built in 4.96s
 pnpm e2e       → 12 passed (auth + guest + live + offline + 3 responsive + touch + 2 legal + account deletion + storage)
 ```
 
@@ -105,6 +106,15 @@ dist/assets/pdf.worker.min   1,375.84 kB
 ```
 
 `legacy` و`pdf` chunks منفصلة، فلا تُحمّل مع المسار الرئيسي.
+
+### Storage quota (Q-01)
+```
+10 حجوزات متوازية على سقف 5 بايت → 5 نجحت فقط، ثم تحرير كلها → reserved=0
+سقف المنصة = الاستخدام الحالي + 1 → الحجز الأول ينجح، والثاني 413
+RLS: مؤسسة B لا ترى storage_usage لمؤسسة A
+E2E: رفع 68B → قائمة → تنزيل → 304 → حذف → 404
+pnpm storage:backfill → {"objects":1,"orgs":1,"bytes":68}
+```
 
 ### Storage cache (curl مع توكن E2E)
 
@@ -145,10 +155,10 @@ x-request-id: <uuid>
 
 ```
 pnpm test           → 11 files · 68 tests passed (منها 18 board + 14 AI + 6 API permissions + 3 lesson clock + 2 live + 3 scanner + 3 recognition + 3 PDF + 5 roles)
-pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
+pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage + 4 فحوص storage quota)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 766 modules · built in 4.99s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
+pnpm build          → ✓ 766 modules · built in 4.96s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
 auth E2E            → 1 passed (19.8s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
 live E2E            → 1 passed (12.0s)
 offline E2E         → 1 passed (2.8s)

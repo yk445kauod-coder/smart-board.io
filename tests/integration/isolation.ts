@@ -6,6 +6,9 @@ import {
   ensureWorkspace,
   recordAiUsage,
   countAiUsageToday,
+  reserveStorage,
+  releaseStorage,
+  getStorageSnapshot,
   getProject,
   listProjects,
   type UserIdentity,
@@ -71,6 +74,34 @@ try {
     aiBlocked = true;
   }
   check('RLS rejects writing AI usage into another org', aiBlocked);
+
+  const attempts = await Promise.allSettled(
+    Array.from({ length: 10 }, () => reserveStorage(pool, ctxA, 1, { orgBytes: 5, platformBytes: 1_000_000 })),
+  );
+  const reserved = attempts.filter((result) => result.status === 'fulfilled').length;
+  check('storage quota admits exactly the remaining capacity under concurrency', reserved === 5);
+  for (const result of attempts) {
+    if (result.status === 'fulfilled') await releaseStorage(pool, ctxA, 1);
+  }
+  const afterRelease = await getStorageSnapshot(pool, ctxA);
+  check('storage reservations are released', afterRelease?.reservedBytes === 0 && afterRelease.usedBytes === 0);
+
+  const baseline = await getStorageSnapshot(pool, ctxA);
+  const platformCap = (baseline?.platformUsedBytes ?? 0) + 1;
+  await reserveStorage(pool, ctxA, 1, { orgBytes: 10, platformBytes: platformCap });
+  let platformBlocked = false;
+  try {
+    await reserveStorage(pool, ctxA, 1, { orgBytes: 10, platformBytes: platformCap });
+  } catch {
+    platformBlocked = true;
+  }
+  check('platform storage budget blocks the second byte', platformBlocked);
+  await releaseStorage(pool, ctxA, 1);
+
+  const storageCross = await withOrg(pool, ctxB, (db) =>
+    db.execute<{ n: number }>(sql`select count(*)::int as n from storage_usage where org_id = ${orgA.id}`),
+  );
+  check('RLS hides storage usage from another org', storageCross.rows[0]?.n === 0);
 
   const rlsCross = await withOrg(pool, ctxA, (db) =>
     db.execute<{ n: number }>(sql`select count(*)::int as n from projects where org_id = ${orgB.id}`),
