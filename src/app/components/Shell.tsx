@@ -65,6 +65,7 @@ export function AppLayout() {
           <nav className="flex items-center gap-1" aria-label="التنقل الرئيسي">
             <NavLink to="/app/projects" className={navLink}>المشاريع</NavLink>
             <NavLink to="/app/library" className={navLink}>المكتبة</NavLink>
+            <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
             <NavLink to="/board" className={navLink}>سبورة سريعة</NavLink>
           </nav>

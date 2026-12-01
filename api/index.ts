@@ -34,6 +34,7 @@ import {
   listProjects,
   countAiUsageToday,
   recordAiUsage,
+  recordAudit,
   removeMember,
   resolveUserId,
   updateBoard,
@@ -43,7 +44,7 @@ import {
 } from '../db/repo';
 import type { AppEnv } from './env';
 import { requireAuth } from './auth';
-import { ALLOWED_UPLOADS, MAX_UPLOAD_BYTES, S3Storage } from './storage';
+import { ALLOWED_UPLOADS, MAX_UPLOAD_BYTES, S3Storage, STORAGE_CACHE_CONTROL, assertSafeKey } from './storage';
 import { createRealtime, rawSql } from '@neon/realtime/server';
 import { buildLessonMessages } from '../shared/ai/prompt';
 import { opsToCommands, parseLessonScript, type LessonStep } from '../shared/ai/protocol';
@@ -216,10 +217,26 @@ app.delete('/api/me', requireAuth, async (c) => {
   await jsonBody(c, DeleteAccount);
   const user = c.get('user');
   const result = await deleteAccountData(pool(c), user.id);
+  const storage = storageFor(c);
+  let filesDeleted = 0;
+  let storageWarning: string | null = null;
+  for (const orgId of result.deletedOrgIds) {
+    try {
+      const files = await storage.list(`${orgId}/`);
+      for (const file of files.slice(0, 40)) {
+        await storage.delete(file.key);
+        filesDeleted += 1;
+      }
+      if (files.length > 40) storageWarning = 'some storage objects exceeded the deletion limit';
+    } catch (error) {
+      storageWarning = error instanceof Error ? error.message : 'storage cleanup failed';
+    }
+  }
   if (!(await deleteAuthUser(pool(c), user.id))) {
     throw new HTTPException(500, { message: 'account data removed but auth user was not found' });
   }
-  return c.json({ ok: true, ...result });
+  const { deletedOrgIds: _deletedOrgIds, ...summary } = result;
+  return c.json({ ok: true, ...summary, filesDeleted, storageWarning });
 });
 
 app.post('/api/orgs', requireAuth, async (c) => {
@@ -566,6 +583,44 @@ app.post('/api/orgs/:orgId/boards/:boardId/live', permit('board.read'), async (c
   return c.json({ sealed });
 });
 
+function storageFor(c: Context<AppEnv>): S3Storage {
+  return new S3Storage({
+    accessKeyId: c.env.AWS_ACCESS_KEY_ID,
+    secretAccessKey: c.env.AWS_SECRET_ACCESS_KEY,
+    endpoint: c.env.AWS_ENDPOINT_URL_S3,
+    region: c.env.AWS_REGION,
+  });
+}
+
+function storageKey(c: Context<AppEnv>, required = true): string {
+  const org = c.get('org');
+  const key = c.req.query('key') ?? '';
+  if (!key) {
+    if (required) throw new HTTPException(400, { message: 'key is required' });
+    return '';
+  }
+  try {
+    assertSafeKey(key);
+  } catch {
+    throw new HTTPException(400, { message: 'invalid storage key' });
+  }
+  if (!key.startsWith(`${org.orgId}/`)) throw new HTTPException(403, { message: 'key outside organisation' });
+  return key;
+}
+
+function fileHeaders(object: { contentType: string; size: number; cacheControl: string; etag: string | null; lastModified: string }, key: string): Record<string, string> {
+  const name = (key.split('/').pop() ?? 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
+  return {
+    'content-type': object.contentType,
+    'content-length': String(object.size),
+    'cache-control': object.cacheControl || STORAGE_CACHE_CONTROL,
+    ...(object.etag ? { etag: object.etag } : {}),
+    ...(object.lastModified ? { 'last-modified': object.lastModified } : {}),
+    'content-disposition': `inline; filename="${name}"`,
+    vary: 'Authorization',
+  };
+}
+
 app.post('/api/orgs/:orgId/uploads', permit('storage.write'), async (c) => {
   limit(c, 'upload', 30, 60_000);
   const org = c.get('org');
@@ -576,31 +631,44 @@ app.post('/api/orgs/:orgId/uploads', permit('storage.write'), async (c) => {
   if (body.byteLength === 0) throw new HTTPException(400, { message: 'empty upload' });
   if (body.byteLength > MAX_UPLOAD_BYTES) throw new HTTPException(413, { message: 'upload too large' });
   const key = `${org.orgId}/${randomUUID()}.${ext}`;
-  const storage = new S3Storage({
-    accessKeyId: c.env.AWS_ACCESS_KEY_ID,
-    secretAccessKey: c.env.AWS_SECRET_ACCESS_KEY,
-    endpoint: c.env.AWS_ENDPOINT_URL_S3,
-    region: c.env.AWS_REGION,
-  });
-  await storage.put(key, body, contentType);
-  return c.json({ key, url: `/api/orgs/${org.orgId}/files?key=${encodeURIComponent(key)}` }, 201);
+  await storageFor(c).put(key, body, contentType);
+  c.header('cache-control', 'no-store');
+  return c.json({ key, url: `/api/orgs/${org.orgId}/files?key=${encodeURIComponent(key)}`, cacheControl: STORAGE_CACHE_CONTROL }, 201);
 });
 
 app.get('/api/orgs/:orgId/files', async (c) => {
   const org = c.get('org');
-  const key = c.req.query('key') ?? '';
-  if (!key.startsWith(`${org.orgId}/`)) throw new HTTPException(403, { message: 'key outside organisation' });
-  const storage = new S3Storage({
-    accessKeyId: c.env.AWS_ACCESS_KEY_ID,
-    secretAccessKey: c.env.AWS_SECRET_ACCESS_KEY,
-    endpoint: c.env.AWS_ENDPOINT_URL_S3,
-    region: c.env.AWS_REGION,
-  });
-  const object = await storage.get(key);
-  if (!object) throw new HTTPException(404, { message: 'file not found' });
-  return new Response(object.body, {
-    headers: { 'content-type': object.contentType, 'cache-control': 'private, max-age=3600' },
-  });
+  const key = storageKey(c, false);
+  if (!key) {
+    limit(c, 'files-list', 120, 60_000);
+    const files = await storageFor(c).list(`${org.orgId}/`);
+    c.header('cache-control', 'no-store');
+    return c.json({ files });
+  }
+
+  limit(c, 'files-get', 120, 60_000);
+  const result = await storageFor(c).get(key, c.req.header('if-none-match'));
+  if (result.notModified) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        'cache-control': STORAGE_CACHE_CONTROL,
+        etag: c.req.header('if-none-match') ?? '',
+        vary: 'Authorization',
+      },
+    });
+  }
+  if (!result.object) throw new HTTPException(404, { message: 'file not found' });
+  return new Response(result.object.body, { headers: fileHeaders(result.object, key) });
+});
+
+app.delete('/api/orgs/:orgId/files', permit('storage.write'), async (c) => {
+  limit(c, 'files-delete', 60, 60_000);
+  const org = c.get('org');
+  const key = storageKey(c);
+  await storageFor(c).delete(key);
+  await recordAudit(pool(c), org, 'storage.delete', key);
+  return c.json({ ok: true });
 });
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'route not found', requestId: c.get('requestId') } }, 404));

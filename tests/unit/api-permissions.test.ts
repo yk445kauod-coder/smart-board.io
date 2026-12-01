@@ -46,6 +46,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'DELETE', path: '/api/orgs/:orgId/library/:itemId' },
   { method: 'POST', path: '/api/orgs/:orgId/uploads' },
   { method: 'GET', path: '/api/orgs/:orgId/files' },
+  { method: 'DELETE', path: '/api/orgs/:orgId/files' },
 ];
 
 
@@ -67,6 +68,7 @@ const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
   { method: 'POST', path: '/api/orgs/:orgId/library', action: 'library.write' },
   { method: 'DELETE', path: '/api/orgs/:orgId/library/:itemId', action: 'library.write' },
   { method: 'POST', path: '/api/orgs/:orgId/uploads', action: 'storage.write' },
+  { method: 'DELETE', path: '/api/orgs/:orgId/files', action: 'storage.write' },
 ];
 
 function concrete(path: string): string {
