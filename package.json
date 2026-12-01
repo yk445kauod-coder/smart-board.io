@@ -38,7 +38,10 @@
     "check:secrets": "node scripts/check-secrets.mjs",
     "storage:backfill": "tsx scripts/storage-backfill.ts",
     "desktop:dev": "tauri dev",
-    "desktop:build": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri build"
+    "desktop:build": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri build",
+    "android:init": "tauri android init --ci",
+    "android:build": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --apk --target aarch64 --ci",
+    "android:build:debug": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --debug --apk --target aarch64 --ci"
   },
   "dependencies": {
     "@google/genai": "^1.31.0",
