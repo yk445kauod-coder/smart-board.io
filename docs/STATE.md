@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-01 · الفرع: `phase-2` · الحالة: **المرحلة 1 مكتملة ومدموجة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `f7c0208` (PR #10–#13). عمل المرحلة 2 على فرع `phase-2`.
+آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
+`main` @ `cc6e5cc` (PR #10–#15). المرحلة 2 مدموجة تدريجياً على `main`.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -125,13 +125,14 @@ pnpm test           → 5 files · 39 tests passed (منها 12 AI + 3 scanner +
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 691 modules · built in 4.68s
-auth E2E            → 1 passed (15.9s) مع بحث Wikipedia + بث خطوات + إيقاف/أكمل
+pnpm build          → ✓ 693 modules · built in 4.63s
+auth E2E            → 1 passed (15.9s) مع بحث Wikipedia + بث خطوات + إيقاف/أكمل + زر الميكروفون
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
-**قيد/حدود المرحلة 2 الحالية:** لا streaming حقيقي، لا مقاطعة/إكمال، لا STT/بحث/PDF/Live،
-ولا مراجعة شروط المزودين بعد. كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
+**قيد/حدود المرحلة 2 الحالية:** البث والإيقاف/أكمل وWeb Speech موجودة ومختبرة بـ mock،
+لكن المزودين الحقيقيين والميكروفون الحقيقي وWhisper وPDF/Live غير مختبرة/غير منفذة.
+كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
 
 ## 5. ما هو ناقص/غير مختبر (بصراحة)
 
