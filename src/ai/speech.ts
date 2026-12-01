@@ -1,6 +1,8 @@
 export interface SpeakOptions {
   lang?: string;
   rate?: number;
+  /** Set false to queue behind the current utterance instead of cancelling it. */
+  interrupt?: boolean;
   onEnd?: () => void;
 }
 
@@ -10,7 +12,7 @@ export function speak(text: string, options: SpeakOptions = {}): boolean {
   const clean = text.trim();
   if (!clean) return false;
   const synth = window.speechSynthesis;
-  synth.cancel();
+  if (options.interrupt !== false) synth.cancel();
   const utterance = new SpeechSynthesisUtterance(clean);
   utterance.lang = options.lang ?? 'ar-SA';
   utterance.rate = options.rate ?? 0.95;

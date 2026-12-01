@@ -116,6 +116,64 @@ describe('AI router', () => {
     expect(complete).toHaveBeenCalledTimes(2);
   });
 
+  it('streams validated chunks and returns the full lesson', async () => {
+    const text = JSON.stringify(valid);
+    const streamer: ProviderAdapter = {
+      id: 'stream',
+      label: 'stream',
+      tasks: ['draw'],
+      complete: async () => ({ text, provider: 'stream', model: 'm' }),
+      stream: async (_request, onDelta) => {
+        for (let index = 0; index < text.length; index += 20) onDelta(text.slice(index, index + 20));
+        return { text, provider: 'stream', model: 'm' };
+      },
+    };
+    const seen: string[] = [];
+    const result = await new ModelRouter([streamer]).stream({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      onDelta: (chunk) => seen.push(chunk),
+      validate: (value) => parseLessonScript(value),
+    });
+    expect(seen.join('')).toBe(text);
+    expect(result.text).toBe(text);
+    expect(result.provider).toBe('stream');
+  });
+
+  it('falls back when a stream fails before emitting, but not after emitting', async () => {
+    const before: ProviderAdapter = {
+      id: 'before',
+      label: 'before',
+      tasks: ['draw'],
+      complete: async () => ({ text: JSON.stringify(valid), provider: 'before', model: 'm' }),
+      stream: async () => { throw new Error('429'); },
+    };
+    const good = provider('good', async () => ({ text: JSON.stringify(valid), provider: 'good', model: 'm' }));
+    const fallback = await new ModelRouter([before, good]).stream({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      validate: (value) => parseLessonScript(value),
+    });
+    expect(fallback.provider).toBe('good');
+
+    const partial: ProviderAdapter = {
+      id: 'partial',
+      label: 'partial',
+      tasks: ['draw'],
+      complete: async () => ({ text: JSON.stringify(valid), provider: 'partial', model: 'm' }),
+      stream: async (_request, onDelta) => {
+        onDelta('{"steps":[');
+        throw new Error('connection reset');
+      },
+    };
+    const after = provider('after', async () => ({ text: JSON.stringify(valid), provider: 'after', model: 'm' }));
+    await expect(new ModelRouter([partial, after]).stream({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      validate: (value) => parseLessonScript(value),
+    })).rejects.toBeInstanceOf(RouterError);
+  });
+
   it('opens the circuit after repeated failures', async () => {
     const breaker = new CircuitBreaker({ threshold: 2, cooldownMs: 60_000, now: () => 1000 });
     const bad = provider('bad', async () => { throw new Error('down'); });

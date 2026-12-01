@@ -80,6 +80,12 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await expect(page.getByText('مقدمة')).toBeVisible();
   await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeAgent);
   await aiSaved;
+  await expect(page.getByRole('button', { name: 'أكمل' })).toBeVisible();
+  const continued = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/ai/lesson/stream') && response.status() === 200,
+  );
+  await page.getByRole('button', { name: 'أكمل' }).click();
+  expect((await continued).status()).toBe(200);
   await page.getByRole('button', { name: 'إغلاق' }).click();
 
   const library = page.waitForResponse(

@@ -7,6 +7,7 @@ export interface LessonPromptInput {
   grade?: string;
   boardSummary?: string;
   sources?: Array<{ title: string; url: string }>;
+  mode?: 'lesson' | 'continue';
 }
 
 const OPS = `العمليات المسموحة (ops) — استخدم أسماء الحقول كما هي:
@@ -35,8 +36,11 @@ export function buildLessonMessages(input: LessonPromptInput): AiMessage[] {
         .map((source) => `- ${source.title}: ${source.url}`)
         .join('\n')}`
     : '';
+  const continuation = input.mode === 'continue'
+    ? '\nهذه متابعة لدرس جارٍ: لا تعد رسم ما هو موجود، وابدأ من حالة السبورة الحالية وأكمل الخطوات الناقصة.'
+    : '';
   const system = `أنت SmartBoard AI، مدرّس يشرح على سبورة رقمية.
-مهمتك: إنتاج درس عربي/إنجليزي على شكل JSON فقط، بلا أي نص خارج JSON.
+مهمتك: إنتاج درس عربي/إنجليزي على شكل JSON فقط، بلا أي نص خارج JSON.${continuation}
 أعد كائناً بالشكل:
 {"title":"عنوان","steps":[{"title":"عنوان الخطوة","say":"ما تقوله بصوتك","ops":[...]}]}
 

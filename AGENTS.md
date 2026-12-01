@@ -212,3 +212,9 @@ Set up this app on Neon.
   المراجَعين فقط؛ القائمة الفارغة تعني تعطيل الوكيل. لا `[ai]` binding في `wrangler-api.toml`
   لأن `wrangler dev` يطلب توكن Cloudflare لفتح remote proxy؛ Workers AI عبر REST.
 - ما لم يكتمل: streaming/مقاطعة/إكمال، STT، بحث بمصادر، PDF Lab/OCR، Live، benchmark عربي.
+
+## Phase 2 — streaming (2026-12-01)
+
+- البث: `POST /api/orgs/:orgId/ai/lesson/stream` (SSE) + `shared/ai/scanner.ts`.
+- العميل: `src/ai/stream.ts`، والإيقاف عبر `AbortController`؛ «أكمل» يرسل `mode=continue` مع `doc`.
+- لا fallback بعد بث جزء؛ المزودون الحقيقيون غير مختبرين، والـ mock يبث أجزاء للاختبار.

@@ -54,6 +54,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Agent panel (توليد درس وتطبيقه على السبورة) | ✅ | auth E2E: POST `/ai/lesson` 200 + زيادة `data-element-count` + PATCH 200 |
 | Browser TTS | ✅ | `src/ai/speech.ts`؛ لا Piper |
 | AI feature flag + production provider approval gate | ✅ | `FEATURE_AI_AGENT` + `AI_APPROVED_PROVIDERS` |
+| SSE رسم تدريجي + إيقاف + أكمل | ✅ | `/ai/lesson/stream` + `LessonStepScanner` + E2E يعيد الطلب الثاني 200 |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 
 ## 4. سجل التحقق (ناتج الأوامر)
@@ -119,12 +120,12 @@ x-request-id: <uuid>
 ### المرحلة 2 — AI (2026-12-01)
 
 ```
-pnpm test           → 3 files · 31 tests passed (منها 10 AI)
+pnpm test           → 4 files · 36 tests passed (منها 12 AI + 3 scanner)
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
 pnpm build          → ✓ 691 modules · built in 4.68s
-auth E2E            → 1 passed (12.6s) مع بحث Wikipedia + طلب AI mock وتطبيق عناصر
+auth E2E            → 1 passed (13.0s) مع بحث Wikipedia + بث خطوات + إيقاف/أكمل
 ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success · latency_ms=1
 ```
 
@@ -141,7 +142,8 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 - **حذف الحساب والبيانات** غير منفذ (بند بوابة الإطلاق).
 - **billing/plans/admin/push/api keys** مؤجلة للمرحلة 3.
 - **Neon Functions `hello`** لم يُعد اختباره في هذه الجلسة.
-- **AI**: لا streaming/مقاطعة/إكمال؛ لا STT/PDF Lab/Live؛ لا benchmark عربي للموديلات.
+- **AI**: streaming وإيقاف/أكمل منفذان ومختبران بـ mock؛ لا STT/PDF Lab/Live؛ لا benchmark عربي للموديلات.
+  المزودون الحقيقيون لم يُختبروا، ولا rollback للخطوات إذا فشل المزود بعد إرسال جزء.
   بحث Wikipedia يعمل ويعرض المصادر، لكن المصادر لا تُرسم على السبورة بعد.
 - **AI providers**: لم تُراجع شروط Workers AI/OpenRouter/Pollinations؛ لا provider في production
   حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة. `AI_MOCK=1` للتطوير فقط.
