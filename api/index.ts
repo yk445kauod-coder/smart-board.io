@@ -176,6 +176,7 @@ const AiLessonRequest = z.object({
   pdfText: z.string().max(20000).optional(),
   pdfPages: z.number().int().min(1).max(500).optional(),
   mode: z.enum(['lesson', 'continue']).default('lesson'),
+  audience: z.enum(['student', 'class']).default('class'),
   sources: z.array(z.object({
     title: z.string().trim().min(1).max(200),
     url: z.string().url().max(500),
@@ -272,6 +273,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
     sources: body.sources,
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
+    audience: body.audience,
   });
   try {
     const result = await createRouter(c.env).complete({
@@ -359,6 +361,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
     mode: body.mode,
+    audience: body.audience,
   });
   const router = createRouter(c.env);
   const started = Date.now();

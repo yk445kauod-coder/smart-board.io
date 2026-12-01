@@ -236,3 +236,10 @@ Set up this app on Neon.
 - `tesseract.js` 7 يُحمَّل ديناميكياً داخل PDF Lab؛ OCR للصفحة الحالية مع اختيار `ara+eng`/`ara`/`eng`.
 - بيانات اللغة من CDN (`@tesseract.js-data`) وليست مضمونة؛ العربية غير مقاسة.
 - `tests/fixtures/scanned.pdf` صورة بلا طبقة نص، وE2E يتحقق من OCR ومن وصول النص للوكيل.
+
+## Phase 2 — Lesson timer + offload (2026-12-01)
+
+- `src/ai/lessonClock.ts` حساب نقي للمدة/المتبقي/التقدم؛ المؤقت في `AgentPanel` محلي.
+- `audience` (`class`/`student`) يمر في `AiLessonRequest` ويظهر في `buildLessonMessages`.
+- **لا تنقل PDF/OCR إلى الخادم** بدون موافقة/خصوصية؛ راجع `docs/OFFLOAD.md`.
+- Neon Functions مجانية لكنها للمهام الطويلة، وليست حلاً لثقل حزمة الواجهة.
