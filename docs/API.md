@@ -39,6 +39,7 @@
 | DELETE | `/api/orgs/:orgId/library/:id` | `library.write` | حذف |
 | POST | `/api/orgs/:orgId/boards/:id/live` | `board.read` | sealed query لـ Realtime |
 | POST | `/api/orgs/:orgId/uploads` | `storage.write` | رفع ملف (body خام + `content-type`؛ ≤10 MB) |
+| GET | `/api/orgs/:orgId/storage` | عضو | استخدام التخزين والسقف |
 | GET | `/api/orgs/:orgId/files` | عضو | قائمة الملفات؛ مع `?key=` تنزيل |
 | DELETE | `/api/orgs/:orgId/files?key=` | `storage.write` | حذف ملف |
 | GET | `/api/orgs/:orgId/files?key=` | عضو | تنزيل موقّع قصير العمر |

@@ -11,6 +11,8 @@ import {
   memberships,
   organizations,
   projects,
+  storageBudget,
+  storageUsage,
 } from './schema';
 import { withOrg, withUser, type OrgContext } from './scoped';
 
@@ -466,6 +468,139 @@ export async function deleteAccountData(pool: Pool, userId: string): Promise<Acc
   }
 
   return { orgsDeleted, orgsLeft, ownershipTransferred, deletedOrgIds };
+}
+
+export const DEFAULT_STORAGE_ORG_LIMIT = 4_500_000_000;
+export const DEFAULT_STORAGE_PLATFORM_LIMIT = 4_500_000_000;
+
+export interface StorageLimits {
+  orgBytes?: number;
+  platformBytes?: number;
+}
+
+export interface StorageSnapshot {
+  usedBytes: number;
+  reservedBytes: number;
+  orgLimitBytes: number;
+  platformUsedBytes: number;
+  platformReservedBytes: number;
+  platformLimitBytes: number;
+}
+
+function checkedBytes(bytes: number): number {
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    throw new RepoError(400, 'invalid_storage_size', 'storage size must be a positive integer');
+  }
+  return bytes;
+}
+
+async function lockBudget(db: Parameters<Parameters<typeof withOrg>[2]>[0]) {
+  await db.execute(sql`insert into storage_budget (id) values (true) on conflict (id) do nothing`);
+  const result = await db.execute<{ used_bytes: string | number; reserved_bytes: string | number }>(
+    sql`select used_bytes, reserved_bytes from storage_budget where id = true for update`,
+  );
+  return result.rows[0] ?? { used_bytes: 0, reserved_bytes: 0 };
+}
+
+/** Reserve bytes before an upload. The budget row and org row are locked in a
+ * fixed order so concurrent uploads cannot both pass the same free-tier edge. */
+export async function reserveStorage(
+  pool: Pool,
+  ctx: OrgContext,
+  bytes: number,
+  limits: StorageLimits = {},
+): Promise<StorageSnapshot> {
+  const size = checkedBytes(bytes);
+  const orgLimit = limits.orgBytes ?? DEFAULT_STORAGE_ORG_LIMIT;
+  const platformLimit = limits.platformBytes ?? DEFAULT_STORAGE_PLATFORM_LIMIT;
+  if (!Number.isSafeInteger(orgLimit) || orgLimit <= 0) throw new Error('invalid org storage limit');
+  if (!Number.isSafeInteger(platformLimit) || platformLimit <= 0) throw new Error('invalid platform storage limit');
+
+  return withOrg(pool, ctx, async (db) => {
+    await db.execute(sql`insert into storage_usage (org_id) values (${ctx.orgId}) on conflict (org_id) do nothing`);
+    const budget = await lockBudget(db);
+    const orgResult = await db.execute<{ used_bytes: string | number; reserved_bytes: string | number }>(
+      sql`select used_bytes, reserved_bytes from storage_usage where org_id = ${ctx.orgId} for update`,
+    );
+    const org = orgResult.rows[0] ?? { used_bytes: 0, reserved_bytes: 0 };
+    const usedBytes = Number(org.used_bytes);
+    const reservedBytes = Number(org.reserved_bytes);
+    const platformUsedBytes = Number(budget.used_bytes);
+    const platformReservedBytes = Number(budget.reserved_bytes);
+
+    if (usedBytes + reservedBytes + size > orgLimit) {
+      throw new RepoError(413, 'storage_quota', 'organisation storage quota exceeded');
+    }
+    if (platformUsedBytes + platformReservedBytes + size > platformLimit) {
+      throw new RepoError(413, 'storage_quota', 'platform storage quota exceeded');
+    }
+
+    await db.execute(sql`update storage_budget set reserved_bytes = reserved_bytes + ${size}, updated_at = now() where id = true`);
+    await db.execute(sql`update storage_usage set reserved_bytes = reserved_bytes + ${size}, updated_at = now() where org_id = ${ctx.orgId}`);
+    return {
+      usedBytes,
+      reservedBytes: reservedBytes + size,
+      orgLimitBytes: orgLimit,
+      platformUsedBytes,
+      platformReservedBytes: platformReservedBytes + size,
+      platformLimitBytes: platformLimit,
+    };
+  });
+}
+
+/** Move a successful reservation into committed usage. */
+export async function commitStorage(pool: Pool, ctx: OrgContext, bytes: number): Promise<void> {
+  const size = checkedBytes(bytes);
+  await withOrg(pool, ctx, async (db) => {
+    const org = await db.execute(sql`update storage_usage set used_bytes = used_bytes + ${size}, reserved_bytes = reserved_bytes - ${size}, updated_at = now() where org_id = ${ctx.orgId} and reserved_bytes >= ${size} returning org_id`);
+    if (org.rows.length === 0) throw new RepoError(500, 'storage_accounting', 'storage reservation is missing');
+    const budget = await db.execute(sql`update storage_budget set used_bytes = used_bytes + ${size}, reserved_bytes = reserved_bytes - ${size}, updated_at = now() where id = true and reserved_bytes >= ${size} returning id`);
+    if (budget.rows.length === 0) throw new RepoError(500, 'storage_accounting', 'platform reservation is missing');
+  });
+}
+
+/** Release a reservation when S3 rejects the upload. */
+export async function releaseStorage(pool: Pool, ctx: OrgContext, bytes: number): Promise<void> {
+  const size = checkedBytes(bytes);
+  await withOrg(pool, ctx, async (db) => {
+    await db.execute(sql`update storage_usage set reserved_bytes = greatest(reserved_bytes - ${size}, 0), updated_at = now() where org_id = ${ctx.orgId}`);
+    await db.execute(sql`update storage_budget set reserved_bytes = greatest(reserved_bytes - ${size}, 0), updated_at = now() where id = true`);
+  });
+}
+
+/** Decrement committed usage after an object is deleted. */
+export async function releaseCommittedStorage(pool: Pool, ctx: OrgContext, bytes: number): Promise<void> {
+  const size = checkedBytes(bytes);
+  await withOrg(pool, ctx, async (db) => {
+    await db.execute(sql`update storage_usage set used_bytes = greatest(used_bytes - ${size}, 0), updated_at = now() where org_id = ${ctx.orgId}`);
+    await db.execute(sql`update storage_budget set used_bytes = greatest(used_bytes - ${size}, 0), updated_at = now() where id = true`);
+  });
+}
+
+/** Account erasure removes storage_usage rows by cascade; adjust the global row. */
+export async function releasePlatformStorage(pool: Pool, userId: string, bytes: number): Promise<void> {
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) return;
+  await withUser(pool, userId, async (db) => {
+    await db.execute(sql`update storage_budget set used_bytes = greatest(used_bytes - ${bytes}, 0), updated_at = now() where id = true`);
+  });
+}
+
+export async function getStorageSnapshot(pool: Pool, ctx: OrgContext): Promise<StorageSnapshot | null> {
+  return withOrg(pool, ctx, async (db) => {
+    const org = await db.select({ usedBytes: storageUsage.usedBytes, reservedBytes: storageUsage.reservedBytes }).from(storageUsage).where(eq(storageUsage.orgId, ctx.orgId));
+    const budget = await db.select({ usedBytes: storageBudget.usedBytes, reservedBytes: storageBudget.reservedBytes }).from(storageBudget);
+    const row = org[0];
+    const global = budget[0];
+    if (!row || !global) return null;
+    return {
+      usedBytes: Number(row.usedBytes),
+      reservedBytes: Number(row.reservedBytes),
+      orgLimitBytes: DEFAULT_STORAGE_ORG_LIMIT,
+      platformUsedBytes: Number(global.usedBytes),
+      platformReservedBytes: Number(global.reservedBytes),
+      platformLimitBytes: DEFAULT_STORAGE_PLATFORM_LIMIT,
+    };
+  });
 }
 
 export async function recordAudit(

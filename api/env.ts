@@ -30,6 +30,8 @@ export interface Env {
   AI_APPROVED_PROVIDERS?: string;
   AI_DAILY_ORG_LIMIT?: string;
   AI_DAILY_USER_LIMIT?: string;
+  STORAGE_ORG_LIMIT_BYTES?: string;
+  STORAGE_PLATFORM_LIMIT_BYTES?: string;
 }
 
 export interface AuthUser {

@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
+  boolean,
   check,
   integer,
   index,
@@ -147,6 +149,40 @@ export const aiUsage = pgTable(
   ],
 );
 
+/** Per-organisation object-storage accounting. reserved_bytes covers uploads
+ * that are in flight; used_bytes covers committed objects. */
+export const storageUsage = pgTable(
+  'storage_usage',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    usedBytes: bigint('used_bytes', { mode: 'number' }).notNull().default(0),
+    reservedBytes: bigint('reserved_bytes', { mode: 'number' }).notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('storage_usage_used_nonnegative', sql`${t.usedBytes} >= 0`),
+    check('storage_usage_reserved_nonnegative', sql`${t.reservedBytes} >= 0`),
+  ],
+);
+
+/** Single row that caps the whole Neon project, not just one organisation. */
+export const storageBudget = pgTable(
+  'storage_budget',
+  {
+    id: boolean('id').primaryKey().default(true),
+    usedBytes: bigint('used_bytes', { mode: 'number' }).notNull().default(0),
+    reservedBytes: bigint('reserved_bytes', { mode: 'number' }).notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('storage_budget_id_check', sql`${t.id} = true`),
+    check('storage_budget_used_nonnegative', sql`${t.usedBytes} >= 0`),
+    check('storage_budget_reserved_nonnegative', sql`${t.reservedBytes} >= 0`),
+  ],
+);
+
 export const auditLog = pgTable(
   'audit_log',
   {
@@ -168,6 +204,8 @@ export type Board = typeof boards.$inferSelect;
 export type LibraryItem = typeof libraryItems.$inferSelect;
 export type AuditEntry = typeof auditLog.$inferSelect;
 export type AiUsage = typeof aiUsage.$inferSelect;
+export type StorageUsage = typeof storageUsage.$inferSelect;
+export type StorageBudget = typeof storageBudget.$inferSelect;
 export type OrgKind = (typeof ORG_KINDS)[number];
 export type Role = (typeof ROLES)[number];
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];

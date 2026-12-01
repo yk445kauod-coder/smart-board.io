@@ -66,3 +66,11 @@ export interface StoredFile {
   lastModified: string;
   etag: string | null;
 }
+
+export interface StorageUsage {
+  usedBytes: number;
+  reservedBytes: number;
+  orgLimitBytes: number;
+  platformUsedBytes: number;
+  platformLimitBytes: number;
+}

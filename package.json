@@ -35,7 +35,8 @@
     "test:legacy:auth": "tsx tests/auth.test.ts",
     "test:legacy:push": "tsx tests/push.test.ts",
     "test:isolation": "tsx tests/integration/isolation.ts",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "storage:backfill": "tsx scripts/storage-backfill.ts"
   },
   "dependencies": {
     "@google/genai": "^1.31.0",

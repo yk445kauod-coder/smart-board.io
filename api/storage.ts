@@ -24,6 +24,7 @@ export interface GetResult {
 export interface StorageProvider {
   put(key: string, body: ArrayBuffer, contentType: string): Promise<void>;
   get(key: string, ifNoneMatch?: string): Promise<GetResult>;
+  head(key: string): Promise<StoredObjectInfo | null>;
   list(prefix: string): Promise<StoredObjectInfo[]>;
   delete(key: string): Promise<void>;
 }
@@ -125,12 +126,32 @@ export class S3Storage implements StorageProvider {
     };
   }
 
+  async head(key: string): Promise<StoredObjectInfo | null> {
+    const res = await this.client.fetch(this.url(key), { method: 'HEAD' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`storage head failed: ${res.status}`);
+    return {
+      key,
+      size: Number(res.headers.get('content-length') ?? 0),
+      lastModified: res.headers.get('last-modified') ?? '',
+      etag: res.headers.get('etag'),
+    };
+  }
+
   async list(prefix: string): Promise<StoredObjectInfo[]> {
-    assertSafeKey(prefix);
-    const params = new URLSearchParams({ 'list-type': '2', prefix, 'max-keys': '1000' });
-    const res = await this.client.fetch(`${this.bucketUrl()}?${params.toString()}`, { method: 'GET' });
-    if (!res.ok) throw new Error(`storage list failed: ${res.status}`);
-    return parseList(await res.text());
+    if (prefix) assertSafeKey(prefix);
+    const all: StoredObjectInfo[] = [];
+    let token = '';
+    do {
+      const params = new URLSearchParams({ 'list-type': '2', prefix, 'max-keys': '1000' });
+      if (token) params.set('continuation-token', token);
+      const res = await this.client.fetch(`${this.bucketUrl()}?${params.toString()}`, { method: 'GET' });
+      if (!res.ok) throw new Error(`storage list failed: ${res.status}`);
+      const xml = await res.text();
+      all.push(...parseList(xml));
+      token = xmlValue(xml, 'IsTruncated') === 'true' ? decodeXml(xmlValue(xml, 'NextContinuationToken')) : '';
+    } while (token);
+    return all;
   }
 
   async delete(key: string): Promise<void> {
@@ -163,6 +184,14 @@ export class MemoryStorage implements StorageProvider {
     if (!object) return { object: null, notModified: false };
     if (ifNoneMatch && object.etag === ifNoneMatch) return { object: null, notModified: true };
     return { object, notModified: false };
+  }
+
+  async head(key: string): Promise<StoredObjectInfo | null> {
+    assertSafeKey(key);
+    const object = this.objects.get(key);
+    if (!object) return null;
+    const { body: _body, contentType: _contentType, cacheControl: _cacheControl, ...info } = object;
+    return info;
   }
 
   async list(prefix: string): Promise<StoredObjectInfo[]> {

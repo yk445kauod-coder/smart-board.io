@@ -35,6 +35,14 @@ import {
   countAiUsageToday,
   recordAiUsage,
   recordAudit,
+  getStorageSnapshot,
+  commitStorage,
+  releaseCommittedStorage,
+  releasePlatformStorage,
+  releaseStorage,
+  reserveStorage,
+  DEFAULT_STORAGE_ORG_LIMIT,
+  DEFAULT_STORAGE_PLATFORM_LIMIT,
   removeMember,
   resolveUserId,
   updateBoard,
@@ -219,6 +227,7 @@ app.delete('/api/me', requireAuth, async (c) => {
   const result = await deleteAccountData(pool(c), user.id);
   const storage = storageFor(c);
   let filesDeleted = 0;
+  let deletedBytes = 0;
   let storageWarning: string | null = null;
   for (const orgId of result.deletedOrgIds) {
     try {
@@ -226,12 +235,16 @@ app.delete('/api/me', requireAuth, async (c) => {
       for (const file of files.slice(0, 40)) {
         await storage.delete(file.key);
         filesDeleted += 1;
+        deletedBytes += file.size;
       }
       if (files.length > 40) storageWarning = 'some storage objects exceeded the deletion limit';
     } catch (error) {
       storageWarning = error instanceof Error ? error.message : 'storage cleanup failed';
     }
   }
+  await releasePlatformStorage(pool(c), user.id, deletedBytes).catch((error) => {
+    storageWarning = error instanceof Error ? error.message : 'platform storage release failed';
+  });
   if (!(await deleteAuthUser(pool(c), user.id))) {
     throw new HTTPException(500, { message: 'account data removed but auth user was not found' });
   }
@@ -583,6 +596,17 @@ app.post('/api/orgs/:orgId/boards/:boardId/live', permit('board.read'), async (c
   return c.json({ sealed });
 });
 
+function storageLimits(c: Context<AppEnv>): { orgBytes: number; platformBytes: number } {
+  const positive = (value: string | undefined, fallback: number) => {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  return {
+    orgBytes: positive(c.env.STORAGE_ORG_LIMIT_BYTES, DEFAULT_STORAGE_ORG_LIMIT),
+    platformBytes: positive(c.env.STORAGE_PLATFORM_LIMIT_BYTES, DEFAULT_STORAGE_PLATFORM_LIMIT),
+  };
+}
+
 function storageFor(c: Context<AppEnv>): S3Storage {
   return new S3Storage({
     accessKeyId: c.env.AWS_ACCESS_KEY_ID,
@@ -621,6 +645,19 @@ function fileHeaders(object: { contentType: string; size: number; cacheControl: 
   };
 }
 
+app.get('/api/orgs/:orgId/storage', async (c) => {
+  const snapshot = await getStorageSnapshot(pool(c), c.get('org'));
+  const limits = storageLimits(c);
+  c.header('cache-control', 'no-store');
+  return c.json({
+    usedBytes: snapshot?.usedBytes ?? 0,
+    reservedBytes: snapshot?.reservedBytes ?? 0,
+    orgLimitBytes: limits.orgBytes,
+    platformUsedBytes: snapshot?.platformUsedBytes ?? 0,
+    platformLimitBytes: limits.platformBytes,
+  });
+});
+
 app.post('/api/orgs/:orgId/uploads', permit('storage.write'), async (c) => {
   limit(c, 'upload', 30, 60_000);
   const org = c.get('org');
@@ -631,7 +668,30 @@ app.post('/api/orgs/:orgId/uploads', permit('storage.write'), async (c) => {
   if (body.byteLength === 0) throw new HTTPException(400, { message: 'empty upload' });
   if (body.byteLength > MAX_UPLOAD_BYTES) throw new HTTPException(413, { message: 'upload too large' });
   const key = `${org.orgId}/${randomUUID()}.${ext}`;
-  await storageFor(c).put(key, body, contentType);
+  const storage = storageFor(c);
+  await reserveStorage(pool(c), org, body.byteLength, storageLimits(c));
+  try {
+    await storage.put(key, body, contentType);
+  } catch (error) {
+    const removed = await storage.delete(key).then(() => true).catch(() => false);
+    if (removed) {
+      await releaseStorage(pool(c), org, body.byteLength).catch((releaseError) => {
+        console.error('storage_release_failed', c.get('requestId'), releaseError instanceof Error ? releaseError.message : 'unknown');
+      });
+    }
+    console.error('storage_put_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(503, { message: 'storage_unavailable' });
+  }
+  try {
+    await commitStorage(pool(c), org, body.byteLength);
+  } catch (error) {
+    // Keep the reservation if the object cannot be removed: over-counting is
+    // safe, under-counting would let the project cross the free-tier cap.
+    const removed = await storage.delete(key).then(() => true).catch(() => false);
+    if (removed) await releaseStorage(pool(c), org, body.byteLength).catch(() => undefined);
+    console.error('storage_commit_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(500, { message: 'storage_accounting_failed' });
+  }
   c.header('cache-control', 'no-store');
   return c.json({ key, url: `/api/orgs/${org.orgId}/files?key=${encodeURIComponent(key)}`, cacheControl: STORAGE_CACHE_CONTROL }, 201);
 });
@@ -641,13 +701,24 @@ app.get('/api/orgs/:orgId/files', async (c) => {
   const key = storageKey(c, false);
   if (!key) {
     limit(c, 'files-list', 120, 60_000);
-    const files = await storageFor(c).list(`${org.orgId}/`);
-    c.header('cache-control', 'no-store');
-    return c.json({ files });
+    try {
+      const files = await storageFor(c).list(`${org.orgId}/`);
+      c.header('cache-control', 'no-store');
+      return c.json({ files });
+    } catch (error) {
+      console.error('storage_list_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+      throw new HTTPException(503, { message: 'storage_unavailable' });
+    }
   }
 
   limit(c, 'files-get', 120, 60_000);
-  const result = await storageFor(c).get(key, c.req.header('if-none-match'));
+  let result;
+  try {
+    result = await storageFor(c).get(key, c.req.header('if-none-match'));
+  } catch (error) {
+    console.error('storage_get_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(503, { message: 'storage_unavailable' });
+  }
   if (result.notModified) {
     return new Response(null, {
       status: 304,
@@ -666,7 +737,22 @@ app.delete('/api/orgs/:orgId/files', permit('storage.write'), async (c) => {
   limit(c, 'files-delete', 60, 60_000);
   const org = c.get('org');
   const key = storageKey(c);
-  await storageFor(c).delete(key);
+  const storage = storageFor(c);
+  let info;
+  try {
+    info = await storage.head(key);
+  } catch (error) {
+    console.error('storage_head_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(503, { message: 'storage_unavailable' });
+  }
+  if (!info) throw new HTTPException(404, { message: 'file not found' });
+  try {
+    await storage.delete(key);
+  } catch (error) {
+    console.error('storage_delete_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(503, { message: 'storage_unavailable' });
+  }
+  await releaseCommittedStorage(pool(c), org, info.size);
   await recordAudit(pool(c), org, 'storage.delete', key);
   return c.json({ ok: true });
 });
