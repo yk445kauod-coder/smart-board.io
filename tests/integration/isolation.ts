@@ -4,6 +4,8 @@ import {
   createBoard,
   createProject,
   ensureWorkspace,
+  recordAiUsage,
+  countAiUsageToday,
   getProject,
   listProjects,
   type UserIdentity,
@@ -47,6 +49,28 @@ try {
   const aProjects = await listProjects(pool, ctxA);
   check('org A sees only its project', aProjects.length === 1 && aProjects[0]?.id === projectA!.id);
   check('org A cannot read org B project via repo', (await getProject(pool, ctxA, projectB!.id)) === null);
+
+  await recordAiUsage(pool, ctxA, {
+    provider: 'test',
+    model: 'test-model',
+    task: 'draw',
+    status: 'success',
+    latencyMs: 12,
+  });
+  check('AI usage is counted for its own org/user', (await countAiUsageToday(pool, ctxA, 'user')) === 1);
+  const aiCross = await withOrg(pool, ctxB, (db) =>
+    db.execute<{ n: number }>(sql`select count(*)::int as n from ai_usage where org_id = ${orgA.id}`),
+  );
+  check('RLS hides AI usage from another org', aiCross.rows[0]?.n === 0);
+  let aiBlocked = false;
+  try {
+    await withOrg(pool, ctxB, (db) =>
+      db.execute(sql`insert into ai_usage (org_id, user_id, provider, model, task, status) values (${orgA.id}, ${userB.id}, 'x', 'x', 'draw', 'success')`),
+    );
+  } catch {
+    aiBlocked = true;
+  }
+  check('RLS rejects writing AI usage into another org', aiBlocked);
 
   const rlsCross = await withOrg(pool, ctxA, (db) =>
     db.execute<{ n: number }>(sql`select count(*)::int as n from projects where org_id = ${orgB.id}`),

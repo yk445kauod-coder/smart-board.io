@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, sql } from 'drizzle-orm';
 import type { Pool } from '@neondatabase/serverless';
 import { randomUUID } from 'node:crypto';
 import type { BoardDoc } from '../shared/board/model';
 import type { OrgKind, Role } from '../shared/auth/roles';
 import {
+  aiUsage,
   auditLog,
   boards,
   libraryItems,
@@ -390,6 +391,47 @@ export async function listAudit(pool: Pool, ctx: OrgContext, limit = 100) {
       .orderBy(desc(auditLog.createdAt))
       .limit(Math.min(limit, 200)),
   );
+}
+
+export interface AiUsageInput {
+  provider: string;
+  model: string;
+  task: string;
+  status: 'success' | 'error';
+  latencyMs: number;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+}
+
+export async function recordAiUsage(pool: Pool, ctx: OrgContext, input: AiUsageInput): Promise<void> {
+  await withOrg(pool, ctx, async (db) => {
+    await db.insert(aiUsage).values({
+      orgId: ctx.orgId,
+      userId: ctx.userId,
+      provider: input.provider.slice(0, 120),
+      model: input.model.slice(0, 160),
+      task: input.task.slice(0, 40),
+      status: input.status,
+      latencyMs: Math.max(0, Math.round(input.latencyMs)),
+      inputTokens: input.inputTokens ?? null,
+      outputTokens: input.outputTokens ?? null,
+    });
+  });
+}
+
+export async function countAiUsageToday(
+  pool: Pool,
+  ctx: OrgContext,
+  scope: 'org' | 'user',
+): Promise<number> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return withOrg(pool, ctx, async (db) => {
+    const where = scope === 'org'
+      ? and(eq(aiUsage.orgId, ctx.orgId), gte(aiUsage.createdAt, since))
+      : and(eq(aiUsage.orgId, ctx.orgId), eq(aiUsage.userId, ctx.userId), gte(aiUsage.createdAt, since));
+    const [row] = await db.select({ total: count() }).from(aiUsage).where(where);
+    return Number(row?.total ?? 0);
+  });
 }
 
 export async function healthCheck(pool: Pool): Promise<boolean> {

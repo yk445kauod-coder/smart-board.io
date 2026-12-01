@@ -199,3 +199,22 @@ Set up this app on Neon.
 - اسأل قبل: تغيير الـ stack، migration مدمرة، حذف ملفات موجودة.
 - لا push على main ولا commit لأسرار.
 - نهاية كل مرحلة: حدّث STATE و PLAN و DECISIONS، وافتح PR فيه ما تغير وطريقة التجربة وناتج الأوامر وصور والحدود المعروفة والأسئلة المعلقة، ثم توقف.
+
+## Phase 2 AI — حالة التنفيذ (2026-12-01)
+
+- الراوتر: `shared/ai/router.ts` (fallback + تحقق Zod بمحاولتين + circuit breaker).
+  المحولات: `api/ai/providers.ts` (Workers AI REST / OpenRouter / Pollinations / CodeCraft للتطوير / mock).
+- البروتوكول: `shared/ai/protocol.ts` — `{title, say, ops}` على 1600×900 ثم `BoardCommand` واحد.
+- الواجهة: زر «المدرس الذكي» في `BoardEditor` → `src/ai/AgentPanel.tsx`؛ الصوت عبر `src/ai/speech.ts`.
+- الاستهلاك: جدول `ai_usage` + RLS + حدود يومية (300/مؤسسة، 60/مستخدم افتراضياً).
+- محلياً بلا مفاتيح: ضع `AI_MOCK=1` في `.dev.vars`. لا تضع مفاتيح في الريبو.
+- في production: `FEATURE_AI_AGENT=1` مطلوب، و`AI_APPROVED_PROVIDERS` بقائمة المزودين
+  المراجَعين فقط؛ القائمة الفارغة تعني تعطيل الوكيل. لا `[ai]` binding في `wrangler-api.toml`
+  لأن `wrangler dev` يطلب توكن Cloudflare لفتح remote proxy؛ Workers AI عبر REST.
+- ما لم يكتمل: streaming/مقاطعة/إكمال، STT، بحث بمصادر، PDF Lab/OCR، Live، benchmark عربي.
+
+## Phase 2 — streaming (2026-12-01)
+
+- البث: `POST /api/orgs/:orgId/ai/lesson/stream` (SSE) + `shared/ai/scanner.ts`.
+- العميل: `src/ai/stream.ts`، والإيقاف عبر `AbortController`؛ «أكمل» يرسل `mode=continue` مع `doc`.
+- لا fallback بعد بث جزء؛ المزودون الحقيقيون غير مختبرين، والـ mock يبث أجزاء للاختبار.
