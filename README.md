@@ -116,7 +116,7 @@ pnpm dev
 ### المتغيرات
 
 - `.env.local`: `DATABASE_URL`، `NEON_AUTH_BASE_URL`، `NEON_REALTIME_URL`، `NEON_REALTIME_SECRET`، `VITE_NEON_AUTH_BASE_URL`، `VITE_NEON_REALTIME_URL`.
-- `.dev.vars`: أسرار الـ Worker مثل `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `OPENROUTER_API_KEY`، `POLLINATIONS_API_KEY`.
+- `.dev.vars`: أسرار الـ Worker مثل `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `OPENROUTER_API_KEY`، `POLLINATIONS_API_KEY`، `CODECRAFT_API_KEY` (تطوير فقط)، وحدود `AI_DAILY_*` و`PLATFORM_ADMIN_EMAILS`.
 - **ممنوع** وضع أي مفتاح في `VITE_*` أو في أي ملف متعقّب. القيم لا تُطبع في السجلات.
 
 ## التحقق
@@ -128,15 +128,15 @@ pnpm verify
 ```
 
 وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: فحص أسرار، lint، typecheck،
-68 اختبار وحدة، عزل مؤسسات، build، و12 اختبار E2E (4 تُتخطى بدون بيانات الدخول).
+81 اختبار وحدة، عزل مؤسسات، build، و14 اختبار E2E (4 تُتخطى بدون بيانات الدخول).
 
 ```text
 lint      → 0
 typecheck → 0
-tests     → 68 passed
+tests     → 81 passed
 isolation → PASS
 build     → 766 modules · Live chunk lazy 31.76KB gzip
-e2e       → 12 passed (auth + guest + live + offline + responsive + touch + legal + deletion + storage)
+e2e       → 10 passed / 4 skipped (بدون E2E_EMAIL؛ auth + live + storage + deletion)
 ```
 
 اختبارات E2E تحتاج `E2E_EMAIL` و`E2E_PASSWORD`، وإلا تُتخطى. يشغّل Playwright نسخة production
@@ -209,7 +209,7 @@ through Neon Realtime. Phase 2 is still in progress: the release gate is not don
 pnpm install
 pnpm api:dev   # terminal 1
 pnpm dev       # terminal 2
-pnpm verify    # secret scan + lint + typecheck + 68 tests + isolation + build + 12 E2E
+pnpm verify    # secret scan + lint + typecheck + 81 tests + isolation + build + E2E
 ```
 
 ---

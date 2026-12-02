@@ -22,6 +22,8 @@ const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'POST', path: '/api/orgs' },
   { method: 'GET', path: '/api/orgs/:orgId' },
   { method: 'GET', path: '/api/orgs/:orgId/ai/providers' },
+  { method: 'GET', path: '/api/orgs/:orgId/ai/usage' },
+  { method: 'PATCH', path: '/api/orgs/:orgId/ai/control' },
   { method: 'GET', path: '/api/orgs/:orgId/ai/search' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson/stream' },
@@ -54,6 +56,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
 /** Routes that change data or expose privileged reads must name their action. */
 const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson', action: 'board.write' },
+  { method: 'PATCH', path: '/api/orgs/:orgId/ai/control', action: 'org.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson/stream', action: 'board.write' },
   { method: 'POST', path: '/api/orgs/:orgId/members', action: 'members.manage' },
   { method: 'PATCH', path: '/api/orgs/:orgId/members/:memberId', action: 'members.manage' },

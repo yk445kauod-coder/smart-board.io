@@ -325,9 +325,9 @@ export function buildProviders(env: Env): ProviderAdapter[] {
     providers.push(openAiCompatibleAdapter({
       id: 'pollinations',
       label: 'Pollinations',
-      baseUrl: 'https://text.pollinations.ai',
+      baseUrl: 'https://text.pollinations.ai/openai',
       apiKey: env.POLLINATIONS_API_KEY,
-      model: 'openai',
+      model: 'openai-fast',
     }));
   }
 
@@ -337,7 +337,7 @@ export function buildProviders(env: Env): ProviderAdapter[] {
       label: 'CodeCraft (development only)',
       baseUrl: 'https://codecraftapi.com/v1',
       apiKey: env.CODECRAFT_API_KEY,
-      model: 'gpt-4o-mini',
+      model: env.CODECRAFT_MODEL ?? 'gpt-5.5',
     }));
   }
 

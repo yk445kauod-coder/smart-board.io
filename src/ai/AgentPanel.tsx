@@ -226,7 +226,16 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
       if (controller.signal.aborted) {
         setStopped(true);
       } else {
-        setError(err instanceof Error ? err.message : 'تعذّر توليد الدرس');
+        const message = err instanceof Error ? err.message : '';
+        setError(
+          message === 'ai_daily_limit_reached'
+            ? 'وصلت للحد اليومي للذكاء الاصطناعي. السبورة والحفظ يعملان، ويمكنك المحاولة غداً.'
+            : message === 'ai_disabled'
+              ? 'الوكيل الذكي متوقف مؤقتاً من إدارة المنصة.'
+              : message === 'ai_quota_unavailable'
+                ? 'تعذّر التحقق من حصة الذكاء الاصطناعي. حاول بعد قليل.'
+                : message || 'تعذّر توليد الدرس',
+        );
       }
     } finally {
       if (controllerRef.current === controller) controllerRef.current = null;

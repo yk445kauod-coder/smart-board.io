@@ -9,3 +9,6 @@ enabled = true
 [vars]
 APP_ORIGIN = "http://localhost:3000,http://127.0.0.1:3000"
 ENVIRONMENT = "development"
+AI_DAILY_PLATFORM_LIMIT = "3000"
+AI_DAILY_ORG_LIMIT = "300"
+AI_DAILY_USER_LIMIT = "60"

@@ -675,6 +675,110 @@ export async function countAiUsageToday(
   });
 }
 
+export interface AiQuotaUsed {
+  platform: number;
+  org: number;
+  user: number;
+}
+
+export interface AiQuotaReservation {
+  ok: boolean;
+  reason?: 'disabled' | 'platform_limit' | 'org_limit' | 'user_limit' | 'unavailable';
+  id?: string;
+  expiresAt?: string;
+  used?: AiQuotaUsed;
+}
+
+export interface AiQuotaSnapshot {
+  enabled: boolean;
+  used: AiQuotaUsed;
+}
+
+export interface AiQuotaLimits {
+  org: number;
+  user: number;
+  platform: number;
+}
+
+/** Reserve one daily AI slot atomically. The DB function checks the platform
+ * switch, platform/org/user totals, and inserts under one advisory lock. */
+export async function reserveAiQuota(
+  pool: Pool,
+  ctx: OrgContext,
+  input: AiQuotaLimits & { task: string; ttlSeconds?: number },
+): Promise<AiQuotaReservation> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ result: AiQuotaReservation }>(sql`
+      select public.reserve_ai_usage(
+        ${ctx.orgId}::uuid,
+        ${ctx.userId},
+        ${input.task},
+        ${input.org},
+        ${input.user},
+        ${input.platform},
+        ${input.ttlSeconds ?? 900}
+      ) as result
+    `);
+    return result.rows[0]?.result ?? { ok: false, reason: 'unavailable' };
+  });
+}
+
+/** Finish a reservation. Both success and provider errors consume the slot;
+ * a request that never reached a provider must call releaseAiQuota instead. */
+export async function finishAiQuota(
+  pool: Pool,
+  ctx: OrgContext,
+  id: string,
+  outcome: { status: 'success' | 'error'; provider: string; model: string; latencyMs: number },
+): Promise<boolean> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ finished: boolean }>(sql`
+      select public.finish_ai_usage(
+        ${id}::uuid,
+        ${outcome.status},
+        ${outcome.provider},
+        ${outcome.model},
+        ${Math.max(0, Math.round(outcome.latencyMs))}
+      ) as finished
+    `);
+    return result.rows[0]?.finished === true;
+  });
+}
+
+export async function releaseAiQuota(pool: Pool, ctx: OrgContext, id: string): Promise<boolean> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ released: boolean }>(sql`
+      select public.release_ai_usage(${id}::uuid) as released
+    `);
+    return result.rows[0]?.released === true;
+  });
+}
+
+export async function getAiQuotaSnapshot(pool: Pool, ctx: OrgContext): Promise<AiQuotaSnapshot> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ snapshot: AiQuotaSnapshot }>(sql`
+      select public.ai_quota_snapshot(${ctx.orgId}::uuid, ${ctx.userId}) as snapshot
+    `);
+    return result.rows[0]?.snapshot ?? { enabled: false, used: { platform: 0, org: 0, user: 0 } };
+  });
+}
+
+export async function isAiEnabled(pool: Pool, ctx: OrgContext): Promise<boolean> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ enabled: boolean }>(sql`select public.ai_is_enabled() as enabled`);
+    return result.rows[0]?.enabled !== false;
+  });
+}
+
+export async function setAiEnabled(pool: Pool, ctx: OrgContext, enabled: boolean): Promise<boolean> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ enabled: boolean }>(sql`
+      select public.set_ai_enabled(${enabled}, ${ctx.userId}) as enabled
+    `);
+    return result.rows[0]?.enabled === true;
+  });
+}
+
 export async function healthCheck(pool: Pool): Promise<boolean> {
   const result = await pool.query('select 1 as ok');
   return result.rows[0]?.ok === 1;

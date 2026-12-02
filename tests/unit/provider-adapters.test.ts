@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Env } from '../../api/env';
+import { buildProviders } from '../../api/ai/providers';
+
+const baseEnv = {
+  DATABASE_URL: 'postgres://user:pass@127.0.0.1:5432/smartboard',
+  NEON_AUTH_BASE_URL: 'https://auth.example.test',
+  NEON_AUTH_JWKS_URL: 'https://auth.example.test/.well-known/jwks.json',
+  AWS_ACCESS_KEY_ID: '',
+  AWS_SECRET_ACCESS_KEY: '',
+  AWS_ENDPOINT_URL_S3: '',
+  AWS_REGION: '',
+  NEON_REALTIME_URL: '',
+  NEON_REALTIME_SECRET: '',
+  ENVIRONMENT: 'development',
+} satisfies Env;
+
+function stubCompletion() {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+    choices: [{ message: { content: '{"title":"درس","steps":[]}' } }],
+  }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('OpenAI-compatible provider adapters', () => {
+  it('uses the current Pollinations OpenAI path and model', async () => {
+    const fetchMock = stubCompletion();
+    const provider = buildProviders({ ...baseEnv, POLLINATIONS_API_KEY: 'pollinations-test' })
+      .find((item) => item.id === 'pollinations');
+    expect(provider).toBeDefined();
+
+    await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'اختبار' }] });
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://text.pollinations.ai/openai/chat/completions');
+    const body = JSON.parse(String(init?.body)) as { model: string };
+    expect(body.model).toBe('openai-fast');
+    expect((init?.headers as Record<string, string>).authorization).toBe('Bearer pollinations-test');
+  });
+
+  it('uses a CodeCraft model that exists in its catalogue and allows an override', async () => {
+    const fetchMock = stubCompletion();
+    const provider = buildProviders({
+      ...baseEnv,
+      CODECRAFT_API_KEY: 'codecraft-test',
+      CODECRAFT_MODEL: 'deepseek-v4-flash-0731',
+    }).find((item) => item.id === 'codecraft');
+    expect(provider).toBeDefined();
+
+    await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'اختبار' }] });
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://codecraftapi.com/v1/chat/completions');
+    const body = JSON.parse(String(init?.body)) as { model: string };
+    expect(body.model).toBe('deepseek-v4-flash-0731');
+  });
+
+  it('keeps CodeCraft out of production even when approved', () => {
+    const providers = buildProviders({
+      ...baseEnv,
+      ENVIRONMENT: 'production',
+      CODECRAFT_API_KEY: 'codecraft-test',
+      AI_APPROVED_PROVIDERS: 'codecraft',
+    });
+    expect(providers.some((item) => item.id === 'codecraft')).toBe(false);
+  });
+});

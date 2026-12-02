@@ -42,7 +42,8 @@
     "android:init": "tauri android init --ci",
     "android:build": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --apk --target aarch64 --ci",
     "android:build:debug": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --debug --apk --target aarch64 --ci",
-    "android:release": "bash scripts/android-release.sh"
+    "android:release": "bash scripts/android-release.sh",
+    "ai:probe:codecraft": "node scripts/codecraft-probe.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.31.0",

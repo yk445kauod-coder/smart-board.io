@@ -32,8 +32,11 @@ import {
   listMembers,
   listOrgs,
   listProjects,
-  countAiUsageToday,
-  recordAiUsage,
+  reserveAiQuota,
+  finishAiQuota,
+  getAiQuotaSnapshot,
+  isAiEnabled,
+  setAiEnabled,
   recordAudit,
   getStorageSnapshot,
   commitStorage,
@@ -60,6 +63,8 @@ import { LessonStepScanner } from '../shared/ai/scanner';
 import { RouterError } from '../shared/ai/router';
 import { createRouter, providerStatus } from './ai/providers';
 import { searchWikipedia } from './ai/search';
+import { parseAiLimits } from '../shared/ai/quota';
+import { isPlatformAdmin } from '../shared/auth/platform';
 import { streamSSE } from 'hono/streaming';
 
 const app = new Hono<AppEnv>();
@@ -193,6 +198,7 @@ const AiLessonRequest = z.object({
     url: z.string().url().max(500),
   })).max(5).default([]),
 });
+const AiControl = z.object({ enabled: z.boolean() });
 
 app.get('/health', async (c) => {
   try {
@@ -269,19 +275,47 @@ app.get('/api/orgs/:orgId', async (c) => {
   return c.json({ org: found });
 });
 
-function requireAiEnabled(c: Context<AppEnv>): void {
+async function requireAiEnabled(c: Context<AppEnv>): Promise<void> {
   if (c.env.ENVIRONMENT === 'production' && c.env.FEATURE_AI_AGENT !== '1') {
     throw new HTTPException(404, { message: 'ai_disabled' });
   }
+  try {
+    if (!(await isAiEnabled(pool(c), c.get('org')))) {
+      throw new HTTPException(503, { message: 'ai_disabled' });
+    }
+  } catch (error) {
+    if (error instanceof HTTPException) throw error;
+    throw new HTTPException(503, { message: 'ai_quota_unavailable' });
+  }
 }
 
-app.get('/api/orgs/:orgId/ai/providers', (c) => {
-  requireAiEnabled(c);
+async function reserveAi(c: Context<AppEnv>, task: string): Promise<string> {
+  let reservation: Awaited<ReturnType<typeof reserveAiQuota>>;
+  try {
+    reservation = await reserveAiQuota(pool(c), c.get('org'), {
+      ...parseAiLimits(c.env),
+      task,
+      ttlSeconds: 900,
+    });
+  } catch {
+    throw new HTTPException(503, { message: 'ai_quota_unavailable' });
+  }
+  if (!reservation.ok) {
+    if (reservation.reason === 'disabled') throw new HTTPException(503, { message: 'ai_disabled' });
+    if (reservation.reason === 'unavailable') throw new HTTPException(503, { message: 'ai_quota_unavailable' });
+    throw new HTTPException(429, { message: 'ai_daily_limit_reached' });
+  }
+  if (!reservation.id) throw new HTTPException(503, { message: 'ai_quota_unavailable' });
+  return reservation.id;
+}
+
+app.get('/api/orgs/:orgId/ai/providers', async (c) => {
+  await requireAiEnabled(c);
   return c.json({ providers: providerStatus(c.env) });
 });
 
 app.get('/api/orgs/:orgId/ai/search', async (c) => {
-  requireAiEnabled(c);
+  await requireAiEnabled(c);
   limit(c, 'ai-search', 20, 60_000);
   const q = (c.req.query('q') ?? '').trim();
   if (q.length < 2) throw new HTTPException(400, { message: 'query too short' });
@@ -295,19 +329,9 @@ app.get('/api/orgs/:orgId/ai/search', async (c) => {
 });
 
 app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
-  requireAiEnabled(c);
+  await requireAiEnabled(c);
   limit(c, 'ai-lesson', 20, 60_000);
   const org = c.get('org');
-  const orgLimit = Number(c.env.AI_DAILY_ORG_LIMIT ?? 300);
-  const userLimit = Number(c.env.AI_DAILY_USER_LIMIT ?? 60);
-  const [orgUsed, userUsed] = await Promise.all([
-    countAiUsageToday(pool(c), org, 'org'),
-    countAiUsageToday(pool(c), org, 'user'),
-  ]);
-  if (orgUsed >= orgLimit || userUsed >= userLimit) {
-    throw new HTTPException(429, { message: 'ai_daily_limit_reached' });
-  }
-  const started = Date.now();
   const body = await jsonBody(c, AiLessonRequest);
   const messages = buildLessonMessages({
     prompt: body.prompt,
@@ -320,6 +344,8 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
     pdfPages: body.pdfPages,
     audience: body.audience,
   });
+  const reservationId = await reserveAi(c, 'draw');
+  const started = Date.now();
   try {
     const result = await createRouter(c.env).complete({
       task: 'draw',
@@ -329,13 +355,12 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       },
     });
     const script = parseLessonScript(result.text);
-    await recordAiUsage(pool(c), org, {
+    await finishAiQuota(pool(c), org, reservationId, {
       provider: result.provider,
       model: result.model,
-      task: 'draw',
       status: 'success',
       latencyMs: result.latencyMs,
-    }).catch((error) => console.error('ai_usage_write_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'));
+    }).catch((error) => console.error('ai_quota_finish_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'));
     return c.json({
       script,
       provider: result.provider,
@@ -343,10 +368,9 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       latencyMs: result.latencyMs,
     });
   } catch (error) {
-    await recordAiUsage(pool(c), org, {
+    await finishAiQuota(pool(c), org, reservationId, {
       provider: 'router',
       model: 'none',
-      task: 'draw',
       status: 'error',
       latencyMs: Date.now() - started,
     }).catch(() => undefined);
@@ -358,42 +382,10 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
   }
 });
 
-function recordAiUsageLater(
-  c: Context<AppEnv>,
-  org: OrgContext,
-  data: { provider: string; model: string; task: string; status: 'success' | 'error'; latencyMs: number },
-): void {
-  const run = async () => {
-    const db = createPool(c.env.DATABASE_URL);
-    try {
-      await recordAiUsage(db, org, data);
-    } catch (error) {
-      console.error('ai_usage_write_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
-    } finally {
-      await db.end();
-    }
-  };
-  try {
-    c.executionCtx.waitUntil(run());
-  } catch {
-    void run();
-  }
-}
-
 app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) => {
-  requireAiEnabled(c);
+  await requireAiEnabled(c);
   limit(c, 'ai-lesson', 20, 60_000);
   const org = c.get('org');
-  const orgLimit = Number(c.env.AI_DAILY_ORG_LIMIT ?? 300);
-  const userLimit = Number(c.env.AI_DAILY_USER_LIMIT ?? 60);
-  const [orgUsed, userUsed] = await Promise.all([
-    countAiUsageToday(pool(c), org, 'org'),
-    countAiUsageToday(pool(c), org, 'user'),
-  ]);
-  if (orgUsed >= orgLimit || userUsed >= userLimit) {
-    throw new HTTPException(429, { message: 'ai_daily_limit_reached' });
-  }
-
   const body = await jsonBody(c, AiLessonRequest);
   const baseDoc = body.doc ?? emptyDoc();
   const messages = buildLessonMessages({
@@ -409,6 +401,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     audience: body.audience,
   });
   const router = createRouter(c.env);
+  const reservationId = await reserveAi(c, 'draw');
   const started = Date.now();
 
   return streamSSE(c, async (stream) => {
@@ -417,6 +410,12 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     let sentCommands = 0;
     let aborted = false;
     let writeChain: Promise<void> = Promise.resolve();
+    let finalUsage: { provider: string; model: string; status: 'success' | 'error'; latencyMs: number } = {
+      provider: 'router',
+      model: 'none',
+      status: 'error',
+      latencyMs: 0,
+    };
     stream.onAbort(() => {
       aborted = true;
     });
@@ -467,35 +466,56 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
           }),
         });
       }
-      recordAiUsageLater(c, org, {
+      finalUsage = {
         provider: result.provider,
         model: result.model,
-        task: 'draw',
         status: aborted ? 'error' : 'success',
         latencyMs: result.latencyMs,
-      });
+      };
     } catch (error) {
       await writeChain;
+      finalUsage = { provider: 'router', model: 'none', status: 'error', latencyMs: Date.now() - started };
       if (!aborted) {
         await stream.writeSSE({
           event: 'error',
           data: JSON.stringify({ message: 'ai_unavailable' }),
         }).catch(() => undefined);
       }
-      recordAiUsageLater(c, org, {
-        provider: 'router',
-        model: 'none',
-        task: 'draw',
-        status: 'error',
-        latencyMs: Date.now() - started,
-      });
       if (error instanceof RouterError) {
         console.error('ai_stream_failed', c.get('requestId'), error.attempts.join(' | '));
       } else {
         console.error('ai_stream_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
       }
+    } finally {
+      await finishAiQuota(pool(c), org, reservationId, finalUsage).catch((error) =>
+        console.error('ai_quota_finish_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'),
+      );
     }
   });
+});
+
+app.get('/api/orgs/:orgId/ai/usage', async (c) => {
+  const org = c.get('org');
+  const [snapshot, limits] = await Promise.all([
+    getAiQuotaSnapshot(pool(c), org),
+    Promise.resolve(parseAiLimits(c.env)),
+  ]);
+  return c.json({
+    enabled: snapshot.enabled,
+    used: snapshot.used,
+    limits,
+    canManage: can(org.role, 'org.manage') && isPlatformAdmin(c.get('user'), c.env),
+  });
+});
+
+app.patch('/api/orgs/:orgId/ai/control', permit('org.manage'), async (c) => {
+  if (!isPlatformAdmin(c.get('user'), c.env)) {
+    throw new HTTPException(403, { message: 'platform_admin_required' });
+  }
+  const body = await jsonBody(c, AiControl);
+  const enabled = await setAiEnabled(pool(c), c.get('org'), body.enabled);
+  await recordAudit(pool(c), c.get('org'), 'ai.control', enabled ? 'enabled' : 'disabled');
+  return c.json({ enabled });
 });
 
 app.get('/api/orgs/:orgId/members', async (c) => c.json({ members: await listMembers(pool(c), c.get('org')) }));
