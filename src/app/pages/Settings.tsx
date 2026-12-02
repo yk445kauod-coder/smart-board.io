@@ -4,7 +4,7 @@ import { can, ORG_KINDS, ROLES, type OrgKind, type Role } from '../../../shared/
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
-import type { AuditEntry, Member, OrgSummary } from '../types';
+import type { AiUsageSnapshot, AuditEntry, Member, OrgSummary } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 
 const KIND_LABEL: Record<string, string> = {
@@ -30,6 +30,8 @@ export function SettingsPage() {
   const { org, orgs, orgId, setOrgId, refresh } = useWorkspace();
   const [members, setMembers] = useState<Member[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [aiUsage, setAiUsage] = useState<AiUsageSnapshot | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -50,14 +52,16 @@ export function SettingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [memberResult, auditResult] = await Promise.all([
+      const [memberResult, auditResult, usageResult] = await Promise.all([
         apiFetch<{ members: Member[] }>(`/api/orgs/${orgId}/members`, { token }),
         canAudit
           ? apiFetch<{ entries: AuditEntry[] }>(`/api/orgs/${orgId}/audit`, { token })
           : Promise.resolve({ entries: [] as AuditEntry[] }),
+        apiFetch<AiUsageSnapshot>(`/api/orgs/${orgId}/ai/usage`, { token }),
       ]);
       setMembers(memberResult.members);
       setAudit(auditResult.entries);
+      setAiUsage(usageResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذّر تحميل إعدادات المؤسسة');
     } finally {
@@ -151,6 +155,25 @@ export function SettingsPage() {
     }
   };
 
+  const toggleAi = async () => {
+    if (!aiUsage) return;
+    setAiBusy(true);
+    setError(null);
+    try {
+      const result = await apiFetch<{ enabled: boolean }>(`/api/orgs/${orgId}/ai/control`, {
+        method: 'PATCH',
+        token,
+        body: { enabled: !aiUsage.enabled },
+      });
+      setAiUsage({ ...aiUsage, enabled: result.enabled });
+      flash(result.enabled ? 'تم تشغيل الوكيل الذكي' : 'تم إيقاف الوكيل الذكي مؤقتاً');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر تغيير حالة الوكيل');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const removeAccount = async () => {
     setDeleteBusy(true);
     setError(null);
@@ -187,6 +210,51 @@ export function SettingsPage() {
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">{members.length} عضو</span>
         </div>
       </section>
+
+      {aiUsage && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="ai-quota">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">الوكيل الذكي</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                حدود يومية (UTC) للمستخدم والمؤسسة والمنصة. عند الوصول للحد تتوقف مكالمات الذكاء الاصطناعي فقط،
+                وتبقى السبورة والحفظ شغالين.
+              </p>
+            </div>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${aiUsage.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+              {aiUsage.enabled ? 'مفعّل' : 'موقوف مؤقتاً'}
+            </span>
+          </div>
+
+          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+            {([
+              ['المستخدم', aiUsage.used.user, aiUsage.limits.user],
+              ['المؤسسة', aiUsage.used.org, aiUsage.limits.org],
+              ['المنصة', aiUsage.used.platform, aiUsage.limits.platform],
+            ] as const).map(([label, used, limit]) => (
+              <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                <dt className="text-xs text-slate-500">{label}</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-slate-800" dir="ltr">{used} / {limit}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {aiUsage.canManage ? (
+            <button
+              type="button"
+              onClick={() => void toggleAi()}
+              disabled={aiBusy}
+              className={`mt-4 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${
+                aiUsage.enabled ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
+            >
+              {aiBusy ? 'جارٍ التحديث…' : aiUsage.enabled ? 'إيقاف الوكيل مؤقتاً' : 'تشغيل الوكيل'}
+            </button>
+          ) : (
+            <p className="mt-4 text-xs text-slate-400">الإيقاف العام متاح لمالك المنصة فقط.</p>
+          )}
+        </section>
+      )}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold text-slate-900">الأعضاء</h2>

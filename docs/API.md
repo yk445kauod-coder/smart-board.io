@@ -43,6 +43,12 @@
 | GET | `/api/orgs/:orgId/files` | عضو | قائمة الملفات؛ مع `?key=` تنزيل |
 | DELETE | `/api/orgs/:orgId/files?key=` | `storage.write` | حذف ملف |
 | GET | `/api/orgs/:orgId/files?key=` | عضو | تنزيل موقّع قصير العمر |
+| POST | `/api/orgs/:orgId/ai/lesson` | `board.write` | توليد درس JSON والتحقق منه؛ يحجز حصة يومية أولاً |
+| POST | `/api/orgs/:orgId/ai/lesson/stream` | `board.write` | نفس الدرس عبر SSE مع `step`/`done`/`error` |
+| POST | `/api/orgs/:orgId/ai/search` | `board.read` | بحث Wikipedia بمصادر |
+| GET | `/api/orgs/:orgId/ai/providers` | عضو | حالة المزودين المتاحين (بلا مفاتيح) |
+| GET | `/api/orgs/:orgId/ai/usage` | عضو | استهلاك اليوم والحدود وحالة الإيقاف |
+| PATCH | `/api/orgs/:orgId/ai/control` | `org.manage` + platform admin | إيقاف/تشغيل الوكيل عاماً؛ يُسجَّل `ai.control` |
 
 كل مسارات `/api/orgs/:orgId/*` تمر بـ `requireAuth` + `withOrgContext` (عضوية + دور).
 
@@ -70,6 +76,7 @@ curl -X PATCH "$API/api/orgs/$ORG/boards/$BOARD" \
 - Rate limit داخلي: 240 طلب/دقيقة/IP لـ `/api/*`، وأضيق للإنشاء/الرفع (best-effort لكل isolate).
 - شكل الخطأ: `{ "error": { "code", "message", "requestId" } }`.
 - 401 بلا توكن/توكن غير صالح؛ 403 صلاحية؛ 404 خارج المؤسسة (لا نكشف الوجود)؛ 429 حد؛ 400 Zod.
+- AI: `429 ai_daily_limit_reached` عند نفاد حصة المستخدم/المؤسسة/المنصة، و`503 ai_disabled` عند الإيقاف العام. كلاهما لا يمس السبورة أو الحفظ. الحجز 900 ثانية، واليوم UTC.
 
 ## CORS
 

@@ -38,6 +38,7 @@ pnpm db:generate   # drizzle-kit generate
 pnpm db:migrate    # drizzle-kit migrate (DATABASE_URL_UNPOOLED)
 pnpm test          # vitest
 pnpm test:isolation # عزل RLS (يتخطى نفسه بدون DATABASE_URL)
+pnpm ai:probe:codecraft [model] # فحص حي لـCodeCraft؛ يحتاج CODECRAFT_API_KEY
 pnpm e2e           # playwright
 E2E_EMAIL=... E2E_PASSWORD=... pnpm e2e   # يشغّل اختبار المصادقة أيضاً
 ```
@@ -308,3 +309,26 @@ Set up this app on Neon.
 - Direct APK/MDM distribution only; no Google Play (ADR-036). Back up the keystore and password;
   bump `version` in `src-tauri/tauri.conf.json` before shipping an update.
 - APK Studio is not a build tool and must not be used to repackage the app.
+
+
+## Phase 2 — AI quota + provider probes (2026-12-02)
+
+- **الحصة الذرية:** `ai_quota_reservations` (خارج RLS، بلا grants لـ`app_user`) +
+  `ai_platform_settings`، ودوال `SECURITY DEFINER`: `ai_is_enabled`, `set_ai_enabled`,
+  `ai_quota_snapshot`, `reserve_ai_usage`, `finish_ai_usage`, `release_ai_usage`.
+  `reserve` يأخذ `pg_advisory_xact_lock` ويتحقق من `app.current_org_id`/`user`.
+- **الحدود:** 3000 منصة / 300 مؤسسة / 60 مستخدم يومياً (UTC)، عبر
+  `AI_DAILY_PLATFORM_LIMIT`, `AI_DAILY_ORG_LIMIT`, `AI_DAILY_USER_LIMIT`.
+  عند النفاد: `429 ai_daily_limit_reached`؛ السبورة والحفظ يعملان.
+- **الإيقاف العام:** `PATCH /api/orgs/:orgId/ai/control` (يتطلب `org.manage` + بريد/معرّف
+  داخل `PLATFORM_ADMIN_EMAILS`/`PLATFORM_ADMIN_USER_IDS`)؛ الواجهة في `/app/settings`.
+  `GET /ai/usage` يعرض الاستهلاك والحدود. تغيير الزر يُسجَّل `ai.control` في `audit_log`.
+- **التحقق:** `pnpm verify` → 81 اختباراً، `ISOLATION PASS`، build 766 modules،
+  e2e 10 passed/4 skipped. اختبارات الحصة: 5 حدود + 5 API + 3 محولات.
+- **المزودون:** Pollinations صُحح إلى `https://text.pollinations.ai/openai` + `openai-fast`
+  (المسار القديم 404). CodeCraft dev-only، `CODECRAFT_MODEL` افتراضي `gpt-5.5`؛
+  `GET /v1/models` 200 (33 موديلاً) لكن الإكمال **402 Billing verification failed**،
+  فلا يصلح للإنتاج. OpenRouter `openrouter/free` 200. الشروط لم تُراجع بعد،
+  و`AI_APPROVED_PROVIDERS` يبقى فارغاً في production.
+- **التالي:** `P2-ERR-01` (مصفوفة أخطاء/fallback) ثم بوابة الإطلاق. لا تبدأ بنداً جديداً
+  قبل تحديث STATE/PLAN/PR.
