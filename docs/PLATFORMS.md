@@ -14,7 +14,7 @@
 | LG webOS TV | حزمة web app (`ares-package`) | ❓ يحتاج تحديد المنصة |
 | webOS OSE | Chromium web app | ❓ يحتاج تحديد العتاد |
 | ROS 2 | `ros2/` bridge | ❓ يحتاج distro والعتاد |
-| Android phone | Tauri 2 Android (APK) | 🟡 release APK 18.5MB (unsigned) + test-signed 19MB؛ لم يُختبر على جهاز |
+| Android phone | Tauri 2 Android (APK مباشر) | 🟡 APK موقّع 34MB (arm64 + armv7)؛ لم يُثبّت على جهاز/محاكي بعد |
 | MCP | سيرفر TypeScript | ❌ لم يبدأ |
 
 ## Tauri — القرار والقيود
@@ -68,22 +68,69 @@ pnpm desktop:build    # Linux bundles (VITE_API_BASE production)
 لـCI. استخدامه كان سيعني إعادة تغليف APK جاهز وتعديل smali يدوياً — هش وغير قابل للتدقيق.
 لذلك **لن نستخدمه** لبناء نسخة الهاتف.
 
-المسار المقترح: **Tauri 2 Android** بنفس واجهة الويب، أو Capacitor كبديل إذا فشل
-Tauri Android على أجهزة المدرسة. تطبيق واحد بمسارات حسب الدور (طالب/مدرس/سنتر/إدارة)،
-لا خمسة تطبيقات منفصلة. بناء APK مباشر مجاني؛ Google Play له رسم تسجيل لمرة واحدة
-(ليس صفر ميزانية)، لذلك التوزيع المدرسي المباشر أو MDM أولاً.
+## Android — التوزيع المباشر (بدون Google Play)
 
-### Android build evidence (2026-12-01)
+**القرار:** تطبيق Android واحد مبني بـ Tauri 2 من نفس واجهة React/Vite، يوزّع كـAPK
+مباشر أو عبر MDM المدرسة. لا Google Play: رسوم التسجيل ليست صفر ميزانية، والمراجعة
+تضيف تأخيراً لا يحتاجه التوزيع المدرسي. لا نستخدم APK Studio.
 
-```text
-pnpm tauri android build --apk --target aarch64 --ci
-→ app-universal-release-unsigned.apk 18.5 MB
-apksigner sign (test key) → 19 MB
-apksigner verify → v2/v3 true
-aapt dump badging → io.smartboard.ai, versionName 1.0.0, minSdk 24, targetSdk 37
+- الحزمة: `io.smartboard.ai`، `versionName 1.0.0`، `versionCode 1000000`، minSdk 24، targetSdk 37.
+- المعماريات: `arm64-v8a` + `armeabi-v7a` في APK عالمي واحد (34MB) ليعمل على أجهزة
+  المدرسة الحديثة والقديمة. البناء بـ`aarch64` وحده كان 18.5MB لكنه يستبعد أجهزة 32-bit.
+- التوقيع: APK Signature Scheme v2 + v3. مفتاح التوقيع **خارج الريبو** في
+  `~/.config/smartboard-android/smartboard-release.jks` (أو `SMARTBOARD_ANDROID_KEYSTORE_DIR`)،
+  وكلمة المرور في ملف `release-password` بجواره بصلاحية 600. **يجب نسخ احتياطي للملفين**؛
+  فقدانهما يمنع إصدار تحديثات لنفس التطبيق.
+- لا مفاتيح أو كلمات مرور في Git. `.gitignore` يمنع `*.jks` و`*.keystore` و`dist-android/`.
+
+### بناء نسخة موقّعة
+
+```bash
+# المتطلبات: JDK 17+، Android SDK + NDK، Rust + targets:
+# rustup target add aarch64-linux-android armv7-linux-androideabi
+pnpm android:release
+# → dist-android/smartboard-ai-1.0.0-universal.apk
+adb install -r dist-android/smartboard-ai-1.0.0-universal.apk
 ```
 
-**ليس جاهزاً للتوزيع:** الـAPK الموقّع استُخدم بمفتاح اختبار في `/tmp` فقط، ولم يُثبّت
-على جهاز/محاكي. يلزم keystore إنتاجي في Cloudflare secrets، واختبار جهاز حقيقي،
-وتوقيع release موثّق. واجهة الطالب/المدرس/السنتر/الإدارة هي نفس التطبيق بمسارات
-حسب الدور؛ لا خمسة APKs منفصلة.
+السكربت يكتشف `ANDROID_HOME`/`NDK_HOME`/`JAVA_HOME` تلقائياً، يبني، يحاذي بـ`zipalign`،
+يوقّع بـ`apksigner`، ثم يطبع شهادة التوقيع وSHA-256. أول تشغيل ينشئ مفتاح الإصدار
+إذا لم يكن موجوداً.
+
+### واجهة الهاتف
+
+- شريط سفلي ثابت بثمانية أزرار: تحديد، قلم، هايلايتر، ممحاة، نص، ملاحظة، اللون، المزيد.
+- الأزرار الثانوية (أشكال، تراجع/إعادة، نسخ/حذف، PDF Lab، المدرس الذكي، Live،
+  تكبير/تصغير/ملاءمة، تنزيل صورة، المكتبة) داخل bottom sheets، وليست مخفية.
+- شريط علوي مضغوط: رجوع، عنوان السبورة، حالة الحفظ/مباشر، خيارات.
+- `env(safe-area-inset-bottom)` للأجهزة ذات شريط الإيماءات، ولا overflow أفقي من 320px.
+- اختبارات: `tests/e2e/mobile-board.spec.ts` (390px، لمس) و`responsive.spec.ts`
+  (320/390/768/1440) — 5 اختبارات ناجحة في 2026-12-02.
+- لقطة: `docs/assets/mobile-board.png` (390×844، Chromium headless).
+
+### التحديثات
+
+1. ارفع `version` في `src-tauri/tauri.conf.json` (مثلاً `1.0.1`)؛ Tauri يشتق `versionCode` منه.
+2. أعد `pnpm android:release` بنفس مفتاح التوقيع.
+3. ثبّت فوق النسخة القديمة: `adb install -r ...` أو وزّع الملف الجديد.
+4. Android يرفض التحديث إذا كان `versionCode` أقل أو المفتاح مختلف.
+
+### دليل البناء (2026-12-02)
+
+```text
+pnpm android:release
+→ Building SmartBoard AI 1.0.0 for: aarch64 armv7
+→ app-universal-release-unsigned.apk
+→ zipalign + apksigner
+→ Verified using v2 scheme: true
+→ Verified using v3 scheme: true
+→ Signer #1 certificate DN: CN=SmartBoard AI, OU=Mobile, O=SmartBoard AI, L=Cairo, C=EG
+→ APK: dist-android/smartboard-ai-1.0.0-universal.apk (34MB)
+→ SHA-256: 647c4266e29890c67960b919c3902c41d49139380c201ff10c61dad08e579e28
+aapt2 dump badging → package io.smartboard.ai, versionCode 1000000, versionName 1.0.0
+apkanalyzer → minSdk 24, targetSdk 37, native-code arm64-v8a armeabi-v7a
+```
+
+**ليس جاهزاً للإنتاج بعد:** لم يُثبّت الـAPK على جهاز/محاكي Android حقيقي، ولم يُختبر
+قلم/لمس فعلي، ولا تحديث فوق نسخة قديمة. هذه اختبارات جهاز مطلوبة قبل بوابة الإطلاق.
+واجهة الطالب/المدرس/السنتر/الإدارة هي نفس التطبيق بمسارات حسب الدور؛ لا خمسة APKs منفصلة.
