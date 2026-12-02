@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-02 · الفرع: `feat/error-matrix` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `cce5a8f` بعد PR #36 (إخفاء لوحة الحصة عند غياب المسار) وPR #35 (توثيق) وPR #34 (حصة AI الذرية + إيقاف عام + فحص المزودين)، وقبله PR #29–#33. العمل الحالي: P2-ERR-01 على `feat/error-matrix` (ينتظر PR/CI).
+آخر تحديث: 2026-12-02 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
+`main` @ `4f54049` بعد دمج PR #38 (P2-ERR-01: مصفوفة الأخطاء والـretry وحفظ السبورة الآمن)، وقبله PR #36 (إخفاء لوحة الحصة عند غياب المسار) وPR #35 (توثيق) وPR #34 (حصة AI الذرية + إيقاف عام + فحص المزودين)، وقبله PR #29–#33. العمل الحالي: لا شيء قيد التنفيذ؛ التالي بوابة الإطلاق P2-GATE-01.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -202,7 +202,7 @@ pnpm verify (مع .env.local)
   → secret check · lint · typecheck · 108 tests · ISOLATION PASS
   → build 768 modules
   → e2e 10 passed / 4 skipped (E2E_EMAIL غير متاح)
-  → exit 0 (2026-12-02، `pnpm verify` بعد P2-ERR-01)
+  → exit 0 (2026-12-02، `pnpm verify` بعد P2-ERR-01 — PR #38)
 
 pnpm ai:probe:codecraft gpt-5.5 deepseek-v4-flash-0731
   → models: 200 · 33 model ids
