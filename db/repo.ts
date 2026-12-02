@@ -15,6 +15,8 @@ import {
   storageUsage,
 } from './schema';
 import { withOrg, withUser, type OrgContext } from './scoped';
+import { isTransientDatabaseError } from '../shared/errors';
+import { isNetworkError, retry } from '../shared/retry';
 
 export class RepoError extends Error {
   readonly status: number;
@@ -780,6 +782,10 @@ export async function setAiEnabled(pool: Pool, ctx: OrgContext, enabled: boolean
 }
 
 export async function healthCheck(pool: Pool): Promise<boolean> {
-  const result = await pool.query('select 1 as ok');
+  const result = await retry(() => pool.query('select 1 as ok'), {
+    attempts: 2,
+    baseDelayMs: 120,
+    shouldRetry: (error) => isTransientDatabaseError(error) || isNetworkError(error),
+  });
   return result.rows[0]?.ok === 1;
 }

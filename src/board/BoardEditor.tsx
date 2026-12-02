@@ -76,7 +76,7 @@ const SAVE_LABEL: Record<SaveState, string> = {
   saved: 'محفوظ',
   saving: 'جارٍ الحفظ…',
   dirty: 'تغييرات غير محفوظة',
-  offline: 'محفوظ محلياً — بدون شبكة',
+  offline: 'محفوظ محلياً — ستتم إعادة المحاولة',
   error: 'تعذّر الحفظ',
 };
 

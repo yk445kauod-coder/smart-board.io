@@ -323,12 +323,19 @@ Set up this app on Neon.
 - **الإيقاف العام:** `PATCH /api/orgs/:orgId/ai/control` (يتطلب `org.manage` + بريد/معرّف
   داخل `PLATFORM_ADMIN_EMAILS`/`PLATFORM_ADMIN_USER_IDS`)؛ الواجهة في `/app/settings`.
   `GET /ai/usage` يعرض الاستهلاك والحدود. تغيير الزر يُسجَّل `ai.control` في `audit_log`.
-- **التحقق:** `pnpm verify` → 81 اختباراً، `ISOLATION PASS`، build 766 modules،
-  e2e 10 passed/4 skipped. اختبارات الحصة: 5 حدود + 5 API + 3 محولات.
+- **التحقق:** `pnpm verify` → 108 اختباراً، `ISOLATION PASS`، build 768 modules،
+  e2e 10 passed/4 skipped. اختبارات الحصة: 5 حدود + 5 API + 3 محولات؛
+  اختبارات الأخطاء: 9 كتالوج/retry + 4 مسار API + 3 router + 1 Wikipedia + 1 CodeCraft 402 + 2 سياسة حفظ + 4 عميل API + 3 بث SSE.
 - **المزودون:** Pollinations صُحح إلى `https://text.pollinations.ai/openai` + `openai-fast`
   (المسار القديم 404). CodeCraft dev-only، `CODECRAFT_MODEL` افتراضي `gpt-5.5`؛
-  `GET /v1/models` 200 (33 موديلاً) لكن الإكمال **402 Billing verification failed**،
-  فلا يصلح للإنتاج. OpenRouter `openrouter/free` 200. الشروط لم تُراجع بعد،
-  و`AI_APPROVED_PROVIDERS` يبقى فارغاً في production.
-- **التالي:** `P2-ERR-01` (مصفوفة أخطاء/fallback) ثم بوابة الإطلاق. لا تبدأ بنداً جديداً
+  `GET /v1/models` 200 (33 موديلاً) لكن الإكمال **402 `insufficient_quota`**
+  (Billing verification failed) لكل موديل/طريقة إرسال. المحول يصنّفه non-retryable
+  ويتجاوزه؛ يبقى dev-only. الحل الوحيد: تفعيل خطة CodeCraft المجانية (0.5M/شهر)
+  أو إضافة رصيد من لوحة التحكم، ثم إعادة `pnpm ai:probe:codecraft`. لا توجد حيلة كود.
+  OpenRouter `openrouter/free` 200. الشروط لم تُراجع بعد، و`AI_APPROVED_PROVIDERS`
+  يبقى فارغاً في production.
+- **مصفوفة الأخطاء:** كل خطأ API يحمل `code` ثابتاً من `shared/errors.ts`؛ الواجهة تعرض
+  النسخة العربية من الكتالوج. لا تُعِد `transaction` بعد بدئها؛ S3/PUT فقط يعيد المحاولة
+  على نفس المفتاح. `ProviderError.retryable=false` لـ401/402/403/404.
+- **التالي:** `P2-GATE-01` (بوابة الإطلاق) بعد دمج P2-ERR-01. لا تبدأ بنداً جديداً
   قبل تحديث STATE/PLAN/PR.

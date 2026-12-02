@@ -6,6 +6,7 @@ import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { AiUsageSnapshot, AuditEntry, Member, OrgSummary } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+import { messageFromError } from '../../../shared/errors';
 
 const KIND_LABEL: Record<string, string> = {
   platform: 'مالك المنصة',
@@ -67,7 +68,7 @@ export function SettingsPage() {
         setAiUsage(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تحميل إعدادات المؤسسة');
+      setError(messageFromError(err, 'تعذّر تحميل إعدادات المؤسسة'));
     } finally {
       setLoading(false);
     }
@@ -98,7 +99,7 @@ export function SettingsPage() {
       flash('تمت إضافة العضو');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر إضافة العضو');
+      setError(messageFromError(err, 'تعذّر إضافة العضو'));
     } finally {
       setBusy(false);
     }
@@ -116,7 +117,7 @@ export function SettingsPage() {
       flash('تم تحديث الدور');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تحديث الدور');
+      setError(messageFromError(err, 'تعذّر تحديث الدور'));
     } finally {
       setBusy(false);
     }
@@ -131,7 +132,7 @@ export function SettingsPage() {
       flash('تمت إزالة العضو');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر إزالة العضو');
+      setError(messageFromError(err, 'تعذّر إزالة العضو'));
     } finally {
       setBusy(false);
     }
@@ -153,7 +154,7 @@ export function SettingsPage() {
       setOrgId(result.org.id);
       flash('تم إنشاء مساحة العمل');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر إنشاء مساحة العمل');
+      setError(messageFromError(err, 'تعذّر إنشاء مساحة العمل'));
     } finally {
       setBusy(false);
     }
@@ -172,7 +173,7 @@ export function SettingsPage() {
       setAiUsage({ ...aiUsage, enabled: result.enabled });
       flash(result.enabled ? 'تم تشغيل الوكيل الذكي' : 'تم إيقاف الوكيل الذكي مؤقتاً');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تغيير حالة الوكيل');
+      setError(messageFromError(err, 'تعذّر تغيير حالة الوكيل'));
     } finally {
       setAiBusy(false);
     }
@@ -185,7 +186,7 @@ export function SettingsPage() {
       await deleteAccount();
       navigate('/login', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر حذف الحساب');
+      setError(messageFromError(err, 'تعذّر حذف الحساب'));
     } finally {
       setDeleteBusy(false);
     }

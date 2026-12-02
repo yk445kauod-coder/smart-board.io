@@ -3,6 +3,8 @@ import type { Pool, PoolClient } from '@neondatabase/serverless';
 import { z } from 'zod';
 import * as schema from './schema';
 import type { Role } from '../shared/auth/roles';
+import { isTransientDatabaseError } from '../shared/errors';
+import { isNetworkError, retry } from '../shared/retry';
 
 export type ScopedDb = NeonDatabase<typeof schema>;
 
@@ -19,7 +21,11 @@ async function beginScoped(
   settings: { userId: string; orgId?: string },
 ): Promise<{ client: PoolClient; db: ScopedDb }> {
   if (settings.orgId) OrgId.parse(settings.orgId);
-  const client = await pool.connect();
+  const client = await retry(() => pool.connect(), {
+    attempts: 2,
+    baseDelayMs: 120,
+    shouldRetry: (error) => isTransientDatabaseError(error) || isNetworkError(error),
+  });
   try {
     await client.query('BEGIN');
     await client.query('SET LOCAL ROLE app_user');

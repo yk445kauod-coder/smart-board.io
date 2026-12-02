@@ -66,6 +66,7 @@ import { searchWikipedia } from './ai/search';
 import { parseAiLimits } from '../shared/ai/quota';
 import { isPlatformAdmin } from '../shared/auth/platform';
 import { streamSSE } from 'hono/streaming';
+import { codeForStatus, isDatabaseUnavailable, isKnownErrorCode } from '../shared/errors';
 
 const app = new Hono<AppEnv>();
 
@@ -478,7 +479,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
       if (!aborted) {
         await stream.writeSSE({
           event: 'error',
-          data: JSON.stringify({ message: 'ai_unavailable' }),
+          data: JSON.stringify({ code: 'ai_unavailable', message: 'ai_unavailable' }),
         }).catch(() => undefined);
       }
       if (error instanceof RouterError) {
@@ -782,13 +783,18 @@ app.notFound((c) => c.json({ error: { code: 'not_found', message: 'route not fou
 app.onError((error, c) => {
   const requestId = c.get('requestId') ?? '';
   if (error instanceof HTTPException) {
-    return c.json({ error: { code: 'http_error', message: error.message, requestId } }, error.status as ContentfulStatusCode);
+    const code = isKnownErrorCode(error.message) ? error.message : codeForStatus(error.status);
+    return c.json({ error: { code, message: error.message, requestId } }, error.status as ContentfulStatusCode);
   }
   if (error instanceof RepoError) {
     return c.json({ error: { code: error.code, message: error.message, requestId } }, error.status as ContentfulStatusCode);
   }
   if (error instanceof z.ZodError) {
     return c.json({ error: { code: 'validation_error', message: 'invalid input', requestId } }, 400);
+  }
+  if (isDatabaseUnavailable(error)) {
+    console.error('database_unavailable', requestId, error instanceof Error ? error.message : 'unknown');
+    return c.json({ error: { code: 'database_unavailable', message: 'database unavailable', requestId } }, 503);
   }
   console.error('api_error', requestId, error instanceof Error ? error.message : 'unknown');
   return c.json({ error: { code: 'internal_error', message: 'internal error', requestId } }, 500);

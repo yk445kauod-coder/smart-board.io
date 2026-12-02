@@ -134,7 +134,7 @@
 - [ ] **P2-MCP-01** سيرفر MCP محلي/سحابي بأدوات محدودة وaudit.
 - [x] **P2-QTA-02** سقف AI يومي على مستوى المنصة + حجز ذري قبل الطلب + زر إيقاف عام. — جدول `ai_quota_reservations` + `ai_platform_settings`، دوال security definer وقفل استشاري، حدود 3000/300/60 (UTC)، وحجز/إنهاء/تحرير. واجهة `/app/settings` تعرض الاستهلاك وتتيح الإيقاف لـ`PLATFORM_ADMIN_EMAILS`/`USER_IDS`. دليل: `ISOLATION PASS` (10 حجوزات متوازية → 5، سقف المنصة، تعطيل/تشغيل)، 13 اختبار وحدة جديداً، و`pnpm verify`.
 - [x] **P2-AI-01** فحص حي لمزودي AI وإصلاح المحولات: OpenRouter `openrouter/free` 200، Pollinations `/openai` + `openai-fast` 200، CodeCraft `/v1/models` 200 (33 موديلاً) لكن chat 402 «Billing verification failed»؛ السكربت `pnpm ai:probe:codecraft` والاختبارات تغطي المسارات. — التالي: إعادة فحص CodeCraft بعد التحقق من الفوترة، وbenchmark عربي.
-- [ ] **P2-ERR-01** مصفوفة أخطاء/fallback: S3/Neon/AI/بحث، مع retry ورسائل واضحة وعدم فقدان السبورة. — التالي بعد QTA-02.
+- [x] **P2-ERR-01** مصفوفة أخطاء/fallback: S3/Neon/AI/بحث، مع retry ورسائل واضحة وعدم فقدان السبورة. — `shared/errors.ts` كتالوج عربي و`shared/retry.ts`؛ الـAPI يرسل `database_unavailable`/`storage_unavailable`/`search_unavailable`/`ai_unavailable` بأكواد ثابتة. S3 3 محاولات، Wikipedia محاولتان + مهلة 8s، AI محاولتان للنقل قبل fallback، وNeon يعيد محاولة الاتصال فقط. السبورة: حفظ محلي متسلسل، backoff 2→30s، منع `beforeunload` عند وجود تغييرات. دليل: 108 اختبار وحدة، `ISOLATION PASS`، وE2E offline-shell + guest reload؛ اختبار resync الموثّق يُتخطى بلا `E2E_EMAIL`.
 - [ ] **P2-GATE-01** بوابة الإطلاق كاملة قبل نهاية المرحلة. — لم تبدأ.
 
 ## المرحلة 3 — المنصة والمعامل

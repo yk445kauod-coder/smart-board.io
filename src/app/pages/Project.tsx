@@ -6,6 +6,7 @@ import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { BoardSummary, Project } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+import { messageFromError } from '../../../shared/errors';
 
 export function ProjectPage() {
   const { projectId = '' } = useParams();
@@ -30,7 +31,7 @@ export function ProjectPage() {
       setProject(projectResult.project);
       setBoards(boardsResult.boards);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تحميل المشروع');
+      setError(messageFromError(err, 'تعذّر تحميل المشروع'));
     } finally {
       setLoading(false);
     }
@@ -52,7 +53,7 @@ export function ProjectPage() {
       });
       navigate(`/app/boards/${result.board.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر إنشاء السبورة');
+      setError(messageFromError(err, 'تعذّر إنشاء السبورة'));
     } finally {
       setBusy(false);
     }
@@ -64,7 +65,7 @@ export function ProjectPage() {
       await apiFetch(`/api/orgs/${orgId}/boards/${id}`, { method: 'DELETE', token });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر حذف السبورة');
+      setError(messageFromError(err, 'تعذّر حذف السبورة'));
     }
   };
 
@@ -74,7 +75,7 @@ export function ProjectPage() {
       await apiFetch(`/api/orgs/${orgId}/projects/${projectId}`, { method: 'DELETE', token });
       navigate('/app/projects');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر حذف المشروع');
+      setError(messageFromError(err, 'تعذّر حذف المشروع'));
     }
   };
 
