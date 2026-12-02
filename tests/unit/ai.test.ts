@@ -291,6 +291,51 @@ describe('AI router', () => {
     expect(allowed.map((item) => item.id)).toEqual(['openrouter']);
   });
 
+  it('adds the OVHcloud keyless adapter only when explicitly enabled', () => {
+    const off = buildProviders({ ENVIRONMENT: 'development' } as never);
+    expect(off.map((item) => item.id)).not.toContain('ovhcloud');
+
+    const on = buildProviders({ ENVIRONMENT: 'development', OVH_AI_ENABLED: '1' } as never);
+    expect(on.map((item) => item.id)).toContain('ovhcloud');
+  });
+
+  it('calls OVHcloud without an Authorization header', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions');
+      expect(new Headers(init?.headers).has('authorization')).toBe(false);
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"title":"درس","steps":[]}' } }],
+        model: 'Qwen3.5-397B-A17B',
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const provider = buildProviders({ ENVIRONMENT: 'development', OVH_AI_ENABLED: '1' } as never)
+        .find((item) => item.id === 'ovhcloud');
+      expect(provider).toBeDefined();
+      const result = await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+      expect(result.provider).toBe('ovhcloud');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps OVHcloud blocked in production until approved', () => {
+    const blocked = buildProviders({
+      ENVIRONMENT: 'production',
+      OVH_AI_ENABLED: '1',
+    } as never);
+    expect(blocked.map((item) => item.id)).not.toContain('ovhcloud');
+
+    const allowed = buildProviders({
+      ENVIRONMENT: 'production',
+      OVH_AI_ENABLED: '1',
+      AI_APPROVED_PROVIDERS: 'ovhcloud',
+    } as never);
+    expect(allowed.map((item) => item.id)).toEqual(['ovhcloud']);
+  });
+
   it('throws when no provider supports the task', async () => {
     const router = new ModelRouter([provider('text-only', async () => ({ text: 'x', provider: 'x', model: 'm' }))]);
     await expect(router.complete({ task: 'vision', messages: [] })).rejects.toBeInstanceOf(RouterError);
