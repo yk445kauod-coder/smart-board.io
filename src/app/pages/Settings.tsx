@@ -52,16 +52,20 @@ export function SettingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [memberResult, auditResult, usageResult] = await Promise.all([
+      const [memberResult, auditResult] = await Promise.all([
         apiFetch<{ members: Member[] }>(`/api/orgs/${orgId}/members`, { token }),
         canAudit
           ? apiFetch<{ entries: AuditEntry[] }>(`/api/orgs/${orgId}/audit`, { token })
           : Promise.resolve({ entries: [] as AuditEntry[] }),
-        apiFetch<AiUsageSnapshot>(`/api/orgs/${orgId}/ai/usage`, { token }),
       ]);
       setMembers(memberResult.members);
       setAudit(auditResult.entries);
-      setAiUsage(usageResult);
+      // Older API deployments do not expose the quota panel; keep settings usable.
+      try {
+        setAiUsage(await apiFetch<AiUsageSnapshot>(`/api/orgs/${orgId}/ai/usage`, { token }));
+      } catch {
+        setAiUsage(null);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذّر تحميل إعدادات المؤسسة');
     } finally {
