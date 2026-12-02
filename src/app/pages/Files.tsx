@@ -4,6 +4,7 @@ import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { StoredFile, StorageUsage } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+import { messageFromError } from '../../../shared/errors';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ACCEPT = 'image/png,image/jpeg,image/webp,application/pdf';
@@ -42,7 +43,7 @@ export function FilesPage() {
       setFiles(result.files);
       setUsage(usageResult);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تحميل الملفات');
+      setError(messageFromError(err, 'تعذّر تحميل الملفات'));
     } finally {
       setLoading(false);
     }
@@ -71,7 +72,7 @@ export function FilesPage() {
       await load();
       flash('تم رفع الملف');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر رفع الملف');
+      setError(messageFromError(err, 'تعذّر رفع الملف'));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -92,7 +93,7 @@ export function FilesPage() {
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تنزيل الملف');
+      setError(messageFromError(err, 'تعذّر تنزيل الملف'));
     } finally {
       setBusyKey(null);
     }
@@ -107,7 +108,7 @@ export function FilesPage() {
       setFiles((current) => current.filter((item) => item.key !== file.key));
       flash('تم حذف الملف');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر حذف الملف');
+      setError(messageFromError(err, 'تعذّر حذف الملف'));
     } finally {
       setBusyKey(null);
     }

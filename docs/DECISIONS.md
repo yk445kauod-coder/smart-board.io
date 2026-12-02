@@ -526,12 +526,25 @@ cron لتنظيف الصفوف القديمة؛ الصفوف المنتهية ت
 | Pollinations | المسار القديم `text.pollinations.ai/chat/completions` | 404 | صُحّح إلى `https://text.pollinations.ai/openai` وموديل `openai-fast` |
 | Pollinations | `POST /openai/chat/completions` | 200، JSON صحيح، ~1.8s | يعمل بالمفتاح؛ حد مجاني مرصود: رد واحد/45 ثانية/IP، ثم 402 |
 | CodeCraft | `GET /v1/models` | 200، 33 موديلاً (مثل `gpt-5.5`، `deepseek-v4-flash-0731`، `gemini-3.7-flash`) | القائمة تعمل |
-| CodeCraft | `POST /v1/chat/completions` للموديلين أعلاه | **402 Billing verification failed** | لا يصلح للإنتاج؛ dev فقط، والمفتاح الحالي يحتاج تحقق فوترة |
+| CodeCraft | `POST /v1/chat/completions` للموديلين أعلاه | **402 `insufficient_quota` / Billing verification failed** | لا يصلح للإنتاج؛ dev فقط، والمفتاح الحالي يحتاج تفعيل الخطة المجانية أو رصيد |
+| CodeCraft | نفس الطلب بـ`x-api-key` بدل Bearer | 402 نفسه | المشكلة ليست في طريقة الإرسال |
+| CodeCraft | `Authorization: Bearer` + موديلات `claude-opus-4.8` و`gpt-5.5` و`deepseek-v4-flash-0731` | 402 لكل موديل، مع `x-ratelimit-remaining: 97–99` | الحساب يرفض الفوترة قبل اختيار الموديل |
 
 **تغيير الكود:** Pollinations base/model صُححا؛ CodeCraft يستخدم `CODECRAFT_MODEL`
 (افتراضي `gpt-5.5`) بدل `gpt-4o-mini` غير الموجود؛ سكربت `pnpm ai:probe:codecraft`
 يعيد الفحص دون طباعة المفتاح. اختبارات المحولات تثبت المسار والموديل وتمنع CodeCraft
 من production.
+
+**تشخيص CodeCraft 402 (2026-12-02):** المفتاح صالح لأن `GET /v1/models` يعيد 200 و33
+موديلاً. كل محاولات الإكمال تعيد 402 بالرمز `insufficient_quota` ورسالة
+«Billing verification failed. Please check your payment method.»، سواء أُرسل المفتاح
+كـBearer أو `x-api-key`، وسواء كان الموديل رخيصاً أو غالياً. لا يوجد خطأ في المسار أو
+الموديل أو `response_format`؛ الرفض يحدث عند حساب المزود. خطة CodeCraft المجانية
+(0.5M tokens/شهر بلا بطاقة) تحتاج تفعيلاً من لوحة التحكم، أو يجب إضافة رصيد/انتظار
+تجديد الشهر. **إصلاح الكود الممكن:** المحول يصنّف 402 كخطأ غير قابل لإعادة المحاولة
+(`ProviderError.retryable=false`)، فيتجاوزه الراوتر فوراً إلى مزود آخر؛ `pnpm
+ai:probe:codecraft` يعرض `errorCode` و`hint` ولا يطبع المفتاح. لا يمكن للكود تجاوز
+رفض الفوترة، ولا نستخدم حسابات متعددة أو حيل حصص.
 
 **ما لم يتغير:** شروط Workers AI/OpenRouter/Pollinations لم تُراجع قانونياً بعد، لذلك
 `AI_APPROVED_PROVIDERS` يبقى فارغاً في production ويعمل mock فقط. لا ندّعي أن أي مزود

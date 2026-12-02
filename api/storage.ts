@@ -1,4 +1,6 @@
 import { AwsClient } from 'aws4fetch';
+import { isRetryableStatus } from '../shared/errors';
+import { isNetworkError, retry, TransientError } from '../shared/retry';
 
 export const STORAGE_CACHE_CONTROL = 'private, max-age=31536000, immutable';
 
@@ -95,8 +97,23 @@ export class S3Storage implements StorageProvider {
     return `${this.base}/${this.bucket}`;
   }
 
+  private request(url: string, init: RequestInit): Promise<Response> {
+    return retry(async () => {
+      const response = await this.client.fetch(url, init);
+      if (isRetryableStatus(response.status)) {
+        throw new TransientError(`storage HTTP ${response.status}`, response.status);
+      }
+      return response;
+    }, {
+      attempts: 3,
+      baseDelayMs: 120,
+      maxDelayMs: 600,
+      shouldRetry: (error) => error instanceof TransientError || isNetworkError(error),
+    });
+  }
+
   async put(key: string, body: ArrayBuffer, contentType: string): Promise<void> {
-    const res = await this.client.fetch(this.url(key), {
+    const res = await this.request(this.url(key), {
       method: 'PUT',
       body,
       headers: { 'content-type': contentType, 'cache-control': STORAGE_CACHE_CONTROL },
@@ -107,7 +124,7 @@ export class S3Storage implements StorageProvider {
   async get(key: string, ifNoneMatch?: string): Promise<GetResult> {
     const headers: Record<string, string> = {};
     if (ifNoneMatch) headers['if-none-match'] = ifNoneMatch;
-    const res = await this.client.fetch(this.url(key), { method: 'GET', headers });
+    const res = await this.request(this.url(key), { method: 'GET', headers });
     if (res.status === 304) return { object: null, notModified: true };
     if (res.status === 404) return { object: null, notModified: false };
     if (!res.ok) throw new Error(`storage get failed: ${res.status}`);
@@ -127,7 +144,7 @@ export class S3Storage implements StorageProvider {
   }
 
   async head(key: string): Promise<StoredObjectInfo | null> {
-    const res = await this.client.fetch(this.url(key), { method: 'HEAD' });
+    const res = await this.request(this.url(key), { method: 'HEAD' });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`storage head failed: ${res.status}`);
     return {
@@ -145,7 +162,7 @@ export class S3Storage implements StorageProvider {
     do {
       const params = new URLSearchParams({ 'list-type': '2', prefix, 'max-keys': '1000' });
       if (token) params.set('continuation-token', token);
-      const res = await this.client.fetch(`${this.bucketUrl()}?${params.toString()}`, { method: 'GET' });
+      const res = await this.request(`${this.bucketUrl()}?${params.toString()}`, { method: 'GET' });
       if (!res.ok) throw new Error(`storage list failed: ${res.status}`);
       const xml = await res.text();
       all.push(...parseList(xml));
@@ -155,7 +172,7 @@ export class S3Storage implements StorageProvider {
   }
 
   async delete(key: string): Promise<void> {
-    const res = await this.client.fetch(this.url(key), { method: 'DELETE' });
+    const res = await this.request(this.url(key), { method: 'DELETE' });
     if (!res.ok && res.status !== 404) throw new Error(`storage delete failed: ${res.status}`);
   }
 }

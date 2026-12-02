@@ -59,6 +59,29 @@ export class ValidationError extends Error {
   }
 }
 
+/** HTTP/provider failure with an explicit retry decision. */
+export class ProviderError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly retryable: boolean;
+
+  constructor(message: string, options: { status?: number; code?: string; retryable?: boolean } = {}) {
+    super(message);
+    this.name = 'ProviderError';
+    this.status = options.status ?? 0;
+    this.code = options.code ?? 'provider_error';
+    this.retryable = options.retryable ?? false;
+  }
+}
+
+export function isRetryableProviderError(error: unknown): boolean {
+  if (error instanceof ProviderError) return error.retryable;
+  if (error instanceof ValidationError) return false;
+  if (error instanceof Error && /validation|invalid json|not valid json|no json/i.test(error.message)) return false;
+  const message = error instanceof Error ? error.message : String(error);
+  return /\b(408|425|429|500|502|503|504)\b|timeout|timed out|temporar|network|fetch failed|ECONN|rate limit/i.test(message);
+}
+
 interface BreakerState {
   failures: number;
   openUntil: number;
@@ -110,7 +133,13 @@ export class CircuitBreaker {
 export interface ModelRouterOptions {
   breaker?: CircuitBreaker;
   maxValidationAttempts?: number;
+  /** Retries for 429/5xx/network failures before moving to the next provider. */
+  maxTransportAttempts?: number;
+  retryDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
 }
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function repairMessage(reason: string): AiMessage {
   return {
@@ -127,11 +156,17 @@ export class ModelRouter {
   private readonly providers: ProviderAdapter[];
   private readonly breaker: CircuitBreaker;
   private readonly maxValidationAttempts: number;
+  private readonly maxTransportAttempts: number;
+  private readonly retryDelayMs: number;
+  private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(providers: ProviderAdapter[], options: ModelRouterOptions = {}) {
     this.providers = providers;
     this.breaker = options.breaker ?? new CircuitBreaker();
     this.maxValidationAttempts = Math.max(1, options.maxValidationAttempts ?? 2);
+    this.maxTransportAttempts = Math.max(1, options.maxTransportAttempts ?? 2);
+    this.retryDelayMs = Math.max(0, options.retryDelayMs ?? 200);
+    this.sleep = options.sleep ?? defaultSleep;
   }
 
   /**
@@ -150,43 +185,61 @@ export class ModelRouter {
         continue;
       }
       let messages = request.messages;
-      for (let attempt = 1; attempt <= this.maxValidationAttempts; attempt += 1) {
-        const started = Date.now();
-        let text = '';
-        let emitted = false;
-        const emit = (chunk: string) => {
-          if (!chunk) return;
-          text += chunk;
-          emitted = true;
-          request.onDelta?.(chunk);
-        };
-        try {
-          if (provider.stream) {
-            const result = await provider.stream({ ...request, messages }, emit);
-            const output = text || result.text;
-            if (request.validate) request.validate(output);
-            if (!emitted && result.text) request.onDelta?.(result.text);
+      let stopProvider = false;
+      validationLoop: for (let validationAttempt = 1; validationAttempt <= this.maxValidationAttempts; validationAttempt += 1) {
+        for (let transportAttempt = 1; transportAttempt <= this.maxTransportAttempts; transportAttempt += 1) {
+          const started = Date.now();
+          let text = '';
+          let emitted = false;
+          let validating = false;
+          const emit = (chunk: string) => {
+            if (!chunk) return;
+            text += chunk;
+            emitted = true;
+            request.onDelta?.(chunk);
+          };
+          try {
+            if (provider.stream) {
+              const result = await provider.stream({ ...request, messages }, emit);
+              const output = text || result.text;
+              validating = true;
+              if (request.validate) request.validate(output);
+              validating = false;
+              if (!emitted && result.text) request.onDelta?.(result.text);
+              this.breaker.success(provider.id);
+              return { ...result, text: output, latencyMs: Date.now() - started };
+            }
+            const result = await provider.complete({ ...request, messages });
+            validating = true;
+            if (request.validate) request.validate(result.text);
+            validating = false;
+            request.onDelta?.(result.text);
             this.breaker.success(provider.id);
-            return { ...result, text: output, latencyMs: Date.now() - started };
+            return { ...result, latencyMs: Date.now() - started };
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            attempts.push(`${provider.id}#${validationAttempt}.${transportAttempt}: ${reason}`);
+            if (emitted) {
+              this.breaker.failure(provider.id);
+              throw new RouterError('stream failed after partial output', attempts);
+            }
+            if (!validating) {
+              if (isRetryableProviderError(error) && transportAttempt < this.maxTransportAttempts) {
+                if (this.retryDelayMs > 0) await this.sleep(this.retryDelayMs);
+                continue;
+              }
+              stopProvider = true;
+              break;
+            }
+            if (request.validate && validationAttempt < this.maxValidationAttempts) {
+              messages = [...request.messages, repairMessage(reason)];
+              continue validationLoop;
+            }
+            stopProvider = true;
+            break;
           }
-          const result = await provider.complete({ ...request, messages });
-          if (request.validate) request.validate(result.text);
-          request.onDelta?.(result.text);
-          this.breaker.success(provider.id);
-          return { ...result, latencyMs: Date.now() - started };
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
-          attempts.push(`${provider.id}#${attempt}: ${reason}`);
-          if (emitted) {
-            this.breaker.failure(provider.id);
-            throw new RouterError('stream failed after partial output', attempts);
-          }
-          if (request.validate && attempt < this.maxValidationAttempts) {
-            messages = [...request.messages, repairMessage(reason)];
-            continue;
-          }
-          break;
         }
+        if (stopProvider) break;
       }
       this.breaker.failure(provider.id);
     }
@@ -204,22 +257,38 @@ export class ModelRouter {
         continue;
       }
       let messages = request.messages;
-      for (let attempt = 1; attempt <= this.maxValidationAttempts; attempt += 1) {
-        const started = Date.now();
-        try {
-          const result = await provider.complete({ ...request, messages });
-          if (request.validate) request.validate(result.text);
-          this.breaker.success(provider.id);
-          return { ...result, latencyMs: Date.now() - started };
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
-          attempts.push(`${provider.id}#${attempt}: ${reason}`);
-          if (request.validate && attempt < this.maxValidationAttempts) {
-            messages = [...request.messages, repairMessage(reason)];
-            continue;
+      let stopProvider = false;
+      validationLoop: for (let validationAttempt = 1; validationAttempt <= this.maxValidationAttempts; validationAttempt += 1) {
+        for (let transportAttempt = 1; transportAttempt <= this.maxTransportAttempts; transportAttempt += 1) {
+          const started = Date.now();
+          let validating = false;
+          try {
+            const result = await provider.complete({ ...request, messages });
+            validating = true;
+            if (request.validate) request.validate(result.text);
+            validating = false;
+            this.breaker.success(provider.id);
+            return { ...result, latencyMs: Date.now() - started };
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            attempts.push(`${provider.id}#${validationAttempt}.${transportAttempt}: ${reason}`);
+            if (!validating) {
+              if (isRetryableProviderError(error) && transportAttempt < this.maxTransportAttempts) {
+                if (this.retryDelayMs > 0) await this.sleep(this.retryDelayMs);
+                continue;
+              }
+              stopProvider = true;
+              break;
+            }
+            if (request.validate && validationAttempt < this.maxValidationAttempts) {
+              messages = [...request.messages, repairMessage(reason)];
+              continue validationLoop;
+            }
+            stopProvider = true;
+            break;
           }
-          break;
         }
+        if (stopProvider) break;
       }
       this.breaker.failure(provider.id);
     }

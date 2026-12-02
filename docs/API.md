@@ -74,9 +74,38 @@ curl -X PATCH "$API/api/orgs/$ORG/boards/$BOARD" \
 - JSON body ≤ 2 MB؛ الرفع ≤ `MAX_UPLOAD_BYTES` (10 MB، انظر `api/storage.ts`).
 - التنزيل `Cache-Control: private, max-age=31536000, immutable` + `ETag`؛ `If-None-Match` يعيد 304. لا تُستخدم روابط S3 عامة.
 - Rate limit داخلي: 240 طلب/دقيقة/IP لـ `/api/*`، وأضيق للإنشاء/الرفع (best-effort لكل isolate).
-- شكل الخطأ: `{ "error": { "code", "message", "requestId" } }`.
+- شكل الخطأ: `{ "error": { "code", "message", "requestId" } }`؛ `requestId` يُعاد أيضاً في `x-request-id`.
 - 401 بلا توكن/توكن غير صالح؛ 403 صلاحية؛ 404 خارج المؤسسة (لا نكشف الوجود)؛ 429 حد؛ 400 Zod.
+
+### مصفوفة الأخطاء
+
+| `code` | HTTP | إعادة المحاولة من العميل | المعنى |
+|---|---:|---|---|
+| `validation_error` | 400/422 | لا | جسم/حقول غير صالحة |
+| `unauthorized` | 401 | لا | جلسة منتهية أو توكن غير صالح |
+| `forbidden` | 403 | لا | دور لا يملك الصلاحية |
+| `not_found` | 404 | لا | خارج المؤسسة أو غير موجود |
+| `conflict` | 409 | لا | حالة متعارضة |
+| `payload_too_large` | 413 | لا | حد الحجم |
+| `unsupported_media_type` | 415 | لا | نوع ملف غير مدعوم |
+| `rate_limited` | 429 | نعم مع `Retry-After` | حد الطلبات |
+| `ai_daily_limit_reached` | 429 | لا حتى الغد (UTC) | حصة AI |
+| `ai_disabled` | 503 | لا | إيقاف عام |
+| `ai_quota_unavailable` | 503 | نعم لاحقاً | تعذّر التحقق من الحصة |
+| `ai_unavailable` | 503 | نعم لاحقاً | كل مزودي AI فشلوا |
+| `search_unavailable` | 502 | نعم لاحقاً | Wikipedia/البحث فشل |
+| `database_unavailable` | 503 | نعم لاحقاً | Neon غير متاح/quota |
+| `storage_unavailable` | 503 | نعم لاحقاً | S3/التخزين غير متاح |
+| `storage_quota` | 413 | لا | سقف التخزين |
+| `storage_accounting_failed` | 500 | لا | فشل تحديث الحساب بعد الرفع |
+| `internal_error` | 500 | لا | خطأ غير متوقع |
+| `service_unavailable` | 502/503 | نعم لاحقاً | بوابة/خدمة وسيطة |
+| `gateway_timeout` | 504 | نعم لاحقاً | مهلة بوابة |
+
 - AI: `429 ai_daily_limit_reached` عند نفاد حصة المستخدم/المؤسسة/المنصة، و`503 ai_disabled` عند الإيقاف العام. كلاهما لا يمس السبورة أو الحفظ. الحجز 900 ثانية، واليوم UTC.
+- S3: المحاولات 3 للطلبات القابلة للتكرار (GET/HEAD/LIST/PUT/DELETE) على 408/425/429/5xx أو خطأ شبكة، بتأخير 120/240ms.
+- Wikipedia: محاولتان لكل مرشح، مهلة 8 ثوانٍ، ثم 502 `search_unavailable`.
+- Neon: إعادة محاولة **الحصول على اتصال** فقط (مرتان)؛ لا تُعاد كتابة transaction بعد بدئها لتجنب التكرار.
 
 ## CORS
 

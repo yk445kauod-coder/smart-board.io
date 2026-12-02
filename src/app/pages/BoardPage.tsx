@@ -10,6 +10,8 @@ import { useWorkspace } from '../workspace';
 import { cacheGet, cacheSet } from '../idb';
 import type { BoardRecord } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+import { messageFromError } from '../../../shared/errors';
+import { saveRetryDelay, shouldRetrySave } from '../savePolicy';
 const LiveBoardPage = lazy(() => import('../../live/LiveBoardPage').then((module) => ({ default: module.LiveBoardPage })));
 const LivePanel = lazy(() => import('../../live/LivePanel').then((module) => ({ default: module.LivePanel })));
 
@@ -61,6 +63,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [retrySeq, setRetrySeq] = useState(0);
   const [agentOpen, setAgentOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
@@ -73,6 +76,8 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     titleRef.current = title;
   }, [title]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editSeq = useRef(0);
+  const cacheChain = useRef<Promise<void>>(Promise.resolve());
   const cacheKey = guest ? 'guest:main' : `board:${orgId}:${boardId}`;
   const cacheTitleKey = `${cacheKey}:title`;
 
@@ -112,7 +117,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           setTitle(cachedTitle ?? 'نسخة محفوظة محلياً');
           setSaveState('offline');
         } else {
-          setError(err instanceof Error ? err.message : 'تعذّر تحميل السبورة');
+          setError(messageFromError(err, 'تعذّر تحميل السبورة'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -124,10 +129,16 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     };
   }, [guest, orgId, boardId, token, cacheKey, cacheTitleKey]);
 
+  const cacheWrite = useCallback((key: string, value: unknown) => {
+    cacheChain.current = cacheChain.current.then(() => cacheSet(key, value)).catch(() => undefined);
+    return cacheChain.current;
+  }, []);
+
   const persist = useCallback(async (nextDoc: BoardDoc, nextTitle: string) => {
+    const seq = editSeq.current;
     setSaveState('saving');
-    await cacheSet(cacheKey, nextDoc);
-    await cacheSet(cacheTitleKey, nextTitle);
+    await cacheWrite(cacheKey, nextDoc);
+    await cacheWrite(cacheTitleKey, nextTitle);
     if (guest) {
       try {
         localStorage.setItem(GUEST_DOC_KEY, JSON.stringify(nextDoc));
@@ -148,26 +159,36 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         token,
         body: { doc: nextDoc, title: nextTitle },
       });
-      setSaveState('saved');
+      setSaveState(seq === editSeq.current ? 'saved' : 'dirty');
+      if (seq === editSeq.current) setRetrySeq(0);
     } catch (err) {
-      setSaveState(err instanceof ApiError && err.status === 401 ? 'error' : 'offline');
+      const status = err instanceof ApiError ? err.status : 0;
+      if (!shouldRetrySave(status)) {
+        setSaveState('error');
+        setError(messageFromError(err, 'تعذّر حفظ السبورة على الخادم. النسخة المحلية محفوظة.'));
+      } else {
+        setSaveState('offline');
+      }
     }
-  }, [guest, cacheKey, cacheTitleKey, token, orgId, boardId]);
+  }, [guest, cacheKey, cacheTitleKey, cacheWrite, token, orgId, boardId]);
 
   const onDocChange = useCallback((nextDoc: BoardDoc) => {
     docRef.current = nextDoc;
+    editSeq.current += 1;
     setSaveState('dirty');
-    void cacheSet(cacheKey, nextDoc);
+    setRetrySeq(0);
+    void cacheWrite(cacheKey, nextDoc);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       void persist(nextDoc, titleRef.current);
     }, 1000);
-  }, [cacheKey, persist]);
+  }, [cacheKey, cacheWrite, persist]);
 
   const onTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
     titleRef.current = nextTitle;
-    void cacheSet(cacheTitleKey, nextTitle);
+    editSeq.current += 1;
+    void cacheWrite(cacheTitleKey, nextTitle);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       if (docRef.current) void persist(docRef.current, nextTitle);
@@ -175,18 +196,32 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   };
 
   useEffect(() => {
+    if (saveState !== 'offline' || !docRef.current) return;
+    const delay = saveRetryDelay(retrySeq);
+    const id = setTimeout(() => {
+      setRetrySeq((value) => value + 1);
+      if (docRef.current) void persist(docRef.current, titleRef.current);
+    }, delay);
+    return () => clearTimeout(id);
+  }, [saveState, retrySeq, persist]);
+
+  useEffect(() => {
     const online = () => {
-      if (saveState === 'offline' && docRef.current) void persist(docRef.current, titleRef.current);
+      if (navigator.onLine && docRef.current) void persist(docRef.current, titleRef.current);
     };
     window.addEventListener('online', online);
     return () => window.removeEventListener('online', online);
-  }, [saveState, persist]);
+  }, [persist]);
 
   useEffect(() => {
-    if (token && saveState === 'offline' && docRef.current) {
-      void persist(docRef.current, titleRef.current);
-    }
-  }, [token, saveState, persist]);
+    if (saveState !== 'dirty' && saveState !== 'saving' && saveState !== 'offline') return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [saveState]);
 
   useEffect(() => () => {
     if (!timer.current) return;
@@ -207,7 +242,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
       setNotice('تم الحفظ في المكتبة');
       setTimeout(() => setNotice(null), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر الحفظ في المكتبة');
+      setError(messageFromError(err, 'تعذّر الحفظ في المكتبة'));
     }
   };
 
