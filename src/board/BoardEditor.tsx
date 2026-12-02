@@ -68,6 +68,10 @@ const TOOLS: Array<{ tool: Tool; icon: IconName; label: string }> = [
   { tool: 'pan', icon: 'pan', label: 'تحريك' },
 ];
 
+const MOBILE_PRIMARY_TOOLS = TOOLS.filter((item) => ['select', 'pen', 'highlighter', 'eraser', 'text', 'sticky'].includes(item.tool));
+const MOBILE_SHAPE_TOOLS = TOOLS.filter((item) => ['rect', 'ellipse', 'triangle', 'line', 'arrow'].includes(item.tool));
+type MobilePanel = 'actions' | 'shapes' | 'style' | null;
+
 const SAVE_LABEL: Record<SaveState, string> = {
   saved: 'محفوظ',
   saving: 'جارٍ الحفظ…',
@@ -137,6 +141,7 @@ export function BoardEditor({
   const [scale, setScale] = useState(1);
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 800, height: 600 });
+  const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -521,6 +526,7 @@ export function BoardEditor({
       if (event.key === 'Escape') {
         setSelectedId(null);
         setEditor(null);
+        setMobilePanel(null);
         return;
       }
       const shortcuts: Record<string, Tool> = {
@@ -534,7 +540,7 @@ export function BoardEditor({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const download = () => {
+  const download = useCallback(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const url = stage.toDataURL({ pixelRatio: 2 });
@@ -542,7 +548,7 @@ export function BoardEditor({
     link.download = `${title || 'board'}.png`;
     link.href = url;
     link.click();
-  };
+  }, [title]);
 
   const renderElement = (element: BoardElement) => {
     const common = {
@@ -694,9 +700,59 @@ export function BoardEditor({
     ? { left: stagePos.x + editor.x * scale, top: stagePos.y + editor.y * scale, width: editor.w * scale, height: editor.h * scale }
     : null;
 
+  const chooseTool = (next: Tool) => {
+    setTool(next);
+    if (next !== 'select') setSelectedId(null);
+    setMobilePanel(null);
+  };
+
+  const mobileAction = (label: string, icon: IconName, onClick: () => void, disabled = false) => (
+    <button
+      key={label}
+      type="button"
+      className="mobile-action"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+    >
+      <Icon name={icon} className="h-5 w-5" />
+      <span>{label}</span>
+    </button>
+  );
+
   return (
     <div className="board-shell bg-slate-100" data-element-count={doc.elements.length}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
+      <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-2 py-1.5 sm:hidden">
+        {onBack && (
+          <button type="button" onClick={onBack} className="tool-btn shrink-0 !text-slate-700 hover:!bg-slate-100" aria-label="رجوع">
+            <Icon name="back" className="h-5 w-5" />
+          </button>
+        )}
+        <input
+          className="min-w-0 flex-1 rounded-lg border border-transparent px-1 py-1 text-sm font-semibold text-slate-900 outline-none hover:border-slate-200 focus:border-emerald-400"
+          value={title}
+          onChange={(e) => { if (!readOnly) onTitleChange?.(e.target.value); }}
+          readOnly={readOnly}
+          aria-label="عنوان السبورة"
+          maxLength={200}
+        />
+        {readOnly ? (
+          <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] text-emerald-700">مباشر</span>
+        ) : (
+          <span
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${saveState === 'error' ? 'bg-rose-500' : saveState === 'offline' ? 'bg-amber-400' : saveState === 'dirty' ? 'bg-slate-400' : 'bg-emerald-500'}`}
+            title={SAVE_LABEL[saveState]}
+            aria-label={`حالة الحفظ: ${SAVE_LABEL[saveState]}`}
+          />
+        )}
+        {!readOnly && (
+          <button type="button" className="tool-btn shrink-0 !text-slate-700 hover:!bg-slate-100" onClick={() => setMobilePanel('actions')} aria-label="خيارات السبورة">
+            <Icon name="more" className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      <div className="hidden flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:flex">
         {onBack && (
           <button type="button" onClick={onBack} className="tool-btn !text-slate-700 hover:!bg-slate-100" aria-label="رجوع">
             <Icon name="back" className="h-5 w-5" />
@@ -841,7 +897,7 @@ export function BoardEditor({
         )}
       </div>
 
-      {!readOnly && <div className="border-t border-slate-800 bg-[#080d1e] px-2 py-2">
+      {!readOnly && <div className="hidden border-t border-slate-800 bg-[#080d1e] px-2 py-2 sm:block">
         <div className="flex flex-wrap items-center justify-center gap-1">
           {TOOLS.map((item) => (
             <button
@@ -910,6 +966,155 @@ export function BoardEditor({
           </button>
         </div>
       </div>}
+
+      {!readOnly && (
+        <div className="border-t border-slate-800 bg-[#080d1e] pb-[max(0.4rem,env(safe-area-inset-bottom))] sm:hidden">
+          <div className="scroll-thin flex items-center gap-0.5 overflow-x-auto px-1 py-1.5">
+            {MOBILE_PRIMARY_TOOLS.map((item) => (
+              <button
+                key={item.tool}
+                type="button"
+                className="tool-btn shrink-0"
+                aria-pressed={tool === item.tool}
+                aria-label={item.label}
+                onClick={() => chooseTool(item.tool)}
+              >
+                <Icon name={item.icon} className="h-5 w-5" />
+              </button>
+            ))}
+            <button
+              type="button"
+              className="tool-btn shrink-0"
+              aria-label="اللون"
+              onClick={() => setMobilePanel('style')}
+            >
+              <span className="h-5 w-5 rounded-full border-2 border-white" style={{ background: tool === 'sticky' ? stickyColor : color }} />
+            </button>
+            <button
+              type="button"
+              className="tool-btn shrink-0"
+              aria-label="المزيد"
+              onClick={() => setMobilePanel('actions')}
+            >
+              <Icon name="more" className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {mobilePanel && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-slate-900/45 sm:hidden"
+          onClick={() => setMobilePanel(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={mobilePanel === 'actions' ? 'المزيد من الأدوات' : mobilePanel === 'shapes' ? 'الأشكال' : 'اللون والسمك'}
+            className="max-h-[78dvh] w-full overflow-y-auto rounded-t-3xl bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300" />
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">
+                {mobilePanel === 'actions' ? 'المزيد من الأدوات' : mobilePanel === 'shapes' ? 'الأشكال' : 'اللون والسمك'}
+              </h2>
+              <button
+                type="button"
+                className="grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100"
+                aria-label="إغلاق"
+                onClick={() => setMobilePanel(null)}
+              >
+                <Icon name="close" className="h-5 w-5" />
+              </button>
+            </div>
+
+            {mobilePanel === 'style' && (
+              <div className="space-y-4">
+                <div>
+                  <p className="mb-2 text-xs font-medium text-slate-500">لون القلم</p>
+                  <div className="grid grid-cols-8 gap-2">
+                    {PALETTE.map((swatch) => (
+                      <button
+                        key={swatch}
+                        type="button"
+                        aria-label={`لون ${swatch}`}
+                        aria-pressed={color === swatch}
+                        onClick={() => setColor(swatch)}
+                        className={`h-9 w-9 rounded-full border-2 ${color === swatch ? 'border-slate-900 ring-2 ring-slate-200' : 'border-white'}`}
+                        style={{ background: swatch }}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-medium text-slate-500">سُمك القلم</p>
+                  <div className="flex gap-2">
+                    {WIDTHS.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-label={`سمك ${option}`}
+                        aria-pressed={width === option}
+                        onClick={() => setWidth(option)}
+                        className={`grid h-11 w-11 place-items-center rounded-xl border ${width === option ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200 bg-white'}`}
+                      >
+                        <span className="rounded-full bg-slate-900" style={{ width: option + 2, height: option + 2 }} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {tool === 'sticky' && (
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-slate-500">لون الملاحظة</p>
+                    <div className="grid grid-cols-6 gap-2">
+                      {STICKY_COLORS.map((swatch) => (
+                        <button
+                          key={swatch}
+                          type="button"
+                          aria-label={`لون ملاحظة ${swatch}`}
+                          aria-pressed={stickyColor === swatch}
+                          onClick={() => setStickyColor(swatch)}
+                          className={`h-10 w-full rounded-lg border-2 ${stickyColor === swatch ? 'border-slate-900' : 'border-white'}`}
+                          style={{ background: swatch }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {mobilePanel === 'shapes' && (
+              <div className="grid grid-cols-3 gap-2">
+                {MOBILE_SHAPE_TOOLS.map((item) => mobileAction(item.label, item.icon, () => chooseTool(item.tool)))}
+                {mobileAction('تحريك', 'pan', () => chooseTool('pan'))}
+              </div>
+            )}
+
+            {mobilePanel === 'actions' && (
+              <div className="grid grid-cols-4 gap-2">
+                {mobileAction('تراجع', 'undo', () => setHistory((current) => undo(current)), !canUndo(history))}
+                {mobileAction('إعادة', 'redo', () => setHistory((current) => redo(current)), !canRedo(history))}
+                {mobileAction('نسخ', 'copy', duplicateSelected, !selectedId)}
+                {mobileAction('حذف', 'trash', deleteSelected, !selectedId)}
+                {mobileAction('أشكال', 'shapes', () => setMobilePanel('shapes'))}
+                {onSaveToLibrary && mobileAction('المكتبة', 'library', () => onSaveToLibrary(doc))}
+                <button type="button" className="mobile-action" onClick={download} aria-label="تنزيل صورة">
+                  <Icon name="download" className="h-5 w-5" />
+                  <span>تنزيل صورة</span>
+                </button>
+                {onPdfOpen && mobileAction('PDF Lab', 'pdf', onPdfOpen)}
+                {onAgentOpen && mobileAction('المدرس الذكي', 'sparkles', onAgentOpen)}
+                {onLiveOpen && mobileAction('Live', 'live', onLiveOpen)}
+                {mobileAction('تصغير', 'zoom-out', () => zoomBy(1 / 1.2))}
+                {mobileAction('تكبير', 'zoom-in', () => zoomBy(1.2))}
+                {mobileAction('ملاءمة', 'fit', fitToContent)}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

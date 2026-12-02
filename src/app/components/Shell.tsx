@@ -51,6 +51,14 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'
   }`;
 
+const MOBILE_NAV = [
+  { to: '/app/projects', label: 'المشاريع' },
+  { to: '/app/library', label: 'المكتبة' },
+  { to: '/app/files', label: 'الملفات' },
+  { to: '/app/settings', label: 'المؤسسة' },
+  { to: '/board', label: 'سبورة' },
+];
+
 export function AppLayout() {
   const { user, signOut } = useAuth();
   const { orgs, org, setOrgId, loading, error } = useWorkspace();
@@ -58,22 +66,23 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh bg-slate-50">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
-          <NavLink to="/app/projects" aria-label="SmartBoard AI">
-            <Brand />
+        <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
+          <NavLink to="/app/projects" aria-label="SmartBoard AI" className="shrink-0">
+            <span className="sm:hidden"><Brand compact /></span>
+            <span className="hidden sm:inline"><Brand /></span>
           </NavLink>
-          <nav className="flex items-center gap-1" aria-label="التنقل الرئيسي">
+          <nav className="hidden items-center gap-1 sm:flex" aria-label="التنقل الرئيسي">
             <NavLink to="/app/projects" className={navLink}>المشاريع</NavLink>
             <NavLink to="/app/library" className={navLink}>المكتبة</NavLink>
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
             <NavLink to="/board" className={navLink}>سبورة سريعة</NavLink>
           </nav>
-          <div className="mr-auto flex items-center gap-2">
+          <div className="mr-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
             {orgs.length > 1 && (
               <select
                 aria-label="المؤسسة"
-                className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm"
+                className="max-w-28 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs sm:max-w-none sm:text-sm"
                 value={org?.id ?? ''}
                 onChange={(e) => setOrgId(e.target.value)}
               >
@@ -91,17 +100,38 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+              className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-100 sm:px-3 sm:text-sm"
             >
               خروج
             </button>
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-7xl px-4 py-6">
+      <main className="mx-auto w-full max-w-7xl px-3 py-4 pb-24 sm:px-4 sm:py-6 sm:pb-6">
         {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
         {loading && orgs.length === 0 ? <Splash label="جارٍ تجهيز مساحة العمل…" /> : <Outlet />}
       </main>
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+        aria-label="التنقل السفلي"
+      >
+        <div className="grid grid-cols-5">
+          {MOBILE_NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                  isActive ? 'text-emerald-700' : 'text-slate-500'
+                }`
+              }
+            >
+              <span className={`h-1 w-6 rounded-full ${item.to === '/board' ? 'bg-sky-400' : 'bg-transparent'}`} />
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

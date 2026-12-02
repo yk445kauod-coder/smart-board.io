@@ -4,7 +4,8 @@ export type IconName =
   | 'select' | 'pen' | 'highlighter' | 'eraser' | 'text' | 'sticky'
   | 'rect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'pan'
   | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'fit' | 'trash'
-  | 'copy' | 'save' | 'back' | 'download' | 'library' | 'check' | 'cloud-off' | 'sparkles' | 'pdf' | 'live';
+  | 'copy' | 'save' | 'back' | 'download' | 'library' | 'check' | 'cloud-off' | 'sparkles' | 'pdf' | 'live'
+  | 'more' | 'palette' | 'shapes' | 'close';
 
 const paths: Record<IconName, ReactNode> = {
   select: <path d="M5 3l14 9-6 1.5L10 20 5 3z" />,
@@ -35,6 +36,10 @@ const paths: Record<IconName, ReactNode> = {
   sparkles: <><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" /><path d="M5 14l.6 1.4L7 16l-1.4.6L5 18l-.6-1.4L3 16l1.4-.6L5 14z" /></>,
   pdf: <><path d="M6 2h8l4 4v16H6z" /><path d="M14 2v5h5" /><path d="M8 13h8M8 17h5" /></>,
   live: <><circle cx="12" cy="12" r="2" /><path d="M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.5 5.5a9 9 0 000 13M18.5 5.5a9 9 0 010 13" /></>,
+  more: <><circle cx="5" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="19" cy="12" r="1" fill="currentColor" /></>,
+  palette: <><path d="M12 3a9 9 0 100 18h1.5a2.5 2.5 0 000-5H12a2 2 0 010-4h4.5A4.5 4.5 0 0021 7.5C21 5 17 3 12 3z" /><circle cx="7.5" cy="10" r="1" fill="currentColor" /><circle cx="9.5" cy="6.5" r="1" fill="currentColor" /><circle cx="14" cy="6.5" r="1" fill="currentColor" /></>,
+  shapes: <><rect x="3" y="3" width="8" height="8" rx="1" /><circle cx="17" cy="17" r="4" /><path d="M3 21l4-8 4 8H3z" /></>,
+  close: <><path d="M6 6l12 12M18 6L6 18" /></>,
 };
 
 export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {

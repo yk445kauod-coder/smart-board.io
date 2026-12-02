@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const VIEWPORTS = [
+  { name: 'small-phone', width: 320, height: 568 },
   { name: 'phone', width: 390, height: 844 },
   { name: 'tablet', width: 768, height: 1024 },
   { name: 'desktop', width: 1440, height: 900 },

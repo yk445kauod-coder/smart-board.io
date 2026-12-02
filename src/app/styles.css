@@ -134,3 +134,26 @@
   background: rgba(148, 163, 184, 0.4);
   border-radius: 999px;
 }
+
+.mobile-action {
+  display: flex;
+  min-height: 4.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 1rem;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: center;
+}
+.mobile-action:active {
+  background: #e2e8f0;
+  transform: scale(0.97);
+}
+.mobile-action:disabled {
+  opacity: 0.35;
+}

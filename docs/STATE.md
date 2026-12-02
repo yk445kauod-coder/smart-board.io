@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-01 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `ea73734` بعد دمج PR #29 (Linux Tauri) وPR #30 (Android APK).
+آخر تحديث: 2026-12-02 · الفرع: `feat/mobile-direct-apk` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
+`main` @ `899495d` بعد دمج PR #29 (Linux Tauri) وPR #30 (Android APK) وPR #31 (مزامنة الحالة).
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -45,7 +45,8 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | zoom/fit + offline للضيف | ✅ | guest E2E: `120%` ثم «ملاءمة»؛ 3 عناصر بعد قطع الشبكة وإعادة التحميل |
 | ملفات (Neon Object Storage) | ✅ | `/app/files`: رفع/قائمة/تنزيل/حذف، عزل `orgId/`، 10 MB، cache خاص immutable + ETag/304؛ E2E يثبت الدورة كاملة |
 | ديسكتوب Linux (Tauri 2) | ✅ | `src-tauri` + `.deb`/`.rpm`/`.AppImage`؛ `cargo check` و`pnpm desktop:build` نجحا؛ تشغيل تحت Xvfb ولقطة `docs/assets/tauri-linux.png`؛ binary 3.5MB |
-| Android APK (Tauri 2) | 🟡 | release APK 18.5MB غير موقّع + 19MB بمفتاح اختبار؛ `apksigner verify` v2/v3؛ لم يُثبّت على جهاز؛ ينتظر keystore إنتاجي واختبار جهاز |
+| واجهة الهاتف (السبورة) | ✅ | شريط سفلي 8 أدوات + bottom sheets لكل الأدوات + safe area؛ `mobile-board.spec.ts` و4 مقاسات في `responsive.spec.ts` (320/390/768/1440) ناجحة |
+| Android APK (Tauri 2) | 🟡 | APK عالمي موقّع 34MB (arm64+armv7، v2/v3) عبر `pnpm android:release`؛ `minSdk 24`/`targetSdk 37`؛ SHA-256 موثّق؛ **لم يُثبّت على جهاز/محاكي بعد** |
 | Windows/macOS/webOS/ROS/MCP | ❌ | لم تبدأ؛ تنتظر قرارات المنصة والتوقيع في `docs/PLATFORMS.md`؛ APK Studio مرفوض كأداة بناء |
 | سقف تخزين ذري (Q-01) | ✅ | `storage_usage` + `storage_budget`، 4.5 GB/مؤسسة ومنصة، حجز/commit/release، RLS، واجهة نسبة الاستخدام؛ 10 حجوزات متوازية → 5 فقط، والثاني على سقف المنصة يُرفض |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف؛ Live UI: زر Live، رابط، ومشاهد read-only (E2E) |
@@ -175,9 +176,35 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 وOCR العربي غير مقاس/غير مختبر بجودة كافية. تقييم نقل المهام في `docs/OFFLOAD.md`.
 كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
 
+### الهاتف و Android (2026-12-02)
+
+```
+pnpm verify    → secret check · lint · typecheck · 68 unit tests · build
+                 · e2e 10 passed / 4 skipped (auth/live/storage/delete تحتاج E2E_EMAIL)
+pnpm test:isolation (بعد تحميل .env.local) → ISOLATION PASS
+pnpm lint      → exit 0
+pnpm typecheck → exit 0
+pnpm exec playwright test tests/e2e/mobile-board.spec.ts --reporter=list
+               → 1 passed (3.1s)
+pnpm exec playwright test tests/e2e/responsive.spec.ts --reporter=list
+               → 4 passed (11.0s): 320 / 390 / 768 / 1440، بلا overflow
+pnpm android:release
+               → Building SmartBoard AI 1.0.0 for: aarch64 armv7
+               → app-universal-release-unsigned.apk
+               → apksigner verify: v2 true · v3 true
+               → dist-android/smartboard-ai-1.0.0-universal.apk (34MB)
+               → SHA-256: 647c4266e29890c67960b919c3902c41d49139380c201ff10c61dad08e579e28
+apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
+```
+
+**غير مختبر:** تثبيت APK على جهاز/محاكي، التحديث فوق نسخة قديمة، قلم/لمس فعلي،
+أداء WebView على جهاز مدرسة قديم. لا Google Play ولا تحديث تلقائي (ADR-036).
+
 ## 5. ما هو ناقص/غير مختبر (بصراحة)
 
-- **موبايل/تابلت/لمس** مختبرة بمحاكاة Playwright فقط؛ جهاز وقلم فعليان غير مختبرين.
+- **موبايل/تابلت/لمس** مختبرة بمحاكاة Playwright فقط (320–1440)؛ جهاز وقلم فعليان غير مختبرين.
+- **Android APK**: موقّع وجاهز للتنزيل، لكن لم يُثبّت على جهاز/محاكي، ولا اختبار تحديث/تراجع،
+  ولا قناة تحديث تلقائي. مفتاح التوقيع محلي ويحتاج نسخاً احتياطياً (ADR-036).
 - **offline/reconnect للحساب**: إعادة تحميل offline ومزامنة العودة مختبرتان؛ صفحات لم تُزر من قبل offline غير متاحة.
 - **قانوني**: الصفحات مسودات والموافقة إقرار ذاتي؛ لا تحقق من ولي الأمر ولا مراجعة قانونية.
 - **حذف حساب**: E2E بحساب جديد يثبت حذف مستخدم Neon Auth عبر دالة security-definer؛ سبب تعطيل `/delete-user` موثق في ADR-031.
