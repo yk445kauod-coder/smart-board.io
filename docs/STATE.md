@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-02 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `a62cc51` بعد دمج PR #34 (حصة AI الذرية + إيقاف عام + فحص المزودين)، وقبله PR #29–#33.
+`main` @ `cce5a8f` بعد PR #36 (إخفاء لوحة الحصة عند غياب المسار) وPR #35 (توثيق) وPR #34 (حصة AI الذرية + إيقاف عام + فحص المزودين)، وقبله PR #29–#33.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -262,6 +262,7 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 - الـ stack المعتمد Neon. `worker/` القديم على D1 باقٍ للقراءة فقط، **غير منشور** كمسار إنتاج.
 - لا كتابة مزدوجة ولا مزامنة. جدول المقابل وخطة الترحيل في `MIGRATION_D1_TO_NEON.md`.
 - `wrangler-api.toml` ينشر `api/` (Hono + Neon). `worker/wrangler.toml` (D1) لا يُستخدم.
+- **تحقق 2026-12-02:** `functions/api/[[path]].ts` في Pages يشير إلى `https://smartboard-api.yk445kauod.workers.dev`، وهذا الـ Worker القديم مربوط بـD1 وليس `api/` على Neon. لذلك مسارات `api/` الجديدة (ومنها `/ai/usage`) غير حية في production؛ PR #36 يجعل Settings يخفي لوحة الحصة بدل أن يفشل. نشر `smartboard-ai-api` وتحويل الـproxy يحتاج قرار/نافذة نشر.
 - حذف/أرشفة `worker/` يحتاج موافقة المالك.
 
 ## 7. حدود معروفة
