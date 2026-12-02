@@ -74,3 +74,10 @@ export interface StorageUsage {
   platformUsedBytes: number;
   platformLimitBytes: number;
 }
+
+export interface AiUsageSnapshot {
+  enabled: boolean;
+  canManage: boolean;
+  limits: { platform: number; org: number; user: number };
+  used: { platform: number; org: number; user: number };
+}

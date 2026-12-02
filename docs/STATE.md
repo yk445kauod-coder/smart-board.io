@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-02 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `266c342` بعد دمج PR #29 (Linux Tauri) وPR #30 (Android APK) وPR #31 (مزامنة الحالة) وPR #32 (واجهة الهاتف وAPK مباشر).
+`main` @ `8d0c682` بعد دمج PR #29–#33 (Linux Tauri، Android APK، واجهة الهاتف، مزامنة الحالة).
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -54,8 +54,9 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
 | AI protocol `{title,say,ops}` → BoardCommand | ✅ | `shared/ai/protocol.ts` + 4 اختبارات protocol |
 | AI router: task/fallback/validation retry/circuit breaker | ✅ | `shared/ai/router.ts` + 5 اختبارات |
-| Workers AI/OpenRouter/Pollinations/CodeCraft adapters | ✅ | `api/ai/providers.ts`؛ mock للتطوير بلا مفاتيح |
-| AI usage ledger + RLS + daily limits | ✅ | migration `0002_ai_usage`؛ `ISOLATION PASS`؛ صف `mock/success` في DB |
+| Workers AI/OpenRouter/Pollinations/CodeCraft adapters | ✅ | `api/ai/providers.ts`؛ mock للتطوير بلا مفاتيح؛ Pollinations صُحح إلى `/openai` + `openai-fast`؛ CodeCraft dev-only ويرفض 402 |
+| AI usage ledger + RLS | ✅ | migration `0002_ai_usage`؛ سجل تفصيلي لكل محاولة؛ `ISOLATION PASS`؛ صف `mock/success` في DB |
+| حصة AI ذرية + سقف منصة + إيقاف عام | ✅ | `ai_quota_reservations` + `ai_platform_settings` + دوال security definer وقفل استشاري؛ 3000/300/60 UTC؛ زر في `/app/settings`؛ 10 حجوزات متوازية → 5، وتعطيل/تشغيل في `ISOLATION PASS` |
 | Agent panel (توليد درس وتطبيقه على السبورة) | ✅ | auth E2E: POST `/ai/lesson` 200 + زيادة `data-element-count` + PATCH 200 |
 | Browser TTS | ✅ | `src/ai/speech.ts`؛ لا Piper |
 | AI feature flag + production provider approval gate | ✅ | `FEATURE_AI_AGENT` + `AI_APPROVED_PROVIDERS` |
@@ -66,7 +67,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Lesson mode | ✅ | مؤقت مدة/تقدم + جمهور طالب/فصل + `audience` في الطلب؛ 3 اختبارات وحدة + E2E |
 | Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر نسخ الرابط؛ E2E بصفحتين |
 | Agent control | ✅ | مفتاح تعديل/معاينة، سجل خطوات، وتراجع لآخر خطوة كمعاملة واحدة؛ E2E |
-| API permission gate | ✅ | 32 مساراً بلا توكن → 401، 12 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
+| API permission gate | ✅ | 57 مساراً بلا توكن → 401، 19 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
 | Secret scan | ✅ | `pnpm check:secrets` داخل `verify`؛ لا `.env`/`.dev.vars` متعقّبة؛ قائمة Cloudflare secrets نفسها غير متحققة |
 | Responsive layout | ✅ | E2E phone/tablet/desktop بلا overflow + رسم + لمس مُحاكى؛ جهاز/قلم فعلي غير مختبر |
 | Offline shell | ✅ | Service Worker v6 + precache للأصول + كاش جلسة/مؤسسات + إعادة تحميل offline ومزامنة عند العودة؛ 2 E2E |
@@ -176,6 +177,37 @@ ai_usage DB query   → provider=mock · model=mock-lesson-v1 · status=success 
 وOCR العربي غير مقاس/غير مختبر بجودة كافية. تقييم نقل المهام في `docs/OFFLOAD.md`.
 كل المزودين مقفولون في production حتى `AI_APPROVED_PROVIDERS`.
 
+### حصة AI والإيقاف العام (2026-12-02)
+
+```
+pnpm db:migrate
+  → migrations applied successfully
+  → extra SQL applied (revoke direct grants + functions)
+
+pnpm test:isolation
+  ok - AI quota admits exactly the remaining daily slots under concurrency
+  ok - AI quota counts committed reservations
+  ok - AI quota finish writes the detailed ledger
+  ok - AI platform cap blocks the next slot
+  ok - app_user cannot read the quota reservation table directly
+  ok - quota function rejects a mismatched org context
+  ok - platform kill switch blocks new AI reservations
+  → ISOLATION PASS
+
+pnpm test
+  → 14 files · 81 tests passed (13 جديدة: 5 حدود + 5 مسار API + 3 محولات)
+
+pnpm verify (مع .env.local)
+  → secret check · lint · typecheck · 81 tests · ISOLATION PASS
+  → build 766 modules
+  → e2e 10 passed / 4 skipped (E2E_EMAIL غير متاح)
+  → exit 0
+
+pnpm ai:probe:codecraft gpt-5.5 deepseek-v4-flash-0731
+  → models: 200 · 33 model ids
+  → chat: 402 Billing verification failed (gpt-5.5, deepseek-v4-flash-0731)
+```
+
 ### الهاتف و Android (2026-12-02)
 
 ```
@@ -239,6 +271,8 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 - Object storage: bucket خاص؛ روابط التنزيل عبر API مع cache خاص immutable وETag/304.
 - Neon Auth في التطوير يستخدم SMTP مشتركاً؛ الإنتاج يحتاج SMTP مخصصاً.
 - لا أسرار في الريبو: `.env`, `.env.local`, `.dev.vars` gitignored.
+- حصة AI: اليوم UTC؛ 3000/منصة، 300/مؤسسة، 60/مستخدم افتراضياً. الحجز ينتهي بعد 900 ثانية؛ لا cron تنظيف. `PLATFORM_ADMIN_EMAILS` فارغ افتراضياً، لذلك زر الإيقاف مخفي حتى يضيف المالك بريده.
+- CodeCraft: القائمة 200 لكن الإكمال 402؛ لا يصلح للإنتاج. Pollinations المجاني بمفتاح: رد واحد/45 ثانية/IP (مرصود).
 
 ## 8. أسئلة/قرارات معلّقة
 
@@ -251,5 +285,5 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 ## 9. الخطوة التالية
 
 إكمال المرحلة 2 بالترتيب: (1) streaming/OpScanner + مقاطعة/إكمال ✅، (2) STT + بحث Wikipedia بمصادر ✅،
-(3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live ✅ / Agent control ✅، (5) مراجعة شروط المزودين وbenchmark عربي،
-(6) بوابة الإطلاق. تقييم نقل المهام في `docs/OFFLOAD.md`. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.
+(3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live ✅ / Agent control ✅، (5) مراجعة شروط المزودين وbenchmark عربي (QTA-02/AI-01 ✅؛ CodeCraft 402)،
+(6) P2-ERR-01، ثم بوابة الإطلاق. تقييم نقل المهام في `docs/OFFLOAD.md`. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.

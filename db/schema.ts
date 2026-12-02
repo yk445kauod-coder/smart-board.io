@@ -149,6 +149,43 @@ export const aiUsage = pgTable(
   ],
 );
 
+/** Quota reservations are deliberately outside RLS: a security-definer
+ * function must count the platform-wide total, while app_user gets no direct
+ * table grants. The detailed per-request ledger stays in ai_usage. */
+export const aiQuotaReservations = pgTable(
+  'ai_quota_reservations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    task: text('task').notNull(),
+    status: text('status').notNull().default('reserved'),
+    provider: text('provider'),
+    model: text('model'),
+    latencyMs: integer('latency_ms').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('ai_quota_reservations_status_check', sql`${t.status} in ('reserved','success','error','released')`),
+    index('ai_quota_org_created_idx').on(t.orgId, t.createdAt),
+    index('ai_quota_user_created_idx').on(t.userId, t.createdAt),
+    index('ai_quota_status_created_idx').on(t.status, t.createdAt),
+    index('ai_quota_expires_idx').on(t.expiresAt),
+  ],
+);
+
+/** Single platform-wide switch for the AI agent. Limits stay in Worker env so
+ * a deploy cannot silently raise them; only the emergency stop is mutable. */
+export const aiPlatformSettings = pgTable('ai_platform_settings', {
+  id: text('id').primaryKey().default('global'),
+  enabled: boolean('enabled').notNull().default(true),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Per-organisation object-storage accounting. reserved_bytes covers uploads
  * that are in flight; used_bytes covers committed objects. */
 export const storageUsage = pgTable(

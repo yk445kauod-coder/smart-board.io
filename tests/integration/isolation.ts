@@ -6,6 +6,10 @@ import {
   ensureWorkspace,
   recordAiUsage,
   countAiUsageToday,
+  reserveAiQuota,
+  finishAiQuota,
+  getAiQuotaSnapshot,
+  setAiEnabled,
   reserveStorage,
   releaseStorage,
   getStorageSnapshot,
@@ -74,6 +78,51 @@ try {
     aiBlocked = true;
   }
   check('RLS rejects writing AI usage into another org', aiBlocked);
+
+  const quotaAttempts = await Promise.allSettled(
+    Array.from({ length: 10 }, () => reserveAiQuota(pool, ctxA, {
+      task: 'draw', org: 100, user: 5, platform: 1_000_000,
+    })),
+  );
+  const quotaReservations = quotaAttempts.flatMap((result) =>
+    result.status === 'fulfilled' && result.value.ok && result.value.id ? [result.value.id] : [],
+  );
+  check('AI quota admits exactly the remaining daily slots under concurrency', quotaReservations.length === 5);
+  const ledgerBefore = await countAiUsageToday(pool, ctxA, 'user');
+  for (const id of quotaReservations) {
+    await finishAiQuota(pool, ctxA, id, { status: 'success', provider: 'test', model: 'test', latencyMs: 1 });
+  }
+  const quotaSnapshot = await getAiQuotaSnapshot(pool, ctxA);
+  check('AI quota counts committed reservations', quotaSnapshot.used.user === 5 && quotaSnapshot.used.org === 5);
+  const ledgerAfter = await countAiUsageToday(pool, ctxA, 'user');
+  check('AI quota finish writes the detailed ledger', ledgerAfter === ledgerBefore + quotaReservations.length);
+  const platformLimited = await reserveAiQuota(pool, ctxA, { task: 'draw', org: 100, user: 100, platform: 5 });
+  check('AI platform cap blocks the next slot', !platformLimited.ok && platformLimited.reason === 'platform_limit');
+
+  let quotaRlsBlocked = false;
+  try {
+    await withOrg(pool, ctxB, (db) => db.execute(sql`select count(*) from ai_quota_reservations`));
+  } catch {
+    quotaRlsBlocked = true;
+  }
+  check('app_user cannot read the quota reservation table directly', quotaRlsBlocked);
+  let quotaOrgMismatch = false;
+  try {
+    await withOrg(pool, ctxB, (db) =>
+      db.execute(sql`select public.ai_quota_snapshot(${orgA.id}::uuid, ${userB.id})`),
+    );
+  } catch {
+    quotaOrgMismatch = true;
+  }
+  check('quota function rejects a mismatched org context', quotaOrgMismatch);
+
+  try {
+    await setAiEnabled(pool, ctxA, false);
+    const disabled = await reserveAiQuota(pool, ctxA, { task: 'draw', org: 100, user: 100, platform: 1_000_000 });
+    check('platform kill switch blocks new AI reservations', !disabled.ok && disabled.reason === 'disabled');
+  } finally {
+    await setAiEnabled(pool, ctxA, true);
+  }
 
   const attempts = await Promise.allSettled(
     Array.from({ length: 10 }, () => reserveStorage(pool, ctxA, 1, { orgBytes: 5, platformBytes: 1_000_000 })),

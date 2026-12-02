@@ -87,3 +87,270 @@ create policy storage_budget_app on storage_budget
 insert into storage_budget (id, used_bytes, reserved_bytes)
 values (true, 0, 0)
 on conflict (id) do nothing;
+
+
+-- Phase 2 / QTA-02: atomic daily AI quota and platform emergency stop.
+-- The reservation table is intentionally not exposed to app_user. Only the
+-- security-definer functions below can read the platform-wide total.
+-- Neon's default privileges grant new tables to app_user, so revoke explicitly.
+revoke all on ai_quota_reservations from app_user;
+revoke all on ai_platform_settings from app_user;
+revoke all on ai_quota_reservations from public;
+revoke all on ai_platform_settings from public;
+
+insert into ai_platform_settings (id, enabled)
+values ('global', true)
+on conflict (id) do nothing;
+
+create or replace function public.reserve_ai_usage(
+  p_org_id uuid,
+  p_user_id text,
+  p_task text,
+  p_org_limit integer,
+  p_user_limit integer,
+  p_platform_limit integer,
+  p_ttl_seconds integer default 900
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_enabled boolean;
+  v_platform integer;
+  v_org integer;
+  v_user integer;
+  v_id uuid;
+  v_expires timestamptz;
+  v_today timestamptz := date_trunc('day', now() at time zone 'utc') at time zone 'utc';
+begin
+  if p_org_id is distinct from nullif(current_setting('app.current_org_id', true), '')::uuid then
+    raise exception 'org mismatch';
+  end if;
+  if p_user_id is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'user mismatch';
+  end if;
+  if p_org_limit <= 0 or p_user_limit <= 0 or p_platform_limit <= 0 then
+    raise exception 'invalid ai limit';
+  end if;
+  if p_ttl_seconds < 30 or p_ttl_seconds > 3600 then
+    raise exception 'invalid ai ttl';
+  end if;
+
+  -- One lock serialises every reservation check, so concurrent requests cannot
+  -- all read the same remaining slot and overshoot.
+  perform pg_advisory_xact_lock(hashtext('smartboard:ai_quota')::bigint);
+  update ai_quota_reservations
+    set status = 'released'
+    where status = 'reserved' and expires_at <= now();
+
+  select coalesce((select enabled from ai_platform_settings where id = 'global'), true)
+    into v_enabled;
+  if not v_enabled then
+    return jsonb_build_object('ok', false, 'reason', 'disabled');
+  end if;
+
+  select count(*)::int into v_platform
+    from ai_quota_reservations
+    where created_at >= v_today
+      and (status in ('success', 'error') or (status = 'reserved' and expires_at > now()));
+  select count(*)::int into v_org
+    from ai_quota_reservations
+    where org_id = p_org_id and created_at >= v_today
+      and (status in ('success', 'error') or (status = 'reserved' and expires_at > now()));
+  select count(*)::int into v_user
+    from ai_quota_reservations
+    where org_id = p_org_id and user_id = p_user_id and created_at >= v_today
+      and (status in ('success', 'error') or (status = 'reserved' and expires_at > now()));
+
+  if v_platform >= p_platform_limit then
+    return jsonb_build_object('ok', false, 'reason', 'platform_limit',
+      'used', jsonb_build_object('platform', v_platform, 'org', v_org, 'user', v_user));
+  end if;
+  if v_org >= p_org_limit then
+    return jsonb_build_object('ok', false, 'reason', 'org_limit',
+      'used', jsonb_build_object('platform', v_platform, 'org', v_org, 'user', v_user));
+  end if;
+  if v_user >= p_user_limit then
+    return jsonb_build_object('ok', false, 'reason', 'user_limit',
+      'used', jsonb_build_object('platform', v_platform, 'org', v_org, 'user', v_user));
+  end if;
+
+  insert into ai_quota_reservations (org_id, user_id, task, status, expires_at)
+    values (p_org_id, p_user_id, left(p_task, 40), 'reserved', now() + make_interval(secs => p_ttl_seconds))
+    returning id, expires_at into v_id, v_expires;
+
+  return jsonb_build_object(
+    'ok', true,
+    'id', v_id,
+    'expiresAt', v_expires,
+    'used', jsonb_build_object('platform', v_platform, 'org', v_org, 'user', v_user)
+  );
+end;
+$$;
+
+create or replace function public.finish_ai_usage(
+  p_id uuid,
+  p_status text,
+  p_provider text,
+  p_model text,
+  p_latency integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_org uuid;
+  v_user text;
+  v_task text;
+  v_count integer;
+begin
+  if p_status not in ('success', 'error') then
+    raise exception 'invalid ai status';
+  end if;
+  select org_id, user_id, task into v_org, v_user, v_task
+    from ai_quota_reservations where id = p_id for update;
+  if not found then return false; end if;
+  if v_org is distinct from nullif(current_setting('app.current_org_id', true), '')::uuid
+     or v_user is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'reservation mismatch';
+  end if;
+  update ai_quota_reservations
+    set status = p_status,
+        provider = left(coalesce(p_provider, 'router'), 120),
+        model = left(coalesce(p_model, 'none'), 160),
+        latency_ms = greatest(0, coalesce(p_latency, 0)),
+        expires_at = now()
+    where id = p_id and status = 'reserved';
+  get diagnostics v_count = row_count;
+  if v_count = 1 then
+    insert into ai_usage (org_id, user_id, provider, model, task, status, latency_ms)
+    values (
+      v_org,
+      v_user,
+      left(coalesce(p_provider, 'router'), 120),
+      left(coalesce(p_model, 'none'), 160),
+      v_task,
+      p_status,
+      greatest(0, coalesce(p_latency, 0))
+    );
+  end if;
+  return v_count = 1;
+end;
+$$;
+
+create or replace function public.release_ai_usage(p_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_org uuid;
+  v_user text;
+  v_count integer;
+begin
+  select org_id, user_id into v_org, v_user
+    from ai_quota_reservations where id = p_id for update;
+  if not found then return false; end if;
+  if v_org is distinct from nullif(current_setting('app.current_org_id', true), '')::uuid
+     or v_user is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'reservation mismatch';
+  end if;
+  update ai_quota_reservations
+    set status = 'released', expires_at = now()
+    where id = p_id and status = 'reserved';
+  get diagnostics v_count = row_count;
+  return v_count = 1;
+end;
+$$;
+
+create or replace function public.ai_quota_snapshot(p_org_id uuid, p_user_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_enabled boolean;
+  v_platform integer;
+  v_org integer;
+  v_user integer;
+  v_today timestamptz := date_trunc('day', now() at time zone 'utc') at time zone 'utc';
+begin
+  if p_org_id is distinct from nullif(current_setting('app.current_org_id', true), '')::uuid then
+    raise exception 'org mismatch';
+  end if;
+  if p_user_id is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'user mismatch';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('smartboard:ai_quota')::bigint);
+  update ai_quota_reservations
+    set status = 'released'
+    where status = 'reserved' and expires_at <= now();
+  select coalesce((select enabled from ai_platform_settings where id = 'global'), true)
+    into v_enabled;
+  select count(*)::int into v_platform
+    from ai_quota_reservations
+    where created_at >= v_today
+      and (status in ('success', 'error') or (status = 'reserved' and expires_at > now()));
+  select count(*)::int into v_org
+    from ai_quota_reservations
+    where org_id = p_org_id and created_at >= v_today
+      and (status in ('success', 'error') or (status = 'reserved' and expires_at > now()));
+  select count(*)::int into v_user
+    from ai_quota_reservations
+    where org_id = p_org_id and user_id = p_user_id and created_at >= v_today
+      and (status in ('success', 'error') or (status = 'reserved' and expires_at > now()));
+  return jsonb_build_object(
+    'enabled', v_enabled,
+    'used', jsonb_build_object('platform', v_platform, 'org', v_org, 'user', v_user)
+  );
+end;
+$$;
+
+create or replace function public.set_ai_enabled(p_enabled boolean, p_actor text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_actor is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'actor mismatch';
+  end if;
+  insert into ai_platform_settings (id, enabled, updated_by, updated_at)
+    values ('global', p_enabled, p_actor, now())
+    on conflict (id) do update
+      set enabled = excluded.enabled,
+          updated_by = excluded.updated_by,
+          updated_at = now();
+  return p_enabled;
+end;
+$$;
+
+create or replace function public.ai_is_enabled()
+returns boolean
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce((select enabled from ai_platform_settings where id = 'global'), true)
+$$;
+
+revoke all on function public.reserve_ai_usage(uuid, text, text, integer, integer, integer, integer) from public;
+revoke all on function public.finish_ai_usage(uuid, text, text, text, integer) from public;
+revoke all on function public.release_ai_usage(uuid) from public;
+revoke all on function public.ai_quota_snapshot(uuid, text) from public;
+revoke all on function public.set_ai_enabled(boolean, text) from public;
+revoke all on function public.ai_is_enabled() from public;
+
+grant execute on function public.reserve_ai_usage(uuid, text, text, integer, integer, integer, integer) to app_user;
+grant execute on function public.finish_ai_usage(uuid, text, text, text, integer) to app_user;
+grant execute on function public.release_ai_usage(uuid) to app_user;
+grant execute on function public.ai_quota_snapshot(uuid, text) to app_user;
+grant execute on function public.set_ai_enabled(boolean, text) to app_user;
+grant execute on function public.ai_is_enabled() to app_user;

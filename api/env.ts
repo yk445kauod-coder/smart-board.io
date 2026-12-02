@@ -24,12 +24,16 @@ export interface Env {
   OPENROUTER_API_KEY?: string;
   POLLINATIONS_API_KEY?: string;
   CODECRAFT_API_KEY?: string;
+  CODECRAFT_MODEL?: string;
   AI_MODEL?: string;
   AI_MOCK?: string;
   FEATURE_AI_AGENT?: string;
   AI_APPROVED_PROVIDERS?: string;
   AI_DAILY_ORG_LIMIT?: string;
   AI_DAILY_USER_LIMIT?: string;
+  AI_DAILY_PLATFORM_LIMIT?: string;
+  PLATFORM_ADMIN_EMAILS?: string;
+  PLATFORM_ADMIN_USER_IDS?: string;
   STORAGE_ORG_LIMIT_BYTES?: string;
   STORAGE_PLATFORM_LIMIT_BYTES?: string;
 }
