@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { Project } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+import { messageFromError } from '../../../shared/errors';
 
 export function ProjectsPage() {
   const { token } = useAuth();
@@ -41,7 +42,7 @@ export function ProjectsPage() {
       const result = await apiFetch<{ projects: Project[] }>(`/api/orgs/${orgId}/projects`, { token });
       setProjects(result.projects);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تحميل المشاريع');
+      setError(messageFromError(err, 'تعذّر تحميل المشاريع'));
     } finally {
       setLoading(false);
     }
@@ -68,7 +69,7 @@ export function ProjectsPage() {
       setCreating(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر إنشاء المشروع');
+      setError(messageFromError(err, 'تعذّر إنشاء المشروع'));
     } finally {
       setBusy(false);
     }

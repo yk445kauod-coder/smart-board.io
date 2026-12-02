@@ -10,6 +10,7 @@ import {
 import { apiFetch } from './api';
 import { useAuth } from './auth';
 import type { OrgSummary } from './types';
+import { messageFromError } from '../../shared/errors';
 
 interface WorkspaceValue {
   orgs: OrgSummary[];
@@ -70,7 +71,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setOrgs(cached);
         setError('أنت في وضع بدون اتصال؛ التعديلات تُحفظ محلياً.');
       } else {
-        const message = err instanceof Error ? err.message : 'تعذّر تحميل مساحة العمل';
+        const message = messageFromError(err, 'تعذّر تحميل مساحة العمل');
         setError(message);
         if (message.includes('401') || message.includes('session')) await signOut();
       }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { emptyDoc } from '../../shared/board/model';
 import { parseLessonScript, opsToCommands, AiProtocolError } from '../../shared/ai/protocol';
-import { CircuitBreaker, ModelRouter, RouterError, type ProviderAdapter } from '../../shared/ai/router';
+import { CircuitBreaker, ModelRouter, ProviderError, RouterError, type ProviderAdapter } from '../../shared/ai/router';
 import { buildProviders } from '../../api/ai/providers';
 import { searchWikipedia } from '../../api/ai/search';
 import { buildLessonMessages } from '../../shared/ai/prompt';
@@ -92,6 +92,19 @@ describe('Wikipedia source adapter', () => {
   });
 });
 
+describe('Wikipedia retry', () => {
+  it('retries a 503 once and returns the second response', async () => {
+    const fake = vi.fn()
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        query: { pages: { 21: { pageid: 21, title: 'الاحتباس الحراري', extract: 'ظاهرة مناخية.', index: 1 } } },
+      }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const sources = await searchWikipedia('الاحتباس الحراري retry 7788', 'ar', fake as unknown as typeof fetch);
+    expect(sources[0]?.title).toBe('الاحتباس الحراري');
+    expect(fake).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('AI router', () => {
   it('falls back to the next provider on failure', async () => {
     const router = new ModelRouter([
@@ -175,6 +188,45 @@ describe('AI router', () => {
     })).rejects.toBeInstanceOf(RouterError);
   });
 
+  it('retries a transient provider failure before falling back', async () => {
+    const complete = vi.fn()
+      .mockRejectedValueOnce(new ProviderError('503 upstream', { status: 503, retryable: true }))
+      .mockResolvedValueOnce({ text: JSON.stringify(valid), provider: 'retry', model: 'm' });
+    const result = await new ModelRouter([provider('retry', complete)], { retryDelayMs: 0 }).complete({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+    });
+    expect(result.provider).toBe('retry');
+    expect(complete).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry a 402 billing failure and falls back immediately', async () => {
+    const billing = vi.fn(async () => {
+      throw new ProviderError('CodeCraft HTTP 402: Billing verification failed', { status: 402, code: 'insufficient_quota', retryable: false });
+    });
+    const good = vi.fn(async () => ({ text: JSON.stringify(valid), provider: 'good', model: 'm' }));
+    const result = await new ModelRouter([provider('codecraft', billing), provider('good', good)], { retryDelayMs: 0 }).complete({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+    });
+    expect(result.provider).toBe('good');
+    expect(billing).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not validation-retry a provider failure', async () => {
+    const billing = vi.fn(async () => {
+      throw new ProviderError('402 billing', { status: 402, retryable: false });
+    });
+    const good = vi.fn(async () => ({ text: JSON.stringify(valid), provider: 'good', model: 'm' }));
+    const result = await new ModelRouter([provider('codecraft', billing), provider('good', good)], { retryDelayMs: 0 }).complete({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      validate: () => undefined,
+    });
+    expect(result.provider).toBe('good');
+    expect(billing).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the circuit after repeated failures', async () => {
     const breaker = new CircuitBreaker({ threshold: 2, cooldownMs: 60_000, now: () => 1000 });
     const bad = provider('bad', async () => { throw new Error('down'); });
@@ -182,6 +234,22 @@ describe('AI router', () => {
     await expect(router.complete({ task: 'draw', messages: [] })).rejects.toBeInstanceOf(RouterError);
     await expect(router.complete({ task: 'draw', messages: [] })).rejects.toBeInstanceOf(RouterError);
     expect(breaker.allow('bad')).toBe(false);
+  });
+
+  it('falls back from CodeCraft 402 without retrying the billing failure', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      error: { code: 'insufficient_quota', message: 'Billing verification failed. Please check your payment method.' },
+    }), { status: 402, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const providers = buildProviders({ ENVIRONMENT: 'development', CODECRAFT_API_KEY: 'test-key' } as never);
+      const router = new ModelRouter(providers, { retryDelayMs: 0 });
+      const result = await router.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+      expect(result.provider).toBe('mock');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('provides a valid mock lesson in development without keys', async () => {

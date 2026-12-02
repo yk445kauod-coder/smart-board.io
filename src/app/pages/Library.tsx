@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { LibraryItem, Project } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
+import { messageFromError } from '../../../shared/errors';
 
 export function LibraryPage() {
   const { token } = useAuth();
@@ -30,7 +31,7 @@ export function LibraryPage() {
       setProjects(projectsResult.projects);
       setTarget((current) => current || projectsResult.projects[0]?.id || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر تحميل المكتبة');
+      setError(messageFromError(err, 'تعذّر تحميل المكتبة'));
     } finally {
       setLoading(false);
     }
@@ -60,7 +61,7 @@ export function LibraryPage() {
       });
       navigate(`/app/boards/${result.board.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر فتح العنصر');
+      setError(messageFromError(err, 'تعذّر فتح العنصر'));
     } finally {
       setBusyId(null);
     }
@@ -72,7 +73,7 @@ export function LibraryPage() {
       await apiFetch(`/api/orgs/${orgId}/library/${item.id}`, { method: 'DELETE', token });
       setItems((current) => current.filter((i) => i.id !== item.id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر الحذف');
+      setError(messageFromError(err, 'تعذّر الحذف'));
     }
   };
 

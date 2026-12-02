@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardCommand, BoardDoc } from '../../shared/board/model';
 import { opsToCommands, type LessonScript } from '../../shared/ai/protocol';
-import { apiFetch } from '../app/api';
+import { apiFetch, ApiError } from '../app/api';
+import { errorMessage } from '../../shared/errors';
 import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
 import { streamLesson } from './stream';
@@ -157,7 +158,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
       );
       setSources(result.sources);
     } catch (err) {
-      setSearchError(err instanceof Error ? err.message : 'تعذّر البحث');
+      setSearchError(err instanceof ApiError ? errorMessage(err.code, err.detail, 'تعذّر البحث') : 'تعذّر البحث');
     } finally {
       setSearching(false);
     }
@@ -226,16 +227,9 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
       if (controller.signal.aborted) {
         setStopped(true);
       } else {
-        const message = err instanceof Error ? err.message : '';
-        setError(
-          message === 'ai_daily_limit_reached'
-            ? 'وصلت للحد اليومي للذكاء الاصطناعي. السبورة والحفظ يعملان، ويمكنك المحاولة غداً.'
-            : message === 'ai_disabled'
-              ? 'الوكيل الذكي متوقف مؤقتاً من إدارة المنصة.'
-              : message === 'ai_quota_unavailable'
-                ? 'تعذّر التحقق من حصة الذكاء الاصطناعي. حاول بعد قليل.'
-                : message || 'تعذّر توليد الدرس',
-        );
+        setError(err instanceof ApiError
+          ? errorMessage(err.code, err.detail, 'تعذّر توليد الدرس')
+          : 'تعذّر توليد الدرس');
       }
     } finally {
       if (controllerRef.current === controller) controllerRef.current = null;

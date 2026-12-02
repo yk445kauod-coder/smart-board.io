@@ -36,7 +36,7 @@ async function testModel(model) {
         model,
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.2,
-        max_tokens: 700,
+        max_tokens: 2048,
         response_format: { type: 'json_object' },
       }),
     });
@@ -49,6 +49,8 @@ async function testModel(model) {
     } catch {
       valid = false;
     }
+    const errorCode = payload?.error?.code ?? null;
+    const billing = response.status === 402 || errorCode === 'insufficient_quota' || errorCode === 'insufficient_funds';
     console.log(JSON.stringify({
       endpoint: 'chat',
       model,
@@ -56,7 +58,11 @@ async function testModel(model) {
       ms: Date.now() - started,
       jsonValid: valid,
       contentChars: typeof content === 'string' ? content.length : 0,
+      errorCode,
       error: payload?.error?.message ?? null,
+      hint: billing
+        ? 'CodeCraft account has no active free allowance/balance. Activate the Free plan (0.5M tokens/month) or top up in Dashboard → Billing, then rerun. The adapter/code is not the problem.'
+        : null,
     }));
     return valid;
   } catch (error) {
