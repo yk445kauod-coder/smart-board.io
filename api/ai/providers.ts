@@ -176,7 +176,7 @@ interface OpenAiAdapterConfig {
   id: string;
   label: string;
   baseUrl: string;
-  apiKey: string;
+  apiKey?: string;
   model: string;
   tasks?: AiTask[];
   extraHeaders?: Record<string, string>;
@@ -192,7 +192,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          authorization: `Bearer ${config.apiKey}`,
+          ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
           ...config.extraHeaders,
         },
         body: JSON.stringify({
@@ -215,7 +215,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          authorization: `Bearer ${config.apiKey}`,
+          ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
           ...config.extraHeaders,
         },
         body: JSON.stringify({
@@ -337,6 +337,16 @@ export function buildProviders(env: Env): ProviderAdapter[] {
       baseUrl: 'https://text.pollinations.ai/openai',
       apiKey: env.POLLINATIONS_API_KEY,
       model: 'openai-fast',
+    }));
+  }
+
+  if (env.OVH_AI_ENABLED === '1' && approved(env, 'ovhcloud')) {
+    providers.push(openAiCompatibleAdapter({
+      id: 'ovhcloud',
+      label: `OVHcloud AI Endpoints keyless (${env.OVH_AI_MODEL ?? 'Meta-Llama-3_3-70B-Instruct'})`,
+      baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+      model: env.OVH_AI_MODEL ?? 'Meta-Llama-3_3-70B-Instruct',
+      tasks: ['draw', 'explain', 'vision'],
     }));
   }
 
