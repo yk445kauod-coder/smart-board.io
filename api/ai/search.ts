@@ -1,3 +1,6 @@
+import { isRetryableStatus } from '../../shared/errors';
+import { isNetworkError, retry, TransientError } from '../../shared/retry';
+
 export interface WikiSource {
   title: string;
   url: string;
@@ -53,11 +56,26 @@ async function queryWikipedia(
     format: 'json',
     origin: '*',
   });
-  const response = await fetchImpl(`https://${host}/w/api.php?${params.toString()}`, {
-    headers: {
-      accept: 'application/json',
-      'user-agent': 'SmartBoardAI/1.0 (educational whiteboard; contact: support@smartboard.local)',
-    },
+  const response = await retry(async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8_000);
+    try {
+      const res = await fetchImpl(`https://${host}/w/api.php?${params.toString()}`, {
+        headers: {
+          accept: 'application/json',
+          'user-agent': 'SmartBoardAI/1.0 (educational whiteboard; contact: support@smartboard.local)',
+        },
+        signal: controller.signal,
+      });
+      if (isRetryableStatus(res.status)) throw new TransientError(`Wikipedia HTTP ${res.status}`, res.status);
+      return res;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }, {
+    attempts: 2,
+    baseDelayMs: 150,
+    shouldRetry: (error) => error instanceof TransientError || isNetworkError(error),
   });
   if (!response.ok) throw new Error(`Wikipedia HTTP ${response.status}`);
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
@@ -107,10 +125,17 @@ export async function searchWikipedia(
     .filter((candidate) => candidate.length >= 2);
 
   let sources: WikiSource[] = [];
+  let lastError: unknown;
   for (const candidate of candidates) {
-    sources = await queryWikipedia(candidate, lang, fetchImpl);
+    try {
+      sources = await queryWikipedia(candidate, lang, fetchImpl);
+    } catch (error) {
+      lastError = error;
+      continue;
+    }
     if (sources.length > 0) break;
   }
+  if (sources.length === 0 && lastError) throw lastError;
 
   if (cache.size > 100) cache.clear();
   cache.set(key, { expires: Date.now() + TTL_MS, sources });

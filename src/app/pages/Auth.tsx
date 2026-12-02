@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authConfigured, useAuth } from '../auth';
 import { Brand, ErrorNote } from '../components/Shell';
+import { messageFromError } from '../../../shared/errors';
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
@@ -51,7 +52,7 @@ export function LoginPage() {
       await signIn(email.trim(), password);
       navigate(next, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر الدخول');
+      setError(messageFromError(err, 'تعذّر الدخول'));
     } finally {
       setBusy(false);
     }
@@ -140,7 +141,7 @@ export function SignupPage() {
       await signUp(email.trim(), password, display);
       navigate('/app/projects', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذّر إنشاء الحساب');
+      setError(messageFromError(err, 'تعذّر إنشاء الحساب'));
     } finally {
       setBusy(false);
     }

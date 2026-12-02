@@ -128,14 +128,14 @@ pnpm verify
 ```
 
 وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: فحص أسرار، lint، typecheck،
-81 اختبار وحدة، عزل مؤسسات، build، و14 اختبار E2E (4 تُتخطى بدون بيانات الدخول).
+108 اختبار وحدة، عزل مؤسسات، build، و14 اختبار E2E (4 تُتخطى بدون بيانات الدخول).
 
 ```text
 lint      → 0
 typecheck → 0
-tests     → 81 passed
+tests     → 108 passed
 isolation → PASS
-build     → 766 modules · Live chunk lazy 31.76KB gzip
+build     → 768 modules · Live chunk lazy 31.76KB gzip
 e2e       → 10 passed / 4 skipped (بدون E2E_EMAIL؛ auth + live + storage + deletion)
 ```
 
@@ -209,7 +209,7 @@ through Neon Realtime. Phase 2 is still in progress: the release gate is not don
 pnpm install
 pnpm api:dev   # terminal 1
 pnpm dev       # terminal 2
-pnpm verify    # secret scan + lint + typecheck + 81 tests + isolation + build + E2E
+pnpm verify    # secret scan + lint + typecheck + 108 tests + isolation + build + E2E
 ```
 
 ---

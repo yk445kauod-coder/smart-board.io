@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-02 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `cce5a8f` بعد PR #36 (إخفاء لوحة الحصة عند غياب المسار) وPR #35 (توثيق) وPR #34 (حصة AI الذرية + إيقاف عام + فحص المزودين)، وقبله PR #29–#33.
+آخر تحديث: 2026-12-02 · الفرع: `feat/error-matrix` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
+`main` @ `cce5a8f` بعد PR #36 (إخفاء لوحة الحصة عند غياب المسار) وPR #35 (توثيق) وPR #34 (حصة AI الذرية + إيقاف عام + فحص المزودين)، وقبله PR #29–#33. العمل الحالي: P2-ERR-01 على `feat/error-matrix` (ينتظر PR/CI).
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -53,7 +53,8 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
 | CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
 | AI protocol `{title,say,ops}` → BoardCommand | ✅ | `shared/ai/protocol.ts` + 4 اختبارات protocol |
-| AI router: task/fallback/validation retry/circuit breaker | ✅ | `shared/ai/router.ts` + 5 اختبارات |
+| AI router: task/fallback/validation retry/transport retry/circuit breaker | ✅ | `shared/ai/router.ts` + 13 اختبارات؛ 402 غير قابل للإعادة، و429/5xx/network يعاد مرة واحدة |
+| Error matrix + retries + board save safety | ✅ | `shared/errors.ts` + `shared/retry.ts`؛ S3 3 محاولات، Wikipedia محاولتان + 8s، Neon اتصال فقط؛ حفظ محلي متسلسل وbackoff 2→30s و`beforeunload` |
 | Workers AI/OpenRouter/Pollinations/CodeCraft adapters | ✅ | `api/ai/providers.ts`؛ mock للتطوير بلا مفاتيح؛ Pollinations صُحح إلى `/openai` + `openai-fast`؛ CodeCraft dev-only ويرفض 402 |
 | AI usage ledger + RLS | ✅ | migration `0002_ai_usage`؛ سجل تفصيلي لكل محاولة؛ `ISOLATION PASS`؛ صف `mock/success` في DB |
 | حصة AI ذرية + سقف منصة + إيقاف عام | ✅ | `ai_quota_reservations` + `ai_platform_settings` + دوال security definer وقفل استشاري؛ 3000/300/60 UTC؛ زر في `/app/settings`؛ 10 حجوزات متوازية → 5، وتعطيل/تشغيل في `ISOLATION PASS` |
@@ -85,7 +86,7 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 11 passed (11) · Tests 68 passed (68)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 766 modules transformed · built in 4.96s
+pnpm build     → ✓ 768 modules transformed · built in 4.96s
 pnpm e2e       → 12 passed (1.2m)
 exit code      → 0
 ```
@@ -97,7 +98,7 @@ pnpm lint      → exit 0
 pnpm typecheck → exit 0
 pnpm test      → Test Files 11 passed (11) · Tests 68 passed (68)
 pnpm test:isolation → ISOLATION PASS
-pnpm build     → ✓ 766 modules transformed · built in 4.96s
+pnpm build     → ✓ 768 modules transformed · built in 4.96s
 pnpm e2e       → 12 passed (auth + guest + live + offline + 3 responsive + touch + 2 legal + account deletion + storage)
 ```
 
@@ -163,7 +164,7 @@ pnpm test           → 11 files · 68 tests passed (منها 18 board + 14 AI +
 pnpm test:isolation → ISOLATION PASS (منها 3 فحوص AI usage + 4 فحوص storage quota)
 pnpm typecheck      → exit 0
 pnpm lint           → exit 0
-pnpm build          → ✓ 766 modules · built in 4.96s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
+pnpm build          → ✓ 768 modules · built in 4.96s؛ main 78.54KB gzip، Live chunk 31.76KB gzip lazy
 auth E2E            → 1 passed (19.8s) مع PDF/OCR + مؤقت درس + بحث Wikipedia + بث خطوات + إيقاف/أكمل + ميكروفون
 live E2E            → 1 passed (12.0s)
 offline E2E         → 1 passed (2.8s)
@@ -195,13 +196,13 @@ pnpm test:isolation
   → ISOLATION PASS
 
 pnpm test
-  → 14 files · 81 tests passed (13 جديدة: 5 حدود + 5 مسار API + 3 محولات)
+  → 19 files · 108 tests passed (27 جديدة: 9 كتالوج/retry + 4 مسار أخطاء + 3 router + 1 Wikipedia + 1 CodeCraft 402 + 2 سياسة حفظ + 4 عميل API + 3 بث SSE)
 
 pnpm verify (مع .env.local)
-  → secret check · lint · typecheck · 81 tests · ISOLATION PASS
-  → build 766 modules
+  → secret check · lint · typecheck · 108 tests · ISOLATION PASS
+  → build 768 modules
   → e2e 10 passed / 4 skipped (E2E_EMAIL غير متاح)
-  → exit 0
+  → exit 0 (2026-12-02، `pnpm verify` بعد P2-ERR-01)
 
 pnpm ai:probe:codecraft gpt-5.5 deepseek-v4-flash-0731
   → models: 200 · 33 model ids
@@ -249,10 +250,15 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
   بحث Wikipedia يعمل ويعرض المصادر، لكن المصادر لا تُرسم على السبورة بعد.
 - **AI providers**: لم تُراجع شروط Workers AI/OpenRouter/Pollinations؛ لا provider في production
   حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة. `AI_MOCK=1` للتطوير فقط.
+- **CodeCraft**: `GET /v1/models` 200 (33 موديلاً)، لكن chat 402 `insufficient_quota`
+  (Billing verification failed) لكل موديل/طريقة إرسال. الكود يصنّفه non-retryable ويتجاوزه؛
+  يبقى dev-only. تفعيل الخطة المجانية/الرصيد من لوحة CodeCraft مطلوب، وليس تغيير كود.
 - **AI binding**: `[ai]` أُزيل من `wrangler-api.toml` لأن `wrangler dev` يطلب توكن Cloudflare
   لفتح remote proxy؛ Workers AI يعمل عبر REST عند وجود `CLOUDFLARE_ACCOUNT_ID`+`CLOUDFLARE_API_TOKEN`.
 - **الملفات** تمر عبر الـ API (proxy) وليس presigned URL؛ cache المتصفح `private, immutable` + ETag/304 يقلل egress، ولا كاش CDN عام لأن الملفات خاصة بالمؤسسة. الحذف عند إغلاق الحساب يقتصر على 40 كائناً/مساحة في هذه النسخة.
 - **Rate limit** لكل isolate وليس موزعاً؛ الحماية الحقيقية تحتاج Cloudflare WAF/rate rules.
+- **Retry**: لا نعيد كتابة transaction بعد بدئها؛ فقط الحصول على اتصال Neon. S3/PUT آمن بإعادة الكتابة على نفس المفتاح.
+- **Board autosave**: يحفظ محلياً ويعيد المحاولة، لكن لا يوجد conflict resolution بين جهازين؛ آخر كتابة تفوز.
 - **CORS** يعتمد `APP_ORIGIN`؛ في الإنتاج يجب ضبطه على نطاق Pages.
 - **JWT منتهي** لم يُختبر (401 بلا توكن/200 بتوكن فقط).
 - **التوكن** يُقرأ من `GET /token` وليس `getJWTToken()`؛ موثّق في AGENTS.
@@ -287,4 +293,4 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 
 إكمال المرحلة 2 بالترتيب: (1) streaming/OpScanner + مقاطعة/إكمال ✅، (2) STT + بحث Wikipedia بمصادر ✅،
 (3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live ✅ / Agent control ✅، (5) مراجعة شروط المزودين وbenchmark عربي (QTA-02/AI-01 ✅؛ CodeCraft 402)،
-(6) P2-ERR-01، ثم بوابة الإطلاق. تقييم نقل المهام في `docs/OFFLOAD.md`. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.
+(6) P2-ERR-01 ✅ (مصفوفة أخطاء/retry/حفظ آمن)، ثم بوابة الإطلاق P2-GATE-01. تقييم نقل المهام في `docs/OFFLOAD.md`. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.

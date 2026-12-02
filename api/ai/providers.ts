@@ -1,6 +1,7 @@
 import type { Env } from '../env';
 import type { AiTask, CompletionRequest, ProviderAdapter, ProviderCompletion } from '../../shared/ai/router';
-import { ModelRouter } from '../../shared/ai/router';
+import { ModelRouter, ProviderError } from '../../shared/ai/router';
+import { isRetryableStatus } from '../../shared/errors';
 
 const ALL_TASKS: AiTask[] = ['draw', 'explain', 'vision', 'audio'];
 
@@ -29,7 +30,7 @@ function textFrom(payload: unknown): string {
 
 async function readSse(response: Response, onData: (data: string) => void): Promise<void> {
   const body = response.body;
-  if (!body) throw new Error('stream has no body');
+  if (!body) throw new ProviderError('stream has no body', { code: 'empty_stream', retryable: true });
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -67,6 +68,24 @@ function providerError(payload: Record<string, unknown>, fallback: string): stri
   return fallback;
 }
 
+function providerFailure(id: string, status: number, payload: Record<string, unknown>): ProviderError {
+  const raw = payload.error;
+  const code = raw && typeof raw === 'object' ? String((raw as Record<string, unknown>).code ?? 'provider_error') : 'provider_error';
+  const message = providerError(payload, `${id} HTTP ${status}`);
+  // 401/402/403/404 are account/model problems: retrying cannot fix them.
+  const retryable = status !== 401 && status !== 402 && status !== 403 && status !== 404 && isRetryableStatus(status);
+  return new ProviderError(`${id} HTTP ${status}: ${message}`, { status, code, retryable });
+}
+
+async function providerFetch(id: string, input: RequestInfo | URL, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new ProviderError(`${id} network error: ${message}`, { code: 'network_error', retryable: true });
+  }
+}
+
 function workersAiAdapter(env: Env): ProviderAdapter | null {
   const model = env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
   const canRest = Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
@@ -85,10 +104,11 @@ function workersAiAdapter(env: Env): ProviderAdapter | null {
       if (env.AI?.run) {
         const result = await env.AI.run(model, body);
         const text = textFrom(result);
-        if (!text) throw new Error('Workers AI returned empty content');
+        if (!text) throw new ProviderError('Workers AI returned empty content', { code: 'empty_content', retryable: true });
         return { text, provider: 'workers-ai', model };
       }
-      const response = await fetch(
+      const response = await providerFetch(
+        'workers-ai',
         `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
         {
           method: 'POST',
@@ -101,20 +121,15 @@ function workersAiAdapter(env: Env): ProviderAdapter | null {
         },
       );
       const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!response.ok) {
-        const errors = payload.errors;
-        const message = Array.isArray(errors) && errors[0] && typeof errors[0] === 'object'
-          ? String((errors[0] as Record<string, unknown>).message ?? 'Workers AI error')
-          : `Workers AI HTTP ${response.status}`;
-        throw new Error(message);
-      }
+      if (!response.ok) throw providerFailure('workers-ai', response.status, payload);
       const text = textFrom(payload.result ?? payload);
-      if (!text) throw new Error('Workers AI returned empty content');
+      if (!text) throw new ProviderError('Workers AI returned empty content', { code: 'empty_content', retryable: true });
       return { text, provider: 'workers-ai', model };
     },
     ...(canRest ? {
       async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
-        const response = await fetch(
+        const response = await providerFetch(
+          'workers-ai',
           `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
           {
             method: 'POST',
@@ -133,7 +148,7 @@ function workersAiAdapter(env: Env): ProviderAdapter | null {
         );
         if (!response.ok) {
           const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-          throw new Error(providerError(payload, `Workers AI HTTP ${response.status}`));
+          throw providerFailure('workers-ai', response.status, payload);
         }
         let text = '';
         await readSse(response, (data) => {
@@ -150,7 +165,7 @@ function workersAiAdapter(env: Env): ProviderAdapter | null {
           text += delta;
           onDelta(delta);
         });
-        if (!text) throw new Error('Workers AI returned empty stream');
+        if (!text) throw new ProviderError('Workers AI returned empty stream', { code: 'empty_stream', retryable: true });
         return { text, provider: 'workers-ai', model };
       },
     } : {}),
@@ -173,7 +188,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
     label: config.label,
     tasks: config.tasks ?? ALL_TASKS,
     async complete(request: CompletionRequest): Promise<ProviderCompletion> {
-      const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      const response = await providerFetch(config.id, `${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -190,19 +205,13 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         signal: request.signal,
       });
       const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!response.ok) {
-        const error = payload.error;
-        const message = error && typeof error === 'object'
-          ? String((error as Record<string, unknown>).message ?? `${config.id} error`)
-          : `${config.id} HTTP ${response.status}`;
-        throw new Error(message);
-      }
+      if (!response.ok) throw providerFailure(config.id, response.status, payload);
       const text = textFrom(payload);
-      if (!text) throw new Error(`${config.id} returned empty content`);
+      if (!text) throw new ProviderError(`${config.id} returned empty content`, { code: 'empty_content', retryable: true });
       return { text, provider: config.id, model: config.model };
     },
     async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
-      const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      const response = await providerFetch(config.id, `${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -220,7 +229,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-        throw new Error(providerError(payload, `${config.id} HTTP ${response.status}`));
+        throw providerFailure(config.id, response.status, payload);
       }
       let text = '';
       await readSse(response, (data) => {
@@ -240,7 +249,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
           onDelta(content);
         }
       });
-      if (!text) throw new Error(`${config.id} returned empty stream`);
+      if (!text) throw new ProviderError(`${config.id} returned empty stream`, { code: 'empty_stream', retryable: true });
       return { text, provider: config.id, model: config.model };
     },
   };
