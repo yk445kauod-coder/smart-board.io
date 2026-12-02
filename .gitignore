@@ -48,3 +48,10 @@ coverage/
 # Tauri build output
 src-tauri/target/
 src-tauri/gen/
+
+# Direct-distribution Android builds and signing material
+dist-android/
+*.jks
+*.keystore
+
+*.idsig

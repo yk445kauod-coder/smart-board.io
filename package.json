@@ -41,7 +41,8 @@
     "desktop:build": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri build",
     "android:init": "tauri android init --ci",
     "android:build": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --apk --target aarch64 --ci",
-    "android:build:debug": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --debug --apk --target aarch64 --ci"
+    "android:build:debug": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --debug --apk --target aarch64 --ci",
+    "android:release": "bash scripts/android-release.sh"
   },
   "dependencies": {
     "@google/genai": "^1.31.0",
