@@ -68,6 +68,7 @@ flowchart TD
   R --> W["Workers AI<br/>الأساسي"]
   R --> O["OpenRouter<br/>:free"]
   R --> L["Pollinations"]
+  R --> OVH["OVHcloud keyless<br/>(opt-in fallback)"]
   R -.-> M["Mock / تطوير"]
   B -->|Sealed query| RT["Neon Realtime"] --> P
   B -->|PDF.js + Tesseract| F["Web Workers<br/>داخل المتصفح"]

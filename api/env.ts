@@ -25,6 +25,9 @@ export interface Env {
   POLLINATIONS_API_KEY?: string;
   CODECRAFT_API_KEY?: string;
   CODECRAFT_MODEL?: string;
+  OVH_AI_ENABLED?: string;
+  OVH_AI_MODEL?: string;
+  OVH_AI_BASE_URL?: string;
   AI_MODEL?: string;
   AI_MOCK?: string;
   FEATURE_AI_AGENT?: string;
