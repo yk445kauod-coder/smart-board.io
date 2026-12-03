@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
 آخر تحديث: 2026-12-03 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `bf6b023` بعد دمج **PR #48** (إدارة المزودين والموديلات) و**PR #50** (تحويل `/api` إلى Worker Neon ونشره). العمل الحالي: لا شيء قيد التنفيذ؛ التالي بوابة الإطلاق P2-GATE-01.
+`main` @ `299027b` بعد دمج **PR #48** (إدارة المزودين والموديلات) و**PR #50** (تحويل `/api` إلى Worker Neon ونشره). العمل الحالي: إصلاح تهيئة المصادقة في الإنتاج (PR قيد الفتح)؛ التالي بوابة الإطلاق P2-GATE-01.
 
 > **E2E (2026-12-02):** بيانات الدخول التي قدمها المالك رفضها Neon Auth المحلي بـ`401 INVALID_EMAIL_OR_PASSWORD`، لذلك اختبارات auth-board/live-board/storage/account-deletion ما زالت skipped. يلزم حساب على نفس مشروع Auth أو إعادة تعيين كلمة المرور.
 
@@ -264,6 +264,7 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 - **Retry**: لا نعيد كتابة transaction بعد بدئها؛ فقط الحصول على اتصال Neon. S3/PUT آمن بإعادة الكتابة على نفس المفتاح.
 - **Board autosave**: يحفظ محلياً ويعيد المحاولة، لكن لا يوجد conflict resolution بين جهازين؛ آخر كتابة تفوز.
 - **CORS** مضبوط على `https://smartboard-eg.pages.dev,https://smartboardai.pages.dev` + localhost + Tauri.
+- **المصادقة في الإنتاج (2026-12-03):** أُضيف `.env.production` بروابط Neon Auth/Realtime العامة، وضُبطت `trusted_origins` في `neon_auth.project_config` للنطاقات الإنتاجية والمعاينات وlocalhost/Tauri عبر `pnpm auth:origins`. الدليل: صفحة الدخول لم تعد تعرض تحذير التهيئة، ومحاولة دخول خاطئة ترجع `Invalid email or password` وليس `Invalid origin`.
 - **JWT منتهي** لم يُختبر (401 بلا توكن/200 بتوكن فقط).
 - **التوكن** يُقرأ من `GET /token` وليس `getJWTToken()`؛ موثّق في AGENTS.
 
