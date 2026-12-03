@@ -316,6 +316,16 @@ function approved(env: Env, id: string): boolean {
 
 export function buildProviders(env: Env): ProviderAdapter[] {
   const providers: ProviderAdapter[] = [];
+  if (env.OVH_AI_ENABLED === '1' && approved(env, 'ovhcloud')) {
+    providers.push(openAiCompatibleAdapter({
+      id: 'ovhcloud',
+      label: `OVHcloud AI Endpoints keyless (${env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506'})`,
+      baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+      model: env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506',
+      tasks: ['draw', 'explain', 'vision'],
+    }));
+  }
+
   const workers = workersAiAdapter(env);
   if (workers && approved(env, 'workers-ai')) providers.push(workers);
 
@@ -337,16 +347,6 @@ export function buildProviders(env: Env): ProviderAdapter[] {
       baseUrl: 'https://text.pollinations.ai/openai',
       apiKey: env.POLLINATIONS_API_KEY,
       model: 'openai-fast',
-    }));
-  }
-
-  if (env.OVH_AI_ENABLED === '1' && approved(env, 'ovhcloud')) {
-    providers.push(openAiCompatibleAdapter({
-      id: 'ovhcloud',
-      label: `OVHcloud AI Endpoints keyless (${env.OVH_AI_MODEL ?? 'Meta-Llama-3_3-70B-Instruct'})`,
-      baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
-      model: env.OVH_AI_MODEL ?? 'Meta-Llama-3_3-70B-Instruct',
-      tasks: ['draw', 'explain', 'vision'],
     }));
   }
 

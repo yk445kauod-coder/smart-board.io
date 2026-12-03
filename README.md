@@ -65,10 +65,10 @@ flowchart TD
   A -->|Drizzle| P[("Neon Postgres")]
   A -->|SSE| B
   A --> R["موجّه النماذج"]
-  R --> W["Workers AI<br/>الأساسي"]
-  R --> O["OpenRouter<br/>:free"]
-  R --> L["Pollinations"]
-  R --> OVH["OVHcloud keyless<br/>(opt-in fallback)"]
+  R --> OVH["OVHcloud keyless<br/>Mistral 24B (primary)"]
+  R --> W["Workers AI<br/>fallback 1"]
+  R --> O["OpenRouter<br/>:free fallback 2"]
+  R --> L["Pollinations<br/>fallback 3"]
   R -.-> M["Mock / تطوير"]
   B -->|Sealed query| RT["Neon Realtime"] --> P
   B -->|PDF.js + Tesseract| F["Web Workers<br/>داخل المتصفح"]

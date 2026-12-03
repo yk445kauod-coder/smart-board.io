@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-02 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `d5fa71c` بعد دمج PR #40 (P2-AI-02: OVHcloud keyless fallback)، وقبله PR #39 (توثيق) وPR #38 (P2-ERR-01). العمل الحالي: لا شيء قيد التنفيذ؛ التالي بوابة الإطلاق P2-GATE-01.
+آخر تحديث: 2026-12-03 · الفرع: `feat/ovh-primary-benchmark` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
+`main` @ `4790a7f` بعد PR #41 (توثيق) وPR #40 (P2-AI-02: OVHcloud keyless fallback). العمل الحالي: **P2-AI-03** benchmark عربي وترقية OVH إلى الأساسي (PR #42 قيد الفتح)؛ التالي بوابة الإطلاق P2-GATE-01.
 
 > **E2E (2026-12-02):** بيانات الدخول التي قدمها المالك رفضها Neon Auth المحلي بـ`401 INVALID_EMAIL_OR_PASSWORD`، لذلك اختبارات auth-board/live-board/storage/account-deletion ما زالت skipped. يلزم حساب على نفس مشروع Auth أو إعادة تعيين كلمة المرور.
 
@@ -57,7 +57,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | AI protocol `{title,say,ops}` → BoardCommand | ✅ | `shared/ai/protocol.ts` + 4 اختبارات protocol |
 | AI router: task/fallback/validation retry/transport retry/circuit breaker | ✅ | `shared/ai/router.ts` + 13 اختبارات؛ 402 غير قابل للإعادة، و429/5xx/network يعاد مرة واحدة |
 | Error matrix + retries + board save safety | ✅ | `shared/errors.ts` + `shared/retry.ts`؛ S3 3 محاولات، Wikipedia محاولتان + 8s، Neon اتصال فقط؛ حفظ محلي متسلسل وbackoff 2→30s و`beforeunload` |
-| Workers AI/OpenRouter/Pollinations/OVHcloud keyless/CodeCraft adapters | ✅ | `api/ai/providers.ts`؛ mock للتطوير بلا مفاتيح؛ Pollinations صُحح إلى `/openai` + `openai-fast`؛ OVH keyless اختياري (`OVH_AI_ENABLED=1`)؛ CodeCraft dev-only ويرفض 402 |
+| OVHcloud keyless ← Workers AI/OpenRouter/Pollinations/CodeCraft | ✅ | `api/ai/providers.ts`؛ OVH أولاً عند `OVH_AI_ENABLED=1` بموديل `Mistral-Small-3.2-24B-Instruct-2506`، ثم المزودون ذوو المفاتيح؛ CodeCraft dev-only ويرفض 402 |
 | AI usage ledger + RLS | ✅ | migration `0002_ai_usage`؛ سجل تفصيلي لكل محاولة؛ `ISOLATION PASS`؛ صف `mock/success` في DB |
 | حصة AI ذرية + سقف منصة + إيقاف عام | ✅ | `ai_quota_reservations` + `ai_platform_settings` + دوال security definer وقفل استشاري؛ 3000/300/60 UTC؛ زر في `/app/settings`؛ 10 حجوزات متوازية → 5، وتعطيل/تشغيل في `ISOLATION PASS` |
 | Agent panel (توليد درس وتطبيقه على السبورة) | ✅ | auth E2E: POST `/ai/lesson` 200 + زيادة `data-element-count` + PATCH 200 |
@@ -198,10 +198,10 @@ pnpm test:isolation
   → ISOLATION PASS
 
 pnpm test
-  → 19 files · 111 tests passed (30 جديدة: 9 كتالوج/retry + 4 مسار أخطاء + 3 router + 1 Wikipedia + 1 CodeCraft 402 + 2 سياسة حفظ + 4 عميل API + 3 بث SSE + 3 OVH)
+  → 19 files · 112 tests passed (31 جديدة: 9 كتالوج/retry + 4 مسار أخطاء + 3 router + 1 Wikipedia + 1 CodeCraft 402 + 2 سياسة حفظ + 4 عميل API + 3 بث SSE + 4 OVH)
 
 pnpm verify (مع .env.local)
-  → secret check · lint · typecheck · 111 tests · ISOLATION PASS
+  → secret check · lint · typecheck · 112 tests · ISOLATION PASS
   → build 768 modules
   → e2e 10 passed / 4 skipped (E2E_EMAIL غير متاح)
   → exit 0 (2026-12-02، `pnpm verify` بعد P2-ERR-01 — PR #38)
