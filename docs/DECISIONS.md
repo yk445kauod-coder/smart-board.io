@@ -861,3 +861,39 @@ OpenFreeMap يعلن: الاستخدام التجاري مسموح، لا مفا
 
 **الحدود:** المالك الأعلى صلاحية يمكنه تغيير أدوار أي مؤسسة؛ لا فصل صلاحيات بين مالكي المنصة
 (كلهم في القائمة). الحماية النهائية هي قائمة البريد/المعرّف في إعدادات Worker.
+
+## ADR-052 — إصلاحات إنتاج 2026-12-03: Workers AI، دفعات الوكيل، وMapLibre worker (2026-12-03)
+
+**السياق:** على `https://smartboard-eg.pages.dev` فشل توليد الدرس برسالة «تعذّر توليد الدرس من
+المزودين». سجل Worker أظهر `workers-ai#1.1: response is not valid JSON` و
+`ai_quota_finish_failed: Cannot use a pool after calling end on the pool`. وبعد إصلاح AI ظهرت
+السبورة فارغة رغم «طُبقت»، ثم فشل Atlas بـ `Worker failed to load`.
+
+**القرارات:**
+1. Workers AI يستخدم `complete()` (REST غير streaming) لأن مسار streaming في حسابنا يرجع
+   أحداثاً لا تُطابق `response`/JSON؛ النموذج الافتراضي `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
+   و`AI_MODEL` صار متغيراً صريحاً في `wrangler-api.toml`. OpenRouter/Pollinations يحتفظان بـstreaming.
+2. إنهاء حجز الحصة يستخدم pool جديداً بعد انتهاء stream، لأن pool الطلب يُغلق في `waitUntil`.
+3. `BoardPage` يحتفظ بـ`agentBatches[]` و`BoardEditor` يطبّق كل الدفعات المعلّقة في تحديث واحد؛
+   هذا يمنع React batching من إسقاط الخطوات السريعة (كان آخر عنصر فقط يُطبّق).
+4. Vite ينسخ `maplibre-gl-worker.mjs` إلى `dist/assets` بعد البناء، لأن MapLibre 6 يحل worker
+   نسبياً إلى الـchunk المجزّأ؛ بدونه تظهر الخريطة فارغة مع خطأ worker.
+
+**البدائل المرفوضة:** إبقاء streaming مع parser متسامح (يخفي رداً غير صالح)؛ إبطاء SSE صناعياً
+لإجبار React على الرسم (هش)؛ استضافة worker من CDN خارجي (كسر CSP/الخصوصية).
+
+**الحدود:** Workers AI أبطأ (6–10s) ويعطي تخطيطاً أبسط من OpenRouter؛ الأسهم قد تقطع النصوص.
+هذا قيد جودة تخطيط يُعالج في المرحلة 2، وليس عطلاً في الحفظ. MapLibre worker يزيد `dist` ~544KB.
+
+## ADR-053 — حساب المؤسس وصلاحية المنصة الكاملة (2026-12-03)
+
+**القرار:** `yk445kauod@gmail.com` هو المالك/المؤسس وصاحب صلاحية المنصة الكاملة. أُنشئ الحساب
+عبر `/signup` (بريد/كلمة مرور، 18+، موافقة على الشروط)، وأُضيف إلى
+`PLATFORM_ADMIN_EMAILS` في `wrangler-api.toml` (production وstaging). التحقق يتم في
+`shared/auth/platform.ts` بمقارنة البريد (case-insensitive) أو `PLATFORM_ADMIN_USER_IDS`.
+
+**لماذا لا جدول `founder`:** لا يوجد جدول مستخدمين في Postgres؛ الهوية في Neon Auth، والصلاحية
+في Worker env. إضافة دور «مؤسس» في DB كانت ستضيف مساراً ثانياً للصلاحية بلا حاجة.
+
+**الحدود:** كل من في القائمة يملك صلاحية كاملة (لا فصل أدوار بين مالكي المنصة). كلمة المرور
+غير محفوظة في الريبو أو docs؛ استخدم مدير كلمات مرور. تغيير القائمة يحتاج نشر Worker.

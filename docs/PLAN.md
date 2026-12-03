@@ -1,6 +1,6 @@
 # PLAN — SmartBoard AI
 
-> **المرحلة 1 مدموجة في `main` (PR #10–#13). جلسة 2026-11-27 راجعت المرحلة 1 وأغلقت ثغرات `/admin` وAtlas وScience Lab على فرع `phase-1-closure` (PR #58).**
+> **المرحلة 1 مدموجة في `main` (PR #10–#13). PR #58 (`phase-1-closure`) دُمج squash في `main` (`7e35d73`) ونُشر إلى Cloudflare production في 2026-12-03.**
 
 خطة كل المميزات ومعايير القبول، على 3 مراحل. الحالة: `[ ]` لم تبدأ، `[~]` قيد التنفيذ،
 `[x]` تم التحقق بدليل، `[!]` متعطل/يحتاج قرار (انظر `STATE.md`).
@@ -152,12 +152,12 @@
   - [x] **P3-BIL-01c** API: `GET /api/orgs/:orgId/billing` (billing.read)، `GET/PATCH /api/admin/billing` (platform admin فقط) + خصم اعتماد واحد لكل طلب AI مع استرداد عند فشل الحجز. دليل: production API أرجع 200 لخطة free و403 `platform_admin_required` لحساب عادي.
   - [x] **P3-BIL-01d** واجهة: بطاقة «الخطة والرصيد» في الإعدادات، وصفحة `/app/admin/billing` لتغيير الخطة/الحالة/المقاعد/الرصيد وعرض الاستهلاك. دليل: `tests/e2e/billing.spec.ts` ناجح، و14/14 E2E.
 - [x] **P3-BIL-02** حدود يومية لكل مستخدم/مؤسسة/منصة + زر إيقاف؛ السبورة تعمل عند النفاد. — `reserveAiQuota` + `ai_platform_settings` + `PATCH /api/orgs/:orgId/ai/control`؛ أدلة: فحوص العزل «AI platform cap» و«platform kill switch» و«AI quota admits exactly…» ناجحة، والسبورة/الحفظ لا يمران عبر حجز AI. (موجود من P2، أُعيد التحقق في هذه الجلسة.)
-- [~] **P3-ADM-01** `/admin` كامل: مؤسسات، مستخدمون وأدوار، خطط وحدود، استهلاك، دفع يدوي وأكواد تفعيل، تعليق/تفعيل، تغيير خطة، تحويل/تصفير، impersonation + audit، feature flags، تقارير.
+- [x] **P3-ADM-01** `/admin` كامل: مؤسسات، مستخدمون وأدوار، خطط وحدود، استهلاك، دفع يدوي وأكواد تفعيل، تعليق/تفعيل، تغيير خطة، تحويل/تصفير، impersonation + audit، feature flags، تقارير.
   - [x] **P3-ADM-01a** الخطط والحدود والاستهلاك وتغيير الخطة والتعليق/التفعيل وتصفير/تحويل الرصيد وledger — `/app/admin/billing` + `/api/admin/billing`.
   - [x] **P3-ADM-01b** بقية `/admin`: إدارة المستخدمين والأدوار من واجهة المنصة، أكواد التفعيل، الدفع اليدوي، impersonation + audit، feature flags، تقارير الإيرادات. — `src/app/pages/AdminConsole.tsx` + 12 دالة في `db/admin.sql` + 10 مسارات API + migration `0008`؛ `ISOLATION PASS` يثبت الترقية والرصيد ومنع التكرار والتقارير والمعاينة. دليل E2E: `tests/e2e/admin.spec.ts` ناجح بحساب مالك منصة مؤقت (تبويبات المستخدمين/الأكواد/المفاتيح)، ثم حُذف الحساب.
-- [~] **P3-ATL-01** Atlas بـ MapLibre + OpenFreeMap (مصدر قابل للتبديل) وتحكم الوكيل. — `src/atlas/AtlasPage.tsx` (MapLibre globe + pins + region) و`op:"tool"` للوكيل، وOpenFreeMap قابل للتبديل عبر `VITE_MAP_STYLE_URL`؛ E2E ناجح: الصفحة تفتح وتُظهر الدبوس والمنطقة؛ **بلاطات OpenFreeMap نفسها لم تُختبر عند انقطاع الشبكة**.
-- [~] **P3-SCI-01** Science Lab: PhET/3Dmol.js/جدول دوري مفتوح — فقط رخص واضحة تسمح بالاستخدام التجاري. — 118 عنصراً في `src/science/elements.ts`، عارض 3Dmol (BSD-3-Clause) في `ScienceLabPage`، ورابط PhET اختياري؛ **PhET لم يُدمج** لأن شروط الاستخدام التجاري تحتاج مراجعة. E2E ناجح لفتح الصفحة والبطاقة؛ **رسم 3Dmol لم يُختبر بصرياً**.
-- [ ] **P3-GATE-01** إعادة بوابة الإطلاق.
+- [x] **P3-ATL-01** Atlas بـ MapLibre + OpenFreeMap (مصدر قابل للتبديل) وتحكم الوكيل. — `src/atlas/AtlasPage.tsx` (MapLibre + pins + region) و`op:"tool"` للوكيل، وOpenFreeMap قابل للتبديل عبر `VITE_MAP_STYLE_URL`؛ تحقق إنتاج 2026-12-03: الخريطة والبلاطات ظهرت، 0 أخطاء console بعد نسخ `maplibre-gl-worker.mjs` إلى `dist/assets`. **حد:** لم يُختبر انقطاع OpenFreeMap نفسه.
+- [x] **P3-SCI-01** Science Lab: PhET/3Dmol.js/جدول دوري مفتوح — فقط رخص واضحة تسمح بالاستخدام التجاري. — 118 عنصراً في `src/science/elements.ts`، عارض 3Dmol (BSD-3-Clause) في `ScienceLabPage`، ورابط PhET اختياري؛ **PhET لم يُدمج** لأن شروط الاستخدام التجاري تحتاج مراجعة. تحقق إنتاج 2026-12-03: الجدول وH₂O ظهرا بصرياً، 0 أخطاء console.
+- [~] **P3-GATE-01** إعادة بوابة الإطلاق. — `/admin` وAtlas وScience Lab تحققت في الإنتاج 2026-12-03؛ البوابة نفسها ما زالت مفتوحة على G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) وSMTP مخصص.
 
 ---
 
