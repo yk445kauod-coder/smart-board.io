@@ -14,3 +14,15 @@ PLATFORM_ADMIN_EMAILS = "yk445kauod@gmail.com"
 AI_DAILY_PLATFORM_LIMIT = "3000"
 AI_DAILY_ORG_LIMIT = "300"
 AI_DAILY_USER_LIMIT = "60"
+
+[env.staging]
+name = "smartboard-ai-api-staging"
+
+[env.staging.vars]
+APP_ORIGIN = "https://smartboard-ai-staging.pages.dev,https://staging.smartboard-eg.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173"
+ENVIRONMENT = "staging"
+AI_APPROVED_PROVIDERS = "workers-ai,openrouter,pollinations"
+PLATFORM_ADMIN_EMAILS = "yk445kauod@gmail.com"
+AI_DAILY_PLATFORM_LIMIT = "300"
+AI_DAILY_ORG_LIMIT = "100"
+AI_DAILY_USER_LIMIT = "20"
