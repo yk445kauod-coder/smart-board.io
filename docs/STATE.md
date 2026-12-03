@@ -57,7 +57,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | AI protocol `{title,say,ops}` → BoardCommand | ✅ | `shared/ai/protocol.ts` + 4 اختبارات protocol |
 | AI router: task/fallback/validation retry/transport retry/circuit breaker | ✅ | `shared/ai/router.ts` + 13 اختبارات؛ 402 غير قابل للإعادة، و429/5xx/network يعاد مرة واحدة |
 | Error matrix + retries + board save safety | ✅ | `shared/errors.ts` + `shared/retry.ts`؛ S3 3 محاولات، Wikipedia محاولتان + 8s، Neon اتصال فقط؛ حفظ محلي متسلسل وbackoff 2→30s و`beforeunload` |
-| OVHcloud keyless ← Workers AI/OpenRouter/Pollinations/CodeCraft | ✅ | `api/ai/providers.ts`؛ OVH أولاً عند `OVH_AI_ENABLED=1` بموديل `Mistral-Small-3.2-24B-Instruct-2506`، ثم المزودون ذوو المفاتيح؛ CodeCraft dev-only ويرفض 402 |
+| OVHcloud keyless ← BlockRun ← Free.ai ← Kilo ← Workers AI/OpenRouter/Pollinations/CodeCraft | ✅ | `api/ai/providers.ts`؛ OVH أولاً عند `OVH_AI_ENABLED=1`، ثم BlockRun/Free.ai/Kilo بلا مفتاح (Free.ai يقبل مفتاحاً اختيارياً)، ثم المزودون القدامى؛ الثلاثة الجدد `prompt-only` (لا board/PDF)، وخلف flags وproduction gate |
 | AI usage ledger + RLS | ✅ | migration `0002_ai_usage`؛ سجل تفصيلي لكل محاولة؛ `ISOLATION PASS`؛ صف `mock/success` في DB |
 | حصة AI ذرية + سقف منصة + إيقاف عام | ✅ | `ai_quota_reservations` + `ai_platform_settings` + دوال security definer وقفل استشاري؛ 3000/300/60 UTC؛ زر في `/app/settings`؛ 10 حجوزات متوازية → 5، وتعطيل/تشغيل في `ISOLATION PASS` |
 | Agent panel (توليد درس وتطبيقه على السبورة) | ✅ | auth E2E: POST `/ai/lesson` 200 + زيادة `data-element-count` + PATCH 200 |

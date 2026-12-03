@@ -596,7 +596,8 @@ Pollinations/CodeCraft). بعد benchmark عربي، رُفع OVHcloud إلى ا
   `Mistral-Small-3.2-24B-Instruct-2506` (أسرع من Llama في التعادل)، و`OVH_AI_MODEL`
   للتبديل إلى `Meta-Llama-3_3-70B-Instruct` أو غيره.
 - عند `OVH_AI_ENABLED=1` يأتي **أولاً** في `buildProviders`، ثم fallback:
-  Workers AI ← OpenRouter ← Pollinations ← CodeCraft (تطوير فقط) ← mock.
+  BlockRun ← Free.ai ← Kilo ← Workers AI ← OpenRouter ← Pollinations ← CodeCraft
+  (تطوير فقط) ← mock. تفاصيل ADR-040.
 - المهام: `draw` و`explain` و`vision` فقط.
 - في production يلزم `AI_APPROVED_PROVIDERS` يحتوي `ovhcloud`؛ الافتراضي يبقى مقفولاً.
   هذا يمنع تشغيله قبل مراجعة الشروط والسن، ولا يتعارض مع اختياره كأساسي في التطوير.
@@ -608,3 +609,37 @@ Pollinations/CodeCraft). بعد benchmark عربي، رُفع OVHcloud إلى ا
 429 متكرر من عناوين مشتركة، ولا تقييم بصري عربي كامل. رخصة Mistral Small 3.2
 (Apache 2.0 حسب صفحة الموديل) وLlama 3.3 Community License؛ يجب مراجعة الرخصة لكل
 موديل قبل الإنتاج.
+
+## ADR-040 — إضافة BlockRun وKilo وFree.ai إلى راوتر المزودين (2026-12-03)
+
+**الطلب:** بعد بحث مزودين keyless إضافيين، وافق المالك على **Kilo** و**BlockRun**
+و**Free.ai**، على أساس أن المنصة لا ترسل بيانات شخصية للطلاب إلى الوكيل.
+
+**القرار:**
+- إضافة ثلاثة محولات OpenAI-compatible:
+  - `blockrun`: `https://blockrun.ai/api/v1`، موديل `nvidia/nemotron-3-ultra-550b`،
+    بلا مفتاح، 30 req/min + 300/hr لكل IP.
+  - `kilo`: `https://api.kilo.ai/api/gateway`، موديل
+    `nvidia/nemotron-3-ultra-550b-a55b:free`، بلا مفتاح، 200 req/hr لكل IP.
+  - `freeai`: `https://api.free.ai/v1`، موديل `qwen7b`، **بلا مفتاح** (مفتاح
+    `FREEAI_API_KEY` اختياري)، 60 RPM / 30K tokens/day / 1000 req/month.
+- الترتيب عند التفعيل: `ovhcloud` ← `blockrun` ← `freeai` ← `kilo` ← Workers AI ←
+  OpenRouter ← Pollinations ← CodeCraft (تطوير) ← mock.
+- كل الثلاثة `contextPolicy: 'prompt-only'`: لا يُرسل `boardSummary` ولا `pdfText`
+  ولا الصف/الجمهور؛ يبقى **طلب المدرس فقط**. هذا تنفيذ صارم لقرار «لا بيانات طلاب».
+- كل الثلاثة خلف flags: `BLOCKRUN_ENABLED=1`، `FREEAI_ENABLED=1`، `KILO_ENABLED=1`.
+  `FREEAI_API_KEY` اختياري. وفي production يلزم أيضاً وجود المعرّف في
+  `AI_APPROVED_PROVIDERS`؛ الافتراضي مقفول.
+- BlockRun/Kilo/Free.ai لا تدخل production قبل مراجعة شروط الاستخدام والسن.
+
+**الأدلة الحية (2026-12-03):**
+- BlockRun عبر `buildProviders`/`ModelRouter` و`buildLessonMessages` مع boardSummary
+  وPDF وهميين: 200، 25.6s، JSON صالح، 4 خطوات/13 عملية، `provider=blockrun`.
+- Free.ai بلا مفتاح عبر نفس المسار: 200، 28.9s، JSON صالح، 4 خطوات/16 عملية.
+- Kilo عبر نفس المسار: 200، 35.7s، JSON صالح، 4 خطوات/10 عمليات، `provider=kilo`.
+- اختبارات الوحدة: لا `Authorization` لـBlockRun/Kilo/Free.ai keyless؛ Free.ai بالمفتاح يرسل Bearer؛
+  الترتيب صحيح؛ production gate يمنع الثلاثة؛ `prompt-only` يحذف سياق السبورة/PDF.
+- `npm run lint` و`npm run typecheck` و`npm run build` ناجحة.
+
+**الحدود:** BlockRun/Kilo/Free.ai طبقات مجانية قد تسجل/تستخدم الـprompt؛ لا PII.
+لا SLA، والـ429 وارد. لا تقييم بصري عربي كامل.

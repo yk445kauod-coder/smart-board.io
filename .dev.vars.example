@@ -20,6 +20,20 @@ CODECRAFT_MODEL=gpt-5.5
 OVH_AI_ENABLED=
 OVH_AI_MODEL=Mistral-Small-3.2-24B-Instruct-2506
 OVH_AI_BASE_URL=https://oai.endpoints.kepler.ai.cloud.ovh.net/v1
+
+# Keyless free tiers (opt-in; no student/board/PDF context is sent to these)
+BLOCKRUN_ENABLED=
+BLOCKRUN_MODEL=nvidia/nemotron-3-ultra-550b
+BLOCKRUN_BASE_URL=https://blockrun.ai/api/v1
+KILO_ENABLED=
+KILO_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
+KILO_BASE_URL=https://api.kilo.ai/api/gateway
+
+# Free.ai is keyless; FREEAI_API_KEY is optional
+FREEAI_ENABLED=
+FREEAI_API_KEY=
+FREEAI_MODEL=qwen7b
+FREEAI_BASE_URL=https://api.free.ai/v1
 AI_MODEL=
 AI_MOCK=
 FEATURE_AI_AGENT=

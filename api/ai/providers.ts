@@ -180,6 +180,7 @@ interface OpenAiAdapterConfig {
   model: string;
   tasks?: AiTask[];
   extraHeaders?: Record<string, string>;
+  contextPolicy?: 'full' | 'prompt-only';
 }
 
 function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
@@ -187,6 +188,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
     id: config.id,
     label: config.label,
     tasks: config.tasks ?? ALL_TASKS,
+    contextPolicy: config.contextPolicy,
     async complete(request: CompletionRequest): Promise<ProviderCompletion> {
       const response = await providerFetch(config.id, `${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
@@ -323,6 +325,40 @@ export function buildProviders(env: Env): ProviderAdapter[] {
       baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       model: env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506',
       tasks: ['draw', 'explain', 'vision'],
+    }));
+  }
+
+  if (env.BLOCKRUN_ENABLED === '1' && approved(env, 'blockrun')) {
+    providers.push(openAiCompatibleAdapter({
+      id: 'blockrun',
+      label: `BlockRun keyless (${env.BLOCKRUN_MODEL ?? 'nvidia/nemotron-3-ultra-550b'})`,
+      baseUrl: env.BLOCKRUN_BASE_URL ?? 'https://blockrun.ai/api/v1',
+      model: env.BLOCKRUN_MODEL ?? 'nvidia/nemotron-3-ultra-550b',
+      tasks: ['draw', 'explain', 'vision'],
+      contextPolicy: 'prompt-only',
+    }));
+  }
+
+  if ((env.FREEAI_ENABLED === '1' || env.FREEAI_API_KEY) && approved(env, 'freeai')) {
+    providers.push(openAiCompatibleAdapter({
+      id: 'freeai',
+      label: `Free.ai ${env.FREEAI_API_KEY ? '(key)' : 'keyless'} (${env.FREEAI_MODEL ?? 'qwen7b'})`,
+      baseUrl: env.FREEAI_BASE_URL ?? 'https://api.free.ai/v1',
+      apiKey: env.FREEAI_API_KEY,
+      model: env.FREEAI_MODEL ?? 'qwen7b',
+      tasks: ['draw', 'explain', 'vision'],
+      contextPolicy: 'prompt-only',
+    }));
+  }
+
+  if (env.KILO_ENABLED === '1' && approved(env, 'kilo')) {
+    providers.push(openAiCompatibleAdapter({
+      id: 'kilo',
+      label: `Kilo Gateway keyless (${env.KILO_MODEL ?? 'nvidia/nemotron-3-ultra-550b-a55b:free'})`,
+      baseUrl: env.KILO_BASE_URL ?? 'https://api.kilo.ai/api/gateway',
+      model: env.KILO_MODEL ?? 'nvidia/nemotron-3-ultra-550b-a55b:free',
+      tasks: ['draw', 'explain', 'vision'],
+      contextPolicy: 'prompt-only',
     }));
   }
 
