@@ -726,9 +726,12 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
         console.error('ai_stream_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
       }
     } finally {
-      await finishAiQuota(pool(c), org, reservationId, finalUsage).catch((error) =>
+      // The request pool is closed as soon as the stream response is returned.
+      const quotaPool = createPool(c.env.DATABASE_URL);
+      await finishAiQuota(quotaPool, org, reservationId, finalUsage).catch((error) =>
         console.error('ai_quota_finish_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'),
       );
+      await quotaPool.end().catch(() => undefined);
     }
   });
 });

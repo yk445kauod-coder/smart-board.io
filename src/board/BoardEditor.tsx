@@ -111,7 +111,7 @@ export interface BoardEditorProps {
   onToolOpen?: (tool: 'atlas' | 'science', params?: string) => void;
   readOnly?: boolean;
   undoAgentSeq?: number;
-  agentBatch?: AgentBatch | null;
+  agentBatches?: AgentBatch[];
 }
 
 export function BoardEditor({
@@ -128,7 +128,7 @@ export function BoardEditor({
   onToolOpen,
   readOnly = false,
   undoAgentSeq = 0,
-  agentBatch,
+  agentBatches = [],
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
   const doc = history.present;
@@ -191,11 +191,14 @@ export function BoardEditor({
   }, [initialDoc, readOnly]);
 
   useEffect(() => {
-    if (readOnly || !agentBatch || agentBatch.seq === appliedBatch.current) return;
-    appliedBatch.current = agentBatch.seq;
+    if (readOnly) return;
+    const pending = agentBatches.filter((batch) => batch.seq > appliedBatch.current);
+    if (pending.length === 0) return;
+    appliedBatch.current = pending[pending.length - 1]!.seq;
     setHistory((current) => {
       try {
-        const next = commitBatch(current, agentBatch.commands);
+        let next = current;
+        for (const batch of pending) next = commitBatch(next, batch.commands);
         if (next === current) return current;
         lastAgentPastLength.current = next.past.length;
         return next;
@@ -204,7 +207,7 @@ export function BoardEditor({
         return current;
       }
     });
-  }, [agentBatch, readOnly]);
+  }, [agentBatches, readOnly]);
 
   useEffect(() => {
     if (!undoAgentSeq || undoAgentSeq === lastUndoAgent.current) return;
