@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { emptyDoc } from '../../shared/board/model';
 import { parseLessonScript, opsToCommands, AiProtocolError } from '../../shared/ai/protocol';
 import { CircuitBreaker, ModelRouter, ProviderError, RouterError, type ProviderAdapter } from '../../shared/ai/router';
-import { buildProviders } from '../../api/ai/providers';
+import { buildProviders, providerCatalog } from '../../api/ai/providers';
 import { searchWikipedia } from '../../api/ai/search';
 import { buildLessonMessages } from '../../shared/ai/prompt';
 
@@ -427,6 +427,43 @@ describe('AI router', () => {
     ]);
   });
 
+  it('sends board and PDF context to the new free providers', async () => {
+    const bodies: string[] = [];
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(String(init?.body));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify(valid) } }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      for (const [flag, id] of [
+        ['BLOCKRUN_ENABLED', 'blockrun'],
+        ['FREEAI_ENABLED', 'freeai'],
+        ['KILO_ENABLED', 'kilo'],
+      ] as const) {
+        const provider = buildProviders({ ENVIRONMENT: 'development', [flag]: '1' } as never)
+          .find((item) => item.id === id);
+        expect(provider?.contextPolicy).toBe('full');
+        await provider!.complete({
+          task: 'draw',
+          messages: buildLessonMessages({
+            prompt: 'اشرح دورة الماء',
+            boardSummary: 'اسم الطالب: أحمد',
+            pdfText: 'بيانات PDF المرجعية',
+          }),
+        });
+      }
+      expect(bodies).toHaveLength(3);
+      for (const body of bodies) {
+        expect(body).toContain('اسم الطالب: أحمد');
+        expect(body).toContain('بيانات PDF المرجعية');
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not send board or PDF context to prompt-only providers', async () => {
     let userMessage = '';
     const promptOnly: ProviderAdapter = {
@@ -477,6 +514,58 @@ describe('AI router', () => {
       AI_APPROVED_PROVIDERS: 'ovhcloud',
     } as never);
     expect(allowed.map((item) => item.id)).toEqual(['ovhcloud']);
+  });
+
+  it('applies platform overrides to enable, model, base URL and order', async () => {
+    const env = { ENVIRONMENT: 'development', BLOCKRUN_ENABLED: '1', FREEAI_ENABLED: '1', KILO_ENABLED: '1' } as never;
+    const providers = buildProviders(env, {
+      blockrun: { enabled: false },
+      freeai: { model: 'custom-model', baseUrl: 'https://free.example.test/v1' },
+      kilo: { priority: 1 },
+    });
+    expect(providers.map((item) => item.id)).toEqual(['kilo', 'freeai', 'mock']);
+    const freeai = providers.find((item) => item.id === 'freeai');
+    expect(freeai?.label).toContain('custom-model');
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://free.example.test/v1/chat/completions');
+      expect(JSON.parse(String(init?.body)).model).toBe('custom-model');
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify(valid) } }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await freeai!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('catalog shows disabled, missing-key and active states', () => {
+    const catalog = providerCatalog({ ENVIRONMENT: 'development' } as never, {});
+    expect(catalog.find((item) => item.id === 'blockrun')?.reason).toBe('disabled');
+    expect(catalog.find((item) => item.id === 'openrouter')?.reason).toBe('missing_key');
+    expect(catalog.find((item) => item.id === 'blockrun')?.active).toBe(false);
+
+    const enabled = providerCatalog({ ENVIRONMENT: 'development', BLOCKRUN_ENABLED: '1' } as never, {});
+    expect(enabled.find((item) => item.id === 'blockrun')?.active).toBe(true);
+  });
+
+  it('catalog keeps the production approval gate visible', () => {
+    const blocked = providerCatalog({
+      ENVIRONMENT: 'production',
+      BLOCKRUN_ENABLED: '1',
+    } as never, {});
+    expect(blocked.find((item) => item.id === 'blockrun')?.reason).toBe('production_not_approved');
+    expect(blocked.find((item) => item.id === 'blockrun')?.active).toBe(false);
+
+    const allowed = providerCatalog({
+      ENVIRONMENT: 'production',
+      BLOCKRUN_ENABLED: '1',
+      AI_APPROVED_PROVIDERS: 'blockrun',
+    } as never, {});
+    expect(allowed.find((item) => item.id === 'blockrun')?.active).toBe(true);
   });
 
   it('throws when no provider supports the task', async () => {

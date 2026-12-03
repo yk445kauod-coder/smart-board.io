@@ -789,3 +789,62 @@ export async function healthCheck(pool: Pool): Promise<boolean> {
   });
   return result.rows[0]?.ok === 1;
 }
+
+export interface AiProviderConfigInput {
+  providerId: string;
+  enabled: boolean;
+  model: string | null;
+  baseUrl: string | null;
+  priority: number;
+}
+
+/** Platform-level provider overrides. Always called through withUser so the
+ * security-definer function can bind updated_by to the authenticated user. */
+export async function listAiProviderConfigs(
+  pool: Pool,
+  userId: string,
+): Promise<Record<string, { enabled: boolean; model: string | null; baseUrl: string | null; priority: number }>> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute<{
+      provider_id: string;
+      enabled: boolean;
+      model: string | null;
+      base_url: string | null;
+      priority: number;
+    }>(sql`select provider_id, enabled, model, base_url, priority from public.list_ai_provider_configs()`);
+    return Object.fromEntries(result.rows.map((row) => [
+      row.provider_id,
+      {
+        enabled: row.enabled,
+        model: row.model,
+        baseUrl: row.base_url,
+        priority: row.priority,
+      },
+    ]));
+  });
+}
+
+export async function setAiProviderConfig(
+  pool: Pool,
+  userId: string,
+  input: AiProviderConfigInput,
+): Promise<void> {
+  await withUser(pool, userId, async (db) => {
+    await db.execute(sql`
+      select public.set_ai_provider_config(
+        ${input.providerId},
+        ${input.enabled},
+        ${input.model},
+        ${input.baseUrl},
+        ${input.priority},
+        ${userId}
+      )
+    `);
+  });
+}
+
+export async function resetAiProviderConfig(pool: Pool, userId: string, providerId: string): Promise<void> {
+  await withUser(pool, userId, async (db) => {
+    await db.execute(sql`select public.delete_ai_provider_config(${providerId}, ${userId})`);
+  });
+}

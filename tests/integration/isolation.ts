@@ -15,6 +15,9 @@ import {
   getStorageSnapshot,
   getProject,
   listProjects,
+  listAiProviderConfigs,
+  setAiProviderConfig,
+  resetAiProviderConfig,
   type UserIdentity,
 } from '../../db/repo';
 import { withOrg } from '../../db/scoped';
@@ -179,6 +182,34 @@ try {
     missingCtx = true;
   }
   check('query layer rejects missing org context', missingCtx);
+
+  let directProviderRead = false;
+  try {
+    await withOrg(pool, ctxA, (db) => db.execute(sql`select * from ai_provider_config`));
+  } catch {
+    directProviderRead = true;
+  }
+  check('app_user cannot read ai_provider_config directly', directProviderRead);
+
+  await setAiProviderConfig(pool, userA.id, {
+    providerId: 'blockrun',
+    enabled: false,
+    model: 'nvidia/nemotron-3-ultra-550b',
+    baseUrl: 'https://blockrun.ai/api/v1',
+    priority: 7,
+  });
+  const providerConfigs = await listAiProviderConfigs(pool, userA.id);
+  check('platform provider config roundtrips through security-definer functions', providerConfigs.blockrun?.priority === 7 && providerConfigs.blockrun?.enabled === false);
+  await resetAiProviderConfig(pool, userA.id, 'blockrun');
+  check('platform provider config can be reset', !(await listAiProviderConfigs(pool, userA.id)).blockrun);
+
+  let actorMismatch = false;
+  try {
+    await withOrg(pool, ctxB, (db) => db.execute(sql`select public.set_ai_provider_config('blockrun', true, null, null, 1, ${userA.id})`));
+  } catch {
+    actorMismatch = true;
+  }
+  check('provider config rejects a mismatched actor', actorMismatch);
 } catch (error) {
   console.error('ERROR', error);
   failures += 1;
