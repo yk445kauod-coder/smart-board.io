@@ -11,7 +11,7 @@
 
 | البند | الحالة | الدليل |
 |---|---|---|
-| G-01 أمر `pnpm verify` واحد + CI يمنع النشر | ✅ | `pnpm check:secrets` + lint + typecheck + 124 اختبار + `ISOLATION PASS` + build + E2E؛ CI workflow موجود ويُنتظر ناتج الدفع |
+| G-01 أمر `pnpm verify` واحد + CI يمنع النشر | ✅ | `pnpm check:secrets` + lint + typecheck + 124 اختبار + `ISOLATION PASS` + build + E2E؛ CI `verify` نجح على PR #54: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47185136628 |
 | G-02 staging وproduction بداتابيز منفصلة | ✅ | production = `neondb`؛ staging = `smartboard_staging` على نفس مشروع Neon؛ Worker `smartboard-ai-api-staging` وPages `smartboard-ai-staging` منشوران |
 | G-03 backup واسترجاع مجرّب + rollback | ✅ | نسخة 576 صفاً من 13 جدولاً، استُرجعت إلى قاعدة `smartboard_restore_test` منفصلة بعد migrations؛ 0 اختلاف في العدّ؛ ثم حُذفت قاعدة الاختبار |
 | G-04 اختبارات صلاحيات لكل endpoint | ✅ | مصفوفة 401/403 في `tests/unit/api-permissions.test.ts` + `permit` على المسارات الحساسة |
@@ -117,4 +117,4 @@ mismatches: none
    (يتطلب `NEON_API_KEY` غير الموجود في البيئة).
 4. **CodeCraft** ما زال 402 (Billing verification) وغير صالح للإنتاج.
 5. **backup** يدوي وليس مجدولاً؛ لا يوجد تنبيه عند فشله.
-6. **CI** لم يُشغّل بعد على هذا الفرع؛ يجب أن ينجح قبل الدمج.
+6. **CI** نجح على PR #54 (verify 3m23s + Cloudflare Pages + Vercel).

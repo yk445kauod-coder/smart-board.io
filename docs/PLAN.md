@@ -155,7 +155,7 @@
 
 ## بوابة الإطلاق (G)
 
-- [~] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` محلياً ناجح (124 اختباراً + 14 E2E)؛ CI workflow موجود وينتظر ناتج هذا الفرع قبل الإغلاق.
+- [x] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` محلياً ناجح (124 اختباراً + 14 E2E)، وCI `verify` نجح على PR #54: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47185136628
 - [x] **G-02** staging و production بداتابيز منفصلة. — قاعدة `smartboard_staging` منفصلة عن `neondb` على نفس مشروع Neon، وWorker/Pages staging منشوران: `https://smartboard-ai-api-staging.yk445kauod.workers.dev` و`https://smartboard-ai-staging.pages.dev`. الدليل: `/health` 200 `db:true`، وتسجيل ثم `/api/me` 200. **حد:** Neon Auth وObject Storage مشتركان، والعزل الكامل يحتاج مشروعاً ثانياً أو Branch (يتطلب `NEON_API_KEY`).
 - [x] **G-03** backup واسترجاع مجرّبان فعلاً + rollback موثق. — 576 صفاً من 13 جدولاً نُسخت إلى JSON، ثم استُرجعت إلى قاعدة `smartboard_restore_test` بعد migrations: كل الأعداد متطابقة و`mismatches: none`، ثم حُذفت القاعدة. Rollback: `wrangler rollback <version-id>` (آخر نسخة سليمة `f714ea40-9188-423a-b8f5-a226ce24d88b`) وPages rollback من اللوحة. التفاصيل في `docs/RELEASE_REPORT.md`.
 - [x] **G-04** اختبارات صلاحيات لكل endpoint. — 32 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.
