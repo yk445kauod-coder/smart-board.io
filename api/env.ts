@@ -28,6 +28,16 @@ export interface Env {
   OVH_AI_ENABLED?: string;
   OVH_AI_MODEL?: string;
   OVH_AI_BASE_URL?: string;
+  BLOCKRUN_ENABLED?: string;
+  BLOCKRUN_MODEL?: string;
+  BLOCKRUN_BASE_URL?: string;
+  KILO_ENABLED?: string;
+  KILO_MODEL?: string;
+  KILO_BASE_URL?: string;
+  FREEAI_ENABLED?: string;
+  FREEAI_API_KEY?: string;
+  FREEAI_MODEL?: string;
+  FREEAI_BASE_URL?: string;
   AI_MODEL?: string;
   AI_MOCK?: string;
   FEATURE_AI_AGENT?: string;

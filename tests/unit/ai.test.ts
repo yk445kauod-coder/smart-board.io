@@ -322,6 +322,137 @@ describe('AI router', () => {
     }
   });
 
+  it('calls BlockRun and Kilo without an Authorization header', async () => {
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(String(input));
+      expect(new Headers(init?.headers).has('authorization')).toBe(false);
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"title":"درس","steps":[]}' } }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const blockrun = buildProviders({ ENVIRONMENT: 'development', BLOCKRUN_ENABLED: '1' } as never)
+        .find((item) => item.id === 'blockrun');
+      const kilo = buildProviders({ ENVIRONMENT: 'development', KILO_ENABLED: '1' } as never)
+        .find((item) => item.id === 'kilo');
+      expect(blockrun).toBeDefined();
+      expect(kilo).toBeDefined();
+      await blockrun!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+      await kilo!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+      expect(calls).toEqual([
+        'https://blockrun.ai/api/v1/chat/completions',
+        'https://api.kilo.ai/api/gateway/chat/completions',
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('calls Free.ai with its bearer key and default model', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://api.free.ai/v1/chat/completions');
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer free-key');
+      expect(JSON.parse(String(init?.body)).model).toBe('qwen7b');
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"title":"درس","steps":[]}' } }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const provider = buildProviders({ ENVIRONMENT: 'development', FREEAI_API_KEY: 'free-key' } as never)
+        .find((item) => item.id === 'freeai');
+      expect(provider).toBeDefined();
+      await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('calls Free.ai keyless when no key is configured', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(new Headers(init?.headers).has('authorization')).toBe(false);
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"title":"درس","steps":[]}' } }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const provider = buildProviders({ ENVIRONMENT: 'development', FREEAI_ENABLED: '1' } as never)
+        .find((item) => item.id === 'freeai');
+      expect(provider).toBeDefined();
+      await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps new free providers blocked in production until approved', () => {
+    const blocked = buildProviders({
+      ENVIRONMENT: 'production',
+      BLOCKRUN_ENABLED: '1',
+      KILO_ENABLED: '1',
+      FREEAI_API_KEY: 'free-key',
+    } as never);
+    expect(blocked.map((item) => item.id)).not.toContain('blockrun');
+    expect(blocked.map((item) => item.id)).not.toContain('kilo');
+    expect(blocked.map((item) => item.id)).not.toContain('freeai');
+
+    const allowed = buildProviders({
+      ENVIRONMENT: 'production',
+      BLOCKRUN_ENABLED: '1',
+      KILO_ENABLED: '1',
+      FREEAI_API_KEY: 'free-key',
+      AI_APPROVED_PROVIDERS: 'blockrun,kilo,freeai',
+    } as never);
+    expect(allowed.map((item) => item.id)).toEqual(['blockrun', 'freeai', 'kilo']);
+  });
+
+  it('puts accepted keyless providers before the keyed fallbacks', () => {
+    const providers = buildProviders({
+      ENVIRONMENT: 'development',
+      OVH_AI_ENABLED: '1',
+      BLOCKRUN_ENABLED: '1',
+      KILO_ENABLED: '1',
+      FREEAI_API_KEY: 'test-key',
+      OPENROUTER_API_KEY: 'test-key',
+      POLLINATIONS_API_KEY: 'test-key',
+      CODECRAFT_API_KEY: 'test-key',
+    } as never);
+    expect(providers.map((item) => item.id)).toEqual([
+      'ovhcloud', 'blockrun', 'freeai', 'kilo', 'openrouter', 'pollinations', 'codecraft', 'mock',
+    ]);
+  });
+
+  it('does not send board or PDF context to prompt-only providers', async () => {
+    let userMessage = '';
+    const promptOnly: ProviderAdapter = {
+      id: 'prompt-only',
+      label: 'prompt-only',
+      tasks: ['draw'],
+      contextPolicy: 'prompt-only',
+      complete: async (request) => {
+        userMessage = request.messages.find((message) => message.role === 'user')?.content ?? '';
+        return { text: JSON.stringify(valid), provider: 'prompt-only', model: 'm' };
+      },
+    };
+    await new ModelRouter([promptOnly]).complete({
+      task: 'draw',
+      messages: buildLessonMessages({
+        prompt: 'اشرح دورة الماء',
+        grade: 'الصف الخامس',
+        boardSummary: 'اسم الطالب: أحمد',
+        pdfText: 'بيانات سرية',
+      }),
+    });
+    expect(userMessage).toBe('طلب المدرس: اشرح دورة الماء');
+    expect(userMessage).not.toContain('أحمد');
+    expect(userMessage).not.toContain('بيانات سرية');
+  });
+
   it('puts OVHcloud before the keyed fallbacks when enabled', () => {
     const providers = buildProviders({
       ENVIRONMENT: 'development',
