@@ -17,6 +17,7 @@ import type { BoardDoc } from '../shared/board/model';
 export const ORG_KINDS = ['platform', 'school', 'center', 'independent', 'shared'] as const;
 export const ROLES = ['owner', 'admin', 'teacher', 'student'] as const;
 export const LIBRARY_KINDS = ['board', 'template'] as const;
+export const BILLING_STATUSES = ['active', 'suspended'] as const;
 
 export const organizations = pgTable(
   'organizations',
@@ -220,6 +221,83 @@ export const storageUsage = pgTable(
   (t) => [
     check('storage_usage_used_nonnegative', sql`${t.usedBytes} >= 0`),
     check('storage_usage_reserved_nonnegative', sql`${t.reservedBytes} >= 0`),
+  ],
+);
+
+/** Platform plan catalog. Prices are in minor currency units; a zero price is
+ * a free plan, not a missing value. Limits are per organisation per UTC day. */
+export const plans = pgTable(
+  'plans',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    priceCents: integer('price_cents').notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
+    maxSeats: integer('max_seats').notNull().default(1),
+    aiDaily: integer('ai_daily').notNull().default(60),
+    ttsDaily: integer('tts_daily').notNull().default(0),
+    pdfDaily: integer('pdf_daily').notNull().default(0),
+    storageBytes: bigint('storage_bytes', { mode: 'number' }).notNull().default(0),
+    monthlyCredits: integer('monthly_credits').notNull().default(0),
+    active: boolean('active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(100),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('plans_price_check', sql`${t.priceCents} >= 0`),
+    check('plans_seats_check', sql`${t.maxSeats} >= 1`),
+    check('plans_limits_check', sql`${t.aiDaily} >= 0 and ${t.ttsDaily} >= 0 and ${t.pdfDaily} >= 0`),
+    check('plans_storage_check', sql`${t.storageBytes} >= 0`),
+    check('plans_credits_check', sql`${t.monthlyCredits} >= 0`),
+  ],
+);
+
+/** Billing state per organisation. A null credit_balance means the org is not
+ * metered by credits (legacy/free); a finite balance is enforced atomically. */
+export const orgBilling = pgTable(
+  'org_billing',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    planId: text('plan_id')
+      .notNull()
+      .default('free')
+      .references(() => plans.id),
+    status: text('status').notNull().default('active'),
+    creditBalance: integer('credit_balance'),
+    seats: integer('seats').notNull().default(1),
+    periodStart: timestamp('period_start', { withTimezone: true }).notNull().defaultNow(),
+    periodEnd: timestamp('period_end', { withTimezone: true }),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('org_billing_status_check', sql`${t.status} in ('active','suspended')`),
+    check('org_billing_seats_check', sql`${t.seats} >= 1`),
+    check('org_billing_credit_check', sql`${t.creditBalance} is null or ${t.creditBalance} >= 0`),
+    index('org_billing_plan_idx').on(t.planId),
+  ],
+);
+
+/** Immutable credit movements. balance_after is null for unlimited orgs. */
+export const creditLedger = pgTable(
+  'credit_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    delta: integer('delta').notNull(),
+    reason: text('reason').notNull(),
+    ref: text('ref'),
+    balanceAfter: integer('balance_after'),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('credit_ledger_org_created_idx').on(t.orgId, t.createdAt),
+    check('credit_ledger_reason_check', sql`length(${t.reason}) between 1 and 80`),
   ],
 );
 
