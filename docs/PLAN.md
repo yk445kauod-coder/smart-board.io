@@ -103,6 +103,8 @@
 
 ## المرحلة 2 — المدرس الذكي (أول إصدار)
 
+> **نشر 2026-12-03:** `smartboard-ai-api` (Hono/Neon) صار مسار `/api` في Pages بعد تحويل proxy؛ `ENVIRONMENT=production` و`AI_APPROVED_PROVIDERS=workers-ai,openrouter,pollinations` و`PLATFORM_ADMIN_EMAILS=yk445kauod@gmail.com`. المراجعة القانونية للشروط ما زالت مفتوحة.
+
 - [x] **P2-RTR-01** راوتر نماذج داخل Worker: adapter موحّد متوافق OpenAI، إضافة/إيقاف من الإعدادات. — `shared/ai/router.ts` + `api/ai/providers.ts` + **إدارة المنصة** `/app/admin/providers`: تفعيل/إيقاف، تغيير الموديل وBase URL والترتيب لكل المزودين، محفوظة في `ai_provider_config` (migration 0005) عبر security-definer functions. المفاتيح تبقى في Cloudflare secrets. production ما زال محكوماً بـ`AI_APPROVED_PROVIDERS`. اختبارات: 33 في `ai.test.ts` + 6 في `ai-route.test.ts` + auth matrix. (PR #48.)
 - [x] **P2-RTR-02** اختيار حسب المهمة + fallback على 429/5xx/رد غير صالح + circuit breaker. — 6 اختبارات Vitest للراوتر في `tests/unit/ai.test.ts` تغطي fallback، retry للتحقق، فتح الدائرة، وبوابة production.
 - [~] **P2-RTR-03** تتبع حصة كل مزود في Postgres (نجاح/فشل/توكنز/زمن). — جدول `ai_usage` + migration 0002 + RLS + عزل مختبر؛ التوكنز غير مسجلة بعد لأن الـ adapters لا تعيد `usage`.

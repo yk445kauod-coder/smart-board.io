@@ -124,6 +124,17 @@ pnpm dev
 - `.dev.vars`: أسرار الـ Worker مثل `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `OPENROUTER_API_KEY`، `POLLINATIONS_API_KEY`، `CODECRAFT_API_KEY` (تطوير فقط)، `FREEAI_API_KEY`، ومفاتيح تشغيل `BLOCKRUN_ENABLED`/`KILO_ENABLED`، وحدود `AI_DAILY_*` و`PLATFORM_ADMIN_EMAILS`.
 - **ممنوع** وضع أي مفتاح في `VITE_*` أو في أي ملف متعقّب. القيم لا تُطبع في السجلات.
 
+## النشر
+
+```bash
+pnpm api:deploy   # Worker: api/ (Hono + Neon)
+pnpm build && pnpm pages:deploy
+```
+
+`functions/api/[[path]].ts` يوجّه `/api/*` إلى `smartboard-ai-api` مع إبقاء المسار؛
+انشر الـWorker قبل Pages. `PLATFORM_ADMIN_EMAILS` مضبوط في `wrangler-api.toml`،
+و`ENVIRONMENT=production` مع `AI_APPROVED_PROVIDERS=workers-ai,openrouter,pollinations`.
+
 ## التحقق
 
 أمر واحد يشغّل كل شيء:
@@ -133,7 +144,7 @@ pnpm verify
 ```
 
 وهو نفس الأمر الذي يعمل في CI ويمنع النشر عند الفشل: فحص أسرار، lint، typecheck،
-108 اختبار وحدة، عزل مؤسسات، build، و14 اختبار E2E (4 تُتخطى بدون بيانات الدخول).
+123 اختبار وحدة، عزل مؤسسات، build، و14 اختبار E2E (4 تُتخطى بدون بيانات الدخول).
 
 ```text
 lint      → 0

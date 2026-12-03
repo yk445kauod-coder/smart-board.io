@@ -251,8 +251,9 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 - **AI**: streaming وإيقاف/أكمل وSTT وPDF Lab/Live وAgent control منفذة ومختبرة بـ mock؛
   لا benchmark عربي للموديلات. المزودون الحقيقيون لم يُختبروا، ولا rollback للخطوات إذا فشل المزود بعد إرسال جزء.
   بحث Wikipedia يعمل ويعرض المصادر، لكن المصادر لا تُرسم على السبورة بعد.
-- **AI providers**: لم تُراجع شروط Workers AI/OpenRouter/Pollinations؛ لا provider في production
-  حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة. `AI_MOCK=1` للتطوير فقط.
+- **AI providers**: `AI_APPROVED_PROVIDERS=workers-ai,openrouter,pollinations` في Worker الإنتاج
+  حسب قائمة المالك. **المراجعة القانونية للشروط ما زالت مفتوحة**، فهذا اعتماد تشغيلي مؤقت
+  وليس إغلاقاً لبند بوابة الإطلاق. `AI_MOCK=1` للتطوير فقط.
 - **CodeCraft**: `GET /v1/models` 200 (33 موديلاً)، لكن chat 402 `insufficient_quota`
   (Billing verification failed) لكل موديل/طريقة إرسال. الكود يصنّفه non-retryable ويتجاوزه؛
   يبقى dev-only. تفعيل الخطة المجانية/الرصيد من لوحة CodeCraft مطلوب، وليس تغيير كود.
@@ -262,7 +263,7 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 - **Rate limit** لكل isolate وليس موزعاً؛ الحماية الحقيقية تحتاج Cloudflare WAF/rate rules.
 - **Retry**: لا نعيد كتابة transaction بعد بدئها؛ فقط الحصول على اتصال Neon. S3/PUT آمن بإعادة الكتابة على نفس المفتاح.
 - **Board autosave**: يحفظ محلياً ويعيد المحاولة، لكن لا يوجد conflict resolution بين جهازين؛ آخر كتابة تفوز.
-- **CORS** يعتمد `APP_ORIGIN`؛ في الإنتاج يجب ضبطه على نطاق Pages.
+- **CORS** مضبوط على `https://smartboard-eg.pages.dev,https://smartboardai.pages.dev` + localhost + Tauri.
 - **JWT منتهي** لم يُختبر (401 بلا توكن/200 بتوكن فقط).
 - **التوكن** يُقرأ من `GET /token` وليس `getJWTToken()`؛ موثّق في AGENTS.
 
@@ -271,7 +272,12 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 - الـ stack المعتمد Neon. `worker/` القديم على D1 باقٍ للقراءة فقط، **غير منشور** كمسار إنتاج.
 - لا كتابة مزدوجة ولا مزامنة. جدول المقابل وخطة الترحيل في `MIGRATION_D1_TO_NEON.md`.
 - `wrangler-api.toml` ينشر `api/` (Hono + Neon). `worker/wrangler.toml` (D1) لا يُستخدم.
-- **تحقق 2026-12-02:** `functions/api/[[path]].ts` في Pages يشير إلى `https://smartboard-api.yk445kauod.workers.dev`، وهذا الـ Worker القديم مربوط بـD1 وليس `api/` على Neon. لذلك مسارات `api/` الجديدة (ومنها `/ai/usage`) غير حية في production؛ PR #36 يجعل Settings يخفي لوحة الحصة بدل أن يفشل. نشر `smartboard-ai-api` وتحويل الـproxy يحتاج قرار/نافذة نشر.
+- **تحقق 2026-12-03:** نُشر `smartboard-ai-api` من `api/` (Hono + Neon) بعد إضافة أسرار
+  `DATABASE_URL`/`NEON_AUTH_*`/`AWS_*`/`NEON_REALTIME_*`، وحُوّل
+  `functions/api/[[path]].ts` إليه مع إبقاء المسار `/api/...` كما هو. Pages
+  (`smartboard-eg` و`smartboardai`) نُشرا. الدليل: `/api/health` 200 مع `db:true`،
+  و`/api/admin/providers` و`/api/me` يرجعان 401 بلا توكن (وليس 404)، و`/app/admin/providers` 200.
+  الـWorker القديم `smartboard-api` على D1 لم يعد مسار الويب.
 - حذف/أرشفة `worker/` يحتاج موافقة المالك.
 
 ## 7. حدود معروفة
@@ -281,7 +287,7 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 - Object storage: bucket خاص؛ روابط التنزيل عبر API مع cache خاص immutable وETag/304.
 - Neon Auth في التطوير يستخدم SMTP مشتركاً؛ الإنتاج يحتاج SMTP مخصصاً.
 - لا أسرار في الريبو: `.env`, `.env.local`, `.dev.vars` gitignored.
-- حصة AI: اليوم UTC؛ 3000/منصة، 300/مؤسسة، 60/مستخدم افتراضياً. الحجز ينتهي بعد 900 ثانية؛ لا cron تنظيف. `PLATFORM_ADMIN_EMAILS` فارغ افتراضياً، لذلك زر الإيقاف مخفي حتى يضيف المالك بريده.
+- حصة AI: اليوم UTC؛ 3000/منصة، 300/مؤسسة، 60/مستخدم افتراضياً. الحجز ينتهي بعد 900 ثانية؛ لا cron تنظيف. `PLATFORM_ADMIN_EMAILS=yk445kauod@gmail.com` في Worker الإنتاج.
 - CodeCraft: القائمة 200 لكن الإكمال 402؛ لا يصلح للإنتاج. Pollinations المجاني بمفتاح: رد واحد/45 ثانية/IP (مرصود).
 
 ## 8. أسئلة/قرارات معلّقة
