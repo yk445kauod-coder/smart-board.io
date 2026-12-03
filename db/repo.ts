@@ -3,6 +3,7 @@ import type { Pool } from '@neondatabase/serverless';
 import { randomUUID } from 'node:crypto';
 import type { BoardDoc } from '../shared/board/model';
 import type { OrgKind, Role } from '../shared/auth/roles';
+import type { AdminBillingRow, AdminBillingUpdate, BillingSnapshot, Plan } from '../shared/billing/model';
 import {
   aiUsage,
   auditLog,
@@ -10,6 +11,7 @@ import {
   libraryItems,
   memberships,
   organizations,
+  plans,
   projects,
   storageBudget,
   storageUsage,
@@ -49,6 +51,100 @@ export interface UserIdentity {
   name: string;
 }
 
+export async function ensureOrgBilling(pool: Pool, ctx: OrgContext): Promise<void> {
+  await withOrg(pool, ctx, async (db) => {
+    await db.execute(sql`select public.billing_ensure_org(${ctx.orgId}::uuid)`);
+  });
+}
+
+export async function getBillingSnapshot(pool: Pool, ctx: OrgContext): Promise<BillingSnapshot> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ snapshot: BillingSnapshot }>(sql`
+      select public.billing_snapshot(${ctx.orgId}::uuid) as snapshot
+    `);
+    return result.rows[0]?.snapshot ?? { plan: null, billing: null, usage: null, ledger: [] };
+  });
+}
+
+export async function listPlans(pool: Pool, userId: string): Promise<Plan[]> {
+  return withUser(pool, userId, async (db) => {
+    const rows = await db.select().from(plans).orderBy(asc(plans.sortOrder));
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      priceCents: row.priceCents,
+      currency: row.currency,
+      maxSeats: row.maxSeats,
+      aiDaily: row.aiDaily,
+      ttsDaily: row.ttsDaily,
+      pdfDaily: row.pdfDaily,
+      storageBytes: row.storageBytes,
+      monthlyCredits: row.monthlyCredits,
+      active: row.active,
+      sortOrder: row.sortOrder,
+    }));
+  });
+}
+
+export async function listBillingAdmin(pool: Pool, userId: string): Promise<AdminBillingRow[]> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute<{ rows: AdminBillingRow[] }>(sql`
+      select public.billing_admin_list() as rows
+    `);
+    return result.rows[0]?.rows ?? [];
+  });
+}
+
+export async function setBillingAdmin(
+  pool: Pool,
+  actorId: string,
+  orgId: string,
+  input: AdminBillingUpdate,
+): Promise<void> {
+  await withOrg(pool, { orgId, userId: actorId, role: 'owner' }, async (db) => {
+    await db.execute(sql`
+      select public.billing_admin_set(
+        ${orgId}::uuid,
+        ${input.planId},
+        ${input.status},
+        ${input.seats},
+        ${input.creditBalance},
+        ${input.reason ?? 'admin_adjust'},
+        ${actorId}
+      )
+    `);
+  });
+}
+
+export async function consumeOrgCredit(
+  pool: Pool,
+  ctx: OrgContext,
+  amount: number,
+  reason: string,
+  ref?: string,
+): Promise<{ ok: boolean; charged: boolean; balance: number | null; reason?: string }> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute<{ result: { ok: boolean; charged: boolean; balance: number | null; reason?: string } }>(sql`
+      select public.billing_consume_credit(${ctx.orgId}::uuid, ${ctx.userId}, ${amount}, ${reason}, ${ref ?? null}) as result
+    `);
+    return result.rows[0]?.result ?? { ok: false, charged: false, balance: null, reason: 'unavailable' };
+  });
+}
+
+export async function refundOrgCredit(
+  pool: Pool,
+  ctx: OrgContext,
+  amount: number,
+  reason: string,
+  ref?: string,
+): Promise<void> {
+  await withOrg(pool, ctx, async (db) => {
+    await db.execute(sql`
+      select public.billing_refund_credit(${ctx.orgId}::uuid, ${ctx.userId}, ${amount}, ${reason}, ${ref ?? null})
+    `);
+  });
+}
+
 export async function listOrgs(pool: Pool, userId: string): Promise<OrgSummary[]> {
   return withUser(pool, userId, async (db) => {
     const rows = await db
@@ -69,6 +165,7 @@ export async function ensureWorkspace(pool: Pool, user: UserIdentity): Promise<O
   const name = `مساحة ${display}`;
   await withOrg(pool, { orgId, userId: user.id, role: 'owner' }, async (db) => {
     await db.insert(organizations).values({ id: orgId, name, kind: 'independent', ownerUserId: user.id });
+    await db.execute(sql`select public.billing_ensure_org(${orgId}::uuid)`);
     await db.insert(memberships).values({ orgId, userId: user.id, email: user.email, role: 'owner' });
     await db.insert(auditLog).values({
       orgId,
@@ -89,6 +186,7 @@ export async function createOrg(
   const orgId = randomUUID();
   await withOrg(pool, { orgId, userId: user.id, role: 'owner' }, async (db) => {
     await db.insert(organizations).values({ id: orgId, name: input.name, kind: input.kind, ownerUserId: user.id });
+    await db.execute(sql`select public.billing_ensure_org(${orgId}::uuid)`);
     await db.insert(memberships).values({ orgId, userId: user.id, email: user.email, role: 'owner' });
     await db.insert(auditLog).values({
       orgId,

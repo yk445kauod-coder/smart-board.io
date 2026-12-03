@@ -5,6 +5,7 @@ import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { AiUsageSnapshot, AuditEntry, Member, OrgSummary } from '../types';
+import type { BillingSnapshot } from '../../../shared/billing/model';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 
@@ -32,6 +33,7 @@ export function SettingsPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSnapshot | null>(null);
+  const [billing, setBilling] = useState<BillingSnapshot | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +68,11 @@ export function SettingsPage() {
         setAiUsage(await apiFetch<AiUsageSnapshot>(`/api/orgs/${orgId}/ai/usage`, { token }));
       } catch {
         setAiUsage(null);
+      }
+      try {
+        setBilling(await apiFetch<BillingSnapshot>(`/api/orgs/${orgId}/billing`, { token }));
+      } catch {
+        setBilling(null);
       }
     } catch (err) {
       setError(messageFromError(err, 'تعذّر تحميل إعدادات المؤسسة'));
@@ -216,6 +223,28 @@ export function SettingsPage() {
         </div>
       </section>
 
+      {billing?.plan && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="billing-plan">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">الخطة والرصيد</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                {billing.plan.name} · {billing.billing?.status === 'suspended' ? 'موقوف' : 'نشط'} · {billing.billing?.seats ?? 1} مقعد
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                الرصيد: {billing.billing?.creditBalance === null ? 'غير محدود' : `${billing.billing?.creditBalance ?? 0} اعتماد`}
+                {' · '}AI اليوم: {billing.usage?.aiToday ?? 0}
+              </p>
+            </div>
+            {platformAdmin && (
+              <Link to="/app/admin/billing" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+                إدارة الخطط
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
+
       {platformAdmin && (
         <section className="rounded-2xl border border-sky-200 bg-sky-50/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -223,9 +252,14 @@ export function SettingsPage() {
               <h2 className="font-semibold text-slate-900">إدارة المنصة</h2>
               <p className="mt-1 text-sm text-slate-600">المزودون والموديلات والترتيب على مستوى كل المؤسسات.</p>
             </div>
-            <Link to="/app/admin/providers" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
-              فتح إدارة المزودين
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/app/admin/providers" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+                فتح إدارة المزودين
+              </Link>
+              <Link to="/app/admin/billing" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
+                الخطط والأرصدة
+              </Link>
+            </div>
           </div>
         </section>
       )}

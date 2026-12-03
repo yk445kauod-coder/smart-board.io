@@ -1,6 +1,9 @@
 -- Narrow, audited bridge to Neon Auth identities. The auth schema is never
 -- granted to the application role; only this function can read it.
-create or replace function public.resolve_user_id(p_email text)
+do $do$
+begin
+  if to_regclass('neon_auth.user') is not null then
+    execute $fn$create or replace function public.resolve_user_id(p_email text)
 returns text
 language sql
 security definer
@@ -10,7 +13,10 @@ as $$
 $$;
 
 revoke all on function public.resolve_user_id(text) from public;
-grant execute on function public.resolve_user_id(text) to app_user;
+grant execute on function public.resolve_user_id(text) to app_user;$fn$;
+  end if;
+end
+$do$;
 
 
 -- Realtime reads the board_live projection (see migration 0001); the base
@@ -36,7 +42,10 @@ grant update (user_id) on ai_usage to app_user;
 -- Neon Auth's public /delete-user endpoint is not exposed on this deployment
 -- (404). This SECURITY DEFINER routine performs the same cleanup inside the
 -- auth schema, while app_user receives no direct schema privileges.
-create or replace function public.delete_auth_user(p_user_id text)
+do $do$
+begin
+  if to_regclass('neon_auth.user') is not null then
+    execute $fn$create or replace function public.delete_auth_user(p_user_id text)
 returns boolean
 language plpgsql
 security definer
@@ -64,7 +73,10 @@ end;
 $$;
 
 revoke all on function public.delete_auth_user(text) from public;
-grant execute on function public.delete_auth_user(text) to app_user;
+grant execute on function public.delete_auth_user(text) to app_user;$fn$;
+  end if;
+end
+$do$;
 
 
 -- Phase 2 / Q-01: object-storage quota accounting.
@@ -438,3 +450,279 @@ revoke all on function public.delete_ai_provider_config(text, text) from public;
 grant execute on function public.list_ai_provider_configs() to app_user;
 grant execute on function public.set_ai_provider_config(text, boolean, text, text, integer, text) to app_user;
 grant execute on function public.delete_ai_provider_config(text, text) to app_user;
+
+
+-- Phase 3 / P3-BIL-01: plan catalog, per-organisation billing and an immutable
+-- credit ledger. app_user reads only its own organisation; every mutation goes
+-- through the SECURITY DEFINER functions below.
+insert into plans (id, name, price_cents, currency, max_seats, ai_daily, tts_daily, pdf_daily, storage_bytes, monthly_credits, sort_order)
+values
+  ('free', 'مجاني', 0, 'USD', 1, 20, 0, 2, 52428800, 0, 10),
+  ('school', 'مدرسة', 4900, 'USD', 30, 300, 50000, 100, 5368709120, 5000, 20),
+  ('center', 'سنتر', 9900, 'USD', 100, 1000, 200000, 300, 21474836480, 20000, 30),
+  ('enterprise', 'مؤسسة', 29900, 'USD', 500, 5000, 1000000, 1000, 107374182400, 100000, 40)
+on conflict (id) do nothing;
+
+insert into org_billing (org_id, plan_id)
+select id, 'free' from organizations
+on conflict (org_id) do nothing;
+
+grant select on plans to app_user;
+grant select on org_billing to app_user;
+grant select on credit_ledger to app_user;
+
+alter table org_billing enable row level security;
+alter table org_billing force row level security;
+drop policy if exists org_billing_org on org_billing;
+create policy org_billing_org on org_billing
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+alter table credit_ledger enable row level security;
+alter table credit_ledger force row level security;
+drop policy if exists credit_ledger_org on credit_ledger;
+create policy credit_ledger_org on credit_ledger
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+-- Charge one or more credits atomically. A null balance means the organisation
+-- is not metered, so the call succeeds without a ledger row.
+create or replace function public.billing_consume_credit(
+  p_org_id uuid,
+  p_user_id text,
+  p_amount integer,
+  p_reason text,
+  p_ref text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_balance integer;
+  v_charged boolean := false;
+begin
+  if p_org_id is distinct from nullif(current_setting('app.current_org_id', true), '')::uuid then
+    raise exception 'org mismatch';
+  end if;
+  if p_user_id is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'user mismatch';
+  end if;
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'invalid credit amount';
+  end if;
+
+  select credit_balance into v_balance
+    from org_billing where org_id = p_org_id for update;
+  if not found then
+    return jsonb_build_object('ok', true, 'charged', false, 'balance', null);
+  end if;
+  if v_balance is null then
+    return jsonb_build_object('ok', true, 'charged', false, 'balance', null);
+  end if;
+  if v_balance < p_amount then
+    return jsonb_build_object('ok', false, 'reason', 'insufficient_credits', 'balance', v_balance);
+  end if;
+
+  v_balance := v_balance - p_amount;
+  update org_billing
+    set credit_balance = v_balance, updated_at = now()
+    where org_id = p_org_id;
+  insert into credit_ledger (org_id, delta, reason, ref, balance_after, created_by)
+    values (p_org_id, -p_amount, left(p_reason, 80), left(p_ref, 120), v_balance, p_user_id);
+  v_charged := true;
+  return jsonb_build_object('ok', true, 'charged', v_charged, 'balance', v_balance);
+end;
+$$;
+
+create or replace function public.billing_refund_credit(
+  p_org_id uuid,
+  p_user_id text,
+  p_amount integer,
+  p_reason text,
+  p_ref text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_balance integer;
+begin
+  if p_org_id is distinct from nullif(current_setting('app.current_org_id', true), '')::uuid then
+    raise exception 'org mismatch';
+  end if;
+  if p_user_id is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'user mismatch';
+  end if;
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'invalid credit amount';
+  end if;
+  select credit_balance into v_balance
+    from org_billing where org_id = p_org_id for update;
+  if not found or v_balance is null then
+    return jsonb_build_object('ok', true, 'balance', v_balance);
+  end if;
+  v_balance := v_balance + p_amount;
+  update org_billing set credit_balance = v_balance, updated_at = now() where org_id = p_org_id;
+  insert into credit_ledger (org_id, delta, reason, ref, balance_after, created_by)
+    values (p_org_id, p_amount, left(p_reason, 80), left(p_ref, 120), v_balance, p_user_id);
+  return jsonb_build_object('ok', true, 'balance', v_balance);
+end;
+$$;
+
+-- Platform-owner controls. The Worker checks PLATFORM_ADMIN_* before calling;
+-- the actor check here prevents a different authenticated user from reusing it.
+create or replace function public.billing_admin_set(
+  p_org_id uuid,
+  p_plan_id text,
+  p_status text,
+  p_seats integer,
+  p_credit_balance integer,
+  p_reason text,
+  p_actor text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_old integer;
+  v_delta integer;
+  v_max_seats integer;
+begin
+  if p_actor is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'actor mismatch';
+  end if;
+  if p_status not in ('active', 'suspended') then
+    raise exception 'invalid billing status';
+  end if;
+  if p_credit_balance is not null and p_credit_balance < 0 then
+    raise exception 'invalid credit balance';
+  end if;
+  select max_seats into v_max_seats from plans where id = p_plan_id and active;
+  if v_max_seats is null then
+    raise exception 'unknown plan';
+  end if;
+  if p_seats is null or p_seats < 1 or p_seats > v_max_seats then
+    raise exception 'invalid seat count';
+  end if;
+
+  select credit_balance into v_old from org_billing where org_id = p_org_id for update;
+  if not found then
+    insert into org_billing (org_id, plan_id, status, credit_balance, seats, updated_by, updated_at)
+      values (p_org_id, p_plan_id, p_status, p_credit_balance, p_seats, p_actor, now());
+    v_old := null;
+  else
+    update org_billing
+      set plan_id = p_plan_id,
+          status = p_status,
+          seats = p_seats,
+          credit_balance = p_credit_balance,
+          updated_by = p_actor,
+          updated_at = now()
+      where org_id = p_org_id;
+  end if;
+
+  if p_credit_balance is distinct from v_old then
+    v_delta := coalesce(p_credit_balance, 0) - coalesce(v_old, 0);
+    insert into credit_ledger (org_id, delta, reason, ref, balance_after, created_by)
+      values (p_org_id, v_delta, left(coalesce(p_reason, 'admin_adjust'), 80), 'admin', p_credit_balance, p_actor);
+  end if;
+
+  return jsonb_build_object(
+    'orgId', p_org_id, 'planId', p_plan_id, 'status', p_status,
+    'seats', p_seats, 'creditBalance', p_credit_balance
+  );
+end;
+$$;
+
+create or replace function public.billing_snapshot(p_org_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_today timestamptz := date_trunc('day', now() at time zone 'utc') at time zone 'utc';
+  v_result jsonb;
+begin
+  if p_org_id is distinct from nullif(current_setting('app.current_org_id', true), '')::uuid then
+    raise exception 'org mismatch';
+  end if;
+  select jsonb_build_object(
+    'plan', jsonb_build_object(
+      'id', p.id, 'name', p.name, 'priceCents', p.price_cents, 'currency', p.currency,
+      'maxSeats', p.max_seats, 'aiDaily', p.ai_daily, 'ttsDaily', p.tts_daily,
+      'pdfDaily', p.pdf_daily, 'storageBytes', p.storage_bytes,
+      'monthlyCredits', p.monthly_credits, 'active', p.active, 'sortOrder', p.sort_order
+    ),
+    'billing', jsonb_build_object(
+      'planId', b.plan_id, 'status', b.status, 'creditBalance', b.credit_balance,
+      'seats', b.seats, 'periodStart', b.period_start, 'periodEnd', b.period_end
+    ),
+    'usage', jsonb_build_object(
+      'aiToday', (select count(*)::int from ai_quota_reservations
+        where org_id = p_org_id and created_at >= v_today
+          and (status in ('success','error') or (status = 'reserved' and expires_at > now()))),
+      'storageBytes', coalesce((select used_bytes from storage_usage where org_id = p_org_id), 0)
+    ),
+    'ledger', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', l.id, 'delta', l.delta, 'reason', l.reason, 'ref', l.ref,
+        'balanceAfter', l.balance_after, 'createdBy', l.created_by, 'createdAt', l.created_at
+      ) order by l.created_at desc)
+      from (select * from credit_ledger where org_id = p_org_id order by created_at desc limit 20) l
+    ), '[]'::jsonb)
+  ) into v_result
+  from org_billing b join plans p on p.id = b.plan_id
+  where b.org_id = p_org_id;
+  return coalesce(v_result, jsonb_build_object('plan', null, 'billing', null, 'usage', null, 'ledger', '[]'::jsonb));
+end;
+$$;
+
+create or replace function public.billing_admin_list()
+returns jsonb
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'orgId', o.id, 'name', o.name, 'kind', o.kind,
+    'planId', b.plan_id, 'status', b.status, 'creditBalance', b.credit_balance,
+    'seats', b.seats, 'aiToday', (
+      select count(*)::int from ai_quota_reservations r
+      where r.org_id = o.id and r.created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'
+        and (r.status in ('success','error') or (r.status = 'reserved' and r.expires_at > now()))
+    ),
+    'storageBytes', coalesce((select used_bytes from storage_usage s where s.org_id = o.id), 0),
+    'createdAt', o.created_at
+  ) order by o.created_at desc), '[]'::jsonb)
+  from organizations o left join org_billing b on b.org_id = o.id;
+$$;
+
+create or replace function public.billing_ensure_org(p_org_id uuid)
+returns void
+language sql
+security definer
+set search_path = public, pg_temp
+set row_security = off
+as $$
+  insert into org_billing (org_id, plan_id) values (p_org_id, 'free')
+  on conflict (org_id) do nothing
+$$;
+
+revoke all on function public.billing_ensure_org(uuid) from public;
+revoke all on function public.billing_consume_credit(uuid, text, integer, text, text) from public;
+revoke all on function public.billing_refund_credit(uuid, text, integer, text, text) from public;
+revoke all on function public.billing_admin_set(uuid, text, text, integer, integer, text, text) from public;
+revoke all on function public.billing_snapshot(uuid) from public;
+revoke all on function public.billing_admin_list() from public;
+
+grant execute on function public.billing_ensure_org(uuid) to app_user;
+grant execute on function public.billing_consume_credit(uuid, text, integer, text, text) to app_user;
+grant execute on function public.billing_refund_credit(uuid, text, integer, text, text) to app_user;
+grant execute on function public.billing_admin_set(uuid, text, text, integer, integer, text, text) to app_user;
+grant execute on function public.billing_snapshot(uuid) to app_user;
+grant execute on function public.billing_admin_list() to app_user;

@@ -39,6 +39,12 @@ import {
   finishAiQuota,
   getAiQuotaSnapshot,
   isAiEnabled,
+  getBillingSnapshot,
+  listBillingAdmin,
+  listPlans,
+  setBillingAdmin,
+  consumeOrgCredit,
+  refundOrgCredit,
   setAiEnabled,
   recordAudit,
   getStorageSnapshot,
@@ -67,6 +73,7 @@ import { RouterError } from '../shared/ai/router';
 import { createRouter, providerCatalog, providerStatus } from './ai/providers';
 import { searchWikipedia } from './ai/search';
 import { parseAiLimits } from '../shared/ai/quota';
+import { AdminBillingUpdateSchema } from '../shared/billing/model';
 import type { ProviderOverrides } from '../shared/ai/provider-settings';
 import { isPlatformAdmin } from '../shared/auth/platform';
 import { streamSSE } from 'hono/streaming';
@@ -258,6 +265,25 @@ async function loadProviderOverrides(c: Context<AppEnv>): Promise<ProviderOverri
   }
 }
 
+app.get('/api/admin/billing', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-billing', 60, 60_000);
+  const [orgs, plans] = await Promise.all([
+    listBillingAdmin(pool(c), c.get('user').id),
+    listPlans(pool(c), c.get('user').id),
+  ]);
+  return c.json({ orgs, plans });
+});
+
+app.patch('/api/admin/billing/:orgId', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-billing-write', 30, 60_000);
+  const orgId = z.string().uuid().parse(c.req.param('orgId'));
+  const input = AdminBillingUpdateSchema.parse(await c.req.json());
+  await setBillingAdmin(pool(c), c.get('user').id, orgId, input);
+  return c.json({ ok: true });
+});
+
 app.get('/api/admin/providers', requireAuth, async (c) => {
   requirePlatformAdmin(c);
   limit(c, 'admin-providers', 60, 60_000);
@@ -364,24 +390,44 @@ async function requireAiEnabled(c: Context<AppEnv>): Promise<void> {
 }
 
 async function reserveAi(c: Context<AppEnv>, task: string): Promise<string> {
+  const org = c.get('org');
+  let charge: Awaited<ReturnType<typeof consumeOrgCredit>> = { ok: true, charged: false, balance: null };
+  try {
+    charge = await consumeOrgCredit(pool(c), org, 1, `ai_${task}`, c.get('requestId'));
+  } catch (error) {
+    console.error('billing_charge_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+  }
+  if (!charge.ok) {
+    if (charge.reason === 'insufficient_credits') throw new HTTPException(429, { message: 'ai_credits_exhausted' });
+    throw new HTTPException(503, { message: 'ai_quota_unavailable' });
+  }
   let reservation: Awaited<ReturnType<typeof reserveAiQuota>>;
   try {
-    reservation = await reserveAiQuota(pool(c), c.get('org'), {
+    reservation = await reserveAiQuota(pool(c), org, {
       ...parseAiLimits(c.env),
       task,
       ttlSeconds: 900,
     });
   } catch {
+    if (charge.charged) await refundOrgCredit(pool(c), org, 1, 'ai_refund', c.get('requestId')).catch(() => undefined);
     throw new HTTPException(503, { message: 'ai_quota_unavailable' });
   }
   if (!reservation.ok) {
+    if (charge.charged) await refundOrgCredit(pool(c), org, 1, 'ai_refund', c.get('requestId')).catch(() => undefined);
     if (reservation.reason === 'disabled') throw new HTTPException(503, { message: 'ai_disabled' });
     if (reservation.reason === 'unavailable') throw new HTTPException(503, { message: 'ai_quota_unavailable' });
     throw new HTTPException(429, { message: 'ai_daily_limit_reached' });
   }
-  if (!reservation.id) throw new HTTPException(503, { message: 'ai_quota_unavailable' });
+  if (!reservation.id) {
+    if (charge.charged) await refundOrgCredit(pool(c), org, 1, 'ai_refund', c.get('requestId')).catch(() => undefined);
+    throw new HTTPException(503, { message: 'ai_quota_unavailable' });
+  }
   return reservation.id;
 }
+
+app.get('/api/orgs/:orgId/billing', permit('billing.read'), async (c) => {
+  return c.json(await getBillingSnapshot(pool(c), c.get('org')));
+});
 
 app.get('/api/orgs/:orgId/ai/providers', async (c) => {
   await requireAiEnabled(c);
