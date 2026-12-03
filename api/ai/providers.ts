@@ -504,7 +504,8 @@ export function buildProviders(env: Env, overrides: ProviderOverrides = {}): Pro
           contextPolicy: item.contextPolicy,
         }))
     .filter((item): item is ProviderAdapter => Boolean(item));
-  if (env.ENVIRONMENT !== 'production' || env.AI_MOCK === '1') providers.push(mockAdapter());
+  if (env.ENVIRONMENT !== 'production' && env.AI_MOCK === '1') return [mockAdapter(), ...providers];
+  if (env.ENVIRONMENT !== 'production') providers.push(mockAdapter());
   return providers;
 }
 

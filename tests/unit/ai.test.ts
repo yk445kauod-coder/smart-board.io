@@ -252,6 +252,14 @@ describe('AI router', () => {
     }
   });
 
+  it('prioritizes the mock provider when AI_MOCK is enabled outside production', () => {
+    const providers = buildProviders({ ENVIRONMENT: 'development', AI_MOCK: '1', OVH_AI_ENABLED: '1' } as never);
+    expect(providers[0]?.id).toBe('mock');
+    expect(providers.map((item) => item.id)).toContain('ovhcloud');
+    const prod = buildProviders({ ENVIRONMENT: 'production', AI_MOCK: '1' } as never);
+    expect(prod).toHaveLength(0);
+  });
+
   it('provides a valid mock lesson in development without keys', async () => {
     const providers = buildProviders({ ENVIRONMENT: 'development' } as never);
     const mock = providers.find((item) => item.id === 'mock');

@@ -721,3 +721,59 @@ Pollinations/CodeCraft). بعد benchmark عربي، رُفع OVHcloud إلى ا
 
 **الحدود:** لم يُختبر تسجيل دخول ناجح لحساب مالك حقيقي (لا كلمة مرور في البيئة)؛
 الاختبار يثبت وصول الطلب إلى Neon Auth ورفضه للبيانات الخاطئة فقط.
+
+## ADR-044 — staging بقاعدة منفصلة وWorker/Pages مستقلين (2026-12-03)
+
+**القرار:**
+- staging = قاعدة `smartboard_staging` داخل مشروع Neon نفسه، لأن `NEON_API_KEY` غير
+  متاح في البيئة ولا يمكن إنشاء Branch عبر CLI/API. production يبقى `neondb`.
+- Worker مستقل `smartboard-ai-api-staging` عبر `[env.staging]` في `wrangler-api.toml`،
+  وPages مستقل `smartboard-ai-staging`، و`APP_ORIGIN` و`trusted_origins` يشملان نطاق staging.
+- بيانات staging لا تُنسخ من production؛ قاعدة فارغة + migrations.
+
+**الأدلة:**
+- `GET /health` على staging → 200 `{"ok":true,"db":true}`.
+- تسجيل حساب جديد من أصل staging ثم `GET /api/me` → 200 ومساحة `Staging E2E` (independent).
+- `smartboard-ai-staging.pages.dev` → 200، و`/api/chat` → 410.
+
+**الحدود:** Neon Auth وObject Storage مشتركان مع production. مستخدمو Auth عالميون،
+والملفات في bucket واحد (لكن مفاتيحها تحت `orgId/`). العزل الكامل يحتاج مشروع Neon ثانياً
+أو Branch، وهو قرار مالك ومفتاح `NEON_API_KEY`. لا نعتبر G-02 «عزلاً كاملاً»، بل
+«قواعد بيانات منفصلة» كما ينص البند.
+
+## ADR-045 — backup منطقي يدوي واسترجاع في قاعدة منفصلة (2026-12-03)
+
+**القرار:**
+- لا نفترض توفر `pg_dump` (غير مثبت، ولا صلاحية root). نستخدم عميل `pg` لقراءة كل جداول
+  `public` إلى JSON، ثم استرجاعها بترتيب المفاتيح الأجنبية.
+- نثبت الاسترجاع في قاعدة `smartboard_restore_test` منفصلة بعد تطبيق migrations،
+  ونقارن أعداد الصفوف، ثم نحذف قاعدة الاختبار.
+- rollback الكود عبر `wrangler rollback <version-id>` وPages rollback؛ لا rollback مخططات
+  لأن migrations additive.
+
+**الأدلة:**
+- 13 جدولاً / 576 صفاً → استرجاع → كل الأعداد متطابقة (`mismatches: none`) → حذف ناجح.
+- آخر نسخة Worker سليمة: `f714ea40-9188-423a-b8f5-a226ce24d88b`.
+
+**الحدود:** النسخة يدوية وغير مجدولة، وتستثني `neon_auth` (خدمة مُدارة) وبيانات
+Realtime. لا تنبيه عند فشلها. PITR من Neon يبقى طبقة إضافية.
+
+## ADR-046 — إغلاق مسارات Gemini القديمة وحتمية mock في التطوير (2026-12-03)
+
+**القرار:**
+- `/api/chat` و`/api/tts` القديمان على Pages يعيدان 410 ولا يستدعيان أي مزود.
+  المسار المدعوم هو Worker Hono `/api/v1/chat/stream` وTTS المتصفح.
+- حذف `GEMINI_API_KEY` من Worker وPages، وحذف مفاتيح Pages غير المستخدمة
+  (OpenRouter/Pollinations/Cloudflare) بعد انتقال كل المنطق إلى Worker.
+- عند `AI_MOCK=1` خارج production، يُقدَّم mock أولاً في سلسلة المزودين،
+  مع إبقاء المزودين الحقيقيين كـfallback. production لا يتأثر.
+
+**الأدلة:**
+- `curl /api/chat` و`/api/tts` على production وstaging → 410 `legacy_endpoint_removed`.
+- `wrangler secret delete GEMINI_API_KEY` → success؛ `pages secret delete` للمفاتيح الخمسة → success.
+- اختبار Vitest جديد: mock أولاً عند `AI_MOCK=1`، و`buildProviders` في production بلا mock.
+- `pnpm verify` → 124 اختباراً + 13 E2E.
+
+**الحدود:** كود `App.tsx`/`services/` القديم ما زال يستدعي `/api/chat` نظرياً، لكنه
+غير مُقدَّم في التطبيق الإنتاجي (المدخل `index.tsx` → `src/app/App.tsx`). لم نحذف
+الملفات القديمة احتراماً لقاعدة «لا حذف كود شغّال بدون موافقة»؛ عُطّل المسار فقط.
