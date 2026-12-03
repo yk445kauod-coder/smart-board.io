@@ -66,9 +66,12 @@ flowchart TD
   A -->|SSE| B
   A --> R["موجّه النماذج"]
   R --> OVH["OVHcloud keyless<br/>Mistral 24B (primary)"]
-  R --> W["Workers AI<br/>fallback 1"]
-  R --> O["OpenRouter<br/>:free fallback 2"]
-  R --> L["Pollinations<br/>fallback 3"]
+  R --> BR["BlockRun keyless<br/>Nemotron 550B (fallback 1)"]
+  R --> K["Kilo keyless<br/>Nemotron 550B (fallback 2)"]
+  R --> FAI["Free.ai<br/>qwen7b (fallback 3)"]
+  R --> W["Workers AI<br/>fallback 4"]
+  R --> O["OpenRouter<br/>:free fallback 5"]
+  R --> L["Pollinations<br/>fallback 6"]
   R -.-> M["Mock / تطوير"]
   B -->|Sealed query| RT["Neon Realtime"] --> P
   B -->|PDF.js + Tesseract| F["Web Workers<br/>داخل المتصفح"]
@@ -117,7 +120,7 @@ pnpm dev
 ### المتغيرات
 
 - `.env.local`: `DATABASE_URL`، `NEON_AUTH_BASE_URL`، `NEON_REALTIME_URL`، `NEON_REALTIME_SECRET`، `VITE_NEON_AUTH_BASE_URL`، `VITE_NEON_REALTIME_URL`.
-- `.dev.vars`: أسرار الـ Worker مثل `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `OPENROUTER_API_KEY`، `POLLINATIONS_API_KEY`، `CODECRAFT_API_KEY` (تطوير فقط)، وحدود `AI_DAILY_*` و`PLATFORM_ADMIN_EMAILS`.
+- `.dev.vars`: أسرار الـ Worker مثل `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `OPENROUTER_API_KEY`، `POLLINATIONS_API_KEY`، `CODECRAFT_API_KEY` (تطوير فقط)، `FREEAI_API_KEY`، ومفاتيح تشغيل `BLOCKRUN_ENABLED`/`KILO_ENABLED`، وحدود `AI_DAILY_*` و`PLATFORM_ADMIN_EMAILS`.
 - **ممنوع** وضع أي مفتاح في `VITE_*` أو في أي ملف متعقّب. القيم لا تُطبع في السجلات.
 
 ## التحقق
