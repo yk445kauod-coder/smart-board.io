@@ -116,6 +116,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await aiSaved;
   await expect(page.getByLabel('السماح للوكيل بتعديل السبورة')).toBeChecked();
   await expect(page.locator('[aria-label="سجل الوكيل"]')).toContainText('مقدمة');
+  await expect(page.getByRole('button', { name: 'أعد الرسم' })).toBeVisible();
   const beforeUndo = Number(await page.locator('.board-shell').getAttribute('data-element-count'));
   await page.getByRole('button', { name: 'تراجع عن آخر خطوة للوكيل' }).click();
   await expect.poll(async () => Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeLessThan(beforeUndo);
@@ -131,7 +132,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await page.getByRole('button', { name: 'إغلاق' }).click();
 
   await waitForServiceWorker(page);
-  const boardTitle = await page.getByLabel('عنوان السبورة').inputValue();
+  const boardTitle = await page.getByLabel('عنوان السبورة').first().inputValue();
   const beforeOffline = Number(await page.locator('.board-shell').getAttribute('data-element-count'));
   const offlineCanvas = page.locator('.konvajs-content canvas').first();
   const canvasBox = await offlineCanvas.boundingBox();
@@ -146,7 +147,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await page.waitForTimeout(1200);
   await page.reload();
   await expect(offlineCanvas).toBeVisible();
-  await expect(page.getByLabel('عنوان السبورة')).toHaveValue(boardTitle);
+  await expect(page.getByLabel('عنوان السبورة').first()).toHaveValue(boardTitle);
   expect(Number(await page.locator('.board-shell').getAttribute('data-element-count'))).toBeGreaterThan(beforeOffline);
 
   const resync = page.waitForResponse(

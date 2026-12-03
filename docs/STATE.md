@@ -1,9 +1,9 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-03 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 قيد التنفيذ**.
-`main` @ `0c801cb` بعد دمج **PR #48** (إدارة المزودين والموديلات) و**PR #50** (تحويل `/api` إلى Worker Neon ونشره) و**PR #52** (تهيئة مصادقة الإنتاج). العمل الحالي: لا شيء قيد التنفيذ؛ التالي بوابة الإطلاق P2-GATE-01.
+آخر تحديث: 2026-12-03 · الفرع: `phase-2-launch-gate` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 مكتملة تقنياً، وبوابة الإطلاق غير مغلقة قانونياً**.
+`main` @ `9c387a0` بعد دمج PR #48/#50/#52/#53. العمل الحالي: PR بوابة الإطلاق (staging + backup/restore + إغلاق المسارات القديمة). التالي بعد الدمج: المرحلة 3.
 
-> **E2E (2026-12-02):** بيانات الدخول التي قدمها المالك رفضها Neon Auth المحلي بـ`401 INVALID_EMAIL_OR_PASSWORD`، لذلك اختبارات auth-board/live-board/storage/account-deletion ما زالت skipped. يلزم حساب على نفس مشروع Auth أو إعادة تعيين كلمة المرور.
+> **E2E (2026-12-03):** نجح `pnpm verify` كاملاً بحساب اختبار جديد (124 اختبار وحدة + 14 E2E) بعد إصلاح تحديد زر «أعد الرسم» ومحدد عنوان السبورة. بيانات حساب المالك القديمة لم تُستخدم.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -79,6 +79,9 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | صفحات قانونية | [~] | `/privacy` و`/terms` و`/guardian-consent` مسودات واضحة؛ تحتاج مراجعة قانونية بشرية |
 | حذف الحساب والبيانات | ✅ | `DELETE /api/me` + `delete_auth_user`؛ E2E بحساب جديد: 200، تحويل ملكية/تجهيل، ثم فشل الدخول 401 |
 | موافقة ولي الأمر | [~] | اختيار العمر + إقرار موافقة إلزامي في التسجيل؛ إقرار ذاتي بلا تحقق من هوية الولي |
+| Staging منفصل | ✅ | قاعدة `smartboard_staging` + Worker `smartboard-ai-api-staging` + Pages `smartboard-ai-staging`؛ `/health` 200 `db:true`، وتسجيل/`/api/me` 200 من أصل staging |
+| Backup/restore مجرّب | ✅ | 576 صفاً من 13 جدولاً → قاعدة `smartboard_restore_test` بعد migrations → 0 اختلاف → حذف قاعدة الاختبار |
+| إغلاق المسارات القديمة | ✅ | `/api/chat` و`/api/tts` يرجعان 410؛ حُذف `GEMINI_API_KEY` من Worker وPages |
 
 ## 4. سجل التحقق (ناتج الأوامر)
 
@@ -212,6 +215,37 @@ pnpm ai:probe:codecraft gpt-5.5 deepseek-v4-flash-0731
   → chat: 402 Billing verification failed (gpt-5.5, deepseek-v4-flash-0731)
 ```
 
+### بوابة الإطلاق — staging وbackup (2026-12-03)
+
+```
+pnpm check:secrets → secret check passed: 352 tracked files
+pnpm lint          → exit 0
+pnpm typecheck     → exit 0
+pnpm test          → 19 files · 124 tests passed
+pnpm test:isolation→ ISOLATION PASS
+pnpm build         → ✓ built in 5.10s
+pnpm e2e           → 14 passed
+exit code          → 0
+
+GET https://smartboard-ai-api-staging.yk445kauod.workers.dev/health
+→ 200 {"ok":true,"db":true,"time":"2026-12-03T19:19:05.143Z"}
+GET https://smartboard-ai-staging.pages.dev/
+→ 200
+GET https://smartboard-ai-staging.pages.dev/api/chat
+→ 410 legacy_endpoint_removed
+تسجيل staging ثم GET /api/me → 200 · مساحة "Staging E2E" · independent
+
+GET https://smartboard-eg.pages.dev/api/health → 200 {"ok":true,"db":true}
+GET https://smartboard-eg.pages.dev/api/me → 401 unauthorized
+GET https://smartboard-eg.pages.dev/api/chat → 410
+GET https://smartboard-eg.pages.dev/api/tts → 410
+
+backup 13 tables / 576 rows → restore to smartboard_restore_test
+→ all counts equal · mismatches: none → DROP DATABASE ... WITH (FORCE) success
+```
+
+تفاصيل البوابة والأدلة الكاملة في `docs/RELEASE_REPORT.md`.
+
 ### الهاتف و Android (2026-12-02)
 
 ```
@@ -301,6 +335,7 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 
 ## 9. الخطوة التالية
 
-إكمال المرحلة 2 بالترتيب: (1) streaming/OpScanner + مقاطعة/إكمال ✅، (2) STT + بحث Wikipedia بمصادر ✅،
-(3) PDF Lab/OCR ✅، (4) Lesson ✅ / Live ✅ / Agent control ✅، (5) مراجعة شروط المزودين وbenchmark عربي (QTA-02/AI-01 ✅؛ CodeCraft 402)،
-(6) P2-ERR-01 ✅ (مصفوفة أخطاء/retry/حفظ آمن)، ثم بوابة الإطلاق P2-GATE-01. تقييم نقل المهام في `docs/OFFLOAD.md`. اقرأ `PLAN.md` (قسم المرحلة 2) قبل البدء.
+المرحلة 2 مكتملة تقنياً. بوابة الإطلاق: G-02/G-03/G-06/G-10 أُغلقت بدليل،
+وG-08/G-09 ما زالت [~] (جهاز/قلم فعلي، ومراجعة قانونية/موافقة ولي أمر).
+التالي: دمج PR البوابة، ثم بدء المرحلة 3 (الخطط والأرصدة و`/admin` وAtlas وScience Lab)
+بعد قراءة `PLAN.md` و`DECISIONS.md`. لا تُعلن «جاهز للإنتاج» قبل إغلاق G-08 وG-09.

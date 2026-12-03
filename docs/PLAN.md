@@ -140,7 +140,7 @@
 - [x] **P2-AI-02** مزود keyless احتياطي موثوق: OVHcloud AI Endpoints بلا مفتاح. — محول `ovhcloud` لا يرسل `Authorization`، افتراضي `Meta-Llama-3_3-70B-Instruct`، مهام draw/explain/vision، ولا يعمل إلا بـ`OVH_AI_ENABLED=1` وبعد المزودين ذوي المفاتيح. دليل: `GET /v1/models` 200 (33)، فحص محلي لـQwen 397B/27B/9B 200، فحص edge لـLlama 3.3 70B 200، و429 للطلب الثالث (حد 2/min). **مقفول في production** حتى مراجعة الشروط والسن وbenchmark عربي. (PR #40، `d5fa71c`.)
 - [x] **P2-AI-01** فحص حي لمزودي AI وإصلاح المحولات: OpenRouter `openrouter/free` 200، Pollinations `/openai` + `openai-fast` 200، CodeCraft `/v1/models` 200 (33 موديلاً) لكن chat 402 «Billing verification failed»؛ السكربت `pnpm ai:probe:codecraft` والاختبارات تغطي المسارات. — التالي: إعادة فحص CodeCraft بعد التحقق من الفوترة، وbenchmark عربي.
 - [x] **P2-ERR-01** مصفوفة أخطاء/fallback: S3/Neon/AI/بحث، مع retry ورسائل واضحة وعدم فقدان السبورة. — `shared/errors.ts` كتالوج عربي و`shared/retry.ts`؛ الـAPI يرسل `database_unavailable`/`storage_unavailable`/`search_unavailable`/`ai_unavailable` بأكواد ثابتة. S3 3 محاولات، Wikipedia محاولتان + مهلة 8s، AI محاولتان للنقل قبل fallback، وNeon يعيد محاولة الاتصال فقط. السبورة: حفظ محلي متسلسل، backoff 2→30s، منع `beforeunload` عند وجود تغييرات. دليل: 108 اختبار وحدة، `ISOLATION PASS`، وE2E offline-shell + guest reload؛ اختبار resync الموثّق يُتخطى بلا `E2E_EMAIL`. (PR #38، `4f54049`.)
-- [ ] **P2-GATE-01** بوابة الإطلاق كاملة قبل نهاية المرحلة. — لم تبدأ.
+- [~] **P2-GATE-01** بوابة الإطلاق كاملة قبل نهاية المرحلة. — G-02/G-03/G-06/G-10 مغلقة بدليل، وG-01 ينتظر CI. G-08 (جهاز/قلم فعلي) وG-09 (مراجعة قانونية/موافقة ولي أمر) ما زالت مفتوحة، لذا البوابة غير مغلقة والحكم «غير جاهز للإنتاج» في `docs/RELEASE_REPORT.md`.
 
 ## المرحلة 3 — المنصة والمعامل
 
@@ -155,13 +155,13 @@
 
 ## بوابة الإطلاق (G)
 
-- [x] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` + CI workflow؛ CI لم يُشغّل بعد.
-- [ ] **G-02** staging و production بداتابيز منفصلة.
-- [ ] **G-03** backup واسترجاع مجرّبان فعلاً + rollback موثق.
+- [~] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` محلياً ناجح (124 اختباراً + 14 E2E)؛ CI workflow موجود وينتظر ناتج هذا الفرع قبل الإغلاق.
+- [x] **G-02** staging و production بداتابيز منفصلة. — قاعدة `smartboard_staging` منفصلة عن `neondb` على نفس مشروع Neon، وWorker/Pages staging منشوران: `https://smartboard-ai-api-staging.yk445kauod.workers.dev` و`https://smartboard-ai-staging.pages.dev`. الدليل: `/health` 200 `db:true`، وتسجيل ثم `/api/me` 200. **حد:** Neon Auth وObject Storage مشتركان، والعزل الكامل يحتاج مشروعاً ثانياً أو Branch (يتطلب `NEON_API_KEY`).
+- [x] **G-03** backup واسترجاع مجرّبان فعلاً + rollback موثق. — 576 صفاً من 13 جدولاً نُسخت إلى JSON، ثم استُرجعت إلى قاعدة `smartboard_restore_test` بعد migrations: كل الأعداد متطابقة و`mismatches: none`، ثم حُذفت القاعدة. Rollback: `wrangler rollback <version-id>` (آخر نسخة سليمة `f714ea40-9188-423a-b8f5-a226ce24d88b`) وPages rollback من اللوحة. التفاصيل في `docs/RELEASE_REPORT.md`.
 - [x] **G-04** اختبارات صلاحيات لكل endpoint. — 32 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.
 - [x] **G-05** validation + rate limiting + security headers. — Zod + body limit + rate limit + headers.
-- [~] **G-06** الأسرار في Cloudflare secrets فقط. — `pnpm check:secrets` داخل `verify`: يرفض تتبع `.env`/`.dev.vars` وأي نمط مفتاح معروف؛ لم يُتحقق من قائمة Cloudflare secrets نفسها (لا توكن نشر في بيئة الاختبار).
+- [x] **G-06** الأسرار في Cloudflare secrets فقط. — `pnpm check:secrets` مرّ على 352 ملفاً؛ `.env`/`.env.local`/`.dev.vars` متجاهلة؛ قائمة secrets فُحصت عبر Wrangler وحُذف `GEMINI_API_KEY` من Worker وPages، وحُذفت مفاتيح Pages غير المستخدمة (OpenRouter/Pollinations/Cloudflare).
 - [x] **G-07** error logging + health check. — health + onError مع requestId.
 - [~] **G-08** موبايل/تابلت/شاشة كبيرة + نت ضعيف/مقطوع + لا ضياع بيانات عند التحديث. — E2E لأربعة مقاسات (320/390/768/1440) + شريط أدوات هاتف + bottom sheets + لمس مُحاكى + Service Worker + إعادة تحميل offline للضيف ولحساب مسجّل، ثم إعادة مزامنة تلقائية عند العودة. يبقى جهاز/قلم فعلي غير مختبر.
 - [~] **G-09** مسودة خصوصية وشروط + حذف الحساب والبيانات + موافقة ولي الأمر (مراجعة قانونية بشرية). — صفحات `/privacy` و`/terms` و`/guardian-consent` مسودات موسومة؛ حذف ذاتي عبر `DELETE /api/me` + دالة `delete_auth_user`، مع نقل ملكية المساحات المشتركة وتجهيل المراجع، وE2E بحساب disposable؛ السن وموافقة ولي الأمر إقرار ذاتي فقط. المراجعة القانونية والتحقق من الولاية غير منفذين.
-- [ ] **G-10** `docs/RELEASE_REPORT.md` بكل بند: ناجح/فاشل/غير مختبر.
+- [x] **G-10** `docs/RELEASE_REPORT.md` بكل بند: ناجح/فاشل/غير مختبر. — التقرير يغطي G-01..G-10 بالأدلة والحدود، والحكم: غير جاهز للإنتاج بسبب G-08/G-09.
