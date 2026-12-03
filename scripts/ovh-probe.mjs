@@ -6,7 +6,7 @@
  */
 const base = process.env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1';
 const models = process.argv.slice(2);
-if (models.length === 0) models.push(process.env.OVH_AI_MODEL ?? 'Meta-Llama-3_3-70B-Instruct');
+if (models.length === 0) models.push(process.env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506');
 
 const prompt = [
   'أعد JSON فقط بالشكل: {"title":"عنوان","steps":[{"title":"خطوة","say":"شرح","ops":[{"op":"write","text":"نص","x":80,"y":120}]}]}.',

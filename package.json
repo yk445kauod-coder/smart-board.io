@@ -44,7 +44,8 @@
     "android:build:debug": "VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev tauri android build --debug --apk --target aarch64 --ci",
     "android:release": "bash scripts/android-release.sh",
     "ai:probe:codecraft": "node scripts/codecraft-probe.mjs",
-    "ai:probe:ovh": "node scripts/ovh-probe.mjs"
+    "ai:probe:ovh": "node scripts/ovh-probe.mjs",
+    "ai:bench:ovh": "tsx scripts/ovh-benchmark.ts"
   },
   "dependencies": {
     "@google/genai": "^1.31.0",
