@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -26,7 +27,21 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'copy-maplibre-worker',
+      closeBundle() {
+        // MapLibre resolves its worker relative to the hashed chunk in assets/.
+        mkdirSync(path.resolve(__dirname, 'dist/assets'), { recursive: true });
+        copyFileSync(
+          path.resolve(__dirname, 'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs'),
+          path.resolve(__dirname, 'dist/assets/maplibre-gl-worker.mjs'),
+        );
+      },
+    },
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),

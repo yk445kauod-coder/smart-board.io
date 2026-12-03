@@ -88,7 +88,7 @@ async function providerFetch(id: string, input: RequestInfo | URL, init: Request
 }
 
 function workersAiAdapter(env: Env, modelOverride?: string): ProviderAdapter | null {
-  const model = modelOverride ?? env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
+  const model = modelOverride ?? env.AI_MODEL ?? '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
   const canRest = Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
   if (!env.AI?.run && !canRest) return null;
 
@@ -127,49 +127,6 @@ function workersAiAdapter(env: Env, modelOverride?: string): ProviderAdapter | n
       if (!text) throw new ProviderError('Workers AI returned empty content', { code: 'empty_content', retryable: true });
       return { text, provider: 'workers-ai', model };
     },
-    ...(canRest ? {
-      async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
-        const response = await providerFetch(
-          'workers-ai',
-          `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`,
-          {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
-            },
-            body: JSON.stringify({
-              messages: request.messages,
-              temperature: request.temperature ?? 0.4,
-              max_tokens: request.maxTokens ?? 4096,
-              stream: true,
-            }),
-            signal: request.signal,
-          },
-        );
-        if (!response.ok) {
-          const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-          throw providerFailure('workers-ai', response.status, payload);
-        }
-        let text = '';
-        await readSse(response, (data) => {
-          let payload: Record<string, unknown> = {};
-          try {
-            payload = JSON.parse(data) as Record<string, unknown>;
-          } catch {
-            return;
-          }
-          const delta = typeof payload.response === 'string'
-            ? payload.response
-            : textFrom(payload);
-          if (!delta) return;
-          text += delta;
-          onDelta(delta);
-        });
-        if (!text) throw new ProviderError('Workers AI returned empty stream', { code: 'empty_stream', retryable: true });
-        return { text, provider: 'workers-ai', model };
-      },
-    } : {}),
   };
 }
 
@@ -447,7 +404,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
     spec('workers-ai', {
       label: (model) => `Cloudflare Workers AI (${model})`,
       kind: 'workers',
-      model: env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct',
+      model: env.AI_MODEL ?? '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
       baseUrl: '',
       enabled: workersAvailable,
       available: workersAvailable,

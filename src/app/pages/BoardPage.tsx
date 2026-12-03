@@ -68,7 +68,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [pdfOpen, setPdfOpen] = useState(false);
   const [liveOpen, setLiveOpen] = useState(false);
   const [pdfContext, setPdfContext] = useState<PdfSelection | null>(null);
-  const [agentBatch, setAgentBatch] = useState<AgentBatch | null>(null);
+  const [agentBatches, setAgentBatches] = useState<AgentBatch[]>([]);
   const [agentUndoSeq, setAgentUndoSeq] = useState(0);
   const docRef = useRef<BoardDoc | null>(null);
   const titleRef = useRef(title);
@@ -277,7 +277,8 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onAgentOpen={guest ? undefined : () => setAgentOpen(true)}
         onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
         onLiveOpen={guest ? undefined : () => setLiveOpen(true)}
-        agentBatch={agentBatch}
+        onToolOpen={guest ? undefined : (tool, params) => navigate(`/app/${tool === 'atlas' ? 'atlas' : 'science'}${params ? `?${params}` : ''}`)}
+        agentBatches={agentBatches}
         undoAgentSeq={agentUndoSeq}
       />
       {!guest && agentOpen && (
@@ -287,7 +288,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           getDoc={() => docRef.current ?? doc}
           pdfContext={pdfContext}
           onClearPdf={() => setPdfContext(null)}
-          onApply={(commands) => setAgentBatch((previous) => ({ seq: (previous?.seq ?? 0) + 1, commands }))}
+          onApply={(commands) => setAgentBatches((previous) => [...previous, { seq: (previous.at(-1)?.seq ?? 0) + 1, commands }])}
           onUndoAgent={() => setAgentUndoSeq((value) => value + 1)}
           onClose={() => setAgentOpen(false)}
         />
