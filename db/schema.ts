@@ -317,6 +317,95 @@ export const storageBudget = pgTable(
   ],
 );
 
+/** One-time organisation activation codes. Only the SHA-256 hash is stored;
+ * the plaintext is shown once to the platform owner. */
+export const activationCodes = pgTable(
+  'activation_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    codeHash: text('code_hash').notNull().unique(),
+    hint: text('hint').notNull().default(''),
+    planId: text('plan_id')
+      .notNull()
+      .references(() => plans.id),
+    days: integer('days').notNull().default(30),
+    maxUses: integer('max_uses').notNull().default(1),
+    uses: integer('uses').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    active: boolean('active').notNull().default(true),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('activation_days_check', sql`${t.days} between 1 and 3650`),
+    check('activation_uses_check', sql`${t.maxUses} >= 1 and ${t.uses} >= 0 and ${t.uses} <= ${t.maxUses}`),
+  ],
+);
+
+export const activationRedemptions = pgTable(
+  'activation_redemptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    codeId: uuid('code_id')
+      .notNull()
+      .references(() => activationCodes.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('activation_redemptions_code_org_uq').on(t.codeId, t.orgId)],
+);
+
+/** Platform-wide switches that do not need a deploy. Missing rows fall back to
+ * the code default, so a fresh database never hides a feature by accident. */
+export const featureFlags = pgTable('feature_flags', {
+  key: text('key').primaryKey(),
+  enabled: boolean('enabled').notNull().default(true),
+  description: text('description').notNull().default(''),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Manual payments are recorded by the platform owner (bank transfer, cash,
+ * etc.). No card data is ever stored. */
+export const manualPayments = pgTable(
+  'manual_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull().default('USD'),
+    method: text('method').notNull(),
+    reference: text('reference').notNull().default(''),
+    note: text('note').notNull().default(''),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('manual_payments_amount_check', sql`${t.amountCents} > 0`),
+    index('manual_payments_org_idx').on(t.orgId, t.createdAt),
+  ],
+);
+
+/** Platform-owner actions that are not tied to one organisation (flags,
+ * activation codes, impersonation previews, manual payments). */
+export const platformAudit = pgTable(
+  'platform_audit',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actorUserId: text('actor_user_id').notNull(),
+    action: text('action').notNull(),
+    target: text('target').notNull().default(''),
+    meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('platform_audit_created_idx').on(t.createdAt)],
+);
+
 export const auditLog = pgTable(
   'audit_log',
   {

@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-03 · الفرع: `main` · الحالة: **المرحلة 1 و2 مكتملتان تقنياً؛ المرحلة 3 بدأت بالخطط والأرصدة، وبوابة الإطلاق غير مغلقة قانونياً**.
-`main` @ `1190e13` بعد دمج **PR #56** (الخطط والأرصدة). Worker الإنتاج `02f01e4c-a7bc-4c4c-887b-b415bf59a359` وstaging `6d9d3be5-79b7-4570-89c8-bd5030f1eee3` (يضيفان billing API)، وPages `7fe5c50d.smartboard-eg.pages.dev`. لا PR مفتوح.
+آخر تحديث: 2026-11-27 · الفرع: `phase-1` · الحالة: **المرحلة 1 مغلقة وظيفياً على مستوى الكود/الاختبارات وE2E للأدوات ولوحة المنصة؛ النشر إلى Cloudflare لم يُختبر في هذه الجلسة**.
+جلسة المراجعة أغلقت P3-ADM-01b وP3-ATL-01/P3-SCI-01 جزئياً. `pnpm verify` ناجح (exit 0): 133 اختبار وحدة، `ISOLATION PASS`، build، و10 E2E ضيف؛ 8 E2E تحتاج بيانات دخول وتُخطّت. اختباران للأدوات وواحد للوحة المنصة ناجحة يدوياً بحساب مؤقت ثم حُذف. لا نشر لأن `CLOUDFLARE_API_TOKEN` غير موجود في بيئة الجلسة.
 
 > **E2E (2026-12-03):** نجح `pnpm verify` كاملاً بحساب اختبار جديد (124 اختبار وحدة + 14 E2E) بعد إصلاح تحديد زر «أعد الرسم» ومحدد عنوان السبورة. بيانات حساب المالك القديمة لم تُستخدم.
 
@@ -52,7 +52,13 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Windows/macOS/webOS/ROS/MCP | ❌ | لم تبدأ؛ تنتظر قرارات المنصة والتوقيع في `docs/PLATFORMS.md`؛ APK Studio مرفوض كأداة بناء |
 | سقف تخزين ذري (Q-01) | ✅ | `storage_usage` + `storage_budget`، 4.5 GB/مؤسسة ومنصة، حجز/commit/release، RLS، واجهة نسبة الاستخدام؛ 10 حجوزات متوازية → 5 فقط، والثاني على سقف المنصة يُرفض |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف؛ Live UI: زر Live، رابط، ومشاهد read-only (E2E) |
-| `pnpm verify` | ✅ | انظر سجل التحقق أدناه |
+| `/admin` (مستخدمون/أدوار/أكواد/دفع/مفاتيح/تقارير/معاينة) | ✅ | `AdminConsole.tsx` + 10 مسارات + `db/admin.sql`؛ `ISOLATION PASS` + `tests/e2e/admin.spec.ts` ناجح بحساب مالك مؤقت |
+| أكواد تفعيل مُهشّرة + استبدال ذري | ✅ | `shared/admin/code.ts` + `billing_redeem_code`؛ اختبارا تطبيع/توليد + فحص عزل «plan school + 5000 credit» |
+| دفع يدوي + feature flags + audit | ✅ (API/DB) | `manual_payments` و`feature_flags` و`platform_audit`؛ تقرير المنصة يعرض الإيرادات والاستهلاك |
+| Atlas (MapLibre/OpenFreeMap) | 🟡 | صفحة + pins + region + `VITE_MAP_STYLE_URL`؛ `tools.spec.ts` ناجح؛ بلاطات OpenFreeMap نفسها غير مختبرة عند الانقطاع |
+| Science Lab (118 عنصراً + 3Dmol) | 🟡 | `src/science/elements.ts` + `ScienceLabPage`؛ `tools.spec.ts` يفتح الصفحة/البطاقة؛ رسم 3Dmol غير مختبر بصرياً |
+| عنصر أداة على السبورة (`tool`) | ✅ | `ToolElement` + بطاقة Konva + فتح بنقرة مزدوجة + op للوكيل؛ 3 اختبارات |
+| `pnpm verify` | ✅ (مع تخطي 8 E2E محمية) | exit 0: secrets + lint + typecheck + 133 اختبار + `ISOLATION PASS` + build + 10 E2E ضيف؛ E2E المحمية تحتاج `E2E_EMAIL`/`E2E_PASSWORD` |
 | CI GitHub Actions | ✅ | main بعد #12: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/46671832569 |
 | AI protocol `{title,say,ops}` → BoardCommand | ✅ | `shared/ai/protocol.ts` + 4 اختبارات protocol |
 | AI router: task/fallback/validation retry/transport retry/circuit breaker | ✅ | `shared/ai/router.ts` + 13 اختبارات؛ 402 غير قابل للإعادة، و429/5xx/network يعاد مرة واحدة |
@@ -84,6 +90,50 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | إغلاق المسارات القديمة | ✅ | `/api/chat` و`/api/tts` يرجعان 410؛ حُذف `GEMINI_API_KEY` من Worker وPages |
 
 ## 4. سجل التحقق (ناتج الأوامر)
+
+### جلسة 2026-11-27 — إغلاق المرحلة 1
+
+```
+$ pnpm typecheck
+> tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.api.json --noEmit && tsc -p tsconfig.legacy.json --noEmit && tsc -p worker/tsconfig.json --noEmit
+# exit 0
+
+$ pnpm lint
+> eslint .
+# exit 0
+
+$ pnpm test
+Test Files  21 passed (21)
+     Tests  133 passed (133)
+
+$ pnpm test:isolation
+...
+ok - activation code upgrades the plan and credits the ledger
+ok - activation code cannot be redeemed twice by the same org
+ok - platform owner sees activation code usage
+ok - platform owner lists memberships across orgs
+ok - platform report aggregates orgs and payments
+ok - read-only org preview returns counts and billing
+ok - feature flags are readable and seeded
+ISOLATION PASS
+
+$ pnpm build
+✓ 781 modules transformed.
+✓ built in 9.51s
+
+$ pnpm verify
+secret check passed: 359 tracked files
+Test Files  21 passed (21) · Tests 133 passed (133)
+ISOLATION PASS
+✓ built in 9.45s
+E2E: 10 passed, 8 skipped (authenticated specs)
+exit 0
+```
+
+**E2E إضافي (بحساب مؤقت ثم حُذف):** 10 ضيف + 2 `tools.spec.ts` + 1 `admin.spec.ts` ناجحة.
+
+**غير مختبر:** `wrangler deploy` (لا `CLOUDFLARE_API_TOKEN` في البيئة)، وبلاطات الخريطة عند انقطاع الشبكة، ورسم 3Dmol بصرياً.
+
 
 ### `pnpm verify` بعد الدمج على `main` (مع `.env.local` وبيانات E2E)
 

@@ -29,7 +29,7 @@ const CREATE_KINDS = ORG_KINDS.filter((kind) => kind !== 'platform');
 export function SettingsPage() {
   const { token, deleteAccount } = useAuth();
   const navigate = useNavigate();
-  const { org, orgs, orgId, setOrgId, refresh, platformAdmin } = useWorkspace();
+  const { org, orgs, orgId, setOrgId, refresh, platformAdmin, features } = useWorkspace();
   const [members, setMembers] = useState<Member[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSnapshot | null>(null);
@@ -46,8 +46,12 @@ export function SettingsPage() {
   const [showDelete, setShowDelete] = useState(false);
   const [deleteText, setDeleteText] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [activationCode, setActivationCode] = useState('');
+  const [activationBusy, setActivationBusy] = useState(false);
+  const [activationNotice, setActivationNotice] = useState<string | null>(null);
 
   const canManage = org ? can(org.role, 'members.manage') : false;
+  const canActivate = Boolean(org && can(org.role, 'org.manage') && features.activation_codes);
   const canAudit = org ? can(org.role, 'audit.read') : false;
 
   const load = useCallback(async () => {
@@ -245,6 +249,48 @@ export function SettingsPage() {
         </section>
       )}
 
+      {canActivate && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="activation-code">
+          <h2 className="font-semibold text-slate-900">كود التفعيل</h2>
+          <p className="mt-1 text-xs leading-6 text-slate-500">
+            أدخل الكود الذي سلّمه مالك المنصة لتفعيل الخطة وتمديد الفترة وإضافة الاعتمادات.
+          </p>
+          <form
+            className="mt-3 flex flex-wrap gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!activationCode.trim() || !orgId) return;
+              setActivationBusy(true);
+              setActivationNotice(null);
+              void apiFetch<{ ok: boolean; planName?: string; days?: number; credits?: number }>(`/api/orgs/${orgId}/activate`, {
+                method: 'POST',
+                token,
+                body: { code: activationCode },
+              }).then(async (result) => {
+                setActivationCode('');
+                setActivationNotice(`تم تفعيل ${result.planName ?? 'الخطة'} لمدة ${result.days ?? 0} يوماً وإضافة ${result.credits ?? 0} اعتماد.`);
+                setBilling(await apiFetch<BillingSnapshot>(`/api/orgs/${orgId}/billing`, { token }));
+              }).catch((err: unknown) => {
+                setActivationNotice(messageFromError(err, 'تعذّر تفعيل الكود'));
+              }).finally(() => setActivationBusy(false));
+            }}
+          >
+            <input
+              aria-label="كود التفعيل"
+              dir="ltr"
+              className="min-w-56 flex-1 rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm"
+              placeholder="SB-XXXX-XXXX-XXXX"
+              value={activationCode}
+              onChange={(event) => setActivationCode(event.target.value)}
+            />
+            <button type="submit" disabled={activationBusy || !activationCode.trim()} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {activationBusy ? 'جارٍ…' : 'تفعيل'}
+            </button>
+          </form>
+          {activationNotice && <p className="mt-2 text-xs text-slate-600">{activationNotice}</p>}
+        </section>
+      )}
+
       {platformAdmin && (
         <section className="rounded-2xl border border-sky-200 bg-sky-50/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -253,8 +299,11 @@ export function SettingsPage() {
               <p className="mt-1 text-sm text-slate-600">المزودون والموديلات والترتيب على مستوى كل المؤسسات.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link to="/app/admin/providers" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
-                فتح إدارة المزودين
+              <Link to="/app/admin" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+                فتح إدارة المنصة
+              </Link>
+              <Link to="/app/admin/providers" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
+                المزودون
               </Link>
               <Link to="/app/admin/billing" className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
                 الخطط والأرصدة

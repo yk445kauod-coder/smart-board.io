@@ -66,6 +66,18 @@ const StickyOp = z.object({
   color: Color.optional(),
 });
 
+const ToolOp = z.object({
+  op: z.literal('tool'),
+  tool: z.enum(['atlas', 'science']),
+  title: z.string().min(1).max(160),
+  region: z.string().max(40).optional(),
+  pins: z.string().max(2000).optional(),
+  element: z.number().int().min(1).max(118).optional(),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(180).max(900).optional(),
+  h: z.number().min(110).max(600).optional(),
+});
 const ClearOp = z.object({ op: z.literal('clear') });
 const TitleOp = z.object({ op: z.literal('title'), title: z.string().min(1).max(200) });
 const EraseOp = z.object({ op: z.literal('erase'), ids: z.array(z.string().min(1).max(64)).min(1).max(200) });
@@ -76,6 +88,7 @@ export const AiOp = z.discriminatedUnion('op', [
   BoxOp,
   PathOp,
   StickyOp,
+  ToolOp,
   ClearOp,
   TitleOp,
   EraseOp,
@@ -241,6 +254,24 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
             color: op.color ?? '#fef08a',
             textColor: '#0f172a',
             fontSize: 22,
+          });
+          break;
+        }
+        case 'tool': {
+          const w = op.w ?? 340;
+          const h = op.h ?? 190;
+          const spot = findFreeSpot(working, w, h, { x: op.x ?? 900, y: op.y ?? 120 });
+          add({
+            id: idFor(`${prefix}-${op.tool}`, base, used),
+            kind: 'tool',
+            tool: op.tool,
+            title: op.title,
+            ...(op.region ? { region: op.region } : {}),
+            ...(op.pins ? { pins: op.pins } : {}),
+            ...(op.element ? { element: op.element } : {}),
+            ...spot,
+            w,
+            h,
           });
           break;
         }

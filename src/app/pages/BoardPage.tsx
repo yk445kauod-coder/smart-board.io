@@ -277,6 +277,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onAgentOpen={guest ? undefined : () => setAgentOpen(true)}
         onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
         onLiveOpen={guest ? undefined : () => setLiveOpen(true)}
+        onToolOpen={guest ? undefined : (tool, params) => navigate(`/app/${tool === 'atlas' ? 'atlas' : 'science'}${params ? `?${params}` : ''}`)}
         agentBatch={agentBatch}
         undoAgentSeq={agentUndoSeq}
       />

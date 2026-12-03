@@ -12,7 +12,7 @@
 
 | البند | الحالة | الدليل |
 |---|---|---|
-| G-01 أمر `pnpm verify` واحد + CI يمنع النشر | ✅ | `pnpm check:secrets` + lint + typecheck + 124 اختبار + `ISOLATION PASS` + build + E2E؛ CI `verify` نجح على PR #54: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47185136628 |
+| G-01 أمر `pnpm verify` واحد + CI يمنع النشر | ✅ | `pnpm check:secrets` + lint + typecheck + 133 اختبار + `ISOLATION PASS` + build + E2E؛ CI `verify` نجح على PR #54: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47185136628 |
 | G-02 staging وproduction بداتابيز منفصلة | ✅ | production = `neondb`؛ staging = `smartboard_staging` على نفس مشروع Neon؛ Worker `smartboard-ai-api-staging` وPages `smartboard-ai-staging` منشوران |
 | G-03 backup واسترجاع مجرّب + rollback | ✅ | نسخة 576 صفاً من 13 جدولاً، استُرجعت إلى قاعدة `smartboard_restore_test` منفصلة بعد migrations؛ 0 اختلاف في العدّ؛ ثم حُذفت قاعدة الاختبار |
 | G-04 اختبارات صلاحيات لكل endpoint | ✅ | مصفوفة 401/403 في `tests/unit/api-permissions.test.ts` + `permit` على المسارات الحساسة |
@@ -119,3 +119,18 @@ mismatches: none
 4. **CodeCraft** ما زال 402 (Billing verification) وغير صالح للإنتاج.
 5. **backup** يدوي وليس مجدولاً؛ لا يوجد تنبيه عند فشله.
 6. **CI** نجح على PR #54 (verify 3m23s + Cloudflare Pages + Vercel).
+
+## 6. إغلاق المرحلة 1 (2026-11-27)
+
+| البند | الحالة | الدليل |
+|---|---|---|
+| لوحة `/app/admin` (أدوار، أكواد، دفع، مفاتيح، تقارير، معاينة) | ✅ API/DB · 🟡 UI E2E | `db/admin.sql` + 10 مسارات + `AdminConsole.tsx`؛ `ISOLATION PASS` |
+| أكواد تفعيل مُهشّرة واستبدال ذري | ✅ | `billing_redeem_code`؛ فحص عزل: خطة `school` + 5,000 اعتماد + منع الاستبدال المكرر |
+| Feature flags + audit | ✅ API/DB | `feature_flags` و`platform_audit`؛ `/api/features`؛ حجب Atlas/Science عند الإيقاف |
+| Atlas (MapLibre/OpenFreeMap) | 🟡 | `tools.spec.ts` ناجح؛ بلاطات OpenFreeMap نفسها غير مختبرة عند الانقطاع |
+| Science Lab (118 عنصراً + 3Dmol) | 🟡 | `tools.spec.ts` يفتح الصفحة/البطاقة؛ رسم 3Dmol غير مختبر بصرياً |
+| عنصر `tool` على السبورة + op للوكيل | ✅ | 3 اختبارات وحدة + build |
+
+**الأوامر:** `pnpm verify` → exit 0 (secrets + lint + typecheck + 133 اختبار + `ISOLATION PASS` + build + 10 E2E ضيف؛ 8 محمية تُخطّى). إضافةً: `tools.spec.ts` (2) و`admin.spec.ts` (1) ناجحة بحساب مؤقت ثم حُذف.
+
+**غير مختبر:** نشر Cloudflare لغياب `CLOUDFLARE_API_TOKEN` في بيئة الجلسة؛ بلاطات OpenFreeMap عند انقطاع الشبكة؛ رسم 3Dmol بصرياً.

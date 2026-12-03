@@ -10,6 +10,7 @@ import {
 import { apiFetch } from './api';
 import { useAuth } from './auth';
 import type { OrgSummary } from './types';
+import { DEFAULT_FEATURES, type FeatureMap } from '../../shared/admin/model';
 import { messageFromError } from '../../shared/errors';
 
 interface WorkspaceValue {
@@ -17,6 +18,7 @@ interface WorkspaceValue {
   org: OrgSummary | null;
   orgId: string;
   platformAdmin: boolean;
+  features: FeatureMap;
   setOrgId: (id: string) => void;
   loading: boolean;
   error: string | null;
@@ -46,6 +48,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [platformAdmin, setPlatformAdmin] = useState(false);
+  const [features, setFeatures] = useState<FeatureMap>({ ...DEFAULT_FEATURES });
 
   const refresh = useCallback(async () => {
     if (!token) {
@@ -58,9 +61,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const result = await apiFetch<{ orgs: OrgSummary[]; platformAdmin?: boolean }>('/api/me', { token });
+      const result = await apiFetch<{ orgs: OrgSummary[]; platformAdmin?: boolean; features?: FeatureMap }>('/api/me', { token });
       setOrgs(result.orgs);
       setPlatformAdmin(Boolean(result.platformAdmin));
+      setFeatures({ ...DEFAULT_FEATURES, ...(result.features ?? {}) });
       try { localStorage.setItem(ORGS_CACHE_KEY, JSON.stringify(result.orgs)); } catch { /* ignore */ }
       setOrgIdState((current) => {
         const valid = result.orgs.some((o) => o.id === current);
@@ -98,11 +102,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     org: orgs.find((o) => o.id === orgId) ?? orgs[0] ?? null,
     orgId: orgs.find((o) => o.id === orgId)?.id ?? orgs[0]?.id ?? '',
     platformAdmin,
+    features,
     setOrgId,
     loading,
     error,
     refresh,
-  }), [orgs, orgId, platformAdmin, setOrgId, loading, error, refresh]);
+  }), [orgs, orgId, platformAdmin, features, setOrgId, loading, error, refresh]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
