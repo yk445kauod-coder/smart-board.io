@@ -1,6 +1,7 @@
 import type { Env } from '../env';
 import type { AiTask, CompletionRequest, ProviderAdapter, ProviderCompletion } from '../../shared/ai/router';
 import { ModelRouter, ProviderError } from '../../shared/ai/router';
+import type { ProviderCatalogEntry, ProviderOverrides } from '../../shared/ai/provider-settings';
 import { isRetryableStatus } from '../../shared/errors';
 
 const ALL_TASKS: AiTask[] = ['draw', 'explain', 'vision', 'audio'];
@@ -86,8 +87,8 @@ async function providerFetch(id: string, input: RequestInfo | URL, init: Request
   }
 }
 
-function workersAiAdapter(env: Env): ProviderAdapter | null {
-  const model = env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
+function workersAiAdapter(env: Env, modelOverride?: string): ProviderAdapter | null {
+  const model = modelOverride ?? env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
   const canRest = Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN);
   if (!env.AI?.run && !canRest) return null;
 
@@ -316,94 +317,220 @@ function approved(env: Env, id: string): boolean {
   return list.includes(id);
 }
 
-export function buildProviders(env: Env): ProviderAdapter[] {
-  const providers: ProviderAdapter[] = [];
-  if (env.OVH_AI_ENABLED === '1' && approved(env, 'ovhcloud')) {
-    providers.push(openAiCompatibleAdapter({
-      id: 'ovhcloud',
-      label: `OVHcloud AI Endpoints keyless (${env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506'})`,
-      baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+type ProviderKind = 'openai' | 'workers';
+
+interface ProviderSpec {
+  id: string;
+  label: string;
+  kind: ProviderKind;
+  tasks: AiTask[];
+  model: string;
+  baseUrl: string;
+  apiKey?: string;
+  extraHeaders?: Record<string, string>;
+  contextPolicy?: 'full' | 'prompt-only';
+  priority: number;
+  enabled: boolean;
+  available: boolean;
+  reason: string | null;
+  requiresKey: boolean;
+  keyPresent: boolean;
+  productionApproved: boolean;
+  configurable: boolean;
+}
+
+const DEFAULT_PRIORITY: Record<string, number> = {
+  ovhcloud: 10,
+  blockrun: 20,
+  freeai: 30,
+  kilo: 40,
+  'workers-ai': 50,
+  openrouter: 60,
+  pollinations: 70,
+  codecraft: 80,
+};
+
+function clean(value: string | null | undefined): string | undefined {
+  const text = value?.trim();
+  return text ? text : undefined;
+}
+
+function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpec[] {
+  const spec = (
+    id: string,
+    defaults: {
+      label: (model: string) => string;
+      model: string;
+      baseUrl: string;
+      tasks?: AiTask[];
+      apiKey?: string;
+      extraHeaders?: Record<string, string>;
+      contextPolicy?: 'full' | 'prompt-only';
+      enabled: boolean;
+      requiresKey?: boolean;
+      keyPresent?: boolean;
+      kind?: ProviderKind;
+      configurable?: boolean;
+      available?: boolean;
+      reason?: string | null;
+    },
+  ): ProviderSpec => {
+    const override = overrides[id] ?? {};
+    const model = clean(override.model) ?? defaults.model;
+    const baseUrl = clean(override.baseUrl) ?? defaults.baseUrl;
+    const enabled = override.enabled ?? defaults.enabled;
+    const priority = override.priority ?? DEFAULT_PRIORITY[id] ?? 100;
+    const productionApproved = approved(env, id);
+    const requiresKey = defaults.requiresKey ?? false;
+    const keyPresent = defaults.keyPresent ?? true;
+    const available = defaults.available ?? (!requiresKey || keyPresent);
+    let reason = defaults.reason ?? null;
+    if (!reason && !available) reason = requiresKey && !keyPresent ? 'missing_key' : 'unavailable';
+    if (!reason && !enabled) reason = 'disabled';
+    if (!reason && !productionApproved) reason = 'production_not_approved';
+    return {
+      id,
+      label: defaults.label(model),
+      kind: defaults.kind ?? 'openai',
+      tasks: defaults.tasks ?? ALL_TASKS,
+      model,
+      baseUrl,
+      apiKey: defaults.apiKey,
+      extraHeaders: defaults.extraHeaders,
+      contextPolicy: defaults.contextPolicy,
+      priority,
+      enabled,
+      available,
+      reason,
+      requiresKey,
+      keyPresent,
+      productionApproved,
+      configurable: defaults.configurable ?? true,
+    };
+  };
+
+  const workersAvailable = Boolean(env.AI?.run || (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN));
+  const specs: ProviderSpec[] = [
+    spec('ovhcloud', {
+      label: (model) => `OVHcloud AI Endpoints keyless (${model})`,
       model: env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506',
+      baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       tasks: ['draw', 'explain', 'vision'],
-    }));
-  }
-
-  if (env.BLOCKRUN_ENABLED === '1' && approved(env, 'blockrun')) {
-    providers.push(openAiCompatibleAdapter({
-      id: 'blockrun',
-      label: `BlockRun keyless (${env.BLOCKRUN_MODEL ?? 'nvidia/nemotron-3-ultra-550b'})`,
-      baseUrl: env.BLOCKRUN_BASE_URL ?? 'https://blockrun.ai/api/v1',
+      enabled: env.OVH_AI_ENABLED === '1',
+    }),
+    spec('blockrun', {
+      label: (model) => `BlockRun keyless (${model})`,
       model: env.BLOCKRUN_MODEL ?? 'nvidia/nemotron-3-ultra-550b',
+      baseUrl: env.BLOCKRUN_BASE_URL ?? 'https://blockrun.ai/api/v1',
       tasks: ['draw', 'explain', 'vision'],
-      contextPolicy: 'prompt-only',
-    }));
-  }
-
-  if ((env.FREEAI_ENABLED === '1' || env.FREEAI_API_KEY) && approved(env, 'freeai')) {
-    providers.push(openAiCompatibleAdapter({
-      id: 'freeai',
-      label: `Free.ai ${env.FREEAI_API_KEY ? '(key)' : 'keyless'} (${env.FREEAI_MODEL ?? 'qwen7b'})`,
+      contextPolicy: 'full',
+      enabled: env.BLOCKRUN_ENABLED === '1',
+    }),
+    spec('freeai', {
+      label: (model) => `Free.ai ${env.FREEAI_API_KEY ? '(key)' : 'keyless'} (${model})`,
+      model: env.FREEAI_MODEL ?? 'qwen7b',
       baseUrl: env.FREEAI_BASE_URL ?? 'https://api.free.ai/v1',
       apiKey: env.FREEAI_API_KEY,
-      model: env.FREEAI_MODEL ?? 'qwen7b',
       tasks: ['draw', 'explain', 'vision'],
-      contextPolicy: 'prompt-only',
-    }));
-  }
-
-  if (env.KILO_ENABLED === '1' && approved(env, 'kilo')) {
-    providers.push(openAiCompatibleAdapter({
-      id: 'kilo',
-      label: `Kilo Gateway keyless (${env.KILO_MODEL ?? 'nvidia/nemotron-3-ultra-550b-a55b:free'})`,
-      baseUrl: env.KILO_BASE_URL ?? 'https://api.kilo.ai/api/gateway',
+      contextPolicy: 'full',
+      enabled: env.FREEAI_ENABLED === '1' || Boolean(env.FREEAI_API_KEY),
+      keyPresent: Boolean(env.FREEAI_API_KEY),
+    }),
+    spec('kilo', {
+      label: (model) => `Kilo Gateway keyless (${model})`,
       model: env.KILO_MODEL ?? 'nvidia/nemotron-3-ultra-550b-a55b:free',
+      baseUrl: env.KILO_BASE_URL ?? 'https://api.kilo.ai/api/gateway',
       tasks: ['draw', 'explain', 'vision'],
-      contextPolicy: 'prompt-only',
-    }));
-  }
-
-  const workers = workersAiAdapter(env);
-  if (workers && approved(env, 'workers-ai')) providers.push(workers);
-
-  if (env.OPENROUTER_API_KEY && approved(env, 'openrouter')) {
-    providers.push(openAiCompatibleAdapter({
-      id: 'openrouter',
-      label: 'OpenRouter (free models)',
+      contextPolicy: 'full',
+      enabled: env.KILO_ENABLED === '1',
+    }),
+    spec('workers-ai', {
+      label: (model) => `Cloudflare Workers AI (${model})`,
+      kind: 'workers',
+      model: env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct',
+      baseUrl: '',
+      enabled: workersAvailable,
+      available: workersAvailable,
+      reason: workersAvailable ? null : 'missing_binding',
+      configurable: true,
+    }),
+    spec('openrouter', {
+      label: () => 'OpenRouter (free models)',
+      model: 'openrouter/free',
       baseUrl: 'https://openrouter.ai/api/v1',
       apiKey: env.OPENROUTER_API_KEY,
-      model: 'openrouter/free',
       extraHeaders: { 'HTTP-Referer': env.APP_ORIGIN ?? 'https://smartboard.local', 'X-Title': 'SmartBoard AI' },
-    }));
-  }
-
-  if (env.POLLINATIONS_API_KEY && approved(env, 'pollinations')) {
-    providers.push(openAiCompatibleAdapter({
-      id: 'pollinations',
-      label: 'Pollinations',
+      enabled: Boolean(env.OPENROUTER_API_KEY),
+      requiresKey: true,
+      keyPresent: Boolean(env.OPENROUTER_API_KEY),
+    }),
+    spec('pollinations', {
+      label: () => 'Pollinations',
+      model: 'openai-fast',
       baseUrl: 'https://text.pollinations.ai/openai',
       apiKey: env.POLLINATIONS_API_KEY,
-      model: 'openai-fast',
-    }));
-  }
-
-  if (env.CODECRAFT_API_KEY && env.ENVIRONMENT !== 'production') {
-    providers.push(openAiCompatibleAdapter({
-      id: 'codecraft',
-      label: 'CodeCraft (development only)',
+      enabled: Boolean(env.POLLINATIONS_API_KEY),
+      requiresKey: true,
+      keyPresent: Boolean(env.POLLINATIONS_API_KEY),
+    }),
+    spec('codecraft', {
+      label: () => 'CodeCraft (development only)',
+      model: env.CODECRAFT_MODEL ?? 'gpt-5.5',
       baseUrl: 'https://codecraftapi.com/v1',
       apiKey: env.CODECRAFT_API_KEY,
-      model: env.CODECRAFT_MODEL ?? 'gpt-5.5',
-    }));
-  }
+      enabled: Boolean(env.CODECRAFT_API_KEY) && env.ENVIRONMENT !== 'production',
+      requiresKey: true,
+      keyPresent: Boolean(env.CODECRAFT_API_KEY),
+      available: env.ENVIRONMENT !== 'production',
+      reason: env.ENVIRONMENT === 'production' ? 'development_only' : null,
+    }),
+  ];
+  return specs.sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
+}
 
+export function buildProviders(env: Env, overrides: ProviderOverrides = {}): ProviderAdapter[] {
+  const providers = providerSpecs(env, overrides)
+    .filter((item) => item.enabled && item.available && item.productionApproved)
+    .map((item) => item.kind === 'workers'
+      ? workersAiAdapter(env, item.model)
+      : openAiCompatibleAdapter({
+          id: item.id,
+          label: item.label,
+          baseUrl: item.baseUrl,
+          apiKey: item.apiKey,
+          model: item.model,
+          tasks: item.tasks,
+          extraHeaders: item.extraHeaders,
+          contextPolicy: item.contextPolicy,
+        }))
+    .filter((item): item is ProviderAdapter => Boolean(item));
   if (env.ENVIRONMENT !== 'production' || env.AI_MOCK === '1') providers.push(mockAdapter());
   return providers;
 }
 
-export function createRouter(env: Env): ModelRouter {
-  return new ModelRouter(buildProviders(env));
+export function providerCatalog(env: Env, overrides: ProviderOverrides = {}): ProviderCatalogEntry[] {
+  return providerSpecs(env, overrides).map((item) => ({
+    id: item.id,
+    label: item.label,
+    tasks: item.tasks,
+    enabled: item.enabled,
+    active: item.enabled && item.available && item.productionApproved,
+    configurable: item.configurable,
+    requiresKey: item.requiresKey,
+    keyPresent: item.keyPresent,
+    productionApproved: item.productionApproved,
+    model: item.model,
+    baseUrl: item.baseUrl,
+    priority: item.priority,
+    reason: item.reason,
+    overridden: Boolean(overrides[item.id]),
+  }));
 }
 
-export function providerStatus(env: Env): Array<{ id: string; label: string; tasks: AiTask[] }> {
-  return buildProviders(env).map((provider) => ({ id: provider.id, label: provider.label, tasks: provider.tasks }));
+export function createRouter(env: Env, overrides: ProviderOverrides = {}): ModelRouter {
+  return new ModelRouter(buildProviders(env, overrides));
+}
+
+export function providerStatus(env: Env, overrides: ProviderOverrides = {}): Array<{ id: string; label: string; tasks: AiTask[] }> {
+  return buildProviders(env, overrides).map((provider) => ({ id: provider.id, label: provider.label, tasks: provider.tasks }));
 }

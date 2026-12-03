@@ -30,8 +30,11 @@ import {
   listBoards,
   listLibrary,
   listMembers,
+  listAiProviderConfigs,
   listOrgs,
   listProjects,
+  resetAiProviderConfig,
+  setAiProviderConfig,
   reserveAiQuota,
   finishAiQuota,
   getAiQuotaSnapshot,
@@ -61,9 +64,10 @@ import { buildLessonMessages } from '../shared/ai/prompt';
 import { opsToCommands, parseLessonScript, type LessonStep } from '../shared/ai/protocol';
 import { LessonStepScanner } from '../shared/ai/scanner';
 import { RouterError } from '../shared/ai/router';
-import { createRouter, providerStatus } from './ai/providers';
+import { createRouter, providerCatalog, providerStatus } from './ai/providers';
 import { searchWikipedia } from './ai/search';
 import { parseAiLimits } from '../shared/ai/quota';
+import type { ProviderOverrides } from '../shared/ai/provider-settings';
 import { isPlatformAdmin } from '../shared/auth/platform';
 import { streamSSE } from 'hono/streaming';
 import { codeForStatus, isDatabaseUnavailable, isKnownErrorCode } from '../shared/errors';
@@ -222,10 +226,79 @@ app.get('/api/health', async (c) => {
 app.get('/api/me', requireAuth, async (c) => {
   const user = c.get('user');
   const orgs = await ensureWorkspace(pool(c), user);
-  return c.json({ user: { id: user.id, email: user.email, name: user.name }, orgs });
+  return c.json({
+    user: { id: user.id, email: user.email, name: user.name },
+    platformAdmin: isPlatformAdmin(user, c.env),
+    orgs,
+  });
 });
 
 const DeleteAccount = z.object({ confirm: z.literal('DELETE') });
+
+const ProviderPatchBody = z.object({
+  enabled: z.boolean().optional(),
+  model: z.string().trim().max(160).nullable().optional(),
+  baseUrl: z.string().trim().max(300).nullable().optional().refine((value) => !value || /^https?:\/\//i.test(value), 'invalid_base_url'),
+  priority: z.number().int().min(0).max(999).optional(),
+});
+
+function requirePlatformAdmin(c: Context<AppEnv>) {
+  if (!isPlatformAdmin(c.get('user'), c.env)) {
+    throw new HTTPException(403, { message: 'platform_admin_required' });
+  }
+}
+
+/** Provider overrides are optional: an older database must not take AI down. */
+async function loadProviderOverrides(c: Context<AppEnv>): Promise<ProviderOverrides> {
+  try {
+    return await listAiProviderConfigs(pool(c), c.get('user').id);
+  } catch (error) {
+    console.error('ai_provider_config_unavailable', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    return {};
+  }
+}
+
+app.get('/api/admin/providers', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-providers', 60, 60_000);
+  const user = c.get('user');
+  const overrides = await listAiProviderConfigs(pool(c), user.id);
+  return c.json({ providers: providerCatalog(c.env, overrides) });
+});
+
+app.patch('/api/admin/providers/:id', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-providers-write', 30, 60_000);
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const overrides = await listAiProviderConfigs(pool(c), user.id);
+  const current = providerCatalog(c.env, overrides).find((item) => item.id === id);
+  if (!current) throw new HTTPException(404, { message: 'unknown_provider' });
+  const body = await jsonBody(c, ProviderPatchBody);
+  const model = body.model !== undefined ? body.model : current.model;
+  const baseUrl = body.baseUrl !== undefined ? body.baseUrl : current.baseUrl;
+  await setAiProviderConfig(pool(c), user.id, {
+    providerId: id,
+    enabled: body.enabled ?? current.enabled,
+    model: model || null,
+    baseUrl: baseUrl || null,
+    priority: body.priority ?? current.priority,
+  });
+  const next = providerCatalog(c.env, await listAiProviderConfigs(pool(c), user.id)).find((item) => item.id === id);
+  return c.json({ provider: next });
+});
+
+app.delete('/api/admin/providers/:id', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-providers-write', 30, 60_000);
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const current = providerCatalog(c.env, await listAiProviderConfigs(pool(c), user.id)).find((item) => item.id === id);
+  if (!current) throw new HTTPException(404, { message: 'unknown_provider' });
+  await resetAiProviderConfig(pool(c), user.id, id);
+  const next = providerCatalog(c.env, await listAiProviderConfigs(pool(c), user.id)).find((item) => item.id === id);
+  return c.json({ provider: next });
+});
 
 app.delete('/api/me', requireAuth, async (c) => {
   limit(c, 'account-delete', 3, 60_000);
@@ -312,7 +385,7 @@ async function reserveAi(c: Context<AppEnv>, task: string): Promise<string> {
 
 app.get('/api/orgs/:orgId/ai/providers', async (c) => {
   await requireAiEnabled(c);
-  return c.json({ providers: providerStatus(c.env) });
+  return c.json({ providers: providerStatus(c.env, await loadProviderOverrides(c)) });
 });
 
 app.get('/api/orgs/:orgId/ai/search', async (c) => {
@@ -348,7 +421,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
   const reservationId = await reserveAi(c, 'draw');
   const started = Date.now();
   try {
-    const result = await createRouter(c.env).complete({
+    const result = await createRouter(c.env, await loadProviderOverrides(c)).complete({
       task: 'draw',
       messages,
       validate: (text) => {
@@ -401,7 +474,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     mode: body.mode,
     audience: body.audience,
   });
-  const router = createRouter(c.env);
+  const router = createRouter(c.env, await loadProviderOverrides(c));
   const reservationId = await reserveAi(c, 'draw');
   const started = Date.now();
 

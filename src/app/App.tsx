@@ -10,6 +10,7 @@ import { ProjectPage } from './pages/Project';
 import { LibraryPage } from './pages/Library';
 import { FilesPage } from './pages/Files';
 import { SettingsPage } from './pages/Settings';
+import { AdminProvidersPage } from './pages/AdminProviders';
 import { BoardPage, GuestBoardPage } from './pages/BoardPage';
 import { NotFoundPage } from './pages/NotFound';
 import { GuardianConsentPage, PrivacyPage, TermsPage } from './pages/Legal';
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="library" element={<LibraryPage />} />
           <Route path="files" element={<FilesPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="admin/providers" element={<AdminProvidersPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

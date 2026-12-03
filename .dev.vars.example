@@ -21,7 +21,7 @@ OVH_AI_ENABLED=
 OVH_AI_MODEL=Mistral-Small-3.2-24B-Instruct-2506
 OVH_AI_BASE_URL=https://oai.endpoints.kepler.ai.cloud.ovh.net/v1
 
-# Keyless free tiers (opt-in; no student/board/PDF context is sent to these)
+# Keyless free tiers (opt-in; full board/PDF context is sent — never include PII)
 BLOCKRUN_ENABLED=
 BLOCKRUN_MODEL=nvidia/nemotron-3-ultra-550b
 BLOCKRUN_BASE_URL=https://blockrun.ai/api/v1

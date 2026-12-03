@@ -3,6 +3,13 @@
 الهدف: البحث عن مزود **بلا مفتاح** أكثر سخاءً/جودة من OVHcloud، مع تسجيل الشروط
 والحدود وما يحدث عند نفادها. تمت إضافة BlockRun وKilo وFree.ai إلى الراوتر بعد موافقة المالك (2026-12-03)؛ كلها خلف flags، والثلاثة يبقون غير معتمدين للإنتاج حتى مراجعة الشروط.
 
+## التفعيل من إدارة المنصة
+
+من `/app/admin/providers` يستطيع مالك المنصة تفعيل/إيقاف كل مزود، وتغيير الموديل
+وBase URL والترتيب. القيم تُحفظ في `ai_provider_config` وتُطبّق على كل المؤسسات فوراً.
+المفاتيح لا تُدخل في الواجهة؛ تبقى في Cloudflare secrets. «إعادة الافتراضي» تحذف
+تخصيص المزود. production ما زال محكوماً بـ`AI_APPROVED_PROVIDERS`.
+
 ## الملخص
 
 | المزود | مفتاح؟ | الحد المجاني | جودة عربية مقاسة | الشروط/الخصوصية | الحكم |
@@ -66,9 +73,9 @@ POST /v1/chat/completions بلا Authorization → 200 · 0.34s
 
 1. **OVHcloud يبقى الأساسي** في التطوير: أسرع، 100/100، ولا تدريب.
 2. **BlockRun** أُضيف كأول fallback keyless: 30/min، Nemotron Ultra 550B. خلف
-   `BLOCKRUN_ENABLED=1`، وللنصوص غير الشخصية فقط.
+   `BLOCKRUN_ENABLED=1`، مع سياق السبورة/PDF الكامل، وبلا PII.
 3. **Kilo** أُضيف كثاني fallback keyless: 200/hr، Nemotron Ultra 550B. خلف
-   `KILO_ENABLED=1`، وللنصوص غير الشخصية فقط.
+   `KILO_ENABLED=1`، مع سياق السبورة/PDF الكامل، وبلا PII.
 4. **Free.ai** أُضيف keyless، موديل `qwen7b`، 60 RPM؛ المفتاح اختياري. اختُبر حياً
    عبر المحول: 28.9s، JSON صالح، 4/16.
 5. **LLM7 ممنوع**، و**Api.Airforce** أسوأ من OVH، و**Ollama/Puter** ليسا keyless مناسباً.
@@ -76,8 +83,9 @@ POST /v1/chat/completions بلا Authorization → 200 · 0.34s
 **الترتيب عند التفعيل:** `ovhcloud` ← `blockrun` ← `freeai` ← `kilo` ← Workers AI ←
 OpenRouter ← Pollinations ← CodeCraft (تطوير) ← mock.
 
-**حماية البيانات:** الثلاثة الجدد `contextPolicy: 'prompt-only'` — يُحذف
-`boardSummary` و`pdfText` والصف/الجمهور قبل الإرسال، ويبقى طلب المدرس فقط.
+**سياق كامل (قرار المالك 2026-12-03):** الثلاثة الجدد `contextPolicy: 'full'` —
+يُرسل `boardSummary` و`pdfText` والصف/الجمهور كاملة لأنها مهمة للرسم والشرح، وبفرض
+ألا تحتوي بيانات شخصية. لا تضع اسم طالب أو بريداً أو هاتفاً في prompt أو ملف PDF.
 
 ## ما يلزم قبل الإنتاج
 - مراجعة قانونية لشروط BlockRun/Kilo، خاصة من هم أقل من 18 والاستخدام التجاري.

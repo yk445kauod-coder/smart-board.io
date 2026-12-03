@@ -354,3 +354,87 @@ grant execute on function public.release_ai_usage(uuid) to app_user;
 grant execute on function public.ai_quota_snapshot(uuid, text) to app_user;
 grant execute on function public.set_ai_enabled(boolean, text) to app_user;
 grant execute on function public.ai_is_enabled() to app_user;
+
+-- Platform provider controls. Secrets stay in Worker env; only model/base URL/
+-- priority/enabled are stored. The API checks platform-admin membership before
+-- calling these security-definer functions.
+revoke all on ai_provider_config from app_user;
+revoke all on ai_provider_config from public;
+
+create or replace function public.list_ai_provider_configs()
+returns table (
+  provider_id text,
+  enabled boolean,
+  model text,
+  base_url text,
+  priority integer,
+  updated_at timestamptz
+)
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  select c.provider_id, c.enabled, c.model, c.base_url, c.priority, c.updated_at
+    from ai_provider_config c
+   order by c.priority asc, c.provider_id asc
+$$;
+
+create or replace function public.set_ai_provider_config(
+  p_provider_id text,
+  p_enabled boolean,
+  p_model text,
+  p_base_url text,
+  p_priority integer,
+  p_updated_by text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_provider_id not in (
+    'ovhcloud', 'blockrun', 'freeai', 'kilo',
+    'workers-ai', 'openrouter', 'pollinations', 'codecraft'
+  ) then
+    raise exception 'unknown ai provider';
+  end if;
+  if p_priority is null or p_priority < 0 or p_priority > 999 then
+    raise exception 'invalid ai provider priority';
+  end if;
+  if p_updated_by is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'actor mismatch';
+  end if;
+  insert into ai_provider_config (provider_id, enabled, model, base_url, priority, updated_by, updated_at)
+    values (p_provider_id, coalesce(p_enabled, true), nullif(trim(p_model), ''), nullif(trim(p_base_url), ''), p_priority, p_updated_by, now())
+    on conflict (provider_id) do update
+      set enabled = excluded.enabled,
+          model = excluded.model,
+          base_url = excluded.base_url,
+          priority = excluded.priority,
+          updated_by = excluded.updated_by,
+          updated_at = now();
+end;
+$$;
+
+create or replace function public.delete_ai_provider_config(p_provider_id text, p_updated_by text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if p_updated_by is distinct from nullif(current_setting('app.current_user_id', true), '') then
+    raise exception 'actor mismatch';
+  end if;
+  delete from ai_provider_config where provider_id = p_provider_id;
+end;
+$$;
+
+revoke all on function public.list_ai_provider_configs() from public;
+revoke all on function public.set_ai_provider_config(text, boolean, text, text, integer, text) from public;
+revoke all on function public.delete_ai_provider_config(text, text) from public;
+
+grant execute on function public.list_ai_provider_configs() to app_user;
+grant execute on function public.set_ai_provider_config(text, boolean, text, text, integer, text) to app_user;
+grant execute on function public.delete_ai_provider_config(text, text) to app_user;
