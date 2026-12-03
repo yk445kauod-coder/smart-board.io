@@ -6,6 +6,9 @@ const finishAiQuota = vi.fn();
 const isAiEnabled = vi.fn();
 const setAiEnabled = vi.fn();
 const getAiQuotaSnapshot = vi.fn();
+const listAiProviderConfigs = vi.fn();
+const setAiProviderConfig = vi.fn();
+const resetAiProviderConfig = vi.fn();
 
 vi.mock('../../api/auth', () => ({
   requireAuth: async (c: { set: (key: string, value: unknown) => void }, next: () => Promise<void>) => {
@@ -25,6 +28,9 @@ vi.mock('../../db/repo', async (importOriginal) => {
     isAiEnabled: (...args: unknown[]) => isAiEnabled(...args),
     setAiEnabled: (...args: unknown[]) => setAiEnabled(...args),
     getAiQuotaSnapshot: (...args: unknown[]) => getAiQuotaSnapshot(...args),
+    listAiProviderConfigs: (...args: unknown[]) => listAiProviderConfigs(...args),
+    setAiProviderConfig: (...args: unknown[]) => setAiProviderConfig(...args),
+    resetAiProviderConfig: (...args: unknown[]) => resetAiProviderConfig(...args),
   };
 });
 
@@ -54,6 +60,12 @@ describe('AI lesson quota integration at the route boundary', () => {
     isAiEnabled.mockReset();
     setAiEnabled.mockReset();
     getAiQuotaSnapshot.mockReset();
+    listAiProviderConfigs.mockReset();
+    setAiProviderConfig.mockReset();
+    resetAiProviderConfig.mockReset();
+    listAiProviderConfigs.mockResolvedValue({});
+    setAiProviderConfig.mockResolvedValue(undefined);
+    resetAiProviderConfig.mockResolvedValue(undefined);
     isAiEnabled.mockResolvedValue(true);
     reserveAiQuota.mockResolvedValue({ ok: true, id: 'reservation-1' });
     finishAiQuota.mockResolvedValue(true);
@@ -117,6 +129,39 @@ describe('AI lesson quota integration at the route boundary', () => {
     const text = await providers.text();
     expect(text).toContain('openrouter');
     expect(text).not.toContain('super-secret-key');
+  });
+
+  it('exposes platform provider controls to platform admins only', async () => {
+    const denied = await app.request('/api/admin/providers', { headers }, baseEnv);
+    expect(denied.status).toBe(403);
+
+    const allowed = await app.request('/api/admin/providers', { headers }, {
+      ...baseEnv,
+      PLATFORM_ADMIN_EMAILS: 'owner@example.test',
+      BLOCKRUN_ENABLED: '1',
+    });
+    expect(allowed.status).toBe(200);
+    const body = await allowed.json() as { providers: Array<{ id: string; active: boolean }> };
+    expect(body.providers.find((item) => item.id === 'blockrun')?.active).toBe(true);
+
+    const patched = await app.request('/api/admin/providers/blockrun', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ enabled: true, model: 'custom-model', baseUrl: 'https://custom.test/v1', priority: 5 }),
+    }, { ...baseEnv, PLATFORM_ADMIN_EMAILS: 'owner@example.test', BLOCKRUN_ENABLED: '1' });
+    expect(patched.status).toBe(200);
+    expect(setAiProviderConfig).toHaveBeenCalledWith(
+      expect.anything(),
+      'user-1',
+      { providerId: 'blockrun', enabled: true, model: 'custom-model', baseUrl: 'https://custom.test/v1', priority: 5 },
+    );
+
+    const reset = await app.request('/api/admin/providers/blockrun', {
+      method: 'DELETE',
+      headers,
+    }, { ...baseEnv, PLATFORM_ADMIN_EMAILS: 'owner@example.test' });
+    expect(reset.status).toBe(200);
+    expect(resetAiProviderConfig).toHaveBeenCalledWith(expect.anything(), 'user-1', 'blockrun');
   });
 
   it('only lets a platform admin flip the global switch', async () => {

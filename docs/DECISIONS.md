@@ -625,8 +625,10 @@ Pollinations/CodeCraft). بعد benchmark عربي، رُفع OVHcloud إلى ا
     `FREEAI_API_KEY` اختياري)، 60 RPM / 30K tokens/day / 1000 req/month.
 - الترتيب عند التفعيل: `ovhcloud` ← `blockrun` ← `freeai` ← `kilo` ← Workers AI ←
   OpenRouter ← Pollinations ← CodeCraft (تطوير) ← mock.
-- كل الثلاثة `contextPolicy: 'prompt-only'`: لا يُرسل `boardSummary` ولا `pdfText`
-  ولا الصف/الجمهور؛ يبقى **طلب المدرس فقط**. هذا تنفيذ صارم لقرار «لا بيانات طلاب».
+- كل الثلاثة `contextPolicy: 'full'`: يُرسل `boardSummary` و`pdfText` والصف/الجمهور
+  كاملة، لأنها مهمة جداً للرسم والشرح. **قرار المالك 2026-12-03:** عملياً لا تحتوي
+  بيانات شخصية؛ لذلك لا نُسقط السياق. يبقى شرط المنتج: لا تضع اسم طالب/بريد/هاتف
+  في prompt أو PDF.
 - كل الثلاثة خلف flags: `BLOCKRUN_ENABLED=1`، `FREEAI_ENABLED=1`، `KILO_ENABLED=1`.
   `FREEAI_API_KEY` اختياري. وفي production يلزم أيضاً وجود المعرّف في
   `AI_APPROVED_PROVIDERS`؛ الافتراضي مقفول.
@@ -638,8 +640,39 @@ Pollinations/CodeCraft). بعد benchmark عربي، رُفع OVHcloud إلى ا
 - Free.ai بلا مفتاح عبر نفس المسار: 200، 28.9s، JSON صالح، 4 خطوات/16 عملية.
 - Kilo عبر نفس المسار: 200، 35.7s، JSON صالح، 4 خطوات/10 عمليات، `provider=kilo`.
 - اختبارات الوحدة: لا `Authorization` لـBlockRun/Kilo/Free.ai keyless؛ Free.ai بالمفتاح يرسل Bearer؛
-  الترتيب صحيح؛ production gate يمنع الثلاثة؛ `prompt-only` يحذف سياق السبورة/PDF.
+  الترتيب صحيح؛ production gate يمنع الثلاثة؛ `full` يرسل boardSummary/pdfText للثلاثة.
 - `npm run lint` و`npm run typecheck` و`npm run build` ناجحة.
 
 **الحدود:** BlockRun/Kilo/Free.ai طبقات مجانية قد تسجل/تستخدم الـprompt؛ لا PII.
 لا SLA، والـ429 وارد. لا تقييم بصري عربي كامل.
+
+
+## ADR-041 — التحكم بالمزودين والموديلات على مستوى المنصة (2026-12-03)
+
+**الطلب:** يكون التحكم في نظام الموديلات والمزودين داخل نظام التحكم على مستوى المنصة،
+لا في الكود أو متغيرات البيئة فقط.
+
+**القرار:**
+- جدول `ai_provider_config` (migration 0005): `provider_id` (PK)، `enabled`، `model`،
+  `base_url`، `priority` 0–999، `updated_by`، `updated_at`.
+- لا grants مباشرة لـ`app_user`; القراءة/الكتابة عبر `list_ai_provider_configs()`،
+  `set_ai_provider_config()`، `delete_ai_provider_config()` (security definer في
+  `db/extra.sql`). الدوال تتحقق من `app.current_user_id` وتسجل `updated_by`.
+- API: `GET/PATCH/DELETE /api/admin/providers` محمي بـ`requireAuth` + allow-list
+  `PLATFORM_ADMIN_EMAILS`/`PLATFORM_ADMIN_USER_IDS`، مع Zod وrate limit.
+- الواجهة: `/app/admin/providers` تظهر في تنقّل مالك المنصة وفي صفحة المؤسسة.
+  تعرض الحالة (يعمل/موقوف/مفتاح ناقص/غير معتمد للإنتاج/تطوير فقط) وتسمح بتعديل
+  الموديل وBase URL والترتيب، وإعادة الافتراضي.
+- `buildProviders(env, overrides)` يطبّق التخصيصات بعد شروط البيئة: المفتاح/الـbinding،
+  و`AI_APPROVED_PROVIDERS` في production. لا يمكن لمنصة غير معتمدة أن تدخل production
+  من الواجهة. المفاتيح لا تُخزن ولا تُعرض أبداً.
+- عند تعذر قراءة الجدول (نشر أقدم من migration)، يسقط الـAPI إلى الإعدادات
+  الافتراضية بدل تعطيل الـAI، ويُسجل `ai_provider_config_unavailable`.
+
+**الحدود:** لا audit log مستقل لهذه الجلسة (يكفي `updated_by`/`updated_at`)؛
+لا يمكن تغيير اسم المزود أو نوع المحول من الواجهة؛ المفاتيح تُدار في Cloudflare فقط.
+
+**الأدلة:** migration + `db/extra.sql` مطبّقان على production؛ roundtrip DB
+(`set` → `list` → `delete`) ناجح؛ `app_user` لا يملك SELECT مباشراً على الجدول
+(`has_table_privilege=false`) بينما يملك EXECUTE على الدالة؛ 123 اختبار وحدة؛
+`npm run lint/typecheck/build` ناجحة.

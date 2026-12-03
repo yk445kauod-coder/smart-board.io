@@ -61,7 +61,7 @@ const MOBILE_NAV = [
 
 export function AppLayout() {
   const { user, signOut } = useAuth();
-  const { orgs, org, setOrgId, loading, error } = useWorkspace();
+  const { orgs, org, setOrgId, loading, error, platformAdmin } = useWorkspace();
 
   return (
     <div className="min-h-dvh bg-slate-50">
@@ -76,6 +76,7 @@ export function AppLayout() {
             <NavLink to="/app/library" className={navLink}>المكتبة</NavLink>
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
+            {platformAdmin && <NavLink to="/app/admin/providers" className={navLink}>إدارة المنصة</NavLink>}
             <NavLink to="/board" className={navLink}>سبورة سريعة</NavLink>
           </nav>
           <div className="mr-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
