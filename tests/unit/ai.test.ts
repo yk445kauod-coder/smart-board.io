@@ -303,6 +303,7 @@ describe('AI router', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions');
       expect(new Headers(init?.headers).has('authorization')).toBe(false);
+      expect(JSON.parse(String(init?.body)).model).toBe('Mistral-Small-3.2-24B-Instruct-2506');
       return new Response(JSON.stringify({
         choices: [{ message: { content: '{"title":"درس","steps":[]}' } }],
         model: 'Qwen3.5-397B-A17B',
@@ -319,6 +320,17 @@ describe('AI router', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('puts OVHcloud before the keyed fallbacks when enabled', () => {
+    const providers = buildProviders({
+      ENVIRONMENT: 'development',
+      OVH_AI_ENABLED: '1',
+      OPENROUTER_API_KEY: 'test-key',
+      POLLINATIONS_API_KEY: 'test-key',
+      CODECRAFT_API_KEY: 'test-key',
+    } as never);
+    expect(providers.map((item) => item.id)).toEqual(['ovhcloud', 'openrouter', 'pollinations', 'codecraft', 'mock']);
   });
 
   it('keeps OVHcloud blocked in production until approved', () => {

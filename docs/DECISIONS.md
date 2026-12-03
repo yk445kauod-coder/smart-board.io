@@ -550,17 +550,18 @@ ai:probe:codecraft` يعرض `errorCode` و`hint` ولا يطبع المفتاح
 `AI_APPROVED_PROVIDERS` يبقى فارغاً في production ويعمل mock فقط. لا ندّعي أن أي مزود
 جاهز للإنتاج.
 
-## ADR-039 — مزود keyless احتياطي: OVHcloud AI Endpoints (2026-12-02)
+## ADR-039 — OVHcloud keyless كمزود أساسي مع fallback (2026-12-02، محدث 2026-12-03)
 
-**الطلب:** مزود موثوق، مجاني بالكامل، بلا مفتاح، بموديلات قوية. لا يوجد مزود keyless
-عام يضمن throughput إنتاجي؛ لذلك أضفنا أفضل مرشح كطبقة **fallback اختيارية** لا كمزود
-أساسي، وبقي الباب مفتوحاً لإضافته إلى production فقط بعد المراجعة القانونية.
+**الطلب:** مزود موثوق، مجاني بالكامل، بلا مفتاح، بموديلات قوية؛ ويكون OVHcloud هو
+**المزود الأساسي**، والـfallback هو المزودون ذوو المفاتيح (Workers AI/OpenRouter/
+Pollinations/CodeCraft). بعد benchmark عربي، رُفع OVHcloud إلى المرتبة الأولى **عند
+تفعيله**، مع إبقاء بوابة production القانونية.
 
 **المرشح:** OVHcloud AI Endpoints، واجهة متوافقة مع OpenAI:
 `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1` — لا تسجيل ولا مفتاح في الوضع
 المجهول. الكتالوج يعيد 33 موديلاً، منها:
-`Meta-Llama-3_3-70B-Instruct`، `Qwen3.5-397B-A17B`، `Qwen3.6-27B`، `gpt-oss-120b`،
-`Mistral-Small-3.2-24B-Instruct-2506`.
+`Mistral-Small-3.2-24B-Instruct-2506`، `Meta-Llama-3_3-70B-Instruct`،
+`Qwen3.5-397B-A17B`، `Qwen3.6-27B`، `gpt-oss-120b`.
 
 **الشروط والحدود (راجعناها في 2026-12-02):**
 - [الوثائق الرسمية للحدود](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities):
@@ -571,35 +572,39 @@ ai:probe:codecraft` يعرض `errorCode` و`hint` ولا يطبع المفتاح
   Inputs/Outputs، ولا تخزّنها (عدا سجلات API التقنية سنة، وبيانات الفوترة). النماذج
   مملوكة لأطراف ثالثة وتخضع لرخصها. **لا يوجد بند صريح لمن هم أقل من 18**، والوضع
   المجهول موصوف للاختبار/الـsandbox وليس كاتفاقية إنتاج. لذلك: **غير معتمد للإنتاج
-  حتى مراجعة قانونية بشرية**.
+  حتى مراجعة قانونية بشرية**، رغم كونه الأساسي عند التفعيل في التطوير.
 - لا نسجّل المفتاح ولا نرسل بيانات طلاب؛ الـprompt قد يحتوي نص الدرس فقط.
 
-**الفحص الفعلي (لا ترتيب بالاسم):**
+**Benchmark عربي (2026-12-02/03):** التفاصيل والخام في
+`docs/benchmarks/ovh-arabic-2026-12-02.md` و`.jsonl`. نفس `buildLessonMessages` و
+`parseLessonScript` و`opsToCommands`، موضوع دورة الماء، 3 دقائق:
 
-| الاختبار | النتيجة |
-|---|---|
-| `GET /v1/models` بلا مفتاح | 200، 33 موديلاً |
-| `Qwen3.5-397B-A17B` محلياً، `max_tokens=512` | 200، content `OK` |
-| `Qwen3.6-27B` محلياً | 200، content `OK` |
-| `Qwen3.5-9B` محلياً | 200، content `OK` |
-| `gpt-oss-120b` محلياً بـ`max_tokens=64` | 200 لكن content فارغ: 61 reasoning tokens |
-| الطلب الثالث لنفس الموديل في الدقيقة | **429** — يؤكد حد 2/min |
-| من Worker على Cloudflare edge: `Meta-Llama-3_3-70B-Instruct` | **200**، content `OK` |
-| من edge: `Qwen3.6-27B` و`gpt-oss-120b` و`Qwen3.5-9B` | **429** (IP مشترك/حصة الموديل) |
-| من edge: `Mistral-Small-3.2-24B-Instruct-2506` مع JSON mode | 200، JSON صالح `[]` |
-| محول `ovhcloud` الحقيقي (Node) | 200، `provider=ovhcloud`، `model=Meta-Llama-3_3-70B-Instruct` |
+| الموديل | HTTP | الزمن | JSON | خطوات/عمليات | أنواع رسم | النقاط |
+|---|---:|---:|---|---:|---:|---:|
+| `Mistral-Small-3.2-24B-Instruct-2506` | 200 | 23.1s | ✅ | 3/12 | 4 | **100** |
+| `Meta-Llama-3_3-70B-Instruct` | 200 | 25.8s | ✅ | 4/12 | 4 | **100** |
+| `Qwen3.5-397B-A17B` | 200 | 35.3s | ❌ | — | — | 0 |
+| `Qwen3.6-27B` | 200 | 37.0s | ❌ (content فارغ) | — | — | 0 |
+
+- Qwen 397B: JSON غير صالح وتسرب لغوي روسي؛ Qwen3.6: reasoning استهلك المحتوى.
+- محاولة موضوع ثانٍ (التمثيل الضوئي) أعادت **429** لكل الموديلات بعد إعادة محاولة؛
+  التوافر غير مضمون، وهذا سبب وجود fallback.
+- التقييم بنيوي (JSON/ops/BoardCommand)، وليس مراجعة بصرية بشرية.
 
 **القرار:**
-- محول واحد `ovhcloud` بلا `Authorization`، موديل افتراضي `Meta-Llama-3_3-70B-Instruct`
-  (لأنه الوحيد الذي نجح من edge)، و`OVH_AI_MODEL` للتبديل.
-- لا يُضاف إلا عند `OVH_AI_ENABLED=1`، ويأتي **بعد** Workers AI/OpenRouter/Pollinations
-  في fallback. المهام: `draw` و`explain` و`vision` فقط.
-- في production يلزم أيضاً `AI_APPROVED_PROVIDERS` يحتوي `ovhcloud`؛ الافتراضي يبقى
-  مقفولاً. هذا يمنع تشغيله قبل مراجعة الشروط والسن.
-- لا يُستخدم كمزود أساسي: 2/min لكل IP مشترك تعني أن كل مستخدمي Worker يتشاركونها.
+- محول واحد `ovhcloud` بلا `Authorization`، موديل افتراضي
+  `Mistral-Small-3.2-24B-Instruct-2506` (أسرع من Llama في التعادل)، و`OVH_AI_MODEL`
+  للتبديل إلى `Meta-Llama-3_3-70B-Instruct` أو غيره.
+- عند `OVH_AI_ENABLED=1` يأتي **أولاً** في `buildProviders`، ثم fallback:
+  Workers AI ← OpenRouter ← Pollinations ← CodeCraft (تطوير فقط) ← mock.
+- المهام: `draw` و`explain` و`vision` فقط.
+- في production يلزم `AI_APPROVED_PROVIDERS` يحتوي `ovhcloud`؛ الافتراضي يبقى مقفولاً.
+  هذا يمنع تشغيله قبل مراجعة الشروط والسن، ولا يتعارض مع اختياره كأساسي في التطوير.
+- 2/min لكل IP مشترك تعني أن OVH قد يفشل 429؛ الـfallback هو ما يحافظ على الخدمة،
+  وليس OVH وحده.
 
-**الحالة:** منفذ ومدمج في PR #40 (`d5fa71c`)؛ 3 اختبارات وحدة، وفحص حي من Node وCloudflare edge. **الحدود المعروفة:** قد يفشل 429 باستمرار من عناوين Cloudflare المشتركة؛ الموديلات
-القوية (Qwen 397B/27B) كانت محجوزة في اختبار edge. لا SLA للوضع المجهول. لا يوجد
-benchmark عربي كامل بعد؛ جودة الرسم العربي لم تُقس بعد، وأي فشل فيها يعني عدم الاعتماد. رخصة
-`Meta-Llama-3_3-70B-Instruct` هي Llama 3.3 Community License، و`Qwen` بترخيص Apache 2.0
-حسب صفحة الموديل؛ يجب مراجعة الرخصة لكل موديل قبل الإنتاج.
+**الحالة:** منفذ في PR #40 (`d5fa71c`) ثم ترقية الترتيب/الـbenchmark في PR #42؛
+4 اختبارات وحدة للترتيب/الغياب/الإنتاج + 112 اختباراً كلياً. **الحدود:** لا SLA،
+429 متكرر من عناوين مشتركة، ولا تقييم بصري عربي كامل. رخصة Mistral Small 3.2
+(Apache 2.0 حسب صفحة الموديل) وLlama 3.3 Community License؛ يجب مراجعة الرخصة لكل
+موديل قبل الإنتاج.
