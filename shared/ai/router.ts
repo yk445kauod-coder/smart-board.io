@@ -34,6 +34,11 @@ export interface ProviderAdapter {
   id: string;
   label: string;
   tasks: AiTask[];
+  /**
+   * Free tiers that may log prompts must not receive board/PDF context.
+   * 'prompt-only' keeps the teacher request and drops everything before it.
+   */
+  contextPolicy?: 'full' | 'prompt-only';
   complete(request: CompletionRequest): Promise<ProviderCompletion>;
   /** Optional token stream. Must return the full text as well. */
   stream?(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion>;
@@ -141,6 +146,15 @@ export interface ModelRouterOptions {
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+function promptOnlyMessages(messages: AiMessage[]): AiMessage[] {
+  return messages.map((message) => {
+    if (message.role !== 'user') return message;
+    const marker = 'طلب المدرس:';
+    const index = message.content.lastIndexOf(marker);
+    return index < 0 ? message : { ...message, content: message.content.slice(index) };
+  });
+}
+
 function repairMessage(reason: string): AiMessage {
   return {
     role: 'user',
@@ -184,7 +198,9 @@ export class ModelRouter {
         attempts.push(`${provider.id}: circuit open`);
         continue;
       }
-      let messages = request.messages;
+      let messages = provider.contextPolicy === 'prompt-only'
+        ? promptOnlyMessages(request.messages)
+        : request.messages;
       let stopProvider = false;
       validationLoop: for (let validationAttempt = 1; validationAttempt <= this.maxValidationAttempts; validationAttempt += 1) {
         for (let transportAttempt = 1; transportAttempt <= this.maxTransportAttempts; transportAttempt += 1) {
@@ -256,7 +272,9 @@ export class ModelRouter {
         attempts.push(`${provider.id}: circuit open`);
         continue;
       }
-      let messages = request.messages;
+      let messages = provider.contextPolicy === 'prompt-only'
+        ? promptOnlyMessages(request.messages)
+        : request.messages;
       let stopProvider = false;
       validationLoop: for (let validationAttempt = 1; validationAttempt <= this.maxValidationAttempts; validationAttempt += 1) {
         for (let transportAttempt = 1; transportAttempt <= this.maxTransportAttempts; transportAttempt += 1) {
