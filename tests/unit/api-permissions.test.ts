@@ -18,6 +18,9 @@ const env = {
 /** Every API route that is not explicitly public must reject a missing session. */
 const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'GET', path: '/api/me' },
+  { method: 'GET', path: '/api/admin/providers' },
+  { method: 'PATCH', path: '/api/admin/providers/:id' },
+  { method: 'DELETE', path: '/api/admin/providers/:id' },
   { method: 'DELETE', path: '/api/me' },
   { method: 'POST', path: '/api/orgs' },
   { method: 'GET', path: '/api/orgs/:orgId' },

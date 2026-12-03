@@ -186,6 +186,25 @@ export const aiPlatformSettings = pgTable('ai_platform_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Platform-level provider controls. Only the platform owner can change these
+ * through /admin; secrets stay in Worker env. No direct grants: the API uses
+ * security-definer functions in db/extra.sql. */
+export const aiProviderConfig = pgTable(
+  'ai_provider_config',
+  {
+    providerId: text('provider_id').primaryKey(),
+    enabled: boolean('enabled').notNull().default(true),
+    model: text('model'),
+    baseUrl: text('base_url'),
+    priority: integer('priority').notNull().default(100),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('ai_provider_priority_check', sql`${t.priority} >= 0 and ${t.priority} <= 999`),
+  ],
+);
+
 /** Per-organisation object-storage accounting. reserved_bytes covers uploads
  * that are in flight; used_bytes covers committed objects. */
 export const storageUsage = pgTable(

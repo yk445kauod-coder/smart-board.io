@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { can, ORG_KINDS, ROLES, type OrgKind, type Role } from '../../../shared/auth/roles';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
@@ -28,7 +28,7 @@ const CREATE_KINDS = ORG_KINDS.filter((kind) => kind !== 'platform');
 export function SettingsPage() {
   const { token, deleteAccount } = useAuth();
   const navigate = useNavigate();
-  const { org, orgs, orgId, setOrgId, refresh } = useWorkspace();
+  const { org, orgs, orgId, setOrgId, refresh, platformAdmin } = useWorkspace();
   const [members, setMembers] = useState<Member[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSnapshot | null>(null);
@@ -215,6 +215,20 @@ export function SettingsPage() {
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">{members.length} عضو</span>
         </div>
       </section>
+
+      {platformAdmin && (
+        <section className="rounded-2xl border border-sky-200 bg-sky-50/60 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">إدارة المنصة</h2>
+              <p className="mt-1 text-sm text-slate-600">المزودون والموديلات والترتيب على مستوى كل المؤسسات.</p>
+            </div>
+            <Link to="/app/admin/providers" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
+              فتح إدارة المزودين
+            </Link>
+          </div>
+        </section>
+      )}
 
       {aiUsage && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="ai-quota">
