@@ -93,7 +93,7 @@ async function callModel(model: string): Promise<Result> {
   if (saveDir) {
     await mkdir(saveDir, { recursive: true });
     const digest = createHash('sha256').update(`${model}\n${prompt}`).digest('hex').slice(0, 12);
-    await writeFile(`${saveDir}/${model}-${digest}.json`, JSON.stringify({ model, prompt, status, content, payload }, null, 2));
+    await writeFile(`${saveDir}/${model.replace(/[^a-zA-Z0-9._-]+/g, '_')}-${digest}.json`, JSON.stringify({ model, prompt, status, content, payload }, null, 2));
   }
   if (!response?.ok || !content) {
     return {
