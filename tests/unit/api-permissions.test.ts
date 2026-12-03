@@ -19,12 +19,15 @@ const env = {
 const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'GET', path: '/api/me' },
   { method: 'GET', path: '/api/admin/providers' },
+  { method: 'GET', path: '/api/admin/billing' },
+  { method: 'PATCH', path: '/api/admin/billing/:orgId' },
   { method: 'PATCH', path: '/api/admin/providers/:id' },
   { method: 'DELETE', path: '/api/admin/providers/:id' },
   { method: 'DELETE', path: '/api/me' },
   { method: 'POST', path: '/api/orgs' },
   { method: 'GET', path: '/api/orgs/:orgId' },
   { method: 'GET', path: '/api/orgs/:orgId/ai/providers' },
+  { method: 'GET', path: '/api/orgs/:orgId/billing' },
   { method: 'GET', path: '/api/orgs/:orgId/ai/usage' },
   { method: 'PATCH', path: '/api/orgs/:orgId/ai/control' },
   { method: 'GET', path: '/api/orgs/:orgId/ai/search' },
@@ -58,6 +61,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
 
 /** Routes that change data or expose privileged reads must name their action. */
 const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
+  { method: 'GET', path: '/api/orgs/:orgId/billing', action: 'billing.read' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson', action: 'board.write' },
   { method: 'PATCH', path: '/api/orgs/:orgId/ai/control', action: 'org.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson/stream', action: 'board.write' },

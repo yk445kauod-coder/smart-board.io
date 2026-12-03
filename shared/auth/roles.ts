@@ -15,6 +15,7 @@ export const ACTIONS = [
   'board.delete',
   'library.write',
   'storage.write',
+  'billing.read',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

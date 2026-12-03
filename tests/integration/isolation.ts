@@ -18,6 +18,11 @@ import {
   listAiProviderConfigs,
   setAiProviderConfig,
   resetAiProviderConfig,
+  getBillingSnapshot,
+  setBillingAdmin,
+  consumeOrgCredit,
+  refundOrgCredit,
+  listBillingAdmin,
   type UserIdentity,
 } from '../../db/repo';
 import { withOrg } from '../../db/scoped';
@@ -51,6 +56,26 @@ try {
 
   const ctxA = { orgId: orgA.id, userId: userA.id, role: 'owner' as const };
   const ctxB = { orgId: orgB.id, userId: userB.id, role: 'owner' as const };
+  const freeBilling = await getBillingSnapshot(pool, ctxA);
+  check('new org gets the free plan and an unlimited credit balance', freeBilling.plan?.id === 'free' && freeBilling.billing?.creditBalance === null);
+  const unlimitedCharge = await consumeOrgCredit(pool, ctxA, 1, 'test_ai');
+  check('unlimited orgs are not charged credits', unlimitedCharge.ok && !unlimitedCharge.charged);
+
+  await setBillingAdmin(pool, userA.id, orgA.id, {
+    planId: 'school', status: 'active', seats: 5, creditBalance: 10, reason: 'test_topup',
+  });
+  const charged = await consumeOrgCredit(pool, ctxA, 3, 'test_ai', 'req-1');
+  check('credit consumption is atomic and returns the new balance', charged.ok && charged.charged && charged.balance === 7);
+  const insufficient = await consumeOrgCredit(pool, ctxA, 8, 'test_ai', 'req-2');
+  check('credit consumption rejects an insufficient balance', !insufficient.ok && insufficient.reason === 'insufficient_credits' && insufficient.balance === 7);
+  await refundOrgCredit(pool, ctxA, 2, 'test_refund', 'req-3');
+  const afterRefund = await getBillingSnapshot(pool, ctxA);
+  check('refunds and admin top-ups are written to the ledger', afterRefund.billing?.creditBalance === 9 && afterRefund.ledger.length >= 3);
+  const orgBBilling = await getBillingSnapshot(pool, ctxB);
+  check('another org cannot see this ledger', orgBBilling.billing?.creditBalance === null && orgBBilling.ledger.length === 0);
+  const adminRows = await listBillingAdmin(pool, userA.id);
+  check('platform billing list includes both organisations', adminRows.some((r) => r.orgId === orgA.id) && adminRows.some((r) => r.orgId === orgB.id));
+
   const projectA = await createProject(pool, ctxA, { title: 'مشروع أ', description: '' });
   const projectB = await createProject(pool, ctxB, { title: 'مشروع ب', description: '' });
   check('project created in org A', Boolean(projectA?.id));

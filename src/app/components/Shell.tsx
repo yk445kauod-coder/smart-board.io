@@ -77,6 +77,7 @@ export function AppLayout() {
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
             {platformAdmin && <NavLink to="/app/admin/providers" className={navLink}>إدارة المنصة</NavLink>}
+            {platformAdmin && <NavLink to="/app/admin/billing" className={navLink}>الخطط والأرصدة</NavLink>}
             <NavLink to="/board" className={navLink}>سبورة سريعة</NavLink>
           </nav>
           <div className="mr-auto flex min-w-0 items-center gap-1.5 sm:gap-2">

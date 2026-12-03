@@ -1,7 +1,7 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-03 · الفرع: `main` · الحالة: **المرحلة 1 مكتملة؛ المرحلة 2 مكتملة تقنياً، وبوابة الإطلاق غير مغلقة قانونياً**.
-`main` @ `97c700c` بعد دمج **PR #54** (staging + backup/restore + إغلاق المسارات القديمة). CI `verify` نجح، وWorker الإنتاج `ab7640b1-a86c-4971-97be-8c8b802d3249` وstaging `c28c06cc-571b-4d3e-99d4-129705f101ee` منشوران. لا PR مفتوح. التالي: المرحلة 3 عند طلبها.
+آخر تحديث: 2026-12-03 · الفرع: `main` · الحالة: **المرحلة 1 و2 مكتملتان تقنياً؛ المرحلة 3 بدأت بالخطط والأرصدة، وبوابة الإطلاق غير مغلقة قانونياً**.
+`main` @ `98b7e97` بعد دمج PR #55. Worker الإنتاج `02f01e4c-a7bc-4c4c-887b-b415bf59a359` وstaging `6d9d3be5-79b7-4570-89c8-bd5030f1eee3` (يضيفان billing API)، وPages `7fe5c50d.smartboard-eg.pages.dev`. فرع العمل `phase-3-billing`.
 
 > **E2E (2026-12-03):** نجح `pnpm verify` كاملاً بحساب اختبار جديد (124 اختبار وحدة + 14 E2E) بعد إصلاح تحديد زر «أعد الرسم» ومحدد عنوان السبورة. بيانات حساب المالك القديمة لم تُستخدم.
 
@@ -315,6 +315,34 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
   الـWorker القديم `smartboard-api` على D1 لم يعد مسار الويب.
 - حذف/أرشفة `worker/` يحتاج موافقة المالك.
 
+## 3. المرحلة 3 — تقدم
+
+### P3-BIL-01 (مكتمل)
+- Migration `db/migrations/0006_shallow_orphan.sql`: `plans` (free/school/center/enterprise)،
+  `org_billing` (plan/status/seats/credit_balance)، `credit_ledger` (delta/reason/ref/balance_after).
+  طُبّق على production وstaging؛ production فيه 4 plans و4 org_billing.
+- `db/extra.sql`: RLS على `org_billing` و`credit_ledger`، ودوال `billing_consume_credit`،
+  `billing_refund_credit`، `billing_admin_set`، `billing_snapshot`، `billing_admin_list`،
+  `billing_ensure_org`. الخصم يقفل صف المؤسسة ويكتب ledger في نفس المعاملة.
+- API: `GET /api/orgs/:orgId/billing` بصلاحية `billing.read`، و`GET/PATCH /api/admin/billing`
+  لمالك المنصة فقط. كل طلب AI يخصم اعتماداً واحداً، ويُسترد تلقائياً إذا فشل حجز الحصة.
+- UI: بطاقة الخطة/الرصيد في `/app/settings`، وصفحة `/app/admin/billing` لتغيير الخطة والحالة
+  والمقاعد والرصيد مع عرض الاستهلاك وledger.
+- أدلة: `pnpm verify` ناجح (128 اختبار وحدة، 15 E2E، ISOLATION PASS على staging)،
+  API production: خطة free 200 و`/api/admin/billing` 403 لحساب عادي، وE2E billing ناجح.
+
+### P3-BIL-02 (متحقق)
+- حدود يومية user/org/platform موجودة من P2 مع زر إيقاف؛ فحوص العزل «platform kill switch»
+  و«AI platform cap» ناجحة، والسبورة لا تعتمد على حجز AI.
+
+### P3-ADM-01 (جزئي)
+- مكتمل: الخطط والحدود والاستهلاك وتغيير الخطة/الحالة/المقاعد وتصفير/تحويل الرصيد وledger.
+- متبقٍ: إدارة المستخدمين والأدوار من `/admin`، أكواد التفعيل، الدفع اليدوي، impersonation
+  مع audit، feature flags، تقارير الإيرادات.
+
+### P3-ATL-01 / P3-SCI-01 / P3-GATE-01
+- لم تبدأ بعد.
+
 ## 7. حدود معروفة
 
 - Workers Free: 10ms CPU/طلب، 100k طلب/يوم، 50 subrequest → المعالجة الثقيلة في المتصفح.
@@ -331,11 +359,11 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 2. **SMTP للإنتاج**: Brevo/Resend free tier أم مزود آخر؟ (المرحلة 2)
 3. **حدود أقل من 18**: مراجعة قانونية + موافقة ولي أمر قبل الإطلاق.
 4. **Live UI**: منفذ read-only عبر Realtime؛ لا حضور/مؤشرات/طلاب مجهولون بعد.
-5. **Billing**: الدفع اليدوي وأكواد التفعيل في المرحلة 3.
+5. **Billing**: الخطط والأرصدة مكتملة. الدفع اليدوي وأكواد التفعيل ما زالت مفتوحة (P3-ADM-01b).
 
 ## 9. الخطوة التالية
 
-المرحلة 2 مكتملة تقنياً. بوابة الإطلاق: G-02/G-03/G-06/G-10 أُغلقت بدليل،
-وG-08/G-09 ما زالت [~] (جهاز/قلم فعلي، ومراجعة قانونية/موافقة ولي أمر).
-التالي: دمج PR البوابة، ثم بدء المرحلة 3 (الخطط والأرصدة و`/admin` وAtlas وScience Lab)
-بعد قراءة `PLAN.md` و`DECISIONS.md`. لا تُعلن «جاهز للإنتاج» قبل إغلاق G-08 وG-09.
+المرحلة 3 بدأت: P3-BIL-01 وP3-BIL-02 مكتملان، وP3-ADM-01a مكتمل.
+التالي: بقية `/admin` (P3-ADM-01b)، ثم Atlas وScience Lab وبوابة الإطلاق.
+بوابة الإطلاق: G-08/G-09 ما زالت [~] (جهاز/قلم فعلي، ومراجعة قانونية/موافقة ولي أمر).
+لا تُعلن «جاهز للإنتاج» قبل إغلاقهما.
