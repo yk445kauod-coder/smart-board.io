@@ -121,6 +121,8 @@ pnpm dev
 ### المتغيرات
 
 - `.env.local`: `DATABASE_URL`، `NEON_AUTH_BASE_URL`، `NEON_REALTIME_URL`، `NEON_REALTIME_SECRET`، `VITE_NEON_AUTH_BASE_URL`، `VITE_NEON_REALTIME_URL`.
+- `.env.production`: روابط عامة وقت البناء (`VITE_NEON_AUTH_BASE_URL`, `VITE_NEON_REALTIME_URL`) — ليست أسراراً.
+- `pnpm auth:origins`: يضبط النطاقات الموثوقة في Neon Auth من `AUTH_TRUSTED_ORIGINS` أو القيم الافتراضية.
 - `.dev.vars`: أسرار الـ Worker مثل `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_API_TOKEN`، `OPENROUTER_API_KEY`، `POLLINATIONS_API_KEY`، `CODECRAFT_API_KEY` (تطوير فقط)، `FREEAI_API_KEY`، ومفاتيح تشغيل `BLOCKRUN_ENABLED`/`KILO_ENABLED`، وحدود `AI_DAILY_*` و`PLATFORM_ADMIN_EMAILS`.
 - **ممنوع** وضع أي مفتاح في `VITE_*` أو في أي ملف متعقّب. القيم لا تُطبع في السجلات.
 

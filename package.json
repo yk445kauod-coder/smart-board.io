@@ -45,7 +45,8 @@
     "android:release": "bash scripts/android-release.sh",
     "ai:probe:codecraft": "node scripts/codecraft-probe.mjs",
     "ai:probe:ovh": "node scripts/ovh-probe.mjs",
-    "ai:bench:ovh": "tsx scripts/ovh-benchmark.ts"
+    "ai:bench:ovh": "tsx scripts/ovh-benchmark.ts",
+    "auth:origins": "node scripts/auth-origins.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.31.0",
