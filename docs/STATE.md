@@ -1,9 +1,15 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-11-27 · الفرع: `phase-1-closure` · الحالة: **المرحلة 1 مغلقة وظيفياً على مستوى الكود/الاختبارات وE2E للأدوات ولوحة المنصة؛ النشر إلى Cloudflare لم يُختبر في هذه الجلسة**.
-جلسة المراجعة أغلقت P3-ADM-01b وP3-ATL-01/P3-SCI-01 جزئياً. `pnpm verify` ناجح (exit 0): 133 اختبار وحدة، `ISOLATION PASS`، build، و10 E2E ضيف؛ 8 E2E تحتاج بيانات دخول وتُخطّت. اختباران للأدوات وواحد للوحة المنصة ناجحة يدوياً بحساب مؤقت ثم حُذف. لا نشر لأن `CLOUDFLARE_API_TOKEN` غير موجود في بيئة الجلسة. PR: #58 (https://github.com/yk445kauod-coder/smart-board.io/pull/58) وCI `verify` ناجح: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47215585780.
+آخر تحديث: 2026-12-03 · الفرع: `main` · الحالة: **PR #58 مدموج ومنشور؛ API وواجهة الإنتاج يعملان، وAI والسبورة وAtlas وPDF Lab وScience Lab و/admin مختبَرون فعلياً في الإنتاج. تبقّى G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) قبل إعلان «جاهز للإنتاج»**.
 
-> **E2E (2026-12-03):** نجح `pnpm verify` كاملاً بحساب اختبار جديد (124 اختبار وحدة + 14 E2E) بعد إصلاح تحديد زر «أعد الرسم» ومحدد عنوان السبورة. بيانات حساب المالك القديمة لم تُستخدم.
+> **إغلاق الإنتاج (2026-12-03):** دُمج PR #58 squash في `main` (`7e35d73`)، وCI `verify` ناجح
+> (133 اختبار وحدة + E2E). نُشر Worker `smartboard-ai-api` وPages production.
+> أُصلح: Workers AI كان يُرجع stream غير JSON، وكانت خطوات الوكيل السريعة تُفقد بسبب React batching،
+> وكان MapLibre worker غير موجود في `dist/assets`. الأدلة أدناه.
+
+> **حساب المؤسس (2026-12-03):** أُنشئ حساب `yk445kauod@gmail.com` عبر `/signup`، وأصبح
+> platform admin كامل عبر `PLATFORM_ADMIN_EMAILS` في Worker. `/app/admin` و`/app/admin/billing`
+> يعملان، ويظهر «إدارة المنصة» في التنقل. كلمة المرور لا تُحفظ في الريبو أو docs.
 
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
@@ -88,6 +94,26 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | Staging منفصل | ✅ | قاعدة `smartboard_staging` + Worker `smartboard-ai-api-staging` + Pages `smartboard-ai-staging`؛ `/health` 200 `db:true`، وتسجيل/`/api/me` 200 من أصل staging |
 | Backup/restore مجرّب | ✅ | 576 صفاً من 13 جدولاً → قاعدة `smartboard_restore_test` بعد migrations → 0 اختلاف → حذف قاعدة الاختبار |
 | إغلاق المسارات القديمة | ✅ | `/api/chat` و`/api/tts` يرجعان 410؛ حُذف `GEMINI_API_KEY` من Worker وPages |
+
+### 3.1 تحقق الإنتاج الفعلي (2026-12-03)
+
+| الاختبار | الناتج |
+|---|---|
+| `pnpm typecheck` + `pnpm test` + `pnpm build` | نجحت؛ 133 اختبار وحدة، build 9.4s |
+| نشر Worker | `Uploaded smartboard-ai-api`، version `6a247da8…` |
+| نشر Pages production | `https://c6ca86a9.smartboard-eg.pages.dev` ثم إصلاح Atlas `7edb4ac3…` |
+| درس AI حقيقي على سبورة جديدة | 5 خطوات، 7–9 عناصر، `workers-ai · llama-3.3-70b-instruct-fp8-fast · 9753ms`، PATCH 200، بلا أخطاء console |
+| السبورة بعد إغلاق اللوحة | عنوان «دورة الماء» + نص «التبخر/التكثيف/الهطول/الترسيب» + أشكال؛ لقطة `lesson-board.png` |
+| sticky + حفظ بعد 4 ثوانٍ | عنصر واحد، PATCH 200، ثم reload ما زال عنصراً واحداً |
+| Atlas | خريطة OpenFreeMap ظهرت، 0 أخطاء console بعد نسخ `maplibre-gl-worker.mjs` إلى `dist/assets` |
+| Science Lab | 118 عنصراً + عارض 3Dmol ظهر بصرياً (H₂O) |
+| PDF Lab | `simple.pdf` → 1/1 صفحة و40 حرفاً مستخرجاً، بلا أخطاء |
+| `/app/admin` و`/app/admin/billing` | ظهرت المؤسسات (7) والخطط والاستهلاك وسجل `platform_audit`؛ 0 أخطاء console |
+| موبايل iPhone 13 | لا overflow أفقي (390/390)، والسبورة تفتح؛ **زر «المدرس الذكي» غير ظاهر** في شريط الأدوات المصغّر |
+
+**حدود ظاهرة من الاختبار:** تخطيط درس Workers AI يضع بعض الأسهم فوق النصوص (لا تداخل نص-نص، لكن
+الخط يقطع النص)، واللوحة الجانبية تغطي نصف السبورة على سطح المكتب. هذه جودة تخطيط تحتاج تحسيناً
+في المرحلة 2، وليست عطلاً في الحفظ أو العرض.
 
 ## 4. سجل التحقق (ناتج الأوامر)
 
