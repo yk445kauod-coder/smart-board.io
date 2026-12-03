@@ -77,6 +77,17 @@ export const StickyElement = z.object({
   fontSize: z.number().min(12).max(64).default(22),
 });
 
+export const ToolElement = z.object({
+  ...base,
+  kind: z.literal('tool'),
+  ...box,
+  tool: z.enum(['atlas', 'science']),
+  title: z.string().max(160),
+  region: z.string().max(40).optional(),
+  pins: z.string().max(2000).optional(),
+  element: z.number().int().min(1).max(118).optional(),
+});
+
 export const ImageElement = z.object({
   ...base,
   kind: z.literal('image'),
@@ -91,6 +102,7 @@ export const BoardElement = z.discriminatedUnion('kind', [
   ShapeElement,
   LineElement,
   StickyElement,
+  ToolElement,
   ImageElement,
 ]);
 

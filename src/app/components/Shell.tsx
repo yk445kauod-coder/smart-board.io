@@ -55,13 +55,15 @@ const MOBILE_NAV = [
   { to: '/app/projects', label: 'المشاريع' },
   { to: '/app/library', label: 'المكتبة' },
   { to: '/app/files', label: 'الملفات' },
+  { to: '/app/atlas', label: 'Atlas' },
+  { to: '/app/science', label: 'علوم' },
   { to: '/app/settings', label: 'المؤسسة' },
   { to: '/board', label: 'سبورة' },
 ];
 
 export function AppLayout() {
   const { user, signOut } = useAuth();
-  const { orgs, org, setOrgId, loading, error, platformAdmin } = useWorkspace();
+  const { orgs, org, setOrgId, loading, error, platformAdmin, features } = useWorkspace();
 
   return (
     <div className="min-h-dvh bg-slate-50">
@@ -76,8 +78,10 @@ export function AppLayout() {
             <NavLink to="/app/library" className={navLink}>المكتبة</NavLink>
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
-            {platformAdmin && <NavLink to="/app/admin/providers" className={navLink}>إدارة المنصة</NavLink>}
-            {platformAdmin && <NavLink to="/app/admin/billing" className={navLink}>الخطط والأرصدة</NavLink>}
+            {features.atlas !== false && <NavLink to="/app/atlas" className={navLink}>Atlas</NavLink>}
+            {features.science_lab !== false && <NavLink to="/app/science" className={navLink}>Science Lab</NavLink>}
+            {platformAdmin && <NavLink to="/app/admin" className={navLink}>إدارة المنصة</NavLink>}
+            {platformAdmin && <NavLink to="/app/admin/billing" className={navLink}>الخطط</NavLink>}
             <NavLink to="/board" className={navLink}>سبورة سريعة</NavLink>
           </nav>
           <div className="mr-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
@@ -117,8 +121,11 @@ export function AppLayout() {
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
         aria-label="التنقل السفلي"
       >
-        <div className="grid grid-cols-5">
-          {MOBILE_NAV.map((item) => (
+        <div className="grid grid-cols-7">
+          {MOBILE_NAV.filter((item) =>
+            (item.to !== '/app/atlas' || features.atlas !== false)
+            && (item.to !== '/app/science' || features.science_lab !== false),
+          ).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

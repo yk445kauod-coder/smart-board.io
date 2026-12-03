@@ -49,6 +49,7 @@
     "auth:origins": "node scripts/auth-origins.mjs"
   },
   "dependencies": {
+    "3dmol": "^3.0.0",
     "@google/genai": "^1.31.0",
     "@neon/auth": "^0.8.2",
     "@neon/config": "^1.14.8",
@@ -65,6 +66,7 @@
     "jose": "^6.2.18",
     "jspdf": "^4.2.1",
     "konva": "^10.11.0",
+    "maplibre-gl": "^6.20.0",
     "pdfjs-dist": "^4.10.38",
     "perfect-freehand": "^1.2.2",
     "pg": "^8.23.1",

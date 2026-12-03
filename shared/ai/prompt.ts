@@ -21,6 +21,8 @@ const OPS = `العمليات المسموحة (ops) — استخدم أسماء
 - {"op":"rect","x":100,"y":250,"w":300,"h":160}
 - {"op":"ellipse","x":500,"y":250,"w":220,"h":160}
 - {"op":"path","points":[{"x":100,"y":500},{"x":160,"y":540},{"x":220,"y":500}]}
+- {"op":"tool","tool":"atlas","title":"خريطة مصر","region":"egypt","x":900,"y":120}
+- {"op":"tool","tool":"science","title":"ذرة الأكسجين","element":8,"x":900,"y":120}
 - {"op":"clear"}
 - {"op":"erase","ids":["ai-1-1-text"]}
 
@@ -29,7 +31,8 @@ const OPS = `العمليات المسموحة (ops) — استخدم أسماء
 - استخدم 3–8 خطوات، وكل خطوة فيها 1–5 عمليات فقط.
 - اكتب نصوصاً قصيرة (سطر إلى ثلاثة أسطر). الشرح الكامل يوضع في "say" وليس على السبورة.
 - لا تكتب إحداثيات سالبة أو أكبر من 1600/900.
-- لا تستخدم Markdown داخل JSON.`;
+- لا تستخدم Markdown داخل JSON.
+- استخدم op "tool" فقط عندما يطلب الدرس خريطة أو علماً أو جدولاً دورياً؛ لا تخترعه من النص.`;
 
 export function buildLessonMessages(input: LessonPromptInput): AiMessage[] {
   const language = input.language ?? 'ar';

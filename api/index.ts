@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
+import type { Pool } from '@neondatabase/serverless';
 import { BoardDoc, emptyDoc } from '../shared/board/model';
 import { ORG_KINDS, ROLES, can, type Action } from '../shared/auth/roles';
 import { createPool } from '../db/client';
@@ -45,6 +46,18 @@ import {
   setBillingAdmin,
   consumeOrgCredit,
   refundOrgCredit,
+  listAdminUsers,
+  setAdminMemberRole,
+  listActivationCodes,
+  createActivationCode,
+  redeemActivationCode,
+  listFeatureFlags,
+  setFeatureFlag,
+  recordManualPayment,
+  listManualPayments,
+  adminReport,
+  adminOrgPreview,
+  listPlatformAudit,
   setAiEnabled,
   recordAudit,
   getStorageSnapshot,
@@ -74,6 +87,15 @@ import { createRouter, providerCatalog, providerStatus } from './ai/providers';
 import { searchWikipedia } from './ai/search';
 import { parseAiLimits } from '../shared/ai/quota';
 import { AdminBillingUpdateSchema } from '../shared/billing/model';
+import {
+  ActivationCodeCreateSchema,
+  ActivationRedeemSchema,
+  AdminRoleUpdateSchema,
+  DEFAULT_FEATURES,
+  FeatureFlagUpdateSchema,
+  ManualPaymentCreateSchema,
+} from '../shared/admin/model';
+import { hashActivationCode, randomActivationCode } from '../shared/admin/code';
 import type { ProviderOverrides } from '../shared/ai/provider-settings';
 import { isPlatformAdmin } from '../shared/auth/platform';
 import { streamSSE } from 'hono/streaming';
@@ -236,6 +258,7 @@ app.get('/api/me', requireAuth, async (c) => {
   return c.json({
     user: { id: user.id, email: user.email, name: user.name },
     platformAdmin: isPlatformAdmin(user, c.env),
+    features: await featureMap(pool(c), user.id).catch(() => ({ ...DEFAULT_FEATURES })),
     orgs,
   });
 });
@@ -282,6 +305,93 @@ app.patch('/api/admin/billing/:orgId', requireAuth, async (c) => {
   const input = AdminBillingUpdateSchema.parse(await c.req.json());
   await setBillingAdmin(pool(c), c.get('user').id, orgId, input);
   return c.json({ ok: true });
+});
+
+async function featureMap(pool: Pool, userId: string): Promise<Record<string, boolean>> {
+  const flags = await listFeatureFlags(pool, userId);
+  return { ...DEFAULT_FEATURES, ...Object.fromEntries(flags.map((flag) => [flag.key, flag.enabled])) };
+}
+
+app.get('/api/features', requireAuth, async (c) => {
+  return c.json({ features: await featureMap(pool(c), c.get('user').id) });
+});
+
+app.get('/api/admin/users', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-users', 60, 60_000);
+  return c.json({ users: await listAdminUsers(pool(c), c.get('user').id) });
+});
+
+app.patch('/api/admin/users/:userId/role', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-users-write', 30, 60_000);
+  const targetUserId = z.string().trim().min(1).max(120).parse(c.req.param('userId'));
+  const input = await jsonBody(c, AdminRoleUpdateSchema);
+  await setAdminMemberRole(pool(c), c.get('user').id, input.orgId, targetUserId, input.role);
+  return c.json({ ok: true });
+});
+
+app.get('/api/admin/activation-codes', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-codes', 60, 60_000);
+  return c.json({ codes: await listActivationCodes(pool(c), c.get('user').id) });
+});
+
+app.post('/api/admin/activation-codes', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-codes-write', 30, 60_000);
+  const input = await jsonBody(c, ActivationCodeCreateSchema);
+  const code = randomActivationCode();
+  const created = await createActivationCode(pool(c), c.get('user').id, {
+    codeHash: await hashActivationCode(code),
+    hint: code.slice(-4),
+    planId: input.planId,
+    days: input.days,
+    maxUses: input.maxUses,
+    expiresAt: input.expiresAt ?? null,
+  });
+  return c.json({ code, ...created }, 201);
+});
+
+app.get('/api/admin/flags', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-flags', 60, 60_000);
+  return c.json({ flags: await listFeatureFlags(pool(c), c.get('user').id) });
+});
+
+app.patch('/api/admin/flags/:key', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-flags-write', 30, 60_000);
+  const key = z.string().trim().min(2).max(60).parse(c.req.param('key'));
+  const input = await jsonBody(c, FeatureFlagUpdateSchema);
+  await setFeatureFlag(pool(c), c.get('user').id, key, input.enabled);
+  return c.json({ ok: true });
+});
+
+app.get('/api/admin/reports', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-reports', 30, 60_000);
+  const [report, payments, audit] = await Promise.all([
+    adminReport(pool(c), c.get('user').id),
+    listManualPayments(pool(c), c.get('user').id),
+    listPlatformAudit(pool(c), c.get('user').id, 50),
+  ]);
+  return c.json({ report, payments, audit });
+});
+
+app.post('/api/admin/payments', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-payments-write', 30, 60_000);
+  const input = await jsonBody(c, ManualPaymentCreateSchema);
+  const payment = await recordManualPayment(pool(c), c.get('user').id, input);
+  return c.json({ ok: true, payment }, 201);
+});
+
+app.post('/api/admin/orgs/:orgId/preview', requireAuth, async (c) => {
+  requirePlatformAdmin(c);
+  limit(c, 'admin-preview', 30, 60_000);
+  const orgId = z.string().uuid().parse(c.req.param('orgId'));
+  return c.json({ preview: await adminOrgPreview(pool(c), c.get('user').id, orgId) });
 });
 
 app.get('/api/admin/providers', requireAuth, async (c) => {
@@ -366,6 +476,15 @@ app.post('/api/orgs', requireAuth, async (c) => {
 });
 
 app.use('/api/orgs/:orgId/*', requireAuth, withOrgContext);
+
+app.post('/api/orgs/:orgId/activate', permit('org.manage'), async (c) => {
+  limit(c, 'activate-code', 10, 60_000);
+  const input = await jsonBody(c, ActivationRedeemSchema);
+  const result = await redeemActivationCode(pool(c), c.get('org'), await hashActivationCode(input.code));
+  if (!result.ok) return c.json({ ok: false, reason: result.reason ?? 'invalid_code' }, 400);
+  return c.json(result);
+});
+
 
 app.get('/api/orgs/:orgId', async (c) => {
   const org = c.get('org');

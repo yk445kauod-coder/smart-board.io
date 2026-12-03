@@ -108,6 +108,7 @@ export interface BoardEditorProps {
   onAgentOpen?: () => void;
   onPdfOpen?: () => void;
   onLiveOpen?: () => void;
+  onToolOpen?: (tool: 'atlas' | 'science', params?: string) => void;
   readOnly?: boolean;
   undoAgentSeq?: number;
   agentBatch?: AgentBatch | null;
@@ -124,6 +125,7 @@ export function BoardEditor({
   onAgentOpen,
   onPdfOpen,
   onLiveOpen,
+  onToolOpen,
   readOnly = false,
   undoAgentSeq = 0,
   agentBatch,
@@ -299,6 +301,14 @@ export function BoardEditor({
       });
     }
   }, [color, doc, run, stickyColor]);
+
+  const openTool = (element: Extract<BoardElement, { kind: 'tool' }>) => {
+    const params = new URLSearchParams();
+    if (element.region) params.set('region', element.region);
+    if (element.pins) params.set('pins', element.pins);
+    if (element.element) params.set('element', String(element.element));
+    onToolOpen?.(element.tool, params.toString());
+  };
 
   const openEditorFor = useCallback((element: BoardElement) => {
     if (element.kind === 'sticky') {
@@ -556,8 +566,16 @@ export function BoardEditor({
       draggable: !readOnly && tool === 'select' && !editor,
       onClick: () => { if (!readOnly && tool === 'select') setSelectedId(element.id); },
       onTap: () => { if (!readOnly && tool === 'select') setSelectedId(element.id); },
-      onDblClick: () => { if (!readOnly) openEditorFor(element); },
-      onDblTap: () => { if (!readOnly) openEditorFor(element); },
+      onDblClick: () => {
+        if (readOnly) return;
+        if (element.kind === 'tool') openTool(element);
+        else openEditorFor(element);
+      },
+      onDblTap: () => {
+        if (readOnly) return;
+        if (element.kind === 'tool') openTool(element);
+        else openEditorFor(element);
+      },
     };
 
     if (element.kind === 'stroke') {
@@ -642,8 +660,8 @@ export function BoardEditor({
             ...element,
             x: node.x(),
             y: node.y(),
-            w: Math.max(element.kind === 'sticky' ? 80 : 20, element.w * scaleX),
-            h: Math.max(element.kind === 'sticky' ? 60 : 20, element.h * scaleY),
+            w: Math.max(element.kind === 'sticky' ? 80 : element.kind === 'tool' ? 220 : 20, element.w * scaleX),
+            h: Math.max(element.kind === 'sticky' ? 60 : element.kind === 'tool' ? 120 : 20, element.h * scaleY),
           } as BoardElement;
           run({ type: 'element.replace', element: next });
         }}
@@ -675,6 +693,12 @@ export function BoardEditor({
               direction={isArabic(element.text) ? 'rtl' : 'ltr'}
               verticalAlign="top"
             />
+          </>
+        )}
+        {element.kind === 'tool' && (
+          <>
+            <Rect width={element.w} height={element.h} fill="#ecfeff" stroke="#0891b2" strokeWidth={2} cornerRadius={14} shadowColor="#0f172a" shadowOpacity={0.12} shadowBlur={12} shadowOffsetY={4} />
+            <KonvaText x={18} y={18} width={element.w - 36} height={element.h - 36} text={`${element.title}\n\n${element.tool === 'atlas' ? '🗺️ Atlas — خريطة تفاعلية' : '🧪 Science Lab — جدول دوري وعارض جزيئات'}\n\nانقر مرتين للفتح`} fontSize={22} lineHeight={1.4} fontFamily="IBM Plex Sans Arabic, Cairo, sans-serif" fill="#0e7490" wrap="word" align="right" direction="rtl" verticalAlign="middle" />
           </>
         )}
         {element.kind === 'text' && (
