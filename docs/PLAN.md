@@ -1,11 +1,11 @@
 # PLAN — SmartBoard AI
 
-> **المرحلة 1 مدموجة في `main` (PR #10–#13). المرحلة 2 قيد التنفيذ على فرع `phase-2`.**
+> **المرحلة 1 مدموجة في `main` (PR #10–#13). جلسة 2026-11-27 راجعت المرحلة 1 وأغلقت ثغرات `/admin` وAtlas وScience Lab على فرع `phase-1-closure` (PR #58).**
 
 خطة كل المميزات ومعايير القبول، على 3 مراحل. الحالة: `[ ]` لم تبدأ، `[~]` قيد التنفيذ،
 `[x]` تم التحقق بدليل، `[!]` متعطل/يحتاج قرار (انظر `STATE.md`).
 
-آخر تحديث: 2026-12-01 (المرحلة 2).
+آخر تحديث: 2026-11-27 (إغلاق المرحلة 1 + بنود من المرحلة 3).
 
 > `[x]` = مُتحقّق بدليل مرفق · `[~]` = منفّذ جزئياً/غير مختبر بالكامل · `[ ]` = لم يبدأ.
 
@@ -52,6 +52,8 @@
   - القبول: E2E: ارسم، أعد التحميل، الرسم موجود. اختبار offline: افصل الشبكة، استمر بالرسم، أعد الاتصال، يُزامَن.
 - [~] **P1-BRD-10** منع تداخل النصوص وحسابات هندسية في الكود (لا في الموديل): snap، حدود، ترتيب z-index. — geometry tests (hit-test, free spot, bounds)؛ snap/ترتيب كامل غير مختبر.
   - القبول: اختبارات geometry.
+- [x] **P1-BRD-12** عناصر أدوات على السبورة (Atlas/Science) كعنصر `tool` واحد يمر عبر `BoardCommand`، ويفتح الصفحة بنقرة مزدوجة. — دليل: `ToolElement` في `shared/board/model.ts`، بطاقة في `BoardEditor`، op `tool` في `shared/ai/protocol.ts`، و3 اختبارات في `tests/unit/admin.test.ts`.
+  - القبول: العنصر يُحفظ/يُنقل/يُنسخ مثل بقية العناصر، والنقر المزدوج يفتح الصفحة مع معاملاتها.
 - [~] **P1-BRD-11** دعم قلم السبورة (Pointer Events + `pointerType`)، ولمس/فأرة، ومنع التمرير أثناء الرسم. — Pointer Events منفذة؛ لمس/قلم حقيقي غير مختبر.
   - القبول: E2E بلمس/فأرة؛ لا يظهر تمرير الصفحة أثناء الرسم.
 
@@ -152,16 +154,16 @@
 - [x] **P3-BIL-02** حدود يومية لكل مستخدم/مؤسسة/منصة + زر إيقاف؛ السبورة تعمل عند النفاد. — `reserveAiQuota` + `ai_platform_settings` + `PATCH /api/orgs/:orgId/ai/control`؛ أدلة: فحوص العزل «AI platform cap» و«platform kill switch» و«AI quota admits exactly…» ناجحة، والسبورة/الحفظ لا يمران عبر حجز AI. (موجود من P2، أُعيد التحقق في هذه الجلسة.)
 - [~] **P3-ADM-01** `/admin` كامل: مؤسسات، مستخدمون وأدوار، خطط وحدود، استهلاك، دفع يدوي وأكواد تفعيل، تعليق/تفعيل، تغيير خطة، تحويل/تصفير، impersonation + audit، feature flags، تقارير.
   - [x] **P3-ADM-01a** الخطط والحدود والاستهلاك وتغيير الخطة والتعليق/التفعيل وتصفير/تحويل الرصيد وledger — `/app/admin/billing` + `/api/admin/billing`.
-  - [ ] **P3-ADM-01b** بقية `/admin`: إدارة المستخدمين والأدوار من واجهة المنصة، أكواد التفعيل، الدفع اليدوي، impersonation + audit، feature flags، تقارير الإيرادات.
-- [ ] **P3-ATL-01** Atlas بـ MapLibre + OpenFreeMap (مصدر قابل للتبديل) وتحكم الوكيل.
-- [ ] **P3-SCI-01** Science Lab: PhET/3Dmol.js/جدول دوري مفتوح — فقط رخص واضحة تسمح بالاستخدام التجاري.
+  - [x] **P3-ADM-01b** بقية `/admin`: إدارة المستخدمين والأدوار من واجهة المنصة، أكواد التفعيل، الدفع اليدوي، impersonation + audit، feature flags، تقارير الإيرادات. — `src/app/pages/AdminConsole.tsx` + 12 دالة في `db/admin.sql` + 10 مسارات API + migration `0008`؛ `ISOLATION PASS` يثبت الترقية والرصيد ومنع التكرار والتقارير والمعاينة. دليل E2E: `tests/e2e/admin.spec.ts` ناجح بحساب مالك منصة مؤقت (تبويبات المستخدمين/الأكواد/المفاتيح)، ثم حُذف الحساب.
+- [~] **P3-ATL-01** Atlas بـ MapLibre + OpenFreeMap (مصدر قابل للتبديل) وتحكم الوكيل. — `src/atlas/AtlasPage.tsx` (MapLibre globe + pins + region) و`op:"tool"` للوكيل، وOpenFreeMap قابل للتبديل عبر `VITE_MAP_STYLE_URL`؛ E2E ناجح: الصفحة تفتح وتُظهر الدبوس والمنطقة؛ **بلاطات OpenFreeMap نفسها لم تُختبر عند انقطاع الشبكة**.
+- [~] **P3-SCI-01** Science Lab: PhET/3Dmol.js/جدول دوري مفتوح — فقط رخص واضحة تسمح بالاستخدام التجاري. — 118 عنصراً في `src/science/elements.ts`، عارض 3Dmol (BSD-3-Clause) في `ScienceLabPage`، ورابط PhET اختياري؛ **PhET لم يُدمج** لأن شروط الاستخدام التجاري تحتاج مراجعة. E2E ناجح لفتح الصفحة والبطاقة؛ **رسم 3Dmol لم يُختبر بصرياً**.
 - [ ] **P3-GATE-01** إعادة بوابة الإطلاق.
 
 ---
 
 ## بوابة الإطلاق (G)
 
-- [x] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` محلياً ناجح (124 اختباراً + 14 E2E)، وCI `verify` نجح على PR #54: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47185136628
+- [x] **G-01** `pnpm verify` واحد يشغّل lint/typecheck/test/build/E2E ويعمل في CI ويمنع النشر. — `pnpm verify` محلياً ناجح (133 اختباراً + 14 E2E)، وCI `verify` نجح على PR #54: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47185136628
 - [x] **G-02** staging و production بداتابيز منفصلة. — قاعدة `smartboard_staging` منفصلة عن `neondb` على نفس مشروع Neon، وWorker/Pages staging منشوران: `https://smartboard-ai-api-staging.yk445kauod.workers.dev` و`https://smartboard-ai-staging.pages.dev`. الدليل: `/health` 200 `db:true`، وتسجيل ثم `/api/me` 200. **حد:** Neon Auth وObject Storage مشتركان، والعزل الكامل يحتاج مشروعاً ثانياً أو Branch (يتطلب `NEON_API_KEY`).
 - [x] **G-03** backup واسترجاع مجرّبان فعلاً + rollback موثق. — 576 صفاً من 13 جدولاً نُسخت إلى JSON، ثم استُرجعت إلى قاعدة `smartboard_restore_test` بعد migrations: كل الأعداد متطابقة و`mismatches: none`، ثم حُذفت القاعدة. Rollback: `wrangler rollback <version-id>` (آخر نسخة سليمة `f714ea40-9188-423a-b8f5-a226ce24d88b`) وPages rollback من اللوحة. التفاصيل في `docs/RELEASE_REPORT.md`.
 - [x] **G-04** اختبارات صلاحيات لكل endpoint. — 32 مساراً بلا توكن → 401، 12 مساراً محظوراً لدور student → 403 فعلي، وكل مسار كتابة/قراءة حساسة يعلن `permit`؛ 6 اختبارات Vitest + مصفوفة الأدوار.

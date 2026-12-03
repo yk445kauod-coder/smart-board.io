@@ -23,8 +23,16 @@ import {
   consumeOrgCredit,
   refundOrgCredit,
   listBillingAdmin,
+  createActivationCode,
+  redeemActivationCode,
+  listActivationCodes,
+  listAdminUsers,
+  adminReport,
+  adminOrgPreview,
+  listFeatureFlags,
   type UserIdentity,
 } from '../../db/repo';
+import { hashActivationCode } from '../../shared/admin/code';
 import { withOrg } from '../../db/scoped';
 import { sql } from 'drizzle-orm';
 
@@ -44,6 +52,7 @@ const stamp = Date.now().toString(36);
 const userA: UserIdentity = { id: `test-a-${stamp}`, email: `a-${stamp}@example.test`, name: 'أ' };
 const userB: UserIdentity = { id: `test-b-${stamp}`, email: `b-${stamp}@example.test`, name: 'ب' };
 const orgIds: string[] = [];
+const codeIds: string[] = [];
 
 try {
   const orgsA = await ensureWorkspace(pool, userA);
@@ -228,6 +237,27 @@ try {
   await resetAiProviderConfig(pool, userA.id, 'blockrun');
   check('platform provider config can be reset', !(await listAiProviderConfigs(pool, userA.id)).blockrun);
 
+  const codePlain = `SB-TEST-${stamp.slice(-4).toUpperCase()}-TEST`;
+  const codeHash = await hashActivationCode(codePlain);
+  const createdCode = await createActivationCode(pool, userA.id, {
+    codeHash, hint: 'TEST', planId: 'school', days: 30, maxUses: 1, expiresAt: null,
+  });
+  codeIds.push(createdCode.id);
+  const redeemed = await redeemActivationCode(pool, ctxB, codeHash);
+  check('activation code upgrades the plan and credits the ledger', redeemed.ok && redeemed.planId === 'school' && redeemed.credits === 5000);
+  const redeemedAgain = await redeemActivationCode(pool, ctxB, codeHash);
+  check('activation code cannot be redeemed twice by the same org', !redeemedAgain.ok && ['already_redeemed', 'code_exhausted'].includes(redeemedAgain.reason ?? ''));
+  const codes = await listActivationCodes(pool, userA.id);
+  check('platform owner sees activation code usage', codes.some((code) => code.id === createdCode.id && code.uses === 1));
+  const adminUsers = await listAdminUsers(pool, userA.id);
+  check('platform owner lists memberships across orgs', adminUsers.some((row) => row.orgId === orgA.id) && adminUsers.some((row) => row.orgId === orgB.id));
+  const report = await adminReport(pool, userA.id);
+  check('platform report aggregates orgs and payments', report.orgs >= 2 && report.activationRedemptions >= 1);
+  const preview = await adminOrgPreview(pool, userA.id, orgA.id);
+  check('read-only org preview returns counts and billing', preview.org.id === orgA.id && preview.counts.members >= 1 && preview.billing?.planId === 'school');
+  const flags = await listFeatureFlags(pool, userA.id);
+  check('feature flags are readable and seeded', flags.some((flag) => flag.key === 'atlas'));
+
   let actorMismatch = false;
   try {
     await withOrg(pool, ctxB, (db) => db.execute(sql`select public.set_ai_provider_config('blockrun', true, null, null, 1, ${userA.id})`));
@@ -251,6 +281,10 @@ try {
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     console.error('cleanup failed', error);
+    for (const codeId of codeIds) {
+      await client.query('delete from activation_codes where id = $1', [codeId]);
+    }
+    await client.query("delete from platform_audit where actor_user_id like 'test-%'");
   } finally {
     client.release();
     await pool.end();

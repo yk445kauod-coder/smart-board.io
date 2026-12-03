@@ -5,6 +5,24 @@ import type { BoardDoc } from '../shared/board/model';
 import type { OrgKind, Role } from '../shared/auth/roles';
 import type { AdminBillingRow, AdminBillingUpdate, BillingSnapshot, Plan } from '../shared/billing/model';
 import {
+  ActivationCodeSchema,
+  ActivationRedeemResultSchema,
+  AdminPreviewSchema,
+  AdminReportSchema,
+  AdminUserRowSchema,
+  FeatureFlagSchema,
+  ManualPaymentSchema,
+  PlatformAuditRowSchema,
+  type ActivationCode,
+  type ActivationRedeemResult,
+  type AdminPreview,
+  type AdminReport,
+  type AdminUserRow,
+  type FeatureFlag,
+  type ManualPayment,
+  type PlatformAuditRow,
+} from '../shared/admin/model';
+import {
   aiUsage,
   auditLog,
   boards,
@@ -142,6 +160,115 @@ export async function refundOrgCredit(
     await db.execute(sql`
       select public.billing_refund_credit(${ctx.orgId}::uuid, ${ctx.userId}, ${amount}, ${reason}, ${ref ?? null})
     `);
+  });
+}
+
+function jsonField<T>(rows: Array<Record<string, unknown>>, schema: { parse: (value: unknown) => T }): T {
+  return schema.parse(rows[0]?.data ?? []);
+}
+
+export async function listAdminUsers(pool: Pool, userId: string): Promise<AdminUserRow[]> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.admin_list_users() as data`);
+    return jsonField(result.rows as Array<Record<string, unknown>>, AdminUserRowSchema.array());
+  });
+}
+
+export async function setAdminMemberRole(
+  pool: Pool,
+  userId: string,
+  orgId: string,
+  targetUserId: string,
+  role: Role,
+): Promise<void> {
+  await withUser(pool, userId, async (db) => {
+    await db.execute(sql`select public.admin_set_member_role(${orgId}::uuid, ${targetUserId}::text, ${role}::text, ${userId}::text)`);
+  });
+}
+
+export async function listActivationCodes(pool: Pool, userId: string): Promise<ActivationCode[]> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.admin_list_activation_codes() as data`);
+    return jsonField(result.rows as Array<Record<string, unknown>>, ActivationCodeSchema.array());
+  });
+}
+
+export async function createActivationCode(
+  pool: Pool,
+  userId: string,
+  input: { codeHash: string; hint: string; planId: string; days: number; maxUses: number; expiresAt: string | null },
+): Promise<{ id: string; hint: string; planId: string; days: number; maxUses: number }> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`
+      select public.admin_create_activation_code(
+        ${input.codeHash}::text, ${input.hint}::text, ${input.planId}::text,
+        ${input.days}::int, ${input.maxUses}::int, ${input.expiresAt}::timestamptz, ${userId}::text
+      ) as data`);
+    const row = result.rows[0]?.data as { id: string; hint: string; planId: string; days: number; maxUses: number };
+    return row;
+  });
+}
+
+export async function redeemActivationCode(pool: Pool, ctx: OrgContext, codeHash: string): Promise<ActivationRedeemResult> {
+  return withOrg(pool, ctx, async (db) => {
+    const result = await db.execute(sql`select public.billing_redeem_code(${codeHash}::text, ${ctx.orgId}::uuid, ${ctx.userId}::text) as data`);
+    return ActivationRedeemResultSchema.parse(result.rows[0]?.data ?? { ok: false, reason: 'invalid_code' });
+  });
+}
+
+export async function listFeatureFlags(pool: Pool, userId: string): Promise<FeatureFlag[]> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.admin_list_feature_flags() as data`);
+    return jsonField(result.rows as Array<Record<string, unknown>>, FeatureFlagSchema.array());
+  });
+}
+
+export async function setFeatureFlag(pool: Pool, userId: string, key: string, enabled: boolean): Promise<void> {
+  await withUser(pool, userId, async (db) => {
+    await db.execute(sql`select public.admin_set_feature_flag(${key}::text, ${enabled}::boolean, ${userId}::text)`);
+  });
+}
+
+export async function recordManualPayment(
+  pool: Pool,
+  userId: string,
+  input: { orgId: string; amountCents: number; currency: string; method: string; reference: string; note: string },
+): Promise<{ id: string }> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`
+      select public.admin_record_payment(
+        ${input.orgId}::uuid, ${input.amountCents}::int, ${input.currency}::text, ${input.method}::text,
+        ${input.reference}::text, ${input.note}::text, ${userId}::text
+      ) as data`);
+    return result.rows[0]?.data as { id: string };
+  });
+}
+
+export async function listManualPayments(pool: Pool, userId: string): Promise<ManualPayment[]> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.admin_list_manual_payments() as data`);
+    return jsonField(result.rows as Array<Record<string, unknown>>, ManualPaymentSchema.array());
+  });
+}
+
+export async function adminReport(pool: Pool, userId: string): Promise<AdminReport> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.admin_report() as data`);
+    return jsonField(result.rows as Array<Record<string, unknown>>, AdminReportSchema);
+  });
+}
+
+export async function adminOrgPreview(pool: Pool, userId: string, orgId: string): Promise<AdminPreview> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.admin_org_preview(${orgId}::uuid, ${userId}::text) as data`);
+    return jsonField(result.rows as Array<Record<string, unknown>>, AdminPreviewSchema);
+  });
+}
+
+export async function listPlatformAudit(pool: Pool, userId: string, limit = 50): Promise<PlatformAuditRow[]> {
+  return withUser(pool, userId, async (db) => {
+    const result = await db.execute(sql`select public.admin_list_platform_audit(${limit}::int) as data`);
+    return jsonField(result.rows as Array<Record<string, unknown>>, PlatformAuditRowSchema.array());
   });
 }
 

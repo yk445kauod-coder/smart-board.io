@@ -49,8 +49,18 @@
 | GET | `/api/orgs/:orgId/ai/providers` | عضو | حالة المزودين المتاحين (بلا مفاتيح) |
 | GET | `/api/orgs/:orgId/ai/usage` | عضو | استهلاك اليوم والحدود وحالة الإيقاف |
 | PATCH | `/api/orgs/:orgId/ai/control` | `org.manage` + platform admin | إيقاف/تشغيل الوكيل عاماً؛ يُسجَّل `ai.control` |
+| POST | `/api/orgs/:orgId/activate` | `org.manage` | استبدال كود تفعيل؛ يحدّث الخطة والرصيد وledger |
+| GET | `/api/features` | عضو | feature flags الفعّالة (مع الافتراضيات) |
+| GET | `/api/admin/users` | platform admin | كل العضويات في كل المؤسسات |
+| PATCH | `/api/admin/users/:userId/role` | platform admin | `{orgId, role}`؛ يمنع إسقاط آخر مالك |
+| GET/POST | `/api/admin/activation-codes` | platform admin | عرض/إنشاء كود (يُعاد مرة واحدة) |
+| GET/PATCH | `/api/admin/flags` و`/api/admin/flags/:key` | platform admin | تشغيل/إيقاف ميزة |
+| GET | `/api/admin/reports` | platform admin | تقرير المنصة + المدفوعات + audit |
+| POST | `/api/admin/payments` | platform admin | تسجيل دفعة يدوية (لا بطاقات) |
+| POST | `/api/admin/orgs/:orgId/preview` | platform admin | معاينة قراءة فقط + `platform_audit` |
 
 كل مسارات `/api/orgs/:orgId/*` تمر بـ `requireAuth` + `withOrgContext` (عضوية + دور).
+كل مسارات `/api/admin/*` تمر بـ `requireAuth` + `requirePlatformAdmin`.
 
 ## أمثلة
 
