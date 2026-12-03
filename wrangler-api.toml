@@ -7,8 +7,10 @@ compatibility_flags = ["nodejs_compat"]
 enabled = true
 
 [vars]
-APP_ORIGIN = "http://localhost:3000,http://127.0.0.1:3000"
-ENVIRONMENT = "development"
+APP_ORIGIN = "https://smartboard-eg.pages.dev,https://smartboardai.pages.dev,http://localhost:3000,http://127.0.0.1:3000,tauri://localhost,http://tauri.localhost"
+ENVIRONMENT = "production"
+AI_APPROVED_PROVIDERS = "workers-ai,openrouter,pollinations"
+PLATFORM_ADMIN_EMAILS = "yk445kauod@gmail.com"
 AI_DAILY_PLATFORM_LIMIT = "3000"
 AI_DAILY_ORG_LIMIT = "300"
 AI_DAILY_USER_LIMIT = "60"
