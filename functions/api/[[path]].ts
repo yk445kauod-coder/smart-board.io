@@ -1,9 +1,9 @@
-const API_ORIGIN = 'https://smartboard-api.yk445kauod.workers.dev';
+const API_ORIGIN = 'https://smartboard-ai-api.yk445kauod.workers.dev';
 
 export const onRequest = async (context: any) => {
   const { request } = context;
   const url = new URL(request.url);
-  const target = new URL(url.pathname.replace(/^\/api/, '') + url.search, API_ORIGIN);
+  const target = new URL(url.pathname + url.search, API_ORIGIN);
   const headers = new Headers(request.headers);
   headers.delete('host');
 

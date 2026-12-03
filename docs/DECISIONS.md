@@ -676,3 +676,31 @@ Pollinations/CodeCraft). بعد benchmark عربي، رُفع OVHcloud إلى ا
 (`set` → `list` → `delete`) ناجح؛ `app_user` لا يملك SELECT مباشراً على الجدول
 (`has_table_privilege=false`) بينما يملك EXECUTE على الدالة؛ 123 اختبار وحدة؛
 `npm run lint/typecheck/build` ناجحة.
+
+## ADR-042 — تحويل مسار `/api` إلى Worker Neon ونشر إدارة المزودين (2026-12-03)
+
+**القرار:**
+- `smartboard-ai-api` ينشر `api/index.ts` (Hono + Neon) بدلاً من الـWorker القديم
+  `/api/chat`/`/api/tts` على D1.
+- `functions/api/[[path]].ts` يمرّر المسار كما هو (`/api/...`) إلى
+  `https://smartboard-ai-api.yk445kauod.workers.dev`، ولا يحذف بادئة `/api`.
+- `wrangler-api.toml`: `ENVIRONMENT=production`،
+  `AI_APPROVED_PROVIDERS=workers-ai,openrouter,pollinations`،
+  `PLATFORM_ADMIN_EMAILS=yk445kauod@gmail.com`، و`APP_ORIGIN` يشمل Pages وTauri.
+- أسرار Worker المضافة: `DATABASE_URL`، `NEON_AUTH_BASE_URL`، `NEON_AUTH_JWKS_URL`،
+  `AWS_ACCESS_KEY_ID`، `AWS_SECRET_ACCESS_KEY`، `AWS_ENDPOINT_URL_S3`، `AWS_REGION`،
+  `NEON_REALTIME_URL`، `NEON_REALTIME_SECRET`، `POLLINATIONS_API_KEY`، مع تحديث
+  `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN`.
+
+**الأدلة:**
+- Worker version `f714ea40-9188-423a-b8f5-a226ce24d88b` (ثم تحديث الأسرار بعده).
+- `GET /api/health` → 200 `{"ok":true,"db":true}`.
+- `GET /api/admin/providers` → 401 `missing bearer token` (ليس 404).
+- `GET /api/me` → 401.
+- `GET https://smartboard-eg.pages.dev/api/health` → 200،
+  و`/api/admin/providers` → 401، و`/app/admin/providers` → 200.
+- نفس النتائج على `https://smartboardai.pages.dev`.
+
+**الحدود:** لم يُختبر تسجيل دخول مالك حقيقي من المتصفح في هذه الجلسة (لا كلمة مرور).
+المراجعة القانونية لشروط Workers AI/OpenRouter/Pollinations ما زالت مفتوحة؛
+الاعتماد الحالي تشغيلي بناءً على قائمة المالك، وليس إغلاقاً لبوابة الإطلاق.
