@@ -133,4 +133,6 @@ mismatches: none
 
 **الأوامر:** `pnpm verify` → exit 0 (secrets + lint + typecheck + 133 اختبار + `ISOLATION PASS` + build + 10 E2E ضيف؛ 8 محمية تُخطّى). إضافةً: `tools.spec.ts` (2) و`admin.spec.ts` (1) ناجحة بحساب مؤقت ثم حُذف.
 
+**CI:** `verify` ناجح على PR #58: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47215585780.
+
 **غير مختبر:** نشر Cloudflare لغياب `CLOUDFLARE_API_TOKEN` في بيئة الجلسة؛ بلاطات OpenFreeMap عند انقطاع الشبكة؛ رسم 3Dmol بصرياً.
