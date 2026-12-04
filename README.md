@@ -235,3 +235,7 @@ pnpm verify    # secret scan + lint + typecheck + 108 tests + isolation + build 
 <div align="center">
 <sub>صُنعت لتخفيف الحمل عن المدرس، لا لإضافة أداة أخرى إلى حقيبته.</sub>
 </div>
+
+---
+
+Built by [Egytronic](https://egytronic.pages.dev/) — Youssef Khamis Ibrahim
