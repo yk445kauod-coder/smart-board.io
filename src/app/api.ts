@@ -24,6 +24,14 @@ export interface ApiOptions {
   timeoutMs?: number;
 }
 
+type TokenRefresher = () => Promise<string | null>;
+let tokenRefresher: TokenRefresher | null = null;
+
+/** Registered by AuthProvider so a 401 can refresh the short-lived JWT once. */
+export function setTokenRefresher(refresher: TokenRefresher | null): void {
+  tokenRefresher = refresher;
+}
+
 function baseUrl(): string {
   return (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
 }
@@ -91,9 +99,18 @@ function errorFrom(response: Response, payload: unknown): ApiError {
 }
 
 export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const { response, payload } = await request(path, options, options.timeoutMs ?? 20_000);
-  if (!response.ok) throw errorFrom(response, payload);
-  return payload as T;
+  const timeoutMs = options.timeoutMs ?? 20_000;
+  const first = await request(path, options, timeoutMs);
+  if (first.response.status === 401 && options.token && tokenRefresher) {
+    const refreshed = await tokenRefresher();
+    if (refreshed && refreshed !== options.token) {
+      const retry = await request(path, { ...options, token: refreshed }, timeoutMs);
+      if (!retry.response.ok) throw errorFrom(retry.response, retry.payload);
+      return retry.payload as T;
+    }
+  }
+  if (!first.response.ok) throw errorFrom(first.response, first.payload);
+  return first.payload as T;
 }
 
 export async function uploadFile(token: string, orgId: string, file: File): Promise<{ key: string; url: string }> {

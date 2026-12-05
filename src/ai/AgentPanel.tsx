@@ -178,7 +178,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     if (!script) return;
     onApply([
       { type: 'board.clear' },
-      ...opsToCommands(script, emptyBase(), { flowLayout: true, topic: effectivePrompt }),
+      ...opsToCommands(script, emptyBase()),
     ]);
   };
 
@@ -254,7 +254,8 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   };
 
   return (
-    <aside className="absolute bottom-24 left-3 z-30 flex max-h-[62dvh] w-[min(22rem,calc(100%-1.5rem))] sm:max-h-[calc(100dvh-7rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-elev-3" aria-label="المدرس الذكي">
+    <aside className="fixed inset-x-0 bottom-0 z-40 flex max-h-[82dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-elev-3 sm:absolute sm:bottom-24 sm:left-3 sm:right-auto sm:max-h-[calc(100dvh-7rem)] sm:w-[min(22rem,calc(100%-1.5rem))] sm:rounded-2xl sm:border sm:pb-4" aria-label="المدرس الذكي">
+      <div className="mx-auto -mt-1 mb-1 h-1 w-10 shrink-0 rounded-full bg-slate-300 sm:hidden" />
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-semibold text-slate-900">المدرس الذكي</h2>

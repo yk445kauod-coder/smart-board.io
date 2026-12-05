@@ -149,6 +149,7 @@ export function BoardEditor({
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [fitRequest, setFitRequest] = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
+  const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -162,6 +163,63 @@ export function BoardEditor({
   const lastLiveDoc = useRef(initialDoc);
   const lastAgentPastLength = useRef<number | null>(null);
   const lastUndoAgent = useRef(0);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const container = stage.container();
+    const distance = (touches: TouchList) => {
+      const a = touches.item(0);
+      const b = touches.item(1);
+      return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
+    };
+    const start = (event: TouchEvent) => {
+      if (event.touches.length !== 2) return;
+      const rect = container.getBoundingClientRect();
+      const a = event.touches.item(0);
+      const b = event.touches.item(1);
+      if (!a || !b) return;
+      const center = {
+        x: (a.clientX + b.clientX) / 2 - rect.left,
+        y: (a.clientY + b.clientY) / 2 - rect.top,
+      };
+      const currentScale = stage.scaleX();
+      pinchRef.current = {
+        distance: distance(event.touches),
+        scale: currentScale,
+        boardPoint: { x: (center.x - stage.x()) / currentScale, y: (center.y - stage.y()) / currentScale },
+      };
+    };
+    const move = (event: TouchEvent) => {
+      const pinch = pinchRef.current;
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const a = event.touches.item(0);
+      const b = event.touches.item(1);
+      if (!a || !b) return;
+      const center = {
+        x: (a.clientX + b.clientX) / 2 - rect.left,
+        y: (a.clientY + b.clientY) / 2 - rect.top,
+      };
+      const nextScale = clamp(pinch.scale * (distance(event.touches) / Math.max(pinch.distance, 1)), 0.2, 3);
+      setScale(nextScale);
+      setStagePos({ x: center.x - pinch.boardPoint.x * nextScale, y: center.y - pinch.boardPoint.y * nextScale });
+    };
+    const end = (event: TouchEvent) => {
+      if (event.touches.length < 2) pinchRef.current = null;
+    };
+    container.addEventListener('touchstart', start, { passive: false });
+    container.addEventListener('touchmove', move, { passive: false });
+    container.addEventListener('touchend', end);
+    container.addEventListener('touchcancel', end);
+    return () => {
+      container.removeEventListener('touchstart', start);
+      container.removeEventListener('touchmove', move);
+      container.removeEventListener('touchend', end);
+      container.removeEventListener('touchcancel', end);
+    };
+  }, []);
 
   useEffect(() => {
     editorRef.current = editor;
