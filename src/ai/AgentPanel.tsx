@@ -172,8 +172,31 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     stopSpeaking();
   };
 
+  const agentElementIds = (): string[] =>
+    getDoc().elements.filter((element) => element.id.startsWith('ai-')).map((element) => element.id).slice(0, 200);
+
+  const replaceAgentElements = (): BoardCommand[] => {
+    const ids = agentElementIds();
+    return ids.length > 0 ? [{ type: 'element.delete', ids }] : [];
+  };
+
+  const redraw = () => {
+    if (!script) return;
+    onApply([
+      ...replaceAgentElements(),
+      ...opsToCommands(script, getDoc(), { flowLayout: true, topic: effectivePrompt }),
+    ]);
+  };
+
   const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
     if (!effectivePrompt || !token || busy) return;
+    if (mode === 'lesson') {
+      const ids = agentElementIds();
+      if (ids.length > 0) {
+        const replace = window.confirm('السبورة تحتوي على درس سابق. اضغط «موافق» لاستبدال عناصر الوكيل، أو «إلغاء» لإضافة الدرس الجديد فوقها.');
+        if (replace) onApply([{ type: 'element.delete', ids }]);
+      }
+    }
     const controller = new AbortController();
     controllerRef.current = controller;
     setBusy(true);
@@ -420,7 +443,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             </button>
             <button
               type="button"
-              onClick={() => onApply(opsToCommands(script, getDoc(), { flowLayout: true, topic: effectivePrompt }))}
+              onClick={redraw}
               disabled={!agentControl}
               className="rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
             >
@@ -439,10 +462,10 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           كتم
         </button>
       </div>
-      {busy && <p className="text-[11px] text-emerald-700">جارٍ رسم الخطوات… يمكنك الإيقاف في أي وقت ثم «أكمل».</p>}
+      {busy && <p className="text-[11px] text-emerald-700">جارٍ رسم الخطوات… {script?.steps.length ?? 0} خطوة حتى الآن. يمكنك الإيقاف ثم «أكمل».</p>}
       {stopped && !busy && <p className="text-[11px] text-amber-700">تم الإيقاف. «أكمل» يبني على حالة السبورة الحالية.</p>}
 
-      {meta && <p className="text-[11px] text-slate-400">{meta.provider} · {meta.model} · {meta.latencyMs}ms</p>}
+      {meta && <p className="text-[11px] text-slate-400">تم التوليد في {(meta.latencyMs / 1000).toFixed(1)} ثانية</p>}
 
       {script && (
         <ol className="max-h-48 space-y-1 overflow-auto text-xs text-slate-600">

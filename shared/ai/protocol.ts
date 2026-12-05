@@ -296,11 +296,9 @@ function normalizeFlowLayout(script: LessonScript, topic?: string): LessonScript
     ?? script.steps[0]?.title
     ?? 'الدرس').slice(0, 80);
   const seen = new Set<string>([title]);
-  const steps: LessonStep[] = [];
-  let previous: { x: number; y: number; index: number } | null = null;
 
   const titleStep: LessonStep = {
-    title: title,
+    title,
     say: script.steps[0]?.say ?? title,
     ops: [
       { op: 'title', title },
@@ -308,25 +306,37 @@ function normalizeFlowLayout(script: LessonScript, topic?: string): LessonScript
     ],
   };
 
-  script.steps.forEach((step, stepIndex) => {
-    if (stepIndex === 0 || steps.length >= 6) return;
+  const cards: Array<{ label: string; detail: string; say: string }> = [];
+  script.steps.forEach((step) => {
     const writes = step.ops.filter((op): op is Extract<AiOp, { op: 'write' }> => op.op === 'write');
     const stepTitle = step.title.trim();
-    if (GENERIC_STEP.test(stepTitle) && writes.length === 0) return;
-    const label = (GENERIC_STEP.test(stepTitle) ? writes[0]?.text.trim() : stepTitle) || stepTitle;
+    const label = ((GENERIC_STEP.test(stepTitle) || stepTitle === title ? writes[0]?.text.trim() : stepTitle)
+      || stepTitle
+      || writes[0]?.text.trim()
+      || '').slice(0, 80);
     if (!label || seen.has(label)) return;
-    seen.add(label);
-    const detail = (writes.map((write) => write.text.trim()).filter((text) => text && text !== label && text !== title).join(' → ')
+    const detail = (writes
+      .map((write) => write.text.trim())
+      .filter((text) => text && text !== label && text !== title)
+      .join(' → ')
       || step.say.split(/[.!?؟\n]/)[0]
       || '').trim().slice(0, 90);
     if (!detail) return;
+    seen.add(label);
+    cards.push({ label, detail, say: step.say });
+  });
 
-    const cardIndex = steps.length;
+  // Keep the intro and closing visible when a model emits more steps than fit.
+  const selected = cards.length <= 7 ? cards : [...cards.slice(0, 3), ...cards.slice(-4)];
+  const steps: LessonStep[] = [titleStep];
+  let previous: { x: number; y: number; index: number } | null = null;
+
+  selected.forEach((card, cardIndex) => {
     const at = flowCard(cardIndex);
     const opsForCard: AiOp[] = [
       { op: 'rect', x: at.x, y: at.y, w: CARD.w, h: CARD.h, color: '#059669', fill: '#ecfdf5', strokeWidth: 3 },
-      { op: 'write', text: label, x: at.x + 20, y: at.y + 14, w: 360, fontSize: 28, bold: true, color: '#065f46' },
-      { op: 'write', text: detail, x: at.x + 20, y: at.y + 90, w: 360, fontSize: 20, color: '#334155' },
+      { op: 'write', text: card.label, x: at.x + 20, y: at.y + 14, w: 360, fontSize: 28, bold: true, color: '#065f46' },
+      { op: 'write', text: card.detail, x: at.x + 20, y: at.y + 90, w: 360, fontSize: 20, color: '#334155' },
     ];
     if (previous) {
       const sameRow = Math.floor(cardIndex / CARD.cols) === Math.floor(previous.index / CARD.cols);
@@ -342,10 +352,10 @@ function normalizeFlowLayout(script: LessonScript, topic?: string): LessonScript
       }
     }
     previous = { ...at, index: cardIndex };
-    steps.push({ title: label, say: step.say, ops: opsForCard });
+    steps.push({ title: card.label, say: card.say, ops: opsForCard });
   });
 
-  return { title, steps: [titleStep, ...steps] };
+  return { title, steps };
 }
 
 /**

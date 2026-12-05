@@ -55,8 +55,26 @@ describe('AI lesson protocol', () => {
     }));
     const commands = opsToCommands(parseLessonScript({ title: 'دورة', steps }), emptyDoc(), { flowLayout: true });
     const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
-    expect(elements.filter((element) => element.kind === 'shape').length).toBe(5);
+    expect(elements.filter((element) => element.kind === 'shape').length).toBe(6);
     expect(elements.filter((element) => element.kind === 'text').length).toBeGreaterThanOrEqual(11);
+  });
+
+  it('keeps the first definition and the closing step in the flow layout', () => {
+    const steps = [
+      { title: 'مقدمة', say: 'نبدأ بتعريف الكسر.', ops: [{ op: 'write', text: 'الكسر هو جزء من كل', x: 80, y: 120 }] },
+      ...Array.from({ length: 7 }, (_, index) => ({
+        title: `خطوة ${index + 2}`,
+        say: `شرح ${index + 2}`,
+        ops: [{ op: 'write', text: `محتوى ${index + 2}`, x: 80, y: 120 }],
+      })),
+      { title: 'الخلاصة', say: 'نلخص الدرس.', ops: [] },
+    ];
+    const commands = opsToCommands(parseLessonScript({ title: 'الكسور', steps }), emptyDoc(), { flowLayout: true });
+    const texts = commands
+      .flatMap((command) => (command.type === 'element.add' && command.element.kind === 'text' ? [command.element.text] : []))
+      .join(' | ');
+    expect(texts).toContain('الكسر هو جزء من كل');
+    expect(texts).toContain('الخلاصة');
   });
 
   it('rejects a text-only lesson when a visual is required', () => {

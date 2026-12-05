@@ -5,14 +5,14 @@ import { useWorkspace } from '../workspace';
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex min-w-0 items-center gap-2">
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#00e5ff] to-[#059669] text-lg font-black text-[#04121f] shadow-elev-2">
         S
       </span>
       {!compact && (
-        <span className="flex flex-col leading-tight">
-          <span className="font-display text-base font-bold text-slate-900">SmartBoard AI</span>
-          <span className="text-[11px] text-slate-500">سبورة الفصل الذكية</span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate font-display text-base font-bold text-slate-900">SmartBoard AI</span>
+          <span className="truncate text-[11px] text-slate-500">سبورة الفصل الذكية</span>
         </span>
       )}
     </span>
