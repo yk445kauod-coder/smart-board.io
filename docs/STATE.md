@@ -1,6 +1,6 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-06 · الفرع: `fix/session-and-lesson-visuals` · الحالة: **قوالب الرسم، صور Mermaid/LaTeX، عرض الصور فعلياً، وطابور رسم لحظي. `pnpm verify` ناجح: 151 اختبار وحدة و14 E2E (8 متخطاة لغياب حساب E2E). لم يُنشر بعد؛ ينتظر PR/CI/Deploy. تبقّى G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) ومراجعة شروط المزودين قبل إعلان «جاهز للإنتاج»**.
+آخر تحديث: 2026-12-06 · الفرع: `fix/session-and-lesson-visuals` · الحالة: **قوالب الرسم، صور Mermaid/LaTeX، عرض الصور فعلياً، وطابور رسم لحظي. PR #64 مفتوح وكل فحوصه ناجحة (verify + Cloudflare Pages + Vercel). `pnpm verify`: 151 اختبار وحدة و14 E2E (8 متخطاة لغياب حساب E2E). لم يُدمج/يُنشر بعد. تبقّى G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) ومراجعة شروط المزودين قبل إعلان «جاهز للإنتاج»**.
 
 ## 3.2c Mermaid وLaTeX والرسم اللحظي (2026-12-06)
 
@@ -25,6 +25,11 @@
 - LaTeX: `renderDiagram('latex', '\\frac{1}{4}+...')` أنتج PNG بطول 22,086 حرفاً وظهر واضحاً.
 - لقطات: `docs/evidence/visual-engine-mermaid-lab-2026-12-06.png`،
   `...-mermaid-board-...png`، `...-latex-...png`، `...-fractions-...png`.
+- PR: https://github.com/yk445kauod-coder/smart-board.io/pull/64 — `verify` ناجح (2m42s)،
+  وCloudflare Pages `smartboard-eg` و`smartboardai` وVercel ناجحة.
+- `smartboardai` كان يفشل لأن أمر بنائه `pnpm install --no-frozen-lockfile && pnpm build`؛
+  غُيّر عبر Cloudflare API إلى `npm run build`، ثم أُعيد النشر ونجح (deployment
+  `8c763b1d-1e37-4285-baec-1beb20cde5b8`). لا تغيير كود لهذا الإصلاح.
 
 **حدود:**
 - Mermaid حزمة ثقيلة (chunks ديناميكية كبيرة)؛ لا تُحمّل إلا عند فتح المختبر أو وجود op.
