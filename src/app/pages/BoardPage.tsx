@@ -280,6 +280,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onToolOpen={guest ? undefined : (tool, params) => navigate(`/app/${tool === 'atlas' ? 'atlas' : 'science'}${params ? `?${params}` : ''}`)}
         agentBatches={agentBatches}
         undoAgentSeq={agentUndoSeq}
+        agentOpen={agentOpen}
       />
       {!guest && agentOpen && (
         <AgentPanel

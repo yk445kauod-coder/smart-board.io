@@ -238,7 +238,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   };
 
   return (
-    <aside className="absolute bottom-24 left-3 z-30 flex max-h-[calc(100dvh-7rem)] w-[min(22rem,calc(100%-1.5rem))] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-elev-3" aria-label="المدرس الذكي">
+    <aside className="absolute bottom-24 left-3 z-30 flex max-h-[62dvh] w-[min(22rem,calc(100%-1.5rem))] sm:max-h-[calc(100dvh-7rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-elev-3" aria-label="المدرس الذكي">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-semibold text-slate-900">المدرس الذكي</h2>
@@ -420,7 +420,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             </button>
             <button
               type="button"
-              onClick={() => onApply(opsToCommands(script, getDoc()))}
+              onClick={() => onApply(opsToCommands(script, getDoc(), { flowLayout: true, topic: effectivePrompt }))}
               disabled={!agentControl}
               className="rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
             >

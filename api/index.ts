@@ -590,10 +590,10 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       task: 'draw',
       messages,
       validate: (text) => {
-        parseLessonScript(text);
+        parseLessonScript(text, { requireVisual: true });
       },
     });
-    const script = parseLessonScript(result.text);
+    const script = parseLessonScript(result.text, { requireVisual: true });
     await finishAiQuota(pool(c), org, reservationId, {
       provider: result.provider,
       model: result.model,
@@ -664,7 +664,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
       writeChain = writeChain.then(async () => {
         if (aborted) return;
         steps.push(step);
-        const all = opsToCommands({ steps: [...steps] }, baseDoc);
+        const all = opsToCommands({ steps: [...steps] }, baseDoc, { flowLayout: true, topic: body.prompt });
         const commands = all.slice(sentCommands);
         sentCommands = all.length;
         await stream.writeSSE({
@@ -681,13 +681,13 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
         task: 'draw',
         messages,
         signal: c.req.raw.signal,
-        validate: (text) => parseLessonScript(text),
+        validate: (text) => parseLessonScript(text, { requireVisual: true }),
         onDelta: (text) => {
           for (const step of scanner.push(text)) writeStep(step);
         },
       });
       await writeChain;
-      const script = parseLessonScript(result.text);
+      const script = parseLessonScript(result.text, { requireVisual: true });
       for (let index = steps.length; index < script.steps.length; index += 1) {
         const step = script.steps[index];
         if (step) writeStep(step);
