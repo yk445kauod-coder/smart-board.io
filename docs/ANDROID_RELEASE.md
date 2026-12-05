@@ -32,6 +32,9 @@ ANDROID_TARGETS="aarch64 armv7 i686 x86_64" pnpm android:release
   و`ANDROID_KEY_ALIAS` كـGitHub Secrets. إن لم توجد، يُنشأ مفتاح مؤقت للبناء فقط.
 - لا تُرفع `smartboard-release.jks` أو كلمة مروره إلى Git.
 
+## الرابط
+https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.0
+
 ## التحقق المنفّذ
 - `pnpm typecheck` ✅
 - `pnpm lint` ✅
@@ -39,6 +42,9 @@ ANDROID_TARGETS="aarch64 armv7 i686 x86_64" pnpm android:release
 - `pnpm build` ✅
 - بناء APK محلياً ✅ (أربع ABIs، 78.7MB)
 - `apksigner verify` ✅ v2/v3
+- CI: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47575434778 ✅
+- حجم الملف: 82,487,802 بايت (79MiB)
+- SHA-256: `33b1b21128b30ce398e146274171f12cd6cb7a04bea9b1218f3419efe01565d3`
 - `aapt dump badging` ✅ minSdk 24، targetSdk 37، package `io.smartboard.ai`
 - **غير مختبر على جهاز Android فعلي في هذه الجلسة**؛ الاختبارات أعلاه ثابتة
   (ABIs/Manifest/التوقيع). يلزم تثبيت الـAPK على هاتف 32-bit و64-bit للتأكيد النهائي.
