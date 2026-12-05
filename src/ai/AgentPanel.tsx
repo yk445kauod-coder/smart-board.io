@@ -172,30 +172,19 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     stopSpeaking();
   };
 
-  const agentElementIds = (): string[] =>
-    getDoc().elements.filter((element) => element.id.startsWith('ai-')).map((element) => element.id).slice(0, 200);
-
-  const replaceAgentElements = (): BoardCommand[] => {
-    const ids = agentElementIds();
-    return ids.length > 0 ? [{ type: 'element.delete', ids }] : [];
-  };
-
   const redraw = () => {
     if (!script) return;
     onApply([
-      ...replaceAgentElements(),
+      { type: 'board.clear' },
       ...opsToCommands(script, getDoc(), { flowLayout: true, topic: effectivePrompt }),
     ]);
   };
 
   const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
     if (!effectivePrompt || !token || busy) return;
-    if (mode === 'lesson') {
-      const ids = agentElementIds();
-      if (ids.length > 0) {
-        const replace = window.confirm('السبورة تحتوي على درس سابق. اضغط «موافق» لاستبدال عناصر الوكيل، أو «إلغاء» لإضافة الدرس الجديد فوقها.');
-        if (replace) onApply([{ type: 'element.delete', ids }]);
-      }
+    if (mode === 'lesson' && getDoc().elements.length > 0) {
+      const replace = window.confirm('السبورة فيها عناصر. اضغط «موافق» لمسح كل عناصر السبورة وبناء الدرس الجديد، أو «إلغاء» لإضافة الدرس فوقها.');
+      if (replace) onApply([{ type: 'board.clear' }]);
     }
     const controller = new AbortController();
     controllerRef.current = controller;
