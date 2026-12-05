@@ -6,6 +6,8 @@ import { buildProviders, providerCatalog } from '../../api/ai/providers';
 import { searchWikipedia } from '../../api/ai/search';
 import { buildLessonMessages } from '../../shared/ai/prompt';
 import { applyVisualTemplate, matchVisualTemplate, templateStepAt, VISUAL_TEMPLATES } from '../../shared/ai/visuals';
+import { elementBounds } from '../../shared/board/geometry';
+import { applyCommand } from '../../shared/board/reducer';
 
 const valid = {
   title: 'دورة الماء',
@@ -131,6 +133,47 @@ describe('visual lesson templates', () => {
       expect(visual.length, template.id).toBeGreaterThanOrEqual(3);
       expect(elements.filter((element) => element.kind === 'text').length, template.id).toBeGreaterThan(2);
     }
+  });
+
+  it('keeps template labels inside the board and out of each other', () => {
+    for (const template of VISUAL_TEMPLATES) {
+      const script = parseLessonScript({ title: template.title, steps: template.steps });
+      const commands = opsToCommands(script, emptyDoc());
+      let doc = emptyDoc();
+      for (const command of commands) doc = applyCommand(doc, command);
+      const labels = doc.elements.filter((element) => element.kind === 'text');
+      for (const label of labels) {
+        const bounds = elementBounds(label);
+        expect(bounds.x, template.id).toBeGreaterThanOrEqual(0);
+        expect(bounds.y, template.id).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.w, template.id).toBeLessThanOrEqual(1600);
+        expect(bounds.y + bounds.h, template.id).toBeLessThanOrEqual(900);
+      }
+      for (let i = 0; i < labels.length; i += 1) {
+        for (let j = i + 1; j < labels.length; j += 1) {
+          const a = elementBounds(labels[i]!);
+          const b = elementBounds(labels[j]!);
+          const overlapX = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+          const overlapY = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+          expect(overlapX * overlapY, `${template.id}: ${labels[i]!.kind} / ${labels[j]!.kind}`).toBe(0);
+        }
+      }
+    }
+  });
+
+  it('accepts mermaid and latex ops without rendering them on the server', () => {
+    const script = parseLessonScript({
+      title: 'معادلة',
+      steps: [{
+        title: 'المعادلة',
+        say: 'نكتب الكسر.',
+        ops: [
+          { op: 'mermaid', code: 'flowchart TD\n  A-->B', x: 900, y: 240 },
+          { op: 'latex', latex: '\\frac{1}{4}', x: 100, y: 650 },
+        ],
+      }],
+    }, { requireVisual: true });
+    expect(opsToCommands(script, emptyDoc())).toEqual([]);
   });
 
   it('replaces a card-only model response with the matched diagram and keeps its narration', () => {

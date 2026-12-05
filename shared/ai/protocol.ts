@@ -78,6 +78,23 @@ const ToolOp = z.object({
   w: z.number().min(180).max(900).optional(),
   h: z.number().min(110).max(600).optional(),
 });
+const MermaidOp = z.object({
+  op: z.literal('mermaid'),
+  code: z.string().min(1).max(6000),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(240).max(1000).optional(),
+  h: z.number().min(160).max(700).optional(),
+});
+
+const LatexOp = z.object({
+  op: z.literal('latex'),
+  latex: z.string().min(1).max(2000),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(120).max(900).optional(),
+  h: z.number().min(60).max(500).optional(),
+});
 const ClearOp = z.object({ op: z.literal('clear') });
 const TitleOp = z.object({ op: z.literal('title'), title: z.string().min(1).max(200) });
 const EraseOp = z.object({ op: z.literal('erase'), ids: z.array(z.string().min(1).max(64)).min(1).max(200) });
@@ -89,6 +106,8 @@ export const AiOp = z.discriminatedUnion('op', [
   PathOp,
   StickyOp,
   ToolOp,
+  MermaidOp,
+  LatexOp,
   ClearOp,
   TitleOp,
   EraseOp,
@@ -168,7 +187,7 @@ export function parseLessonScript(input: unknown, options: ParseLessonOptions = 
     throw new AiProtocolError('lesson response failed validation', issues);
   }
   if (options.requireVisual) {
-    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky']);
+    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex']);
     const hasVisual = parsed.data.steps.some((step) => step.ops.some((op) => visual.has(op.op)));
     if (!hasVisual) throw new AiProtocolError('lesson has no visual ops', ['steps: add at least one drawing op']);
   }
@@ -281,6 +300,10 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
           commands.push(command);
           break;
         }
+        case 'mermaid':
+        case 'latex':
+          // Diagram ops are rendered in the browser into an image element.
+          break;
         case 'clear':
           // A lesson must never wipe the board. Clearing is a user action.
           break;

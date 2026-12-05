@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { Arrow, Ellipse, Group, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from 'react-konva';
+import { Arrow, Ellipse, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from 'react-konva';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -23,6 +23,28 @@ import { elementBounds, findFreeSpot, hitTest, normalizeBox } from '../../shared
 import { Icon, type IconName } from './icons';
 
 export type SaveState = 'saved' | 'saving' | 'dirty' | 'offline' | 'error';
+
+function BoardImage({ element }: { element: Extract<BoardElement, { kind: 'image' }> }) {
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    let active = true;
+    const next = new window.Image();
+    next.onload = () => { if (active) setImage(next); };
+    next.onerror = () => { if (active) setImage(null); };
+    next.src = element.src;
+    return () => { active = false; next.onload = null; next.onerror = null; };
+  }, [element.src]);
+  if (!image) {
+    return (
+      <>
+        <Rect width={element.w} height={element.h} stroke="#94a3b8" dash={[8, 4]} fill="#f1f5f9" />
+        <KonvaText width={element.w} height={element.h} align="center" verticalAlign="middle" text={element.alt || 'جارٍ تحميل الصورة…'} fill="#64748b" fontSize={16} />
+      </>
+    );
+  }
+  return <KonvaImage image={image} width={element.w} height={element.h} alt={element.alt} />;
+}
+
 
 type Tool =
   | 'select' | 'pen' | 'highlighter' | 'eraser' | 'text' | 'sticky'
@@ -717,8 +739,7 @@ export function BoardEditor({
     if (element.kind === 'image') {
       return (
         <Group key={element.id} {...common} x={element.x} y={element.y} ref={(node) => { if (node) nodeRefs.current.set(element.id, node); }}>
-          <Rect width={element.w} height={element.h} stroke="#94a3b8" dash={[8, 4]} fill="#f1f5f9" />
-          <KonvaText width={element.w} height={element.h} align="center" verticalAlign="middle" text={element.alt || 'صورة'} fill="#64748b" fontSize={16} />
+          <BoardImage element={element} />
         </Group>
       );
     }

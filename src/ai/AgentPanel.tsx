@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardCommand, BoardDoc } from '../../shared/board/model';
 import { opsToCommands, type LessonScript } from '../../shared/ai/protocol';
+import { findFreeSpot } from '../../shared/board/geometry';
+import { diagramCommands, type DiagramKind, type RenderedDiagram } from '../board/diagrams';
+import { DiagramLab } from './DiagramLab';
 import { apiFetch, ApiError } from '../app/api';
 import { errorMessage } from '../../shared/errors';
 import { ErrorNote } from '../app/components/Shell';
@@ -63,8 +66,11 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [agentControl, setAgentControl] = useState(true);
   const [agentLog, setAgentLog] = useState<AgentLogEntry[]>([]);
+  const [diagramOpen, setDiagramOpen] = useState(false);
   const [logNotice, setLogNotice] = useState<string | null>(null);
   const logSeq = useRef(0);
+  const liveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const stoppedRef = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
   const timerStartedAtRef = useRef<number | null>(null);
@@ -165,6 +171,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   };
 
   const stop = () => {
+    stoppedRef.current = true;
     controllerRef.current?.abort();
     controllerRef.current = null;
     setBusy(false);
@@ -172,14 +179,43 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     stopSpeaking();
   };
 
+  const applyLive = (commands: BoardCommand[]) => {
+    liveQueueRef.current = liveQueueRef.current.then(async () => {
+      for (const command of commands) {
+        if (stoppedRef.current) return;
+        onApply([command]);
+        await new Promise((resolve) => window.setTimeout(resolve, 90));
+      }
+    });
+  };
+
   const emptyBase = () => ({ ...getDoc(), elements: [] });
 
-  const redraw = () => {
+  const redraw = async () => {
     if (!script) return;
-    onApply([
-      { type: 'board.clear' },
-      ...opsToCommands(script, emptyBase()),
-    ]);
+    const base = emptyBase();
+    const commands = opsToCommands(script, base);
+    const extras = await diagramCommands(script, base).catch(() => []);
+    onApply([{ type: 'board.clear' }, ...commands, ...extras]);
+  };
+
+  const addDiagram = (diagram: RenderedDiagram & { kind: DiagramKind }) => {
+    const w = Math.min(900, Math.max(160, diagram.w));
+    const h = Math.min(600, Math.max(80, Math.round((diagram.h / diagram.w) * w)));
+    const spot = findFreeSpot(getDoc(), w, h, { x: 900, y: 240 });
+    onApply([{
+      type: 'element.add',
+      element: {
+        id: `diagram-${Date.now()}`,
+        kind: 'image',
+        ...spot,
+        w,
+        h,
+        src: diagram.src,
+        alt: diagram.kind === 'mermaid' ? 'Mermaid diagram' : 'LaTeX formula',
+      },
+    }]);
+    setDiagramOpen(false);
   };
 
   const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
@@ -194,6 +230,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     controllerRef.current = controller;
     setBusy(true);
     setStopped(false);
+    stoppedRef.current = false;
     setError(null);
     setMeta(null);
     setLogNotice(null);
@@ -231,12 +268,18 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             applied: agentControl,
             at: Date.now(),
           }]);
-          if (agentControl) onApply(commands);
+          if (agentControl) applyLive(commands);
           speak(step.say, { interrupt: false });
         },
         onDone: (done) => {
           setScript(done.script);
           setMeta({ provider: done.provider, model: done.model, latencyMs: done.latencyMs });
+          if (agentControl) {
+            void liveQueueRef.current
+              .then(() => diagramCommands(done.script, getDoc()))
+              .then((extras) => { if (extras.length > 0) onApply(extras); })
+              .catch(() => undefined);
+          }
         },
       });
     } catch (err) {
@@ -261,8 +304,13 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           <h2 className="font-semibold text-slate-900">المدرس الذكي</h2>
           <p className="text-xs text-slate-500">ارسم درساً كاملاً على السبورة واشرحه بصوتك.</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100">×</button>
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setDiagramOpen((open) => !open)} className="rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] font-medium text-violet-700 hover:bg-violet-100">مخطط</button>
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100">×</button>
+        </div>
       </div>
+
+      {diagramOpen && <DiagramLab onAdd={addDiagram} onClose={() => setDiagramOpen(false)} />}
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
@@ -437,7 +485,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             </button>
             <button
               type="button"
-              onClick={redraw}
+              onClick={() => { void redraw(); }}
               disabled={!agentControl}
               className="rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
             >
