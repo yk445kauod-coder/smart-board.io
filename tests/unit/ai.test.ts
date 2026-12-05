@@ -194,6 +194,23 @@ describe('visual lesson templates', () => {
     expect(script.steps[0]?.ops).toEqual(model.steps[0]?.ops);
   });
 
+  it('still replaces a card with a single arrow, because it is not a drawing', () => {
+    const model = parseLessonScript({
+      title: 'دورة الماء',
+      steps: [{
+        title: 'التبخر',
+        say: 'الماء يتبخر.',
+        ops: [
+          { op: 'rect', x: 100, y: 200, w: 300, h: 120 },
+          { op: 'write', text: 'التبخر', x: 120, y: 230 },
+          { op: 'line', x1: 400, y1: 260, x2: 500, y2: 260, arrow: true },
+        ],
+      }],
+    });
+    const script = applyVisualTemplate(model, 'اشرح دورة الماء');
+    expect(script.steps[0]?.ops.some((op) => op.op === 'ellipse')).toBe(true);
+  });
+
   it('replaces a card-only model response with the matched diagram and keeps its narration', () => {
     const model = parseLessonScript({
       title: 'دورة الماء',
