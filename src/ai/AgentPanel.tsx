@@ -172,20 +172,24 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     stopSpeaking();
   };
 
+  const emptyBase = () => ({ ...getDoc(), elements: [] });
+
   const redraw = () => {
     if (!script) return;
     onApply([
       { type: 'board.clear' },
-      ...opsToCommands(script, getDoc(), { flowLayout: true, topic: effectivePrompt }),
+      ...opsToCommands(script, emptyBase(), { flowLayout: true, topic: effectivePrompt }),
     ]);
   };
 
   const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
     if (!effectivePrompt || !token || busy) return;
+    let replaceAll = false;
     if (mode === 'lesson' && getDoc().elements.length > 0) {
-      const replace = window.confirm('السبورة فيها عناصر. اضغط «موافق» لمسح كل عناصر السبورة وبناء الدرس الجديد، أو «إلغاء» لإضافة الدرس فوقها.');
-      if (replace) onApply([{ type: 'board.clear' }]);
+      replaceAll = window.confirm('السبورة فيها عناصر. اضغط «موافق» لمسح كل عناصر السبورة وبناء الدرس الجديد، أو «إلغاء» لإضافة الدرس فوقها.');
+      if (replaceAll) onApply([{ type: 'board.clear' }]);
     }
+    const base = replaceAll ? emptyBase() : getDoc();
     const controller = new AbortController();
     controllerRef.current = controller;
     setBusy(true);
@@ -208,8 +212,8 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           audience,
           language: 'ar',
           mode,
-          boardSummary: boardSummary(getDoc()),
-          doc: getDoc(),
+          boardSummary: boardSummary(base),
+          doc: base,
           pdfText: pdfContext?.text,
           pdfPages: pdfContext?.pages,
           sources: sources.map((source) => ({ title: source.title, url: source.url })),

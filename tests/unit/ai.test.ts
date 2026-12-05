@@ -59,6 +59,28 @@ describe('AI lesson protocol', () => {
     expect(elements.filter((element) => element.kind === 'text').length).toBeGreaterThanOrEqual(11);
   });
 
+  it('keeps card labels and details inside their cards', () => {
+    const steps = Array.from({ length: 5 }, (_, index) => ({
+      title: `خطوة ${index + 1}`,
+      say: `شرح ${index + 1}`,
+      ops: [{ op: 'write' as const, text: `محتوى ${index + 1}`, x: 80, y: 120 }],
+    }));
+    const commands = opsToCommands(parseLessonScript({ title: 'درس', steps }), emptyDoc(), { flowLayout: true });
+    const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
+    const cards = elements.filter((element) => element.kind === 'shape');
+    const labels = elements.filter((element) => element.kind === 'text' && element.fontSize === 28);
+    expect(cards).toHaveLength(5);
+    expect(labels).toHaveLength(5);
+    for (const label of labels) {
+      const card = cards.find((candidate) =>
+        label.x >= candidate.x && label.y >= candidate.y
+        && label.x + label.w <= candidate.x + candidate.w
+        && label.y + label.h <= candidate.y + candidate.h,
+      );
+      expect(card, `label ${label.text} escaped its card`).toBeDefined();
+    }
+  });
+
   it('keeps the first definition and the closing step in the flow layout', () => {
     const steps = [
       { title: 'مقدمة', say: 'نبدأ بتعريف الكسر.', ops: [{ op: 'write', text: 'الكسر هو جزء من كل', x: 80, y: 120 }] },
