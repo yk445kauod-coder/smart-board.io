@@ -1,5 +1,31 @@
 # STATE — SmartBoard AI
 
+## 3.2h إصدار Android APK عالمي (2026-12-06)
+
+**الطلب:** «النسخة على الهاتف زبالة، اعمل على GitHub نسخة release APK، وتأكد أنه يشتغل
+على أجهزة كثيرة حتى Android 32-bit».
+
+**ما تم:**
+1. **GitHub Release:** `android-v1.0.0` — https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.0
+   ويحتوي `smartboard-ai-1.0.0-universal.apk` (82,487,802 بايت) وملف SHA-256.
+2. **أربع معماريات في APK واحد:** `arm64-v8a`، `armeabi-v7a` (32-bit ARM)، `x86`
+   (32-bit)، `x86_64`. `minSdk 24` (Android 7+) و`targetSdk 37`.
+3. **التوقيع:** APK المنشور موقّع v2/v3 بمفتاح محلي في
+   `~/.config/smartboard-android/` (خارج Git). CI يدعم
+   `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`/`ANDROID_KEY_ALIAS`،
+   ويولّد مفتاحاً مؤقتاً إن لم توجد الأسرار.
+4. **Workflow:** `.github/workflows/android.yml` يبني APK عالمي عند tag `android-v*`
+   أو يدوياً، ويرفع artifact، وينشر Release على tags. أُصلح فشل
+   `android-actions/setup-android@v3` باستخدام SDK المثبّت و`sdkmanager` مباشرة.
+5. **التحقق:** `aapt dump badging` (package/ABIs/minSdk)، `apksigner verify`
+   (v2/v3)، وCI run ناجح: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47575434778
+
+**غير مختبر:** التثبيت والتشغيل على جهاز Android فعلي (32-bit و64-bit) أو محاكي؛
+لا يوجد جهاز/KVM في الجلسة. هذا يبقى بند G-08/G-11 مفتوحاً.
+
+**الحدود:** APK عالمي ~79MiB؛ يمكن إنتاج APK لكل ABI لاحقاً. التوقيع المحلي يحتاج
+نسخة احتياطية لضمان تحديثات فوق نفس الحزمة.
+
 ## 3.2g إلغاء بروتوكول whiteboard-ai-tutor + تركيز الموبايل (2026-12-06)
 
 **قرار المالك:** «الغي بروتوكول الai-whiteboard-tutor، خلي محركنا القديم أفضل وطوّره».
@@ -359,7 +385,7 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | ملفات (Neon Object Storage) | ✅ | `/app/files`: رفع/قائمة/تنزيل/حذف، عزل `orgId/`، 10 MB، cache خاص immutable + ETag/304؛ E2E يثبت الدورة كاملة |
 | ديسكتوب Linux (Tauri 2) | ✅ | `src-tauri` + `.deb`/`.rpm`/`.AppImage`؛ `cargo check` و`pnpm desktop:build` نجحا؛ تشغيل تحت Xvfb ولقطة `docs/assets/tauri-linux.png`؛ binary 3.5MB |
 | واجهة الهاتف (السبورة) | ✅ | شريط سفلي 8 أدوات + bottom sheets لكل الأدوات + safe area؛ `mobile-board.spec.ts` و4 مقاسات في `responsive.spec.ts` (320/390/768/1440) ناجحة |
-| Android APK (Tauri 2) | 🟡 | APK عالمي موقّع 34MB (arm64+armv7، v2/v3) عبر `pnpm android:release`؛ `minSdk 24`/`targetSdk 37`؛ SHA-256 موثّق؛ **لم يُثبّت على جهاز/محاكي بعد** |
+| Android APK (Tauri 2) | 🟡 | Release `android-v1.0.0`: APK عالمي موقّع 79MiB بأربع ABIs (arm64/armv7/x86/x86_64) عبر `pnpm android:release`؛ `minSdk 24`/`targetSdk 37`؛ SHA-256 موثّق؛ **لم يُثبّت على جهاز/محاكي بعد** |
 | Windows/macOS/webOS/ROS/MCP | ❌ | لم تبدأ؛ تنتظر قرارات المنصة والتوقيع في `docs/PLATFORMS.md`؛ APK Studio مرفوض كأداة بناء |
 | سقف تخزين ذري (Q-01) | ✅ | `storage_usage` + `storage_budget`، 4.5 GB/مؤسسة ومنصة، حجز/commit/release، RLS، واجهة نسبة الاستخدام؛ 10 حجوزات متوازية → 5 فقط، والثاني على سقف المنصة يُرفض |
 | Realtime (sealed query) | ✅ | سكربت اشتراك + تحديث صف؛ Live UI: زر Live، رابط، ومشاهد read-only (E2E) |
@@ -639,13 +665,14 @@ pnpm exec playwright test tests/e2e/mobile-board.spec.ts --reporter=list
                → 1 passed (3.1s)
 pnpm exec playwright test tests/e2e/responsive.spec.ts --reporter=list
                → 4 passed (11.0s): 320 / 390 / 768 / 1440، بلا overflow
-pnpm android:release
-               → Building SmartBoard AI 1.0.0 for: aarch64 armv7
+pnpm android:release (ANDROID_TARGETS="aarch64 armv7 i686 x86_64")
+               → Building SmartBoard AI 1.0.0 for: aarch64 armv7 i686 x86_64
                → app-universal-release-unsigned.apk
                → apksigner verify: v2 true · v3 true
-               → dist-android/smartboard-ai-1.0.0-universal.apk (34MB)
-               → SHA-256: 647c4266e29890c67960b919c3902c41d49139380c201ff10c61dad08e579e28
-apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
+               → dist-android/smartboard-ai-1.0.0-universal.apk (79MiB)
+               → SHA-256: 33b1b21128b30ce398e146274171f12cd6cb7a04bea9b1218f3419efe01565d3
+aapt          → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a x86 x86_64
+GitHub CI     → android.yml run 47575434778 success (11m); artifact + release path
 ```
 
 **غير مختبر:** تثبيت APK على جهاز/محاكي، التحديث فوق نسخة قديمة، قلم/لمس فعلي،
