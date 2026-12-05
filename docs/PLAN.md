@@ -243,7 +243,7 @@
 - [ ] **P2-DESK-02** Windows/macOS bundles + توقيع/notarization. — مقفول على ميزانية الشهادات.
 - [ ] **P2-WEBOS-01** حزمة webOS/PWA. — مقفول على تحديد المنصة.
 - [ ] **P2-ROS-01** جسر ROS 2. — مقفول على distro والعتاد.
-- [~] **P2-AND-01** APK أندرويد (Tauri 2 Android) بواجهة واحدة وأدوار طالب/مدرس/سنتر/إدارة، مع بناء debug APK وCI. — ✅ واجهة هاتف كاملة (شريط سفلي + bottom sheets + safe area) وE2E عند 320/390px؛ ✅ APK عالمي موقّع 34MB (arm64+armv7، v2/v3) عبر `pnpm android:release`. **يبقى:** تثبيت/تحديث على جهاز Android حقيقي وقلم فعلي. لا نستخدم APK Studio.
+- [~] **P2-AND-01** APK أندرويد (Tauri 2 Android) بواجهة واحدة وأدوار طالب/مدرس/سنتر/إدارة، مع بناء debug APK وCI. — ✅ واجهة هاتف كاملة (شريط سفلي + bottom sheets + safe area) وE2E عند 320/390px؛ ✅ APK عالمي موقّع 79MiB (arm64/armv7/x86/x86_64، v2/v3) عبر `pnpm android:release` ومنشور في Release `android-v1.0.0`. **يبقى:** تثبيت/تحديث على جهاز Android حقيقي وقلم فعلي. لا نستخدم APK Studio.
 - [x] **P2-AND-02** توزيع Android مباشر بدون Google Play: APK موقّع بمفتاح محلي خارج الريبو، سكربت بناء/توقيع، توثيق النسخ الاحتياطي ورفع `versionCode`. — دليل: `dist-android/smartboard-ai-1.0.0-universal.apk` + `apksigner verify` v2/v3 + SHA-256 + `docs/PLATFORMS.md` + ADR-036.
 - [ ] **P2-MCP-01** سيرفر MCP محلي/سحابي بأدوات محدودة وaudit.
 - [x] **P2-QTA-02** سقف AI يومي على مستوى المنصة + حجز ذري قبل الطلب + زر إيقاف عام. — جدول `ai_quota_reservations` + `ai_platform_settings`، دوال security definer وقفل استشاري، حدود 3000/300/60 (UTC)، وحجز/إنهاء/تحرير. واجهة `/app/settings` تعرض الاستهلاك وتتيح الإيقاف لـ`PLATFORM_ADMIN_EMAILS`/`USER_IDS`. دليل: `ISOLATION PASS` (10 حجوزات متوازية → 5، سقف المنصة، تعطيل/تشغيل)، 13 اختبار وحدة جديداً، و`pnpm verify`.

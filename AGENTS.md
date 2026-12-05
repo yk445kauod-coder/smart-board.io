@@ -308,7 +308,7 @@ Set up this app on Neon.
 
 ## Android (Tauri 2)
 - `pnpm android:init` then `pnpm android:build`; needs JDK 21, Android SDK, NDK 27.
-- `pnpm android:release` builds the universal arm64+armv7 release APK, zipaligns and signs it
+- `pnpm android:release` builds the universal arm64/armv7/x86/x86_64 release APK, zipaligns and signs it
   with the keystore in `~/.config/smartboard-android/` (outside git). Output is `dist-android/`.
 - Debug/release APK is one app; roles gate student/teacher/centre/admin.
 - Release APK must be signed with a production keystore kept outside git; test keys are not distribution.
