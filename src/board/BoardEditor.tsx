@@ -112,6 +112,7 @@ export interface BoardEditorProps {
   readOnly?: boolean;
   undoAgentSeq?: number;
   agentBatches?: AgentBatch[];
+  agentOpen?: boolean;
 }
 
 export function BoardEditor({
@@ -129,6 +130,7 @@ export function BoardEditor({
   readOnly = false,
   undoAgentSeq = 0,
   agentBatches = [],
+  agentOpen = false,
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
   const doc = history.present;
@@ -143,6 +145,7 @@ export function BoardEditor({
   const [scale, setScale] = useState(1);
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 800, height: 600 });
+  const [fitRequest, setFitRequest] = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
@@ -207,6 +210,7 @@ export function BoardEditor({
         return current;
       }
     });
+    setFitRequest((value) => value + 1);
   }, [agentBatches, readOnly]);
 
   useEffect(() => {
@@ -495,6 +499,15 @@ export function BoardEditor({
     setScale(nextScale);
     setStagePos({ x: (size.width - (maxX - minX) * nextScale) / 2 - minX * nextScale, y: (size.height - (maxY - minY) * nextScale) / 2 - minY * nextScale });
   };
+
+  useEffect(() => {
+    if (!agentOpen && fitRequest === 0) return;
+    if (size.width <= 0 || size.height <= 0) return;
+    // Fit when the agent panel opens or an agent batch lands, not on first paint.
+    const frame = requestAnimationFrame(() => fitToContent());
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.width, size.height, fitRequest, agentOpen]);
 
   const deleteSelected = () => {
     if (selectedId) run({ type: 'element.delete', ids: [selectedId] });
@@ -839,7 +852,7 @@ export function BoardEditor({
         </div>
       </div>
 
-      <div className="board-canvas-wrap board-stage" ref={wrapRef}>
+      <div className={`board-canvas-wrap board-stage ${agentOpen ? 'sm:pl-[23rem]' : ''}`} ref={wrapRef}>
         <Stage
           ref={stageRef}
           width={size.width}
@@ -1017,6 +1030,16 @@ export function BoardEditor({
             >
               <span className="h-5 w-5 rounded-full border-2 border-white" style={{ background: tool === 'sticky' ? stickyColor : color }} />
             </button>
+            {onAgentOpen && (
+              <button
+                type="button"
+                className="tool-btn shrink-0 !text-emerald-700"
+                aria-label="المدرس الذكي"
+                onClick={onAgentOpen}
+              >
+                <Icon name="sparkles" className="h-5 w-5" />
+              </button>
+            )}
             <button
               type="button"
               className="tool-btn shrink-0"

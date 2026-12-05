@@ -138,8 +138,13 @@ function extractJson(text: string): string | null {
   return end > start ? cleaned.slice(start, end + 1) : null;
 }
 
+export interface ParseLessonOptions {
+  /** Reject a lesson made only of text; a board lesson must draw something. */
+  requireVisual?: boolean;
+}
+
 /** Parses a model response into a validated lesson script. Throws AiProtocolError. */
-export function parseLessonScript(input: unknown): LessonScript {
+export function parseLessonScript(input: unknown, options: ParseLessonOptions = {}): LessonScript {
   let value = input;
   if (typeof input === 'string') {
     const json = extractJson(input);
@@ -162,6 +167,11 @@ export function parseLessonScript(input: unknown): LessonScript {
     const issues = parsed.error.issues.map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`);
     throw new AiProtocolError('lesson response failed validation', issues);
   }
+  if (options.requireVisual) {
+    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky']);
+    const hasVisual = parsed.data.steps.some((step) => step.ops.some((op) => visual.has(op.op)));
+    if (!hasVisual) throw new AiProtocolError('lesson has no visual ops', ['steps: add at least one drawing op']);
+  }
   return parsed.data;
 }
 
@@ -176,6 +186,69 @@ function idFor(prefix: string, base: BoardDoc, used: Set<string>): string {
   return id;
 }
 
+interface Box { x: number; y: number; w: number; h: number }
+
+function boxOf(element: BoardElement): Box | null {
+  if (element.kind !== 'text' && element.kind !== 'sticky' && element.kind !== 'tool') return null;
+  return { x: element.x, y: element.y, w: element.w, h: element.h };
+}
+
+function overlaps(a: Box, b: Box, pad = 10): boolean {
+  return a.x < b.x + b.w + pad
+    && a.x + a.w + pad > b.x
+    && a.y < b.y + b.h + pad
+    && a.y + a.h + pad > b.y;
+}
+
+/** Move a line clear of text-bearing elements. Arrows over labels are a readability bug. */
+function avoidTextForLine(
+  elements: BoardElement[],
+  line: { x1: number; y1: number; x2: number; y2: number },
+): { x1: number; y1: number; x2: number; y2: number } {
+  const boxes = elements.map(boxOf).filter((box): box is Box => Boolean(box));
+  let { x1, y1, x2, y2 } = line;
+  for (let pass = 0; pass < 8; pass += 1) {
+    const box: Box = {
+      x: Math.min(x1, x2),
+      y: Math.min(y1, y2),
+      w: Math.abs(x2 - x1),
+      h: Math.abs(y2 - y1),
+    };
+    const hit = boxes.find((candidate) => overlaps(box, candidate));
+    if (!hit) break;
+    const horizontal = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+    const tryShift = (delta: number, axis: 'x' | 'y') => {
+      const next = axis === 'x'
+        ? { x1: x1 + delta, y1, x2: x2 + delta, y2 }
+        : { x1, y1: y1 + delta, x2, y2: y2 + delta };
+      const min = axis === 'x' ? Math.min(next.x1, next.x2) : Math.min(next.y1, next.y2);
+      const max = axis === 'x' ? Math.max(next.x1, next.x2) : Math.max(next.y1, next.y2);
+      return min >= 8 && max <= (axis === 'x' ? BOARD_WIDTH : BOARD_HEIGHT) - 8 ? next : null;
+    };
+    const candidates = horizontal
+      ? [
+          { delta: hit.y - 16 - box.y - box.h, axis: 'y' as const },
+          { delta: hit.y + hit.h + 16 - box.y, axis: 'y' as const },
+          { delta: hit.x - 16 - box.x - box.w, axis: 'x' as const },
+          { delta: hit.x + hit.w + 16 - box.x, axis: 'x' as const },
+        ]
+      : [
+          { delta: hit.x - 16 - box.x - box.w, axis: 'x' as const },
+          { delta: hit.x + hit.w + 16 - box.x, axis: 'x' as const },
+          { delta: hit.y - 16 - box.y - box.h, axis: 'y' as const },
+          { delta: hit.y + hit.h + 16 - box.y, axis: 'y' as const },
+        ];
+    let shifted: { x1: number; y1: number; x2: number; y2: number } | null = null;
+    for (const candidate of [...candidates].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta))) {
+      shifted = tryShift(candidate.delta, candidate.axis);
+      if (shifted) break;
+    }
+    if (!shifted) break;
+    ({ x1, y1, x2, y2 } = shifted);
+  }
+  return { x1, y1, x2, y2 };
+}
+
 function textSize(text: string, fontSize: number, width?: number): { w: number; h: number } {
   const w = width ?? Math.min(820, Math.max(220, Math.round(text.length * fontSize * 0.62)));
   const lines = Math.max(1, Math.ceil(text.length / Math.max(8, Math.floor(w / (fontSize * 0.6)))));
@@ -183,11 +256,107 @@ function textSize(text: string, fontSize: number, width?: number): { w: number; 
   return { w, h };
 }
 
+const CARD = { w: 400, h: 190, gapX: 60, gapY: 50, startX: 80, startY: 230, cols: 3 };
+
+function flowCard(index: number): { x: number; y: number } {
+  const row = Math.floor(index / CARD.cols);
+  const col = index % CARD.cols;
+  const visualCol = row % 2 === 0 ? col : CARD.cols - 1 - col;
+  return {
+    x: CARD.startX + visualCol * (CARD.w + CARD.gapX),
+    y: CARD.startY + row * (CARD.h + CARD.gapY),
+  };
+}
+
+const GENERIC_STEP = /^(مقدمة|مقدمه|الملخص|ملخص|الخلاصة|خلاصة|الاستنتاج|استنتاج|الختام|ختام|الخاتمة|التذكير|تذكير|المراجعة|مراجعة|الدرس)$/;
+
+/** Turns a free-form request into a short board title. */
+export function cleanTopic(prompt: string): string {
+  const topic = prompt
+    .replace(/^(اشرح|اشرحي|حضّر|حضري|حضّر لي|ارسم|ارسمي|درس|درس عن|علّمني|علمني)\s+/i, '')
+    .split(/لطلاب|للطالب|للصف|في\s+\d+|بمدة|خلال/i)[0] ?? ''
+  const cleaned = topic
+    .replace(/[.؟!،,]+$/g, '')
+    .trim();
+  return (cleaned || prompt.trim() || 'الدرس').slice(0, 60);
+}
+
+/**
+ * Small models often emit a vertical list of labels and arrows. Lay every
+ * content step out as a card. Card positions depend on the step index, so a
+ * streaming partial script never moves an earlier card.
+ */
+function normalizeFlowLayout(script: LessonScript, topic?: string): LessonScript {
+  const allOps = script.steps.flatMap((step) => step.ops);
+  const firstWrite = script.steps[0]?.ops.find((op) => op.op === 'write')?.text.trim();
+  const title = (script.title
+    ?? allOps.find((op) => op.op === 'title')?.title
+    ?? firstWrite
+    ?? (topic ? cleanTopic(topic) : undefined)
+    ?? script.steps[0]?.title
+    ?? 'الدرس').slice(0, 80);
+  const seen = new Set<string>([title]);
+  const steps: LessonStep[] = [];
+  let previous: { x: number; y: number; index: number } | null = null;
+
+  const titleStep: LessonStep = {
+    title: title,
+    say: script.steps[0]?.say ?? title,
+    ops: [
+      { op: 'title', title },
+      { op: 'write', text: title, x: 500, y: 45, w: 600, fontSize: 44, bold: true, color: '#0f172a' },
+    ],
+  };
+
+  script.steps.forEach((step, stepIndex) => {
+    if (stepIndex === 0 || steps.length >= 6) return;
+    const writes = step.ops.filter((op): op is Extract<AiOp, { op: 'write' }> => op.op === 'write');
+    const stepTitle = step.title.trim();
+    if (GENERIC_STEP.test(stepTitle) && writes.length === 0) return;
+    const label = (GENERIC_STEP.test(stepTitle) ? writes[0]?.text.trim() : stepTitle) || stepTitle;
+    if (!label || seen.has(label)) return;
+    seen.add(label);
+    const detail = (writes.map((write) => write.text.trim()).filter((text) => text && text !== label && text !== title).join(' → ')
+      || step.say.split(/[.!?؟\n]/)[0]
+      || '').trim().slice(0, 90);
+    if (!detail) return;
+
+    const cardIndex = steps.length;
+    const at = flowCard(cardIndex);
+    const opsForCard: AiOp[] = [
+      { op: 'rect', x: at.x, y: at.y, w: CARD.w, h: CARD.h, color: '#059669', fill: '#ecfdf5', strokeWidth: 3 },
+      { op: 'write', text: label, x: at.x + 20, y: at.y + 14, w: 360, fontSize: 28, bold: true, color: '#065f46' },
+      { op: 'write', text: detail, x: at.x + 20, y: at.y + 90, w: 360, fontSize: 20, color: '#334155' },
+    ];
+    if (previous) {
+      const sameRow = Math.floor(cardIndex / CARD.cols) === Math.floor(previous.index / CARD.cols);
+      if (sameRow) {
+        const forward = Math.floor(cardIndex / CARD.cols) % 2 === 0;
+        const y = at.y + CARD.h / 2;
+        const x1 = forward ? previous.x + CARD.w : previous.x;
+        const x2 = forward ? at.x : at.x + CARD.w;
+        opsForCard.push({ op: 'line', x1, y1: y, x2, y2: y, arrow: true, color: '#059669' });
+      } else {
+        const x = at.x + CARD.w / 2;
+        opsForCard.push({ op: 'line', x1: x, y1: previous.y + CARD.h, x2: x, y2: at.y, arrow: true, color: '#059669' });
+      }
+    }
+    previous = { ...at, index: cardIndex };
+    steps.push({ title: label, say: step.say, ops: opsForCard });
+  });
+
+  return { title, steps: [titleStep, ...steps] };
+}
+
 /**
  * Converts validated AI ops into the single BoardCommand path. Layout and
  * text-overlap avoidance happen here, in code, never in the model.
  */
-export function opsToCommands(script: LessonScript, base: BoardDoc): BoardCommand[] {
+export function opsToCommands(
+  script: LessonScript,
+  base: BoardDoc,
+  options: { flowLayout?: boolean; topic?: string } = {},
+): BoardCommand[] {
   const commands: BoardCommand[] = [];
   let working = base;
   const used = new Set<string>();
@@ -198,7 +367,8 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
     commands.push(command);
   };
 
-  script.steps.forEach((step, stepIndex) => {
+  const effective = options.flowLayout ? normalizeFlowLayout(script, options.topic) : script;
+  effective.steps.forEach((step, stepIndex) => {
     step.ops.forEach((op, opIndex) => {
       const prefix = `ai-${stepIndex + 1}-${opIndex + 1}`;
       switch (op.op) {
@@ -208,14 +378,12 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
           commands.push(command);
           break;
         }
-        case 'clear': {
-          const command: BoardCommand = { type: 'board.clear' };
-          working = applyCommand(working, command);
-          commands.push(command);
+        case 'clear':
+          // A lesson must never wipe the board. Clearing is a user action.
           break;
-        }
         case 'erase': {
-          const ids = op.ids.filter((id) => working.elements.some((element) => element.id === id));
+          // Only agent-owned elements may be erased by a model.
+          const ids = op.ids.filter((id) => id.startsWith('ai-') && working.elements.some((element) => element.id === id));
           if (ids.length > 0) {
             const command: BoardCommand = { type: 'element.delete', ids };
             working = applyCommand(working, command);
@@ -275,19 +443,18 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
           });
           break;
         }
-        case 'line':
+        case 'line': {
+          const line = avoidTextForLine(working.elements, op);
           add({
             id: idFor(`${prefix}-line`, base, used),
             kind: 'line',
-            x1: op.x1,
-            y1: op.y1,
-            x2: op.x2,
-            y2: op.y2,
+            ...line,
             color: op.color ?? '#0f172a',
             strokeWidth: op.width ?? 3,
             arrow: op.arrow ?? false,
           });
           break;
+        }
         case 'rect':
         case 'ellipse':
           add({
