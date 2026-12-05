@@ -46,7 +46,9 @@ for tool in "$ZIPALIGN" "$APKSIGNER" keytool openssl; do
 done
 
 VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-TARGETS="${ANDROID_TARGETS:-aarch64 armv7}"
+TARGETS="${ANDROID_TARGETS:-aarch64 armv7 i686 x86_64}"
+PNPM="pnpm"
+if ! command -v pnpm >/dev/null 2>&1; then PNPM="corepack pnpm"; fi
 KEYSTORE_DIR="${SMARTBOARD_ANDROID_KEYSTORE_DIR:-$HOME/.config/smartboard-android}"
 KEYSTORE="$KEYSTORE_DIR/smartboard-release.jks"
 PASSWORD_FILE="$KEYSTORE_DIR/release-password"
@@ -54,9 +56,16 @@ KEY_ALIAS="${SMARTBOARD_ANDROID_KEY_ALIAS:-smartboard}"
 OUT_DIR="$ROOT/dist-android"
 mkdir -p "$OUT_DIR"
 
-if [ ! -f "$KEYSTORE" ]; then
-  mkdir -p "$KEYSTORE_DIR"
-  chmod 700 "$KEYSTORE_DIR"
+mkdir -p "$KEYSTORE_DIR"
+chmod 700 "$KEYSTORE_DIR"
+if [ -n "${SMARTBOARD_ANDROID_KEYSTORE_BASE64:-}" ]; then
+  printf '%s' "$SMARTBOARD_ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+  chmod 600 "$KEYSTORE"
+  if [ -z "${SMARTBOARD_ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+    echo "SMARTBOARD_ANDROID_KEYSTORE_PASSWORD is required with a base64 keystore." >&2
+    exit 1
+  fi
+elif [ ! -f "$KEYSTORE" ]; then
   PASSWORD="$(openssl rand -base64 32 | tr -d '\n')"
   printf '%s\n' "$PASSWORD" > "$PASSWORD_FILE"
   chmod 600 "$PASSWORD_FILE"
@@ -70,12 +79,13 @@ if [ ! -f "$KEYSTORE" ]; then
   echo "Back up this file and $PASSWORD_FILE. Losing them blocks future updates."
 fi
 
-PASSWORD="$(cat "$PASSWORD_FILE")"
+PASSWORD="${SMARTBOARD_ANDROID_KEYSTORE_PASSWORD:-$(cat "$PASSWORD_FILE")}"
+KEY_PASSWORD="${SMARTBOARD_ANDROID_KEY_PASSWORD:-$PASSWORD}"
 
 echo "Building SmartBoard AI $VERSION for: $TARGETS"
 # shellcheck disable=SC2086
 VITE_API_BASE="${VITE_API_BASE:-https://smartboard-ai-api.yk445kauod.workers.dev}" \
-  pnpm tauri android build --apk --target $TARGETS --ci
+  $PNPM tauri android build --apk --target $TARGETS --ci
 
 UNSIGNED="$(find "$ROOT/src-tauri/gen/android/app/build/outputs/apk" -path '*/release/*' -name '*-unsigned.apk' -print | head -1)"
 if [ -z "$UNSIGNED" ]; then
@@ -87,10 +97,10 @@ BASE_NAME="smartboard-ai-${VERSION}-universal"
 ALIGNED="$OUT_DIR/${BASE_NAME}-aligned.apk"
 OUTPUT="$OUT_DIR/${BASE_NAME}.apk"
 "$ZIPALIGN" -p -f 4 "$UNSIGNED" "$ALIGNED"
-SMARTBOARD_ANDROID_KEY_PASS="$PASSWORD" "$APKSIGNER" sign \
+SMARTBOARD_ANDROID_STORE_PASS="$PASSWORD" SMARTBOARD_ANDROID_KEY_PASS="$KEY_PASSWORD" "$APKSIGNER" sign \
   --ks "$KEYSTORE" \
   --ks-key-alias "$KEY_ALIAS" \
-  --ks-pass env:SMARTBOARD_ANDROID_KEY_PASS \
+  --ks-pass env:SMARTBOARD_ANDROID_STORE_PASS \
   --key-pass env:SMARTBOARD_ANDROID_KEY_PASS \
   --out "$OUTPUT" \
   "$ALIGNED"
@@ -99,7 +109,8 @@ rm -f "$ALIGNED"
 "$APKSIGNER" verify --verbose --print-certs "$OUTPUT" | sed -n '1,12p'
 echo "APK: $OUTPUT"
 if command -v sha256sum >/dev/null 2>&1; then
-  sha256sum "$OUTPUT" | awk '{print "SHA-256: "$1}'
+  sha256sum "$OUTPUT" | awk '{print $1}' > "$OUTPUT.sha256"
 else
-  shasum -a 256 "$OUTPUT" | awk '{print "SHA-256: "$1}'
+  shasum -a 256 "$OUTPUT" | awk '{print $1}' > "$OUTPUT.sha256"
 fi
+echo "SHA-256: $(cat "$OUTPUT.sha256")"

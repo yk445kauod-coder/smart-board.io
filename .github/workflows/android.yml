@@ -7,11 +7,12 @@ on:
       - 'android-v*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -28,7 +29,7 @@ jobs:
       - uses: android-actions/setup-android@v3
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - name: Install Android SDK/NDK
         run: |
           sdkmanager --licenses > /dev/null
@@ -38,12 +39,34 @@ jobs:
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
         run: pnpm android:init
-      - name: Build debug arm64 APK
+      - name: Build signed universal APK (arm64 + armv7 + x86 + x86_64)
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
-        run: pnpm android:build:debug
-      - uses: actions/upload-artifact@v4
+          ANDROID_TARGETS: aarch64 armv7 i686 x86_64
+          SMARTBOARD_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SMARTBOARD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SMARTBOARD_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SMARTBOARD_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: pnpm android:release
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: smartboard-android-debug
+          name: smartboard-android-release
           if-no-files-found: error
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: |
+            dist-android/*.apk
+            dist-android/*.sha256
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; keeping its assets."
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist-android/*.apk \
+              dist-android/*.sha256 \
+              --title "SmartBoard AI Android $GITHUB_REF_NAME" \
+              --notes-file docs/ANDROID_RELEASE.md
+          fi
