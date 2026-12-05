@@ -293,10 +293,12 @@ export function matchVisualTemplate(prompt: string): VisualTemplate | null {
   return VISUAL_TEMPLATES.find((template) => template.match.test(prompt)) ?? null;
 }
 
-const STRONG_VISUAL_OPS = new Set(['line', 'ellipse', 'path', 'tool', 'mermaid', 'latex']);
+const STRONG_VISUAL_OPS = new Set(['ellipse', 'path', 'tool', 'mermaid', 'latex']);
 
 function hasStrongVisual(step: LessonStep): boolean {
-  return step.ops.some((op) => STRONG_VISUAL_OPS.has(op.op));
+  // A card + one arrow is still a card. Lines count only when they form a drawing.
+  const lines = step.ops.filter((op) => op.op === 'line').length;
+  return step.ops.some((op) => STRONG_VISUAL_OPS.has(op.op)) || lines >= 2;
 }
 
 /**
