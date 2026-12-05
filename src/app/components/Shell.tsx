@@ -58,6 +58,7 @@ const MOBILE_NAV = [
   { to: '/app/atlas', label: 'Atlas' },
   { to: '/app/science', label: 'علوم' },
   { to: '/app/settings', label: 'المؤسسة' },
+  { to: '/pricing', label: 'الأسعار' },
   { to: '/board', label: 'سبورة' },
 ];
 
@@ -82,6 +83,7 @@ export function AppLayout() {
             {features.science_lab !== false && <NavLink to="/app/science" className={navLink}>Science Lab</NavLink>}
             {platformAdmin && <NavLink to="/app/admin" className={navLink}>إدارة المنصة</NavLink>}
             {platformAdmin && <NavLink to="/app/admin/billing" className={navLink}>الخطط</NavLink>}
+            <NavLink to="/pricing" className={navLink}>الأسعار</NavLink>
             <NavLink to="/board" className={navLink}>سبورة سريعة</NavLink>
           </nav>
           <div className="mr-auto flex min-w-0 items-center gap-1.5 sm:gap-2">

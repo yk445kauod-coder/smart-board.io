@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Brand } from '../components/Shell';
+import { PUBLIC_PLANS, egp } from '../../../shared/billing/public-plans';
 
 const features = [
   { title: 'سبورة كل أدواتها', body: 'قلم وهايلايتر وممحاة وأشكال ونصوص وملاحظات لاصقة، مع تراجع وإعادة وحفظ تلقائي.' },
@@ -16,6 +17,9 @@ export function LandingPage() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Brand />
         <nav className="flex items-center gap-2">
+          <Link to="/pricing" className="rounded-xl px-4 py-2 text-sm text-slate-300 hover:bg-white/10">
+            الأسعار
+          </Link>
           <Link to="/login" className="rounded-xl px-4 py-2 text-sm text-slate-300 hover:bg-white/10">
             دخول
           </Link>
@@ -30,7 +34,7 @@ export function LandingPage() {
           <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-200">
-            <span className="h-2 w-2 rounded-full bg-cyan-300" /> نسخة المرحلة الأولى — السبورة والحسابات
+            <span className="h-2 w-2 rounded-full bg-cyan-300" /> النسخة التجريبية — السبورة والمدرس الذكي
           </p>
           <h1 className="max-w-3xl text-4xl font-black leading-[1.15] md:text-6xl">
             سبورة فصل ذكية
@@ -55,7 +59,7 @@ export function LandingPage() {
             {[
               ['1600×900', 'لوحة درس قياسية'],
               ['عربي/إنجليزي', 'RTL أولاً'],
-              ['0 ريال', 'بدون بطاقة أو خدمة مدفوعة'],
+              ['0 ج.م', 'خطة مجانية دائمة بدون بطاقة'],
             ].map(([value, label]) => (
               <div key={label} className="rounded-2xl border border-white/10 bg-white/5 p-4">
                 <dt className="font-display text-xl font-bold text-cyan-200">{value}</dt>
@@ -117,11 +121,41 @@ export function LandingPage() {
           </div>
         </section>
 
+        <section className="mt-14">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold">أسعار واضحة بالجنيه المصري</h2>
+              <p className="mt-2 text-sm text-slate-400">ابدأ مجاناً. ترقَّ عندما تحتاج إلى دروس أكثر ووكيل أقوى.</p>
+            </div>
+            <Link to="/pricing" className="rounded-xl border border-white/20 px-4 py-2 text-sm text-slate-200 hover:bg-white/10">
+              كل الخطط والأسعار
+            </Link>
+          </div>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {PUBLIC_PLANS.filter((plan) => plan.id !== 'enterprise').map((plan) => (
+              <Link
+                key={plan.id}
+                to="/pricing"
+                className={`rounded-2xl border p-5 transition hover:bg-white/[0.06] ${
+                  plan.highlight ? 'border-emerald-300/50 bg-emerald-300/[0.06]' : 'border-white/10 bg-white/[0.04]'
+                }`}
+              >
+                <p className="text-sm font-semibold text-cyan-100">{plan.name}</p>
+                <p className="mt-2 text-2xl font-black text-white">
+                  {plan.priceEgp === 0 ? '0 ج.م' : plan.priceEgp === null ? 'حسب الطلب' : `${egp(plan.priceEgp)} / شهر`}
+                </p>
+                <p className="mt-2 text-xs leading-6 text-slate-400">{plan.tagline}</p>
+                <p className="mt-4 text-xs font-medium text-emerald-200">{plan.seats}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <section className="mt-14 text-center">
           <h2 className="text-2xl font-bold">جاهز للدرس الأول؟</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-slate-400">
-            المرحلة الأولى تشمل السبورة كاملة الأدوات، الحسابات والمؤسسات وعزل البيانات، والمشاريع والمكتبة.
-            المدرس الذكي ومعامل العلوم في المرحلتين التاليتين.
+            السبورة كاملة الأدوات، الحسابات والمؤسسات وعزل البيانات، والمشاريع والمكتبة متاحة الآن.
+            المدرس الذكي متاح تجريبياً، ومعامل العلوم في المرحلة التالية.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link to="/signup" className="rounded-xl bg-emerald-500 px-6 py-3 font-semibold text-[#04121f] hover:bg-emerald-400">
@@ -136,11 +170,12 @@ export function LandingPage() {
 
       <footer className="border-t border-white/10 py-6 text-center text-xs text-slate-500">
         <div className="mb-2 flex flex-wrap justify-center gap-4">
+          <Link className="hover:text-slate-300" to="/pricing">الأسعار</Link>
           <Link className="hover:text-slate-300" to="/privacy">الخصوصية</Link>
           <Link className="hover:text-slate-300" to="/terms">الشروط</Link>
           <Link className="hover:text-slate-300" to="/guardian-consent">موافقة ولي الأمر</Link>
         </div>
-        SmartBoard AI — المرحلة 1 · عربي أولاً · مبنية على Neon و Cloudflare
+        SmartBoard AI — عربي أولاً · مبنية على Neon و Cloudflare
       </footer>
     </div>
   );

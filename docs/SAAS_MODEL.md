@@ -38,14 +38,21 @@ whiteboard protocol, with a keyless fallback."
 | School | EGP 1,499 / mo | 25 | 2,000 | Unlimited | 25 | Department / small school |
 | Enterprise | Custom | 250+ | Custom | Unlimited | Custom | District / ministry |
 
-Annual: 2 months free (10 × monthly). Launch discount: 30% for the first 100
-teachers, locked for 12 months.
+Annual: 2 months free (10 × monthly): Pro EGP 2,990 / year, School EGP 14,990 / year.
+No public discount code is advertised until checkout and activation support it.
 
 Why EGP 299: it is roughly the price of one private tutoring hour in Cairo, and
 below the monthly cost of a Canva + ChatGPT + map-tool stack. It is high enough
 to fund paid AI calls and support.
 
-## 5. Unit economics (target)
+## 5. Public pricing surface (2026-12-05)
+
+The public `/pricing` page publishes the EGP catalog above, a monthly/annual toggle,
+the free-plan limits, the manual payment steps, and a no-card statement. The
+catalog is mirrored in `shared/billing/public-plans.ts` and seeded into the
+`plans` table in EGP cents (`pro` = 29,900; `school` = 149,900).
+
+## 6. Unit economics (target)
 
 Assumptions for Pro:
 
@@ -65,7 +72,7 @@ School at EGP 1,499 for 25 teachers:
 - **Contribution margin: ~55–65%** at realistic usage; protect it with per-seat
   caps and provider routing.
 
-## 6. Manual payments (Egypt-first)
+## 7. Manual payments (Egypt-first)
 
 Cards are not the default. The product supports:
 
@@ -90,14 +97,14 @@ Why this works:
 Operational rule: **never issue a code before the money is confirmed.** The
 admin console shows the reference and amount; approval writes an audit event.
 
-## 7. Go-to-market
+## 8. Go-to-market
 
 ### Phase 1 — 0–90 days: proof and first revenue
 
 - 20 design-partner teachers in 2 private schools; free Pro for 3 months.
 - Weekly lesson-building sessions; record before/after time saved.
 - Launch on Egyptian teacher Facebook groups and Telegram with a 3-lesson demo.
-- Sell annual Pro at EGP 2,490 (2 months free) to the first 100.
+- Sell annual Pro at EGP 2,990 (2 months free) to the first 100.
 - Goal: 100 activated teachers, 10 paying, EGP 5k MRR.
 
 ### Phase 2 — 3–9 months: school motion
@@ -113,7 +120,7 @@ admin console shows the reference and amount; approval writes an audit event.
 - Arabic content packs aligned to Egyptian and Saudi curricula.
 - Goal: EGP 100k MRR, 40% from schools.
 
-## 8. Funnel and metrics
+## 9. Funnel and metrics
 
 ```text
 Visit → Register → First lesson generated → First lesson saved
@@ -141,7 +148,7 @@ Targets for the first 6 months:
 | AI cost / paying teacher | ≤ EGP 45 / month |
 | Offline fallback rate | ≤ 5% |
 
-## 9. Moat
+## 10. Moat
 
 1. **Protocol + scanner**: the board draws incrementally; competitors generate text or slides.
 2. **Arabic-first pedagogy**: prompts, layout, and RTL are designed for Arabic classrooms.
@@ -149,7 +156,7 @@ Targets for the first 6 months:
 4. **School data**: saved lessons and curriculum packs create switching costs.
 5. **Local payments**: InstaPay/wallet activation is a distribution advantage in Egypt.
 
-## 10. Risks and mitigations
+## 11. Risks and mitigations
 
 | Risk | Mitigation |
 | :--- | :--- |
@@ -160,7 +167,7 @@ Targets for the first 6 months:
 | Payment fraud / fake references | Manual confirmation, audit log, revocable codes |
 | Content safety concerns | Moderation policy, teacher review, no student accounts in v1 |
 
-## 11. 12-month roadmap
+## 12. 12-month roadmap
 
 | Quarter | Product | Business |
 | :--- | :--- | :--- |
@@ -169,7 +176,7 @@ Targets for the first 6 months:
 | Q3 | SSO, curriculum packs, usage-based API | 5 schools, EGP 50k MRR |
 | Q4 | Partner API, white-label option | EGP 100k MRR, first Gulf customer |
 
-## 12. What not to do
+## 13. What not to do
 
 - Do not compete on "chat with AI"; compete on **the board actually drawing**.
 - Do not give unlimited free AI; the free tier must be useful but bounded.

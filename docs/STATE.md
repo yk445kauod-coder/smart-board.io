@@ -42,6 +42,31 @@
 أو تفاصيل عامة من `say`)؛ هذا تحسين تخطيط وعقد، وليس ضماناً لعرض كل درس بشكل مثالي.
 لا يوجد TTS عربي على أجهزة بلا صوت عربي مثبت؛ الصوت يستخدم Web Speech API.
 
+## 3.3 أسعار عامة بالجنيه المصري (2026-12-05)
+
+**المشكلة:** الصفحة الرئيسية كانت تقول «0 ريال»، ولا توجد صفحة `/pricing` (كانت 404)،
+بينما قاعدة `plans` كانت تخزّن أسعاراً بالدولار (school 4900 USD، center 9900 USD).
+
+**ما تم:**
+1. صفحة `/pricing` عامة: 4 خطط (مجاني 0، المعلم 299، المدرسة 1,499، المؤسسة حسب الطلب)،
+   تبديل شهري/سنوي، السنوي = 10 أشهر (2,990 و14,990)، حدود الخطة المجانية، وطريقة الدفع اليدوي.
+2. الصفحة الرئيسية: «0 ج.م» بدل «0 ريال»، بطاقات أسعار مختصرة، رابط «الأسعار»، وتحديث وصف
+   المرحلة (المدرس الذكي تجريبي بدل «المرحلة التالية»).
+3. قاعدة البيانات: `plans` أصبحت EGP وأُضيف `pro`؛ `free` = 50 طلب AI يومياً، `pro` = 500،
+   `school` = 2,000. طُبّق `pnpm db:migrate` على production.
+4. `/app/admin/billing` يعرض «ج.م» و«حسب الطلب» بدل `$`.
+
+**الدليل:**
+- `pnpm verify`: ناجح (137 اختبار وحدة، 12 E2E، ISOLATION PASS، build).
+- `pnpm exec playwright test tests/e2e/pricing.spec.ts`: **2/2**.
+- استعلام DB: `free 0 EGP`, `pro 299 EGP`, `school 1499 EGP`, `center 2999 EGP`, `enterprise 0 EGP`.
+- لا يظهر «ريال» في `Landing.tsx` أو `Pricing.tsx`.
+- لقطات: `docs/evidence/pricing-egp-2026-12-05.png` و`docs/evidence/pricing-egp-mobile-2026-12-05.png`.
+
+**حدود:** الدفع والتفعيل ما زالا يدويين (كود تفعيل)؛ لا بوابة دفع. السعر السنوي يُفعّل
+بكود مدة 365 يوماً من `/admin`، وليس تجديداً تلقائياً. خطة `center` موجودة في DB وغير معروضة
+في الصفحة العامة. الأسعار لا تشمل أي ضريبة قد تُطلب قانوناً.
+
 هذا الملف هو «أين وصلنا الآن». الخطة ومعايير القبول في `PLAN.md`، والقرارات في `DECISIONS.md`،
 وتعارض D1/Neon في `MIGRATION_D1_TO_NEON.md`.
 
@@ -427,7 +452,7 @@ apkanalyzer   → minSdk 24 · targetSdk 37 · native-code arm64-v8a armeabi-v7a
 ### P3-BIL-01 (مكتمل)
 - Migration `db/migrations/0006_shallow_orphan.sql`: `plans` (free/school/center/enterprise)،
   `org_billing` (plan/status/seats/credit_balance)، `credit_ledger` (delta/reason/ref/balance_after).
-  طُبّق على production وstaging؛ production فيه 4 plans و4 org_billing.
+  طُبّق على production وstaging؛ production فيه 5 plans و4 org_billing.
 - `db/extra.sql`: RLS على `org_billing` و`credit_ledger`، ودوال `billing_consume_credit`،
   `billing_refund_credit`، `billing_admin_set`، `billing_snapshot`، `billing_admin_list`،
   `billing_ensure_org`. الخصم يقفل صف المؤسسة ويكتب ledger في نفس المعاملة.

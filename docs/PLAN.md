@@ -162,10 +162,11 @@
 ## المرحلة 3 — المنصة والمعامل
 
 - [x] **P3-BIL-01** خطط وحدود (مقاعد، AI، TTS، PDF، تخزين) + رصيد atomic مع ledger.
-  - [x] **P3-BIL-01a** مخطط `plans` (4 خطط: free/school/center/enterprise) و`org_billing` و`credit_ledger` مع قيود CHECK وRLS وربط كل مؤسسة بخطة free عند الإنشاء. دليل: migration `0006` مطبّق على production وstaging، و4 صفوف plans و4 صفوف org_billing في production.
+  - [x] **P3-BIL-01a** مخطط `plans` (5 خطط: free/pro/school/center/enterprise) و`org_billing` و`credit_ledger` مع قيود CHECK وRLS وربط كل مؤسسة بخطة free عند الإنشاء. دليل: migration `0006` مطبّق على production وstaging، و4 صفوف plans و4 صفوف org_billing في production.
   - [x] **P3-BIL-01b** دوال ذرية `billing_consume_credit` / `billing_refund_credit` / `billing_admin_set` / `billing_snapshot` / `billing_admin_list` مع قفل الصف وledger. دليل: 8 فحوص عزل جديدة في `ISOLATION PASS` (رصيد 10 → خصم 3 → 7 → رفض 8 → استرداد 2 → 9، وعزل ledger بين مؤسستين).
   - [x] **P3-BIL-01c** API: `GET /api/orgs/:orgId/billing` (billing.read)، `GET/PATCH /api/admin/billing` (platform admin فقط) + خصم اعتماد واحد لكل طلب AI مع استرداد عند فشل الحجز. دليل: production API أرجع 200 لخطة free و403 `platform_admin_required` لحساب عادي.
   - [x] **P3-BIL-01d** واجهة: بطاقة «الخطة والرصيد» في الإعدادات، وصفحة `/app/admin/billing` لتغيير الخطة/الحالة/المقاعد/الرصيد وعرض الاستهلاك. دليل: `tests/e2e/billing.spec.ts` ناجح، و14/14 E2E.
+- [x] **P3-BIL-03** نشر أسعار حقيقية بالجنيه المصري على صفحة عامة. — `/pricing` + بطاقات الأسعار في الصفحة الرئيسية + EGP في `/app/admin/billing`؛ كتالوج `shared/billing/public-plans.ts` (0 / 299 / 1,499 / حسب الطلب) وسنوي 2,990 / 14,990؛ قاعدة `plans` حُدّثت إلى EGP وأُضيف `pro`؛ اختبارات `tests/e2e/pricing.spec.ts` ناجحة. القبول: لا يظهر «ريال» في الصفحة الرئيسية أو الأسعار، والسعر الظاهر يطابق الكتالوج.
 - [x] **P3-BIL-02** حدود يومية لكل مستخدم/مؤسسة/منصة + زر إيقاف؛ السبورة تعمل عند النفاد. — `reserveAiQuota` + `ai_platform_settings` + `PATCH /api/orgs/:orgId/ai/control`؛ أدلة: فحوص العزل «AI platform cap» و«platform kill switch» و«AI quota admits exactly…» ناجحة، والسبورة/الحفظ لا يمران عبر حجز AI. (موجود من P2، أُعيد التحقق في هذه الجلسة.)
 - [x] **P3-ADM-01** `/admin` كامل: مؤسسات، مستخدمون وأدوار، خطط وحدود، استهلاك، دفع يدوي وأكواد تفعيل، تعليق/تفعيل، تغيير خطة، تحويل/تصفير، impersonation + audit، feature flags، تقارير.
   - [x] **P3-ADM-01a** الخطط والحدود والاستهلاك وتغيير الخطة والتعليق/التفعيل وتصفير/تحويل الرصيد وledger — `/app/admin/billing` + `/api/admin/billing`.
