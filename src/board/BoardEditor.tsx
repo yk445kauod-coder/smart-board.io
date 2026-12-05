@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { Arrow, Ellipse, Group, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from 'react-konva';
+import { Arrow, Ellipse, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from 'react-konva';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -23,6 +23,28 @@ import { elementBounds, findFreeSpot, hitTest, normalizeBox } from '../../shared
 import { Icon, type IconName } from './icons';
 
 export type SaveState = 'saved' | 'saving' | 'dirty' | 'offline' | 'error';
+
+function BoardImage({ element }: { element: Extract<BoardElement, { kind: 'image' }> }) {
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    let active = true;
+    const next = new window.Image();
+    next.onload = () => { if (active) setImage(next); };
+    next.onerror = () => { if (active) setImage(null); };
+    next.src = element.src;
+    return () => { active = false; next.onload = null; next.onerror = null; };
+  }, [element.src]);
+  if (!image) {
+    return (
+      <>
+        <Rect width={element.w} height={element.h} stroke="#94a3b8" dash={[8, 4]} fill="#f1f5f9" />
+        <KonvaText width={element.w} height={element.h} align="center" verticalAlign="middle" text={element.alt || 'جارٍ تحميل الصورة…'} fill="#64748b" fontSize={16} />
+      </>
+    );
+  }
+  return <KonvaImage image={image} width={element.w} height={element.h} alt={element.alt} />;
+}
+
 
 type Tool =
   | 'select' | 'pen' | 'highlighter' | 'eraser' | 'text' | 'sticky'
@@ -149,6 +171,7 @@ export function BoardEditor({
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [fitRequest, setFitRequest] = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
+  const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -162,6 +185,63 @@ export function BoardEditor({
   const lastLiveDoc = useRef(initialDoc);
   const lastAgentPastLength = useRef<number | null>(null);
   const lastUndoAgent = useRef(0);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const container = stage.container();
+    const distance = (touches: TouchList) => {
+      const a = touches.item(0);
+      const b = touches.item(1);
+      return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
+    };
+    const start = (event: TouchEvent) => {
+      if (event.touches.length !== 2) return;
+      const rect = container.getBoundingClientRect();
+      const a = event.touches.item(0);
+      const b = event.touches.item(1);
+      if (!a || !b) return;
+      const center = {
+        x: (a.clientX + b.clientX) / 2 - rect.left,
+        y: (a.clientY + b.clientY) / 2 - rect.top,
+      };
+      const currentScale = stage.scaleX();
+      pinchRef.current = {
+        distance: distance(event.touches),
+        scale: currentScale,
+        boardPoint: { x: (center.x - stage.x()) / currentScale, y: (center.y - stage.y()) / currentScale },
+      };
+    };
+    const move = (event: TouchEvent) => {
+      const pinch = pinchRef.current;
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const a = event.touches.item(0);
+      const b = event.touches.item(1);
+      if (!a || !b) return;
+      const center = {
+        x: (a.clientX + b.clientX) / 2 - rect.left,
+        y: (a.clientY + b.clientY) / 2 - rect.top,
+      };
+      const nextScale = clamp(pinch.scale * (distance(event.touches) / Math.max(pinch.distance, 1)), 0.2, 3);
+      setScale(nextScale);
+      setStagePos({ x: center.x - pinch.boardPoint.x * nextScale, y: center.y - pinch.boardPoint.y * nextScale });
+    };
+    const end = (event: TouchEvent) => {
+      if (event.touches.length < 2) pinchRef.current = null;
+    };
+    container.addEventListener('touchstart', start, { passive: false });
+    container.addEventListener('touchmove', move, { passive: false });
+    container.addEventListener('touchend', end);
+    container.addEventListener('touchcancel', end);
+    return () => {
+      container.removeEventListener('touchstart', start);
+      container.removeEventListener('touchmove', move);
+      container.removeEventListener('touchend', end);
+      container.removeEventListener('touchcancel', end);
+    };
+  }, []);
 
   useEffect(() => {
     editorRef.current = editor;
@@ -659,8 +739,7 @@ export function BoardEditor({
     if (element.kind === 'image') {
       return (
         <Group key={element.id} {...common} x={element.x} y={element.y} ref={(node) => { if (node) nodeRefs.current.set(element.id, node); }}>
-          <Rect width={element.w} height={element.h} stroke="#94a3b8" dash={[8, 4]} fill="#f1f5f9" />
-          <KonvaText width={element.w} height={element.h} align="center" verticalAlign="middle" text={element.alt || 'صورة'} fill="#64748b" fontSize={16} />
+          <BoardImage element={element} />
         </Group>
       );
     }

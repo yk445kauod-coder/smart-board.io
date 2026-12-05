@@ -78,6 +78,23 @@ const ToolOp = z.object({
   w: z.number().min(180).max(900).optional(),
   h: z.number().min(110).max(600).optional(),
 });
+const MermaidOp = z.object({
+  op: z.literal('mermaid'),
+  code: z.string().min(1).max(6000),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(240).max(1000).optional(),
+  h: z.number().min(160).max(700).optional(),
+});
+
+const LatexOp = z.object({
+  op: z.literal('latex'),
+  latex: z.string().min(1).max(2000),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(120).max(900).optional(),
+  h: z.number().min(60).max(500).optional(),
+});
 const ClearOp = z.object({ op: z.literal('clear') });
 const TitleOp = z.object({ op: z.literal('title'), title: z.string().min(1).max(200) });
 const EraseOp = z.object({ op: z.literal('erase'), ids: z.array(z.string().min(1).max(64)).min(1).max(200) });
@@ -89,6 +106,8 @@ export const AiOp = z.discriminatedUnion('op', [
   PathOp,
   StickyOp,
   ToolOp,
+  MermaidOp,
+  LatexOp,
   ClearOp,
   TitleOp,
   EraseOp,
@@ -168,7 +187,7 @@ export function parseLessonScript(input: unknown, options: ParseLessonOptions = 
     throw new AiProtocolError('lesson response failed validation', issues);
   }
   if (options.requireVisual) {
-    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky']);
+    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex']);
     const hasVisual = parsed.data.steps.some((step) => step.ops.some((op) => visual.has(op.op)));
     if (!hasVisual) throw new AiProtocolError('lesson has no visual ops', ['steps: add at least one drawing op']);
   }
@@ -256,117 +275,11 @@ function textSize(text: string, fontSize: number, width?: number): { w: number; 
   return { w, h };
 }
 
-const CARD = { w: 400, h: 190, gapX: 60, gapY: 50, startX: 80, startY: 230, cols: 3 };
-
-function flowCard(index: number): { x: number; y: number } {
-  const row = Math.floor(index / CARD.cols);
-  const col = index % CARD.cols;
-  const visualCol = row % 2 === 0 ? col : CARD.cols - 1 - col;
-  return {
-    x: CARD.startX + visualCol * (CARD.w + CARD.gapX),
-    y: CARD.startY + row * (CARD.h + CARD.gapY),
-  };
-}
-
-const GENERIC_STEP = /^(مقدمة|مقدمه|الملخص|ملخص|الخلاصة|خلاصة|الاستنتاج|استنتاج|الختام|ختام|الخاتمة|التذكير|تذكير|المراجعة|مراجعة|الدرس)$/;
-
-/** Turns a free-form request into a short board title. */
-export function cleanTopic(prompt: string): string {
-  const topic = prompt
-    .replace(/^(اشرح|اشرحي|حضّر|حضري|حضّر لي|ارسم|ارسمي|درس|درس عن|علّمني|علمني)\s+/i, '')
-    .split(/لطلاب|للطالب|للصف|في\s+\d+|بمدة|خلال/i)[0] ?? ''
-  const cleaned = topic
-    .replace(/[.؟!،,]+$/g, '')
-    .trim();
-  return (cleaned || prompt.trim() || 'الدرس').slice(0, 60);
-}
-
-/**
- * Small models often emit a vertical list of labels and arrows. Lay every
- * content step out as a card. Card positions depend on the step index, so a
- * streaming partial script never moves an earlier card.
- */
-function normalizeFlowLayout(script: LessonScript, topic?: string): LessonScript {
-  const allOps = script.steps.flatMap((step) => step.ops);
-  const firstWrite = script.steps[0]?.ops.find((op) => op.op === 'write')?.text.trim();
-  const title = (script.title
-    ?? allOps.find((op) => op.op === 'title')?.title
-    ?? firstWrite
-    ?? (topic ? cleanTopic(topic) : undefined)
-    ?? script.steps[0]?.title
-    ?? 'الدرس').slice(0, 80);
-  const seen = new Set<string>([title]);
-
-  const titleStep: LessonStep = {
-    title,
-    say: script.steps[0]?.say ?? title,
-    ops: [
-      { op: 'title', title },
-      { op: 'write', text: title, x: 500, y: 45, w: 600, fontSize: 44, bold: true, color: '#0f172a' },
-    ],
-  };
-
-  const cards: Array<{ label: string; detail: string; say: string }> = [];
-  script.steps.forEach((step) => {
-    const writes = step.ops.filter((op): op is Extract<AiOp, { op: 'write' }> => op.op === 'write');
-    const stepTitle = step.title.trim();
-    const label = ((GENERIC_STEP.test(stepTitle) || stepTitle === title ? writes[0]?.text.trim() : stepTitle)
-      || stepTitle
-      || writes[0]?.text.trim()
-      || '').slice(0, 80);
-    if (!label || seen.has(label)) return;
-    const detail = (writes
-      .map((write) => write.text.trim())
-      .filter((text) => text && text !== label && text !== title)
-      .join(' → ')
-      || step.say.split(/[.!?؟\n]/)[0]
-      || '').trim().slice(0, 90);
-    if (!detail) return;
-    seen.add(label);
-    cards.push({ label, detail, say: step.say });
-  });
-
-  // Keep the intro and closing visible when a model emits more steps than fit.
-  const selected = cards.length <= 7 ? cards : [...cards.slice(0, 3), ...cards.slice(-4)];
-  const steps: LessonStep[] = [titleStep];
-  let previous: { x: number; y: number; index: number } | null = null;
-
-  selected.forEach((card, cardIndex) => {
-    const at = flowCard(cardIndex);
-    const opsForCard: AiOp[] = [
-      { op: 'rect', x: at.x, y: at.y, w: CARD.w, h: CARD.h, color: '#059669', fill: '#ecfdf5', strokeWidth: 3 },
-      { op: 'write', text: card.label, x: at.x + 20, y: at.y + 14, w: 360, fontSize: 28, bold: true, color: '#065f46' },
-      { op: 'write', text: card.detail, x: at.x + 20, y: at.y + 90, w: 360, fontSize: 20, color: '#334155' },
-    ];
-    if (previous) {
-      const sameRow = Math.floor(cardIndex / CARD.cols) === Math.floor(previous.index / CARD.cols);
-      if (sameRow) {
-        const forward = Math.floor(cardIndex / CARD.cols) % 2 === 0;
-        const y = at.y + CARD.h / 2;
-        const x1 = forward ? previous.x + CARD.w : previous.x;
-        const x2 = forward ? at.x : at.x + CARD.w;
-        opsForCard.push({ op: 'line', x1, y1: y, x2, y2: y, arrow: true, color: '#059669' });
-      } else {
-        const x = at.x + CARD.w / 2;
-        opsForCard.push({ op: 'line', x1: x, y1: previous.y + CARD.h, x2: x, y2: at.y, arrow: true, color: '#059669' });
-      }
-    }
-    previous = { ...at, index: cardIndex };
-    steps.push({ title: card.label, say: card.say, ops: opsForCard });
-  });
-
-  return { title, steps };
-}
-
 /**
  * Converts validated AI ops into the single BoardCommand path. Layout and
  * text-overlap avoidance happen here, in code, never in the model.
  */
-export function opsToCommands(
-  script: LessonScript,
-  base: BoardDoc,
-  options: { flowLayout?: boolean; topic?: string } = {},
-): BoardCommand[] {
+export function opsToCommands(script: LessonScript, base: BoardDoc): BoardCommand[] {
   const commands: BoardCommand[] = [];
   let working = base;
   const used = new Set<string>();
@@ -377,8 +290,7 @@ export function opsToCommands(
     commands.push(command);
   };
 
-  const effective = options.flowLayout ? normalizeFlowLayout(script, options.topic) : script;
-  effective.steps.forEach((step, stepIndex) => {
+  script.steps.forEach((step, stepIndex) => {
     step.ops.forEach((op, opIndex) => {
       const prefix = `ai-${stepIndex + 1}-${opIndex + 1}`;
       switch (op.op) {
@@ -388,6 +300,10 @@ export function opsToCommands(
           commands.push(command);
           break;
         }
+        case 'mermaid':
+        case 'latex':
+          // Diagram ops are rendered in the browser into an image element.
+          break;
         case 'clear':
           // A lesson must never wipe the board. Clearing is a user action.
           break;
