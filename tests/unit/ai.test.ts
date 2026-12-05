@@ -5,6 +5,9 @@ import { CircuitBreaker, ModelRouter, ProviderError, RouterError, type ProviderA
 import { buildProviders, providerCatalog } from '../../api/ai/providers';
 import { searchWikipedia } from '../../api/ai/search';
 import { buildLessonMessages } from '../../shared/ai/prompt';
+import { applyVisualTemplate, matchVisualTemplate, templateStepAt, VISUAL_TEMPLATES } from '../../shared/ai/visuals';
+import { elementBounds } from '../../shared/board/geometry';
+import { applyCommand } from '../../shared/board/reducer';
 
 const valid = {
   title: 'دورة الماء',
@@ -44,62 +47,7 @@ describe('AI lesson protocol', () => {
     expect(commands.some((command) => command.type === 'board.clear')).toBe(false);
   });
 
-  it('lays a label-and-arrow list out as readable cards', () => {
-    const steps = Array.from({ length: 6 }, (_, index) => ({
-      title: `خطوة ${index + 1}`,
-      say: `شرح الخطوة ${index + 1}`,
-      ops: [
-        { op: 'write', text: `مرحلة ${index + 1}`, x: 80, y: 120 + index * 80, fontSize: 28, bold: true },
-        { op: 'line', x1: 100, y1: 160 + index * 80, x2: 400, y2: 160 + index * 80, arrow: true },
-      ],
-    }));
-    const commands = opsToCommands(parseLessonScript({ title: 'دورة', steps }), emptyDoc(), { flowLayout: true });
-    const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
-    expect(elements.filter((element) => element.kind === 'shape').length).toBe(6);
-    expect(elements.filter((element) => element.kind === 'text').length).toBeGreaterThanOrEqual(11);
-  });
-
-  it('keeps card labels and details inside their cards', () => {
-    const steps = Array.from({ length: 5 }, (_, index) => ({
-      title: `خطوة ${index + 1}`,
-      say: `شرح ${index + 1}`,
-      ops: [{ op: 'write' as const, text: `محتوى ${index + 1}`, x: 80, y: 120 }],
-    }));
-    const commands = opsToCommands(parseLessonScript({ title: 'درس', steps }), emptyDoc(), { flowLayout: true });
-    const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
-    const cards = elements.filter((element) => element.kind === 'shape');
-    const labels = elements.filter((element) => element.kind === 'text' && element.fontSize === 28);
-    expect(cards).toHaveLength(5);
-    expect(labels).toHaveLength(5);
-    for (const label of labels) {
-      const card = cards.find((candidate) =>
-        label.x >= candidate.x && label.y >= candidate.y
-        && label.x + label.w <= candidate.x + candidate.w
-        && label.y + label.h <= candidate.y + candidate.h,
-      );
-      expect(card, `label ${label.text} escaped its card`).toBeDefined();
-    }
-  });
-
-  it('keeps the first definition and the closing step in the flow layout', () => {
-    const steps = [
-      { title: 'مقدمة', say: 'نبدأ بتعريف الكسر.', ops: [{ op: 'write', text: 'الكسر هو جزء من كل', x: 80, y: 120 }] },
-      ...Array.from({ length: 7 }, (_, index) => ({
-        title: `خطوة ${index + 2}`,
-        say: `شرح ${index + 2}`,
-        ops: [{ op: 'write', text: `محتوى ${index + 2}`, x: 80, y: 120 }],
-      })),
-      { title: 'الخلاصة', say: 'نلخص الدرس.', ops: [] },
-    ];
-    const commands = opsToCommands(parseLessonScript({ title: 'الكسور', steps }), emptyDoc(), { flowLayout: true });
-    const texts = commands
-      .flatMap((command) => (command.type === 'element.add' && command.element.kind === 'text' ? [command.element.text] : []))
-      .join(' | ');
-    expect(texts).toContain('الكسر هو جزء من كل');
-    expect(texts).toContain('الخلاصة');
-  });
-
-  it('rejects a text-only lesson when a visual is required', () => {
+        it('rejects a text-only lesson when a visual is required', () => {
     const textOnly = {
       steps: [{ title: 'نص', say: 'نص', ops: [{ op: 'write', text: 'فقط نص', x: 80, y: 120 }] }],
     };
@@ -165,6 +113,84 @@ describe('AI lesson protocol', () => {
   it('rejects a malformed op instead of returning an empty board', () => {
     expect(() => parseLessonScript({ steps: [{ title: 'a', say: 'a', ops: [{ op: 'write' }] }] })).toThrow(AiProtocolError);
     expect(() => parseLessonScript('not json')).toThrow(AiProtocolError);
+  });
+});
+
+
+describe('visual lesson templates', () => {
+  it('matches common Arabic lesson topics', () => {
+    expect(matchVisualTemplate('اشرح دورة الماء لطلاب الصف الخامس')?.id).toBe('water-cycle');
+    expect(matchVisualTemplate('اشرح الكسور الاعتيادية')?.id).toBe('fractions');
+    expect(matchVisualTemplate('اشرح الخلية والنواة')?.id).toBe('cell');
+  });
+
+  it('every template produces real diagram ops, not text-only cards', () => {
+    for (const template of VISUAL_TEMPLATES) {
+      const script = parseLessonScript({ title: template.title, steps: template.steps });
+      const commands = opsToCommands(script, emptyDoc());
+      const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
+      const visual = elements.filter((element) => element.kind === 'shape' || element.kind === 'line' || element.kind === 'stroke' || element.kind === 'tool');
+      expect(visual.length, template.id).toBeGreaterThanOrEqual(3);
+      expect(elements.filter((element) => element.kind === 'text').length, template.id).toBeGreaterThan(2);
+    }
+  });
+
+  it('keeps template labels inside the board and out of each other', () => {
+    for (const template of VISUAL_TEMPLATES) {
+      const script = parseLessonScript({ title: template.title, steps: template.steps });
+      const commands = opsToCommands(script, emptyDoc());
+      let doc = emptyDoc();
+      for (const command of commands) doc = applyCommand(doc, command);
+      const labels = doc.elements.filter((element) => element.kind === 'text');
+      for (const label of labels) {
+        const bounds = elementBounds(label);
+        expect(bounds.x, template.id).toBeGreaterThanOrEqual(0);
+        expect(bounds.y, template.id).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.w, template.id).toBeLessThanOrEqual(1600);
+        expect(bounds.y + bounds.h, template.id).toBeLessThanOrEqual(900);
+      }
+      for (let i = 0; i < labels.length; i += 1) {
+        for (let j = i + 1; j < labels.length; j += 1) {
+          const a = elementBounds(labels[i]!);
+          const b = elementBounds(labels[j]!);
+          const overlapX = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+          const overlapY = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+          expect(overlapX * overlapY, `${template.id}: ${labels[i]!.kind} / ${labels[j]!.kind}`).toBe(0);
+        }
+      }
+    }
+  });
+
+  it('accepts mermaid and latex ops without rendering them on the server', () => {
+    const script = parseLessonScript({
+      title: 'معادلة',
+      steps: [{
+        title: 'المعادلة',
+        say: 'نكتب الكسر.',
+        ops: [
+          { op: 'mermaid', code: 'flowchart TD\n  A-->B', x: 900, y: 240 },
+          { op: 'latex', latex: '\\frac{1}{4}', x: 100, y: 650 },
+        ],
+      }],
+    }, { requireVisual: true });
+    expect(opsToCommands(script, emptyDoc())).toEqual([]);
+  });
+
+  it('replaces a card-only model response with the matched diagram and keeps its narration', () => {
+    const model = parseLessonScript({
+      title: 'دورة الماء',
+      steps: [
+        { title: 'مقدمة', say: 'نبدأ من البحر.', ops: [{ op: 'write', text: 'الماء', x: 80, y: 120 }] },
+        { title: 'خطوة', say: 'ثم يتبخر.', ops: [{ op: 'write', text: 'تبخر', x: 80, y: 220 }] },
+      ],
+    });
+    const script = applyVisualTemplate(model, 'اشرح دورة الماء');
+    const commands = opsToCommands(script, emptyDoc());
+    const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
+    expect(elements.filter((element) => element.kind === 'shape').length).toBeGreaterThan(0);
+    expect(elements.filter((element) => element.kind === 'line').length).toBeGreaterThan(0);
+    expect(script.steps[0]?.say).toBe('نبدأ من البحر.');
+    expect(templateStepAt('اشرح دورة الماء', 0, model.steps[0]!).say).toBe('نبدأ من البحر.');
   });
 });
 

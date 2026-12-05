@@ -81,6 +81,7 @@ import { ALLOWED_UPLOADS, MAX_UPLOAD_BYTES, S3Storage, STORAGE_CACHE_CONTROL, as
 import { createRealtime, rawSql } from '@neon/realtime/server';
 import { buildLessonMessages } from '../shared/ai/prompt';
 import { opsToCommands, parseLessonScript, type LessonStep } from '../shared/ai/protocol';
+import { applyVisualTemplate, matchVisualTemplate, templateStepAt } from '../shared/ai/visuals';
 import { LessonStepScanner } from '../shared/ai/scanner';
 import { RouterError } from '../shared/ai/router';
 import { createRouter, providerCatalog, providerStatus } from './ai/providers';
@@ -583,6 +584,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
     pdfPages: body.pdfPages,
     audience: body.audience,
   });
+  const template = body.mode === 'continue' ? null : matchVisualTemplate(body.prompt);
   const reservationId = await reserveAi(c, 'draw');
   const started = Date.now();
   try {
@@ -590,10 +592,10 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       task: 'draw',
       messages,
       validate: (text) => {
-        parseLessonScript(text, { requireVisual: true });
+        parseLessonScript(text, { requireVisual: !template });
       },
     });
-    const script = parseLessonScript(result.text, { requireVisual: true });
+    const script = applyVisualTemplate(parseLessonScript(result.text, { requireVisual: !template }), body.prompt);
     await finishAiQuota(pool(c), org, reservationId, {
       provider: result.provider,
       model: result.model,
@@ -639,6 +641,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     mode: body.mode,
     audience: body.audience,
   });
+  const template = body.mode === 'continue' ? null : matchVisualTemplate(body.prompt);
   const router = createRouter(c.env, await loadProviderOverrides(c));
   const reservationId = await reserveAi(c, 'draw');
   const started = Date.now();
@@ -663,13 +666,15 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
       if (aborted) return;
       writeChain = writeChain.then(async () => {
         if (aborted) return;
-        steps.push(step);
-        const all = opsToCommands({ steps: [...steps] }, baseDoc, { flowLayout: true, topic: body.prompt });
+        if (template && steps.length >= template.steps.length) return;
+        const visual = templateStepAt(body.prompt, steps.length, step);
+        steps.push(visual);
+        const all = opsToCommands({ steps: [...steps] }, baseDoc);
         const commands = all.slice(sentCommands);
         sentCommands = all.length;
         await stream.writeSSE({
           event: 'step',
-          data: JSON.stringify({ index: steps.length - 1, step, commands }),
+          data: JSON.stringify({ index: steps.length - 1, step: visual, commands }),
         });
       }).catch((error) => {
         console.error('ai_stream_write_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
@@ -681,13 +686,13 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
         task: 'draw',
         messages,
         signal: c.req.raw.signal,
-        validate: (text) => parseLessonScript(text, { requireVisual: true }),
+        validate: (text) => parseLessonScript(text, { requireVisual: !template }),
         onDelta: (text) => {
           for (const step of scanner.push(text)) writeStep(step);
         },
       });
       await writeChain;
-      const script = parseLessonScript(result.text, { requireVisual: true });
+      const script = applyVisualTemplate(parseLessonScript(result.text, { requireVisual: !template }), body.prompt);
       for (let index = steps.length; index < script.steps.length; index += 1) {
         const step = script.steps[index];
         if (step) writeStep(step);

@@ -1,11 +1,13 @@
 import { createAuthClient } from '@neon/auth';
-import { apiFetch } from './api';
+import { apiFetch, setTokenRefresher } from './api';
+import { jwtExpiresAt, refreshDelay, tokenExpiresSoon } from './session';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -115,6 +117,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const refreshing = useRef<Promise<string | null> | null>(null);
+
+  const refreshToken = useCallback(async (): Promise<string | null> => {
+    if (!client) return null;
+    if (refreshing.current) return refreshing.current;
+    const pending = readToken()
+      .then((next) => {
+        if (next) setToken(next);
+        return next;
+      })
+      .finally(() => {
+        refreshing.current = null;
+      });
+    refreshing.current = pending;
+    return pending;
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!client) {
@@ -142,6 +160,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(nextUser ? await readToken() : null);
     setLoading(false);
   }, []);
+
+  useEffect(() => {
+    setTokenRefresher(refreshToken);
+    return () => setTokenRefresher(null);
+  }, [refreshToken]);
+
+  useEffect(() => {
+    if (!token) return;
+    const expiresAt = jwtExpiresAt(token);
+    if (expiresAt === null) return;
+    const timer = window.setTimeout(() => {
+      void refreshToken();
+    }, refreshDelay(expiresAt));
+    return () => window.clearTimeout(timer);
+  }, [token, refreshToken]);
+
+  useEffect(() => {
+    if (!token) return;
+    const refreshIfNeeded = () => {
+      if (document.visibilityState === 'visible' && tokenExpiresSoon(token)) void refreshToken();
+    };
+    document.addEventListener('visibilitychange', refreshIfNeeded);
+    window.addEventListener('focus', refreshIfNeeded);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshIfNeeded);
+      window.removeEventListener('focus', refreshIfNeeded);
+    };
+  }, [token, refreshToken]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async fetch

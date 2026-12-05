@@ -81,6 +81,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const cacheChain = useRef<Promise<void>>(Promise.resolve());
   const cacheKey = guest ? 'guest:main' : `board:${orgId}:${boardId}`;
   const cacheTitleKey = `${cacheKey}:title`;
+  const authKey = token ? 'auth' : 'anon';
 
   useEffect(() => {
     let cancelled = false;
@@ -128,7 +129,9 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     return () => {
       cancelled = true;
     };
-  }, [guest, orgId, boardId, token, cacheKey, cacheTitleKey]);
+    // Token rotation must not reload an open board; authKey only changes on login/logout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest, orgId, boardId, authKey, cacheKey, cacheTitleKey]);
 
   const cacheWrite = useCallback((key: string, value: unknown) => {
     cacheChain.current = cacheChain.current.then(() => cacheSet(key, value)).catch(() => undefined);
