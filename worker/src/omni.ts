@@ -1,5 +1,5 @@
 import type { Env } from './env';
-import type { ChatTurn, ProtocolScript } from '../../src/protocol/types';
+import type { ChatTurn, ProtocolScript } from './protocol/types';
 import { getModel, MODELS, type ModelDef } from './models';
 import { streamChat } from './providers';
 import { planTier } from './plans';

@@ -19,7 +19,8 @@ interface AgentPanelProps {
   getDoc: () => BoardDoc;
   pdfContext?: PdfSelection | null;
   onClearPdf?: () => void;
-  onApply: (commands: BoardCommand[]) => void;
+  onApply: (commands: BoardCommand[], focusKey?: number) => void;
+  onFocusStep?: (stepIndex: number) => void;
   onUndoAgent?: () => void;
   onClose: () => void;
 }
@@ -30,6 +31,7 @@ interface AgentLogEntry {
   ops: number;
   applied: boolean;
   at: number;
+  stepIndex: number;
 }
 
 interface Source {
@@ -46,7 +48,7 @@ function boardSummary(doc: BoardDoc): string {
   return [`العنوان: ${doc.title}`, `عدد العناصر: ${doc.elements.length}`, ...texts].join('\n');
 }
 
-export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApply, onUndoAgent, onClose }: AgentPanelProps) {
+export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApply, onFocusStep, onUndoAgent, onClose }: AgentPanelProps) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(10);
   const [audience, setAudience] = useState<'class' | 'student'>('class');
@@ -179,11 +181,11 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     stopSpeaking();
   };
 
-  const applyLive = (commands: BoardCommand[]) => {
+  const applyLive = (commands: BoardCommand[], focusKey?: number) => {
     liveQueueRef.current = liveQueueRef.current.then(async () => {
       for (const command of commands) {
         if (stoppedRef.current) return;
-        onApply([command]);
+        onApply([command], focusKey);
         await new Promise((resolve) => window.setTimeout(resolve, 90));
       }
     });
@@ -255,7 +257,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           pdfPages: pdfContext?.pages,
           sources: sources.map((source) => ({ title: source.title, url: source.url })),
         },
-        onStep: (step, commands) => {
+        onStep: (step, commands, stepIndex) => {
           setScript((previous) => ({
             title: previous?.title,
             steps: [...(previous?.steps ?? []), step],
@@ -267,8 +269,9 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             ops: step.ops.length,
             applied: agentControl,
             at: Date.now(),
+            stepIndex,
           }]);
-          if (agentControl) applyLive(commands);
+          if (agentControl) applyLive(commands, stepIndex);
           speak(step.say, { interrupt: false });
         },
         onDone: (done) => {
@@ -528,9 +531,17 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           </div>
           <ol className="mt-2 max-h-36 space-y-1 overflow-auto text-[11px]">
             {agentLog.map((entry) => (
-              <li key={entry.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1">
-                <span className="min-w-0 truncate text-slate-700">{entry.title}</span>
-                <span className="shrink-0 text-slate-400">{entry.ops} op · {entry.applied ? 'طُبقت' : 'معاينة'} · {new Date(entry.at).toLocaleTimeString('ar-EG')}</span>
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  disabled={!onFocusStep}
+                  onClick={() => onFocusStep?.(entry.stepIndex)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg bg-white px-2 py-1 text-right disabled:opacity-70"
+                  aria-label={`عرض الخطوة ${entry.stepIndex + 1}: ${entry.title}`}
+                >
+                  <span className="min-w-0 truncate text-slate-700">{entry.title}</span>
+                  <span className="shrink-0 text-slate-400">{entry.ops} op · {entry.applied ? 'طُبقت' : 'معاينة'}</span>
+                </button>
               </li>
             ))}
           </ol>
