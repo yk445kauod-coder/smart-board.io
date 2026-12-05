@@ -1012,7 +1012,7 @@ export function BoardEditor({
           <button type="button" className="tool-btn" onClick={() => zoomBy(1 / 1.2)} aria-label="تصغير">
             <Icon name="zoom-out" className="h-5 w-5" />
           </button>
-          <span className="min-w-12 text-center text-xs text-slate-300">{Math.round(scale * 100)}%</span>
+          <span aria-label="نسبة التكبير" role="status" className="min-w-12 text-center text-xs text-slate-300">{Math.round(scale * 100)}%</span>
           <button type="button" className="tool-btn" onClick={() => zoomBy(1.2)} aria-label="تكبير">
             <Icon name="zoom-in" className="h-5 w-5" />
           </button>
