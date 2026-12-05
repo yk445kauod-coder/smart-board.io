@@ -56,6 +56,17 @@ function extractError(result: unknown): string | null {
   return 'تعذّر إكمال العملية';
 }
 
+function authError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : '';
+  if (/failed to fetch|networkerror|load failed|fetch failed|network request failed/i.test(message)) {
+    return new Error('تعذّر الاتصال بخدمة الدخول. تحقق من الشبكة ثم أعد المحاولة.');
+  }
+  if (/invalid|incorrect|credentials|password|unauthorized/i.test(message)) {
+    return new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+  }
+  return error instanceof Error ? error : new Error('تعذّر إكمال العملية');
+}
+
 async function readToken(): Promise<string | null> {
   if (!baseUrl) return null;
   try {
@@ -145,18 +156,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
-    const result = await client.signIn.email({ email, password });
-    const error = extractError(result);
-    if (error) throw new Error(error);
-    await refresh();
+    try {
+      const result = await client.signIn.email({ email, password });
+      const error = extractError(result);
+      if (error) throw new Error(error);
+      await refresh();
+    } catch (error) {
+      throw authError(error);
+    }
   }, [refresh]);
 
   const signUp = useCallback(async (email: string, password: string, name: string) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
-    const result = await client.signUp.email({ email, password, name });
-    const error = extractError(result);
-    if (error) throw new Error(error);
-    await refresh();
+    try {
+      const result = await client.signUp.email({ email, password, name });
+      const error = extractError(result);
+      if (error) throw new Error(error);
+      await refresh();
+    } catch (error) {
+      throw authError(error);
+    }
   }, [refresh]);
 
   const signOut = useCallback(async () => {

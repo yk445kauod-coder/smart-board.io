@@ -5,11 +5,41 @@
 خطة كل المميزات ومعايير القبول، على 3 مراحل. الحالة: `[ ]` لم تبدأ، `[~]` قيد التنفيذ،
 `[x]` تم التحقق بدليل، `[!]` متعطل/يحتاج قرار (انظر `STATE.md`).
 
-آخر تحديث: 2026-11-27 (إغلاق المرحلة 1 + بنود من المرحلة 3).
+آخر تحديث: 2026-12-05 (إغلاق المرحلة 1 + إصلاح جودة درس الوكيل).
 
 > `[x]` = مُتحقّق بدليل مرفق · `[~]` = منفّذ جزئياً/غير مختبر بالكامل · `[ ]` = لم يبدأ.
 
 ---
+
+## إصلاح جودة درس الوكيل (2026-12-05)
+
+- [x] **P1-AI-QUAL-01** رفض الدرس النصي فقط وإعادة المحاولة. — دليل: `parseLessonScript(..., { requireVisual: true })` في مساري lesson/stream؛ اختبار «rejects a text-only lesson when a visual is required».
+  - القبول: لا يُقبل درس بلا عملية رسم واحدة على الأقل.
+- [x] **P1-AI-QUAL-02** منع مسح السبورة من سكربت الدرس. — دليل: اختبار «never clears the board from a lesson script»؛ `opsToCommands` يتجاهل `clear`.
+  - القبول: تنفيذ درس كامل لا يحذف عناصر المستخدم.
+- [x] **P1-AI-QUAL-03** تخطيط بطاقات حتمي لا يتغير أثناء streaming. — دليل: `normalizeFlowLayout` + اختبار «lays a label-and-arrow list out as readable cards»؛ إنتاج: 5 بطاقات و0 خط يقطع نصاً.
+  - القبول: كل خطوة تصبح بطاقة، ولا تتحرك بطاقة سابقة عند وصول خطوة جديدة.
+- [x] **P1-AI-QUAL-04** منع تداخل النص مع الأشكال والخطوط. — دليل: `findFreeSpot` يستثني الأشكال؛ `avoidTextForLine`؛ اختبارات collision.
+  - القبول: 0 خط يقطع نصاً في اختبار الإنتاج.
+- [x] **P1-AI-QUAL-05** ملاءمة السبورة بعد دفعة الوكيل وفتح اللوحة. — دليل: `fitRequest` + `fitToContent`؛ لقطة إنتاج.
+  - القبول: المحتوى كله داخل المسرح بعد آخر خطوة.
+- [x] **P1-AI-QUAL-06** وصول الوكيل من الموبايل. — دليل: زر «المدرس الذكي» في شريط الأدوات السفلي؛ Playwright 390×844: زر مرئي واحد ولوحة تفتح.
+  - القبول: لا يحتاج المستخدم لفتح «المزيد» للوصول للوكيل.
+
+## إصلاحات مراجعة 2026-12-05
+
+- [x] **P1-UX-01** بطاقة الدخول لا تتجاوز 390px. — دليل: `tests/e2e/responsive.spec.ts` «login card fits a 390px phone».
+  - القبول: `scrollWidth <= innerWidth` و`form.x >= 0`.
+- [x] **P1-UX-02** رسائل دخول عربية للشبكة وكلمة المرور. — دليل: `authError()` في `src/app/auth.tsx`.
+  - القبول: لا يظهر «Failed to fetch» للمستخدم.
+- [x] **P1-UX-03** شارة الحفظ لا تقول «محفوظ» ونص المحرر غير مثبت. — دليل: E2E sticky: «تغييرات غير محفوظة» ثم «محفوظ».
+  - القبول: `beforeunload` يحذر أثناء الكتابة، والحالة تُحدّث بعد التثبيت.
+- [x] **P1-AI-07** استبدال درس الوكيل السابق بعد تأكيد. — دليل: `window.confirm` في `AgentPanel` و`redraw` يمسح كل عناصر السبورة (`board.clear`).
+  - القبول: الدرس الجديد لا يُكدّس فوق القديم عند الموافقة.
+- [x] **P1-AI-08** الحفاظ على التعريف/المقدمة/الخلاصة في التخطيط. — دليل: `normalizeFlowLayout` + اختبار «keeps the first definition and the closing step».
+  - القبول: 7 بطاقات كحد أقصى مع أول وآخر خطوة.
+- [x] **P1-AI-09** إخفاء معرّف الموديل عن المدرس. — دليل: `AgentPanel` يعرض زمن التوليد فقط.
+- [x] **P1-UX-04** شريط الأدوات متاح في 1280×993. — دليل: E2E «short desktop keeps every tool reachable».
 
 ## المرحلة 1 — السبورة والحسابات (فرع `phase-1`)
 
@@ -113,13 +143,14 @@
 - [ ] **P2-RTR-04** ترتيب الموديلات باختبار فعلي على دروس عربية وتوثيق النتائج. — لم يبدأ؛ لا مفاتيح في بيئة الاختبار.
 - [~] **P2-RTR-05** مراجعة شروط كل مزود (تجاري/أقل من 18/التدريب على البيانات) وتوثيقها؛ لا مزود غير واضح في production. — الجدول في `DECISIONS.md`؛ كل المزودين مقفولون في production حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة.
 - [~] **P2-RTR-06** keyless adapters كطبقة احتياطية فقط، بعد اختبار من Worker منشور. — المحولات الثلاثة مبنية ومختبرة محلياً؛ اختبار Worker منشور لم يبدأ.
+- [x] **P2-RTR-07** مزود Gemini (generateContent + streamGenerateContent SSE) خلف `ProviderAdapter`. — `api/ai/providers.ts`، `GEMINI_MODEL=gemini-2.5-flash`، مفتاح في Cloudflare secrets، و`AI_APPROVED_PROVIDERS` يضمه. دليل حي: `provider=gemini model=gemini-2.5-flash chars=81` وstream `chunks=2`؛ اختبارات وحدة للطلب والـSSE. تحذير أقل من 18 قائم في ADR-058.
 - [x] **P2-AGT-01** بروتوكول الخطوات `{title, say, ops}` على لوحة 1600×900، وترجمة ops إلى `BoardCommand`. — `shared/ai/protocol.ts` + اختبارات تحويل 8 ops.
 - [x] **P2-AGT-02** تحقق كل op (Zod) وإصلاح/رفض بمحاولتين؛ op ناقصة = خطأ. — Zod discriminated union + إعادة محاولة واحدة + اختبار malformed op.
 - [~] **P2-AGT-03** streaming للرسم مع `OpScanner`، وإمكانية المقاطعة والإكمال من حالة السبورة. — SSE `/ai/lesson/stream` + `LessonStepScanner` + إيقاف/أكمل مع `doc` الحالي؛ مختبر بـ mock. المزودون الحقيقيون لم يُختبروا بعد، ولا rollback للخطوات المرسومة عند فشل جزئي.
 - [~] **P2-AGT-04** الوكيل يعدّل/ينسخ/يكمل/يفتح سبورة جديدة، ويتحكم في Sticky/PDF/Science/Atlas. — ينشئ نصاً/أشكالاً/خطوطاً/Sticky؛ لا ينسخ/يكمل/يفتح سبورة ولا يتحكم في المعامل بعد.
 - [x] **P2-AGT-05** Lesson mode بمدة محددة لطالب أو فصل، مع تقدم زمني. — مؤقت بدء/إيقاف/استئناف/تصفير + شريط تقدم + اختيار الجمهور + إرسال audience للخادم؛ مختبر unit/E2E.
 - [x] **P2-AGT-06** Agent control mode (تفويض كامل مع سجل وخطوات قابلة للتراجع). — مفتاح تعديل/معاينة، سجل خطوات، و`commitBatch` يجعل كل خطوة معاملة واحدة؛ تراجع لآخر خطوة فقط، ولا إعادة تنفيذ من السجل.
-- [~] **P2-AUD-01** TTS عربي/إنجليزي عبر المتصفح خلف interface، مع بديل Piper (مراجعة رخصة الصوت). — `src/ai/speech.ts` (Web Speech)؛ لا Piper.
+- [x] **P2-AUD-01** TTS عربي/إنجليزي خلف interface، مع بديل المتصفح. — `src/ai/speech.ts` يستخدم `keylessTts` (TextToSpeechH) أولاً ثم Web Speech. دليل حقيقي: MP3 عربي 3.7s، `canPlay=probably`، CORS من نطاق الإنتاج، و`tests/unit/tts.test.ts`. Piper لم يُستخدم. **2026-12-05:** أُضيف Gemini بمفتاح المالك (ADR-058)؛ Groq لم يُضف بطلب المالك.
 - [~] **P2-AUD-02** STT عبر Web Speech API ثم Whisper على Workers AI خلف interface. — Web Speech API + `SpeechRecognizer` + زر ميكروفون في الوكيل؛ Whisper لم يبدأ، والاختبار الحقيقي يحتاج متصفحاً بميكروفون.
 - [~] **P2-SRC-01** بحث Wikipedia API مع ذكر المصادر داخل السبورة/الشرح. — endpoint `/ai/search` + عرض المصادر في لوحة الوكيل وتمريرها للـ prompt؛ لا تُرسم على السبورة بعد.
 - [x] **P2-PDF-01** PDF Lab: استيراد pdf.js، عرض/تحديد/استخراج نص، وربط بالوكيل. — منفذ: `src/pdf/PdfLab.tsx` + `src/pdf/text.ts` + E2E على PDF حقيقي؛ OCR منفصل في P2-PDF-02.
@@ -146,11 +177,14 @@
 
 ## المرحلة 3 — المنصة والمعامل
 
+- [x] **P3-QA-01** مراجعة جودة الأدوار الأربعة على الإنتاج (معلم/طالب/مؤسسة/لجنة تحكيم). — تقرير `docs/QUALITY_REVIEW_2026-12-05.md`؛ 7.0/10. أُصلح تخطيط الدرس البديل، ملاءمة الموبايل، و`deleted-user`. أدلة: 20 عنصراً/درس، 0 بقايا، 403 للطالب/العزل، 200 لحذف الحساب، 139 اختبار وحدة و14 E2E، وصور في `docs/evidence/quality-review-2026-12-05/`. المتبقي: محتوى الموديل، TTS خادمي، وضوح المقاعد، دعوة جماعية.
+
 - [x] **P3-BIL-01** خطط وحدود (مقاعد، AI، TTS، PDF، تخزين) + رصيد atomic مع ledger.
-  - [x] **P3-BIL-01a** مخطط `plans` (4 خطط: free/school/center/enterprise) و`org_billing` و`credit_ledger` مع قيود CHECK وRLS وربط كل مؤسسة بخطة free عند الإنشاء. دليل: migration `0006` مطبّق على production وstaging، و4 صفوف plans و4 صفوف org_billing في production.
+  - [x] **P3-BIL-01a** مخطط `plans` (5 خطط: free/pro/school/center/enterprise) و`org_billing` و`credit_ledger` مع قيود CHECK وRLS وربط كل مؤسسة بخطة free عند الإنشاء. دليل: migration `0006` مطبّق على production وstaging، و4 صفوف plans و4 صفوف org_billing في production.
   - [x] **P3-BIL-01b** دوال ذرية `billing_consume_credit` / `billing_refund_credit` / `billing_admin_set` / `billing_snapshot` / `billing_admin_list` مع قفل الصف وledger. دليل: 8 فحوص عزل جديدة في `ISOLATION PASS` (رصيد 10 → خصم 3 → 7 → رفض 8 → استرداد 2 → 9، وعزل ledger بين مؤسستين).
   - [x] **P3-BIL-01c** API: `GET /api/orgs/:orgId/billing` (billing.read)، `GET/PATCH /api/admin/billing` (platform admin فقط) + خصم اعتماد واحد لكل طلب AI مع استرداد عند فشل الحجز. دليل: production API أرجع 200 لخطة free و403 `platform_admin_required` لحساب عادي.
   - [x] **P3-BIL-01d** واجهة: بطاقة «الخطة والرصيد» في الإعدادات، وصفحة `/app/admin/billing` لتغيير الخطة/الحالة/المقاعد/الرصيد وعرض الاستهلاك. دليل: `tests/e2e/billing.spec.ts` ناجح، و14/14 E2E.
+- [x] **P3-BIL-03** نشر أسعار حقيقية بالجنيه المصري على صفحة عامة. — `/pricing` + بطاقات الأسعار في الصفحة الرئيسية + EGP في `/app/admin/billing`؛ كتالوج `shared/billing/public-plans.ts` (0 / 299 / 1,499 / حسب الطلب) وسنوي 2,990 / 14,990؛ قاعدة `plans` حُدّثت إلى EGP وأُضيف `pro`؛ اختبارات `tests/e2e/pricing.spec.ts` ناجحة. القبول: لا يظهر «ريال» في الصفحة الرئيسية أو الأسعار، والسعر الظاهر يطابق الكتالوج.
 - [x] **P3-BIL-02** حدود يومية لكل مستخدم/مؤسسة/منصة + زر إيقاف؛ السبورة تعمل عند النفاد. — `reserveAiQuota` + `ai_platform_settings` + `PATCH /api/orgs/:orgId/ai/control`؛ أدلة: فحوص العزل «AI platform cap» و«platform kill switch» و«AI quota admits exactly…» ناجحة، والسبورة/الحفظ لا يمران عبر حجز AI. (موجود من P2، أُعيد التحقق في هذه الجلسة.)
 - [x] **P3-ADM-01** `/admin` كامل: مؤسسات، مستخدمون وأدوار، خطط وحدود، استهلاك، دفع يدوي وأكواد تفعيل، تعليق/تفعيل، تغيير خطة، تحويل/تصفير، impersonation + audit، feature flags، تقارير.
   - [x] **P3-ADM-01a** الخطط والحدود والاستهلاك وتغيير الخطة والتعليق/التفعيل وتصفير/تحويل الرصيد وledger — `/app/admin/billing` + `/api/admin/billing`.

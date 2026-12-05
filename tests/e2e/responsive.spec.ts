@@ -7,6 +7,29 @@ const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
 ];
 
+test('login card fits a 390px phone without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'login horizontal overflow').toBeLessThanOrEqual(1);
+  const card = await page.locator('form').boundingBox();
+  if (!card) throw new Error('login form has no box');
+  expect(card.x).toBeGreaterThanOrEqual(0);
+  expect(card.x + card.width).toBeLessThanOrEqual(390);
+});
+
+test('short desktop keeps every tool reachable in the toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 993 });
+  await page.goto('/board');
+  const sticky = page.getByRole('button', { name: 'ملاحظة', exact: true });
+  await expect(sticky).toBeVisible();
+  const toolbar = await page.locator('.board-toolbar').boundingBox();
+  if (!toolbar) throw new Error('toolbar has no box');
+  expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(993);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
 for (const viewport of VIEWPORTS) {
   test(`${viewport.name} keeps the board usable without horizontal overflow`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });

@@ -63,6 +63,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [editing, setEditing] = useState(false);
   const [retrySeq, setRetrySeq] = useState(0);
   const [agentOpen, setAgentOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
@@ -172,6 +173,11 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     }
   }, [guest, cacheKey, cacheTitleKey, cacheWrite, token, orgId, boardId]);
 
+  const onEditingChange = useCallback((next: boolean) => {
+    setEditing(next);
+    if (next) setSaveState('dirty');
+  }, []);
+
   const onDocChange = useCallback((nextDoc: BoardDoc) => {
     docRef.current = nextDoc;
     editSeq.current += 1;
@@ -214,14 +220,14 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   }, [persist]);
 
   useEffect(() => {
-    if (saveState !== 'dirty' && saveState !== 'saving' && saveState !== 'offline') return;
+    if (!editing && saveState !== 'dirty' && saveState !== 'saving' && saveState !== 'offline') return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [saveState]);
+  }, [saveState, editing]);
 
   useEffect(() => () => {
     if (!timer.current) return;
@@ -272,6 +278,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         saveState={saveState}
         onTitleChange={onTitleChange}
         onDocChange={onDocChange}
+        onEditingChange={onEditingChange}
         onBack={() => navigate(guest ? '/' : '/app/projects')}
         onSaveToLibrary={guest ? undefined : saveToLibrary}
         onAgentOpen={guest ? undefined : () => setAgentOpen(true)}
@@ -280,6 +287,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onToolOpen={guest ? undefined : (tool, params) => navigate(`/app/${tool === 'atlas' ? 'atlas' : 'science'}${params ? `?${params}` : ''}`)}
         agentBatches={agentBatches}
         undoAgentSeq={agentUndoSeq}
+        agentOpen={agentOpen}
       />
       {!guest && agentOpen && (
         <AgentPanel
