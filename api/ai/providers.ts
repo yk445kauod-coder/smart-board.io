@@ -29,6 +29,103 @@ function textFrom(payload: unknown): string {
   return '';
 }
 
+function geminiText(payload: unknown): string {
+  if (!payload || typeof payload !== 'object') return '';
+  const record = payload as Record<string, unknown>;
+  const candidates = record.candidates;
+  if (!Array.isArray(candidates)) return '';
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== 'object') continue;
+    const content = (candidate as Record<string, unknown>).content;
+    if (!content || typeof content !== 'object') continue;
+    const parts = (content as Record<string, unknown>).parts;
+    if (!Array.isArray(parts)) continue;
+    const text = parts
+      .map((part) => (part && typeof part === 'object' ? (part as Record<string, unknown>).text : ''))
+      .filter((part): part is string => typeof part === 'string')
+      .join('');
+    if (text.trim()) return text.trim();
+  }
+  return '';
+}
+
+function geminiMessages(messages: CompletionRequest['messages']): { contents: unknown[]; systemInstruction?: unknown } {
+  const system = messages.filter((message) => message.role === 'system').map((message) => message.content).join('\n\n');
+  const contents = messages
+    .filter((message) => message.role !== 'system')
+    .map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }],
+    }));
+  return {
+    contents,
+    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+  };
+}
+
+function geminiAdapter(env: Env, model: string): ProviderAdapter | null {
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  const baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+  const requestBody = (request: CompletionRequest) => ({
+    ...geminiMessages(request.messages),
+    generationConfig: {
+      temperature: request.temperature ?? 0.4,
+      maxOutputTokens: request.maxTokens ?? 4096,
+      responseMimeType: 'application/json',
+    },
+  });
+
+  return {
+    id: 'gemini',
+    label: `Google Gemini (${model})`,
+    tasks: ['draw', 'explain', 'vision'],
+    contextPolicy: 'full',
+    async complete(request: CompletionRequest): Promise<ProviderCompletion> {
+      const response = await providerFetch('gemini', `${baseUrl}/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify(requestBody(request)),
+        signal: request.signal,
+      });
+      const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!response.ok) throw providerFailure('gemini', response.status, payload);
+      const text = geminiText(payload);
+      if (!text) throw new ProviderError('gemini returned empty content', { code: 'empty_content', retryable: true });
+      return { text, provider: 'gemini', model };
+    },
+    async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
+      const response = await providerFetch('gemini', `${baseUrl}/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify(requestBody(request)),
+        signal: request.signal,
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+        throw providerFailure('gemini', response.status, payload);
+      }
+      let text = '';
+      await readSse(response, (data) => {
+        let payload: Record<string, unknown> = {};
+        try {
+          payload = JSON.parse(data) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        const chunk = geminiText(payload);
+        if (chunk) {
+          text += chunk;
+          onDelta(chunk);
+        }
+      });
+      if (!text) throw new ProviderError('gemini returned empty stream', { code: 'empty_stream', retryable: true });
+      return { text, provider: 'gemini', model };
+    },
+  };
+}
+
 async function readSse(response: Response, onData: (data: string) => void): Promise<void> {
   const body = response.body;
   if (!body) throw new ProviderError('stream has no body', { code: 'empty_stream', retryable: true });
@@ -274,7 +371,7 @@ function approved(env: Env, id: string): boolean {
   return list.includes(id);
 }
 
-type ProviderKind = 'openai' | 'workers';
+type ProviderKind = 'openai' | 'workers' | 'gemini';
 
 interface ProviderSpec {
   id: string;
@@ -302,6 +399,7 @@ const DEFAULT_PRIORITY: Record<string, number> = {
   freeai: 30,
   kilo: 40,
   'workers-ai': 50,
+  gemini: 55,
   openrouter: 60,
   pollinations: 70,
   codecraft: 80,
@@ -401,6 +499,18 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       contextPolicy: 'full',
       enabled: env.KILO_ENABLED === '1',
     }),
+    spec('gemini', {
+      label: (model) => `Google Gemini (${model})`,
+      kind: 'gemini',
+      model: env.GEMINI_MODEL ?? 'gemini-2.5-flash',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      tasks: ['draw', 'explain', 'vision'],
+      apiKey: env.GEMINI_API_KEY,
+      contextPolicy: 'full',
+      enabled: Boolean(env.GEMINI_API_KEY) && env.GEMINI_ENABLED !== '0',
+      requiresKey: true,
+      keyPresent: Boolean(env.GEMINI_API_KEY),
+    }),
     spec('workers-ai', {
       label: (model) => `Cloudflare Workers AI (${model})`,
       kind: 'workers',
@@ -448,18 +558,20 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
 export function buildProviders(env: Env, overrides: ProviderOverrides = {}): ProviderAdapter[] {
   const providers = providerSpecs(env, overrides)
     .filter((item) => item.enabled && item.available && item.productionApproved)
-    .map((item) => item.kind === 'workers'
-      ? workersAiAdapter(env, item.model)
-      : openAiCompatibleAdapter({
-          id: item.id,
-          label: item.label,
-          baseUrl: item.baseUrl,
-          apiKey: item.apiKey,
-          model: item.model,
-          tasks: item.tasks,
-          extraHeaders: item.extraHeaders,
-          contextPolicy: item.contextPolicy,
-        }))
+    .map((item) => {
+      if (item.kind === 'workers') return workersAiAdapter(env, item.model);
+      if (item.kind === 'gemini') return geminiAdapter(env, item.model);
+      return openAiCompatibleAdapter({
+        id: item.id,
+        label: item.label,
+        baseUrl: item.baseUrl,
+        apiKey: item.apiKey,
+        model: item.model,
+        tasks: item.tasks,
+        extraHeaders: item.extraHeaders,
+        contextPolicy: item.contextPolicy,
+      });
+    })
     .filter((item): item is ProviderAdapter => Boolean(item));
   if (env.ENVIRONMENT !== 'production' && env.AI_MOCK === '1') return [mockAdapter(), ...providers];
   if (env.ENVIRONMENT !== 'production') providers.push(mockAdapter());

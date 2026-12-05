@@ -1012,3 +1012,45 @@ keyless إضافي.
 بدل «التصريف». تحتاج مراجعة بشرية أو قواعد تحقق مصطلحي/وحدات. لم يُختبر قلم/جهاز فعلي،
 ولا TTS عربي خادمي، ولا دعوة جماعية/قاعدة فصل. «1 مقعد» مع مالك وطالب يحتاج توضيحاً:
 هل المقعد للمعلمين فقط أم لكل الأعضاء؟
+
+
+## ADR-058 — إضافة Gemini بقرار المالك، وTTS keyless عربي (2026-12-05)
+
+**السياق:** طلب المالك صراحةً إضافة **Gemini فقط** وتجاوز قاعدة المنع السابقة، وأمر بعدم إضافة
+Groq، وطلب البحث عن مزود TTS مجاني keyless عربي/مصري ولو كان من وزارة الاتصالات.
+المفاتيح لا تُكتب في الريبو؛ تُقرأ من بيئة Worker/Cloudflare secrets.
+
+**القرار:**
+1. **Gemini:** `api/ai/providers.ts` يضم محولاً مستقلاً (ليس OpenAI-compatible) يستخدم
+   `POST /v1beta/models/{model}:generateContent` للطلب، و`streamGenerateContent?alt=sse` للبث،
+   مع `systemInstruction` و`contents` (تحويل `assistant` إلى `model`) و
+   `generationConfig.responseMimeType=application/json`. الموديل الافتراضي `gemini-2.5-flash`
+   وقابل للتغيير بـ`GEMINI_MODEL`. المفتاح `GEMINI_API_KEY` في Cloudflare secrets فقط،
+   و`AI_APPROVED_PROVIDERS` يضم `gemini` في production وstaging. **هذا تجاوز موثّق لقاعدة
+   المنع بناءً على طلب المالك، وليس استنتاجاً من الفريق.**
+2. **TTS keyless:** `src/ai/tts.ts` يغلّف TextToSpeechH (`https://www.texttospeechh.com/api/generate`)
+   بلا مفتاح. الصوت الافتراضي `ar-SA-ZariyahNeural` (MSA) و`en-US-JennyNeural` للإنجليزية.
+   `src/ai/speech.ts` يشغّل السحابة أولاً، ويسلسل الطلبات، ويعود إلى Web Speech عند أي فشل.
+3. **BelMasry (وزارة الاتصالات):** تم التحقق من أنه مجاني للأفراد والمؤسسات والمطورين ويدعم
+   ECA/MSA وTTS، لكنه يتطلب تسجيل دخول Keycloak (`identity.aic.gov.eg`) وليس keyless؛
+   لم يُدمج. يمكن إضافته لاحقاً إذا وافق المالك على حساب/مفتاح.
+
+**شروط المزودين (مراجعة 2026-12-05):**
+
+| المزود | الرابط | تجاري | أقل من 18 | التدريب/البيانات | القرار |
+|---|---|---|---|---|---|
+| Gemini API | https://ai.google.dev/gemini-api/terms | وفق شروط Google | **ممنوع** للتطبيقات الموجّهة لهم | الطبقة المجانية قد تُستخدم لتحسين المنتجات | أُضيف بقرار المالك؛ لا بيانات طلاب حقيقية قبل مراجعة قانونية |
+| TextToSpeechH | https://www.texttospeechh.com/terms | **نعم** صراحةً للملفات المولدة | غير مذكور | النص يُرسل للخدمة؛ راجع https://www.texttospeechh.com/privacy-policy | keyless مع بديل المتصفح؛ endpoint غير رسمي بلا SLA |
+| BelMasry (MCIT/AIC) | https://belmasry.aic.gov.eg | مجاني للأفراد/المؤسسات/المطورين | غير محدد في صفحة الإطلاق | خدمة سيادية؛ راجع شروطها | لم يُدمج لأنه ليس keyless |
+
+**الأدلة:** `pnpm test` = **145/145** (منها اختبارا Gemini و4 لـTTS)؛ اختبار حي Gemini
+`provider=gemini chars=81` وبث `chunks=2`؛ TTS من أصل الإنتاج: 200، MP3 **3.7s**،
+`canPlayType=probably`.
+
+**البدائل المرفوضة:** Groq (بطلب المالك)؛ BelMasry بلا حساب (غير متاح)؛ Workers AI TTS
+(MeloTTS/Aura لا يغطي العربية بثقة)؛ Piper (حجم/رخصة)؛ إخفاء تحذير أقل من 18.
+
+**الحدود:** Gemini قد يرفض المحتوى أو يعيد JSON غير صالح (الراوتر يعيد المحاولة ثم يسقط
+لمزود آخر). TextToSpeechH قد يتوقف أو يغيّر الـendpoint؛ عندها يعود المتصفح لصوته المحلي.
+لا يوجد TTS مصري بلهجة قاهرية keyless موثوق؛ الصوت الحالي MSA. أي استخدام مع طلاب حقيقيين
+يحتاج مراجعة قانونية وموافقة ولي أمر.
