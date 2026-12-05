@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, downloadFile, uploadFile } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
+import { can } from '../../../shared/auth/roles';
 import type { StoredFile, StorageUsage } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
@@ -21,7 +22,8 @@ function fileName(key: string): string {
 
 export function FilesPage() {
   const { token } = useAuth();
-  const { orgId } = useWorkspace();
+  const { orgId, org } = useWorkspace();
+  const canWrite = org ? can(org.role, 'storage.write') : false;
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [usage, setUsage] = useState<StorageUsage | null>(null);
@@ -123,18 +125,20 @@ export function FilesPage() {
           <h1 className="text-2xl font-bold text-slate-900">الملفات</h1>
           <p className="text-sm text-slate-500">صور وPDFs خاصة بمؤسستك، محفوظة في Neon Object Storage.</p>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
-          {uploading ? 'جارٍ الرفع…' : 'رفع ملف'}
-          <input
-            ref={inputRef}
-            type="file"
-            className="sr-only"
-            accept={ACCEPT}
-            disabled={uploading}
-            data-testid="file-input"
-            onChange={(event) => void upload(event.target.files?.[0])}
-          />
-        </label>
+        {canWrite && (
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+            {uploading ? 'جارٍ الرفع…' : 'رفع ملف'}
+            <input
+              ref={inputRef}
+              type="file"
+              className="sr-only"
+              accept={ACCEPT}
+              disabled={uploading}
+              data-testid="file-input"
+              onChange={(event) => void upload(event.target.files?.[0])}
+            />
+          </label>
+        )}
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -200,14 +204,16 @@ export function FilesPage() {
                         >
                           تنزيل
                         </button>
-                        <button
-                          type="button"
-                          disabled={busyKey === file.key}
-                          onClick={() => void remove(file)}
-                          className="text-xs text-rose-500 hover:underline disabled:opacity-50"
-                        >
-                          حذف
-                        </button>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            disabled={busyKey === file.key}
+                            onClick={() => void remove(file)}
+                            className="text-xs text-rose-500 hover:underline disabled:opacity-50"
+                          >
+                            حذف
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

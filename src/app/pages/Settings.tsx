@@ -60,7 +60,9 @@ export function SettingsPage() {
     setError(null);
     try {
       const [memberResult, auditResult] = await Promise.all([
-        apiFetch<{ members: Member[] }>(`/api/orgs/${orgId}/members`, { token }),
+        canManage
+          ? apiFetch<{ members: Member[] }>(`/api/orgs/${orgId}/members`, { token })
+          : Promise.resolve({ members: [] as Member[] }),
         canAudit
           ? apiFetch<{ entries: AuditEntry[] }>(`/api/orgs/${orgId}/audit`, { token })
           : Promise.resolve({ entries: [] as AuditEntry[] }),
@@ -83,7 +85,7 @@ export function SettingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [orgId, token, canAudit]);
+  }, [orgId, token, canAudit, canManage]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async fetch
@@ -361,7 +363,7 @@ export function SettingsPage() {
         </section>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      {canManage && <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold text-slate-900">الأعضاء</h2>
         <p className="mt-1 text-sm text-slate-500">
           {canManage ? 'أضف مدرساً أو طالباً بالبريد، وحدّد دوره.' : 'إدارة الأعضاء متاحة للمالك والأدمن فقط.'}
@@ -436,7 +438,7 @@ export function SettingsPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold text-slate-900">مساحات العمل</h2>

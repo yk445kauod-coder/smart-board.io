@@ -563,11 +563,15 @@ export function BoardEditor({
     setStagePos({ x: center.x - boardPoint.x * nextScale, y: center.y - boardPoint.y * nextScale });
   };
 
+  const fitBoard = () => {
+    const nextScale = clamp(Math.min((size.width - 32) / BOARD_WIDTH, (size.height - 32) / BOARD_HEIGHT), 0.15, 2);
+    setScale(nextScale);
+    setStagePos({ x: (size.width - BOARD_WIDTH * nextScale) / 2, y: (size.height - BOARD_HEIGHT * nextScale) / 2 });
+  };
+
   const fitToContent = () => {
     if (doc.elements.length === 0) {
-      const nextScale = clamp(Math.min((size.width - 120) / BOARD_WIDTH, (size.height - 120) / BOARD_HEIGHT), 0.2, 2);
-      setScale(nextScale);
-      setStagePos({ x: (size.width - BOARD_WIDTH * nextScale) / 2, y: (size.height - BOARD_HEIGHT * nextScale) / 2 });
+      fitBoard();
       return;
     }
     let minX = Infinity;
@@ -587,11 +591,17 @@ export function BoardEditor({
     setStagePos({ x: (size.width - (maxX - minX) * nextScale) / 2 - minX * nextScale, y: (size.height - (maxY - minY) * nextScale) / 2 - minY * nextScale });
   };
 
+  // A phone should always show the whole page first; fitting only the content
+  // zooms sparse lessons until the board is cropped and feels broken.
+  const fitInitial = () => {
+    if (size.width < 640) fitBoard();
+    else fitToContent();
+  };
+
   const hasContent = doc.elements.length > 0;
   useEffect(() => {
     if (size.width <= 0 || size.height <= 0) return;
-    // Fit the initial board (empty or loaded) and every viewport resize once.
-    const frame = requestAnimationFrame(() => fitToContent());
+    const frame = requestAnimationFrame(() => fitInitial());
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.width, size.height, hasContent]);
