@@ -7,6 +7,9 @@ test('pricing page publishes EGP plans without card or riyal wording', async ({ 
   await expect(page.getByTestId('plan-price-pro')).toContainText('299 ج.م');
   await expect(page.getByTestId('plan-price-school')).toContainText('1,499 ج.م');
   await expect(page.getByText('ريال')).toHaveCount(0);
+  await expect(page.getByTestId('plan-free')).toContainText('50 طلب ذكاء اصطناعي يومياً');
+  await expect(page.getByTestId('plan-free')).toContainText('ملفا PDF يومياً');
+  await expect(page.getByTestId('plan-free')).not.toContainText('مفتاح API');
 
   await page.getByRole('button', { name: /سنوي/ }).click();
   await expect(page.getByTestId('plan-price-pro')).toContainText('2,990 ج.م');
