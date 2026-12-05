@@ -666,7 +666,6 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
       if (aborted) return;
       writeChain = writeChain.then(async () => {
         if (aborted) return;
-        if (template && steps.length >= template.steps.length) return;
         const visual = templateStepAt(body.prompt, steps.length, step);
         steps.push(visual);
         const all = opsToCommands({ steps: [...steps] }, baseDoc);
@@ -765,13 +764,19 @@ app.patch('/api/orgs/:orgId/ai/control', permit('org.manage'), async (c) => {
   return c.json({ enabled });
 });
 
-app.get('/api/orgs/:orgId/members', async (c) => c.json({ members: await listMembers(pool(c), c.get('org')) }));
+app.get('/api/orgs/:orgId/members', permit('members.manage'), async (c) => c.json({ members: await listMembers(pool(c), c.get('org')) }));
 
 app.post('/api/orgs/:orgId/members', permit('members.manage'), async (c) => {
   const body = await jsonBody(c, MemberAdd);
   const ctx = c.get('org');
   const userId = await resolveUserId(pool(c), ctx, body.email);
   if (!userId) throw new HTTPException(404, { message: 'no account with this email; ask them to sign up first' });
+  const billing = await getBillingSnapshot(pool(c), ctx).catch(() => null);
+  if (billing) {
+    const seats = billing.billing?.seats ?? billing.plan?.maxSeats ?? 1;
+    const current = await listMembers(pool(c), ctx);
+    if (current.length >= seats) throw new HTTPException(409, { message: 'seat_limit' });
+  }
   const member = await addMember(pool(c), ctx, { userId, email: body.email, role: body.role });
   return c.json({ member }, 201);
 });

@@ -4,13 +4,16 @@ import { emptyDoc } from '../../../shared/board/model';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
+import { can } from '../../../shared/auth/roles';
 import type { BoardSummary, Project } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 
 export function ProjectPage() {
   const { projectId = '' } = useParams();
-  const { orgId } = useWorkspace();
+  const { orgId, org } = useWorkspace();
+  const canWrite = org ? can(org.role, 'project.write') : false;
+  const canDelete = org ? can(org.role, 'project.delete') : false;
   const { token } = useAuth();
   const navigate = useNavigate();
   const [project, setProject] = useState<Project | null>(null);
@@ -97,22 +100,28 @@ export function ProjectPage() {
           <p className="mt-1 text-sm text-slate-500">{project?.description || 'بدون وصف'}</p>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={deleteProject} className="rounded-xl border border-rose-200 px-3 py-2 text-sm text-rose-600 hover:bg-rose-50">
-            حذف المشروع
-          </button>
-          <button type="button" onClick={createBoard} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-            {busy ? 'جارٍ الإنشاء…' : 'سبورة جديدة'}
-          </button>
+          {canDelete && (
+            <button type="button" onClick={deleteProject} className="rounded-xl border border-rose-200 px-3 py-2 text-sm text-rose-600 hover:bg-rose-50">
+              حذف المشروع
+            </button>
+          )}
+          {canWrite && (
+            <button type="button" onClick={createBoard} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
+              {busy ? 'جارٍ الإنشاء…' : 'سبورة جديدة'}
+            </button>
+          )}
         </div>
       </div>
 
       {boards.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <p className="font-semibold text-slate-700">لا سبورات في هذا المشروع</p>
-          <p className="mt-1 text-sm text-slate-500">أضف سبورة وابدأ الرسم.</p>
-          <button type="button" onClick={createBoard} className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">
-            سبورة جديدة
-          </button>
+          <p className="mt-1 text-sm text-slate-500">{canWrite ? 'أضف سبورة وابدأ الرسم.' : 'لا توجد سبورات متاحة بعد.'}</p>
+          {canWrite && (
+            <button type="button" onClick={createBoard} className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">
+              سبورة جديدة
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -128,9 +137,11 @@ export function ProjectPage() {
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <Link to={`/app/boards/${board.id}`} className="text-xs font-semibold text-emerald-700">فتح السبورة ←</Link>
-                <button type="button" onClick={() => void deleteBoard(board.id)} className="text-xs text-rose-500 hover:underline">
-                  حذف
-                </button>
+                {canDelete && (
+                  <button type="button" onClick={() => void deleteBoard(board.id)} className="text-xs text-rose-500 hover:underline">
+                    حذف
+                  </button>
+                )}
               </div>
             </div>
           ))}

@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
+import { can } from '../../../shared/auth/roles';
 import type { Project } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 
 export function ProjectsPage() {
   const { token } = useAuth();
-  const { orgId } = useWorkspace();
+  const { orgId, org } = useWorkspace();
+  const canCreate = org ? can(org.role, 'project.write') : false;
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,13 +86,15 @@ export function ProjectsPage() {
           <h1 className="text-2xl font-bold text-slate-900">المشاريع</h1>
           <p className="text-sm text-slate-500">نظّم دروسك في مشاريع، وداخل كل مشروع سبورات متعددة.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setCreating((value) => !value)}
-          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
-        >
-          {creating ? 'إلغاء' : 'مشروع جديد'}
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => setCreating((value) => !value)}
+            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            {creating ? 'إلغاء' : 'مشروع جديد'}
+          </button>
+        )}
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -125,7 +129,7 @@ export function ProjectsPage() {
         </div>
       )}
 
-      {creating && (
+      {canCreate && creating && (
         <form onSubmit={create} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_1fr_auto]">
           <input
             className="rounded-xl border border-slate-200 px-3 py-2.5"
@@ -151,7 +155,9 @@ export function ProjectsPage() {
       {projects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <p className="font-semibold text-slate-700">لا مشاريع بعد</p>
-          <p className="mt-1 text-sm text-slate-500">أنشئ مشروعاً أولاً، ثم أضف سبورة داخل المشروع.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {canCreate ? 'أنشئ مشروعاً أولاً، ثم أضف سبورة داخل المشروع.' : 'لم يشاركك المعلم بمشروع بعد.'}
+          </p>
         </div>
       ) : visibleProjects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">

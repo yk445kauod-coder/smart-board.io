@@ -23,6 +23,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   forbidden: 'ليس لديك صلاحية لهذا الإجراء.',
   platform_admin_required: 'هذا الإجراء متاح لمالك المنصة فقط.',
   already_member: 'هذا البريد عضو في المؤسسة بالفعل.',
+  seat_limit: 'وصلت مساحة العمل للحد الأقصى من المقاعد. رقِّ الخطة أو احذف عضواً أولاً.',
   last_owner: 'لا يمكن ترك المؤسسة بدون مالك.',
   invalid_storage_size: 'حجم التخزين غير صالح.',
   storage_accounting: 'تعذّر تحديث حساب التخزين. راجع الإدارة.',

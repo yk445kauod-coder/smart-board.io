@@ -7,7 +7,7 @@ afterEach(() => {
 
 describe('keyless TTS provider', () => {
   it('picks an Arabic voice by default and an English voice for English', () => {
-    expect(ttsVoice('ar-SA')).toBe('ar-SA-ZariyahNeural');
+    expect(ttsVoice('ar-SA')).toBe('ar-EG-SalmaNeural');
     expect(ttsVoice('en-US')).toBe('en-US-JennyNeural');
   });
 
@@ -37,6 +37,6 @@ describe('keyless TTS provider', () => {
     expect(url).toBe(TEXT_TO_SPEECH_ENDPOINT);
     const body = JSON.parse(String(init?.body)) as { text: string; voice: string };
     expect(body.text).toBe('مرحباً بالطلاب');
-    expect(body.voice).toBe('ar-SA-ZariyahNeural');
+    expect(body.voice).toBe('ar-EG-SalmaNeural');
   });
 });

@@ -33,14 +33,49 @@ function clearAudio(): void {
   }
 }
 
-function browserSpeak(text: string, options: SpeakOptions): Promise<void> {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return Promise.resolve();
+const ARABIC_VOICE_PRIORITY = [
+  'salma', 'zariyah', 'hala', 'amina', 'laila', 'layla', 'sana', 'yasmin',
+  'هدى', 'هالة', 'سلمى', 'أمينة', 'ليلى', 'سناء', 'ياسمين',
+];
+const MALE_VOICE_NAMES = /maged|majed|shakir|naayf|hazem|\bmale\b|رجل/i;
+
+/** Pick a calm Arabic voice; phone defaults are often a deep male voice. */
+export function pickArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const arabic = voices.filter((voice) => voice.lang.toLowerCase().startsWith('ar'));
+  const female = arabic.find((voice) => {
+    const name = voice.name.toLowerCase();
+    return !MALE_VOICE_NAMES.test(name) && ARABIC_VOICE_PRIORITY.some((hint) => name.includes(hint));
+  });
+  return female
+    ?? arabic.find((voice) => voice.lang.toLowerCase().startsWith('ar-eg') && !MALE_VOICE_NAMES.test(voice.name))
+    ?? arabic.find((voice) => !MALE_VOICE_NAMES.test(voice.name))
+    ?? arabic[0];
+}
+
+function loadVoices(synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
+  const current = synth.getVoices();
+  if (current.length > 0) return Promise.resolve(current);
   return new Promise((resolve) => {
-    const synth = window.speechSynthesis;
+    const finish = () => {
+      synth.removeEventListener('voiceschanged', finish);
+      resolve(synth.getVoices());
+    };
+    synth.addEventListener('voiceschanged', finish, { once: true });
+    setTimeout(finish, 800);
+  });
+}
+
+async function browserSpeak(text: string, options: SpeakOptions): Promise<void> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const synth = window.speechSynthesis;
+  const voices = await loadVoices(synth);
+  await new Promise<void>((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = options.lang ?? 'ar-SA';
-    utterance.rate = options.rate ?? 0.95;
-    const voice = synth.getVoices().find((item) => item.lang.toLowerCase().startsWith('ar'));
+    utterance.lang = options.lang ?? 'ar-EG';
+    utterance.rate = options.rate ?? 0.9;
+    utterance.pitch = 1.12;
+    utterance.volume = 1;
+    const voice = pickArabicVoice(voices);
     if (voice) utterance.voice = voice;
     utterance.onend = () => resolve();
     utterance.onerror = () => resolve();
@@ -52,7 +87,7 @@ async function playRemote(item: QueueItem): Promise<boolean> {
   try {
     const blob = await keylessTts.synthesize({
       text: item.text,
-      lang: item.options.lang,
+      lang: item.options.lang ?? 'ar-EG',
       signal: controller?.signal,
     });
     if (controller?.signal.aborted) return true;

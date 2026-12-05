@@ -65,10 +65,12 @@ const MOBILE_NAV = [
 export function AppLayout() {
   const { user, signOut } = useAuth();
   const { orgs, org, setOrgId, loading, error, platformAdmin, features } = useWorkspace();
+  const location = useLocation();
+  const immersiveBoard = /^\/app\/boards\/[^/]+/.test(location.pathname);
 
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <div className={immersiveBoard ? 'h-dvh overflow-hidden bg-slate-100' : 'min-h-dvh bg-slate-50'}>
+      {!immersiveBoard && <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
           <NavLink to="/app/projects" aria-label="SmartBoard AI" className="shrink-0">
             <span className="sm:hidden"><Brand compact /></span>
@@ -114,16 +116,16 @@ export function AppLayout() {
             </button>
           </div>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-7xl px-3 py-4 pb-24 sm:px-4 sm:py-6 sm:pb-6">
+      </header>}
+      <main className={immersiveBoard ? 'h-dvh w-full overflow-hidden' : 'mx-auto w-full max-w-7xl px-3 py-4 pb-28 sm:px-4 sm:py-6 sm:pb-6'}>
         {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
         {loading && orgs.length === 0 ? <Splash label="جارٍ تجهيز مساحة العمل…" /> : <Outlet />}
       </main>
-      <nav
+      {!immersiveBoard && <nav
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
         aria-label="التنقل السفلي"
       >
-        <div className="grid grid-cols-7">
+        <div className="grid grid-cols-4">
           {MOBILE_NAV.filter((item) =>
             (item.to !== '/app/atlas' || features.atlas !== false)
             && (item.to !== '/app/science' || features.science_lab !== false),
@@ -142,7 +144,7 @@ export function AppLayout() {
             </NavLink>
           ))}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }

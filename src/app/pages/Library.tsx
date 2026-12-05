@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
+import { can } from '../../../shared/auth/roles';
 import type { LibraryItem, Project } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 
 export function LibraryPage() {
   const { token } = useAuth();
-  const { orgId } = useWorkspace();
+  const { orgId, org } = useWorkspace();
+  const canWrite = org ? can(org.role, 'library.write') : false;
   const navigate = useNavigate();
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -86,7 +88,7 @@ export function LibraryPage() {
           <h1 className="text-2xl font-bold text-slate-900">المكتبة</h1>
           <p className="text-sm text-slate-500">احفظ سبورتك كقالب وأعد استخدامها في أي مشروع.</p>
         </div>
-        {projects.length > 0 && (
+        {canWrite && projects.length > 0 && (
           <label className="flex items-center gap-2 text-sm text-slate-600">
             نسخ إلى مشروع:
             <select className="rounded-lg border border-slate-200 px-2 py-2" value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -119,17 +121,21 @@ export function LibraryPage() {
                 {item.payload.elements.length} عنصر · {new Date(item.createdAt).toLocaleDateString('ar-EG')}
               </p>
               <div className="mt-4 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => void openItem(item)}
-                  disabled={busyId === item.id}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
-                >
-                  {busyId === item.id ? '…' : item.boardId ? 'فتح السبورة' : 'نسخ إلى مشروع'}
-                </button>
-                <button type="button" onClick={() => void remove(item)} className="text-xs text-rose-500 hover:underline">
-                  حذف
-                </button>
+                {(item.boardId || canWrite) && (
+                  <button
+                    type="button"
+                    onClick={() => void openItem(item)}
+                    disabled={busyId === item.id}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                  >
+                    {busyId === item.id ? '…' : item.boardId ? 'فتح السبورة' : 'نسخ إلى مشروع'}
+                  </button>
+                )}
+                {canWrite && (
+                  <button type="button" onClick={() => void remove(item)} className="text-xs text-rose-500 hover:underline">
+                    حذف
+                  </button>
+                )}
               </div>
             </article>
           ))}
