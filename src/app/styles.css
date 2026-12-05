@@ -81,6 +81,10 @@
   overflow: hidden;
 }
 
+.board-toolbar > * {
+  flex-shrink: 0;
+}
+
 .tool-btn {
   display: inline-flex;
   align-items: center;

@@ -103,6 +103,7 @@ export interface BoardEditorProps {
   saveState: SaveState;
   onTitleChange?: (title: string) => void;
   onDocChange: (doc: BoardDoc) => void;
+  onEditingChange?: (editing: boolean) => void;
   onBack?: () => void;
   onSaveToLibrary?: (doc: BoardDoc) => void;
   onAgentOpen?: () => void;
@@ -121,6 +122,7 @@ export function BoardEditor({
   saveState,
   onTitleChange,
   onDocChange,
+  onEditingChange,
   onBack,
   onSaveToLibrary,
   onAgentOpen,
@@ -173,6 +175,10 @@ export function BoardEditor({
     const id = setTimeout(() => editorInputRef.current?.focus(), 30);
     return () => clearTimeout(id);
   }, [editorOpen]);
+
+  useEffect(() => {
+    onEditingChange?.(Boolean(editor && editor.value.trim()));
+  }, [editor, onEditingChange]);
 
   const run = useCallback((command: unknown) => {
     setHistory((current) => {
@@ -938,7 +944,7 @@ export function BoardEditor({
       </div>
 
       {!readOnly && <div className="hidden border-t border-slate-800 bg-[#080d1e] px-2 py-2 sm:block">
-        <div className="flex flex-wrap items-center justify-center gap-1">
+        <div className="scroll-thin board-toolbar flex items-center gap-1 overflow-x-auto pb-1">
           {TOOLS.map((item) => (
             <button
               key={item.tool}

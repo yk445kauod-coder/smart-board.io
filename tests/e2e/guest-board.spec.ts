@@ -36,7 +36,9 @@ test('landing page and guest board survive a reload', async ({ page }) => {
   const note = page.locator('textarea');
   await expect(note).toBeVisible();
   await note.fill('ملاحظة اختبار E2E');
+  await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
   await note.press('Enter');
+  await expect(page.getByText('محفوظ')).toBeVisible();
 
   await expect.poll(() => guestElements(page)).toBe(2);
 

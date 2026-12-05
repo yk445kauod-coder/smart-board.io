@@ -6,8 +6,8 @@ import { messageFromError } from '../../../shared/errors';
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-slate-50 p-5">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-elev-2 sm:p-8">
+    <div className="grid min-h-dvh place-items-center bg-slate-50 p-4 sm:p-5">
+      <div className="w-full min-w-0 max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-elev-2 sm:p-8">
         <div className="mb-6 flex flex-col gap-1">
           <Brand />
           <h1 className="mt-4 text-2xl font-bold text-slate-900">{title}</h1>
@@ -32,7 +32,7 @@ function ConfigNotice() {
 }
 
 const inputClass =
-  'rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
+  'w-full min-w-0 rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
 
 export function LoginPage() {
   const { signIn } = useAuth();
