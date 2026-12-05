@@ -14,7 +14,7 @@
 | LG webOS TV | حزمة web app (`ares-package`) | ❓ يحتاج تحديد المنصة |
 | webOS OSE | Chromium web app | ❓ يحتاج تحديد العتاد |
 | ROS 2 | `ros2/` bridge | ❓ يحتاج distro والعتاد |
-| Android phone | Tauri 2 Android (APK مباشر) | 🟡 APK موقّع 34MB (arm64 + armv7)؛ لم يُثبّت على جهاز/محاكي بعد |
+| Android phone | Tauri 2 Android (APK مباشر) | 🟡 Release `android-v1.0.0`: APK موقّع 79MiB (arm64/armv7/x86/x86_64)؛ لم يُثبّت على جهاز/محاكي بعد |
 | MCP | سيرفر TypeScript | ❌ لم يبدأ |
 
 ## Tauri — القرار والقيود
@@ -75,7 +75,7 @@ pnpm desktop:build    # Linux bundles (VITE_API_BASE production)
 تضيف تأخيراً لا يحتاجه التوزيع المدرسي. لا نستخدم APK Studio.
 
 - الحزمة: `io.smartboard.ai`، `versionName 1.0.0`، `versionCode 1000000`، minSdk 24، targetSdk 37.
-- المعماريات: `arm64-v8a` + `armeabi-v7a` في APK عالمي واحد (34MB) ليعمل على أجهزة
+- المعماريات: `arm64-v8a` + `armeabi-v7a` + `x86` + `x86_64` في APK عالمي واحد (79MiB) ليعمل على أجهزة
   المدرسة الحديثة والقديمة. البناء بـ`aarch64` وحده كان 18.5MB لكنه يستبعد أجهزة 32-bit.
 - التوقيع: APK Signature Scheme v2 + v3. مفتاح التوقيع **خارج الريبو** في
   `~/.config/smartboard-android/smartboard-release.jks` (أو `SMARTBOARD_ANDROID_KEYSTORE_DIR`)،
@@ -125,8 +125,8 @@ pnpm android:release
 → Verified using v2 scheme: true
 → Verified using v3 scheme: true
 → Signer #1 certificate DN: CN=SmartBoard AI, OU=Mobile, O=SmartBoard AI, L=Cairo, C=EG
-→ APK: dist-android/smartboard-ai-1.0.0-universal.apk (34MB)
-→ SHA-256: 647c4266e29890c67960b919c3902c41d49139380c201ff10c61dad08e579e28
+→ APK: dist-android/smartboard-ai-1.0.0-universal.apk (79MiB)
+→ SHA-256: 33b1b21128b30ce398e146274171f12cd6cb7a04bea9b1218f3419efe01565d3
 aapt2 dump badging → package io.smartboard.ai, versionCode 1000000, versionName 1.0.0
 apkanalyzer → minSdk 24, targetSdk 37, native-code arm64-v8a armeabi-v7a
 ```
