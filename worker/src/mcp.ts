@@ -4,9 +4,9 @@ import { requireAuth, requireOrg } from './auth';
 import { dbAll, dbFirst, dbRun, newId, now } from './db';
 import { publicModels } from './models';
 import { completeOmni, providerHealth } from './omni';
-import { buildSystemPrompt, buildUserPrompt } from '../../src/protocol/prompt';
-import { parseProtocolScript } from '../../src/protocol/parse';
-import { validateScript } from '../../src/protocol/validate';
+import { buildSystemPrompt, buildUserPrompt } from './protocol/prompt';
+import { parseProtocolScript } from './protocol/parse';
+import { validateScript } from './protocol/validate';
 import { sanitizeScript } from './sanitize';
 import { getPlan } from './plans';
 

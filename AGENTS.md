@@ -80,7 +80,7 @@ SaaS تعليمي: وكيل ذكاء اصطناعي (مساعد مدرس ومد�
 
 ### الكود الحالي والمرجع
 - لا تعِد كتابة أو تحذف كوداً شغالاً بدون موافقة. لو الـ stack الحالي يخالف المطلوب، اعرض التعارض وخطة النقل وانتظر.
-- مرجع محرك السبورة والتوليد: https://github.com/molly554/whiteboard-ai-tutor (MIT، احتفظ بنص الرخصة). انسخه خارج الريبو للقراءة فقط، واقرأ protocol/ و player/. خذ منه: بروتوكول الخطوات {title, say, ops}، وعمليات الرسم على لوحة 1600x900، وتحريك الرسم، والمقاطعة والإكمال من حالة السبورة. ليس فيه backend ولا حسابات ولا صوت.
+- **قرار المالك (2026-12-06):** أُلغي بروتوكول `whiteboard-ai-tutor` من المنتج. لا تُضِف `ProtocolBoard` أو `src/protocol` أو استوديو البروتوكول. المحرك المعتمد هو محركنا القديم: `shared/ai/protocol.ts` + `opsToCommands` + `BoardEditor` (Konva). `worker/src/protocol` بقايا الـD1 القديم غير المنشور فقط، ولا تُستخدم في أي مسار إنتاجي.
 
 ### الـ Stack
 React + Vite + TypeScript strict و Tailwind و React Router. Cloudflare Pages للواجهة، و Workers مع Hono للـ API وراوتر النماذج. Neon للداتابيز (Postgres مع Drizzle) والمصادقة والتخزين والـ functions والـ realtime. Zod و Konva و pdf.js و MapLibre GL و KaTeX و Vitest و Playwright و pnpm. لا تستخدم D1: هذا القرار معتمد مني.

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { OpScanner } from '../src/protocol/scanner';
-import { parseProtocolScript } from '../src/protocol/parse';
-import { validateOp, validateScript } from '../src/protocol/validate';
-import { buildSystemPrompt, buildUserPrompt } from '../src/protocol/prompt';
+import { OpScanner } from '../worker/src/protocol/scanner';
+import { parseProtocolScript } from '../worker/src/protocol/parse';
+import { validateOp, validateScript } from '../worker/src/protocol/validate';
+import { buildSystemPrompt, buildUserPrompt } from '../worker/src/protocol/prompt';
 
 let passed = 0;
 let failed = 0;
