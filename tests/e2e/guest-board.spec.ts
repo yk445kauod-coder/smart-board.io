@@ -36,12 +36,16 @@ test('landing page and guest board survive a reload', async ({ page }) => {
   const note = page.locator('textarea');
   await expect(note).toBeVisible();
   await note.fill('ملاحظة اختبار E2E');
+  await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
   await note.press('Enter');
+  await expect(page.getByText('محفوظ')).toBeVisible();
 
   await expect.poll(() => guestElements(page)).toBe(2);
 
+  const zoom = page.getByLabel('نسبة التكبير');
+  const before = Number((await zoom.innerText()).replace('%', ''));
   await page.getByRole('button', { name: 'تكبير' }).click();
-  await expect(page.getByText('120%')).toBeVisible();
+  await expect.poll(async () => Number((await zoom.innerText()).replace('%', ''))).toBeGreaterThan(before);
   await page.getByRole('button', { name: 'ملاءمة' }).click();
 
   await page.context().setOffline(true);

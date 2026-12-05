@@ -34,6 +34,100 @@ function provider(id: string, complete: ProviderAdapter['complete']): ProviderAd
 }
 
 describe('AI lesson protocol', () => {
+  it('never clears the board from a lesson script', () => {
+    const script = parseLessonScript({
+      steps: [
+        { title: 'أ', say: 'أ', ops: [{ op: 'write', text: 'مقدمة', x: 80, y: 120 }, { op: 'clear' }] },
+      ],
+    });
+    const commands = opsToCommands(script, emptyDoc());
+    expect(commands.some((command) => command.type === 'board.clear')).toBe(false);
+  });
+
+  it('lays a label-and-arrow list out as readable cards', () => {
+    const steps = Array.from({ length: 6 }, (_, index) => ({
+      title: `خطوة ${index + 1}`,
+      say: `شرح الخطوة ${index + 1}`,
+      ops: [
+        { op: 'write', text: `مرحلة ${index + 1}`, x: 80, y: 120 + index * 80, fontSize: 28, bold: true },
+        { op: 'line', x1: 100, y1: 160 + index * 80, x2: 400, y2: 160 + index * 80, arrow: true },
+      ],
+    }));
+    const commands = opsToCommands(parseLessonScript({ title: 'دورة', steps }), emptyDoc(), { flowLayout: true });
+    const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
+    expect(elements.filter((element) => element.kind === 'shape').length).toBe(6);
+    expect(elements.filter((element) => element.kind === 'text').length).toBeGreaterThanOrEqual(11);
+  });
+
+  it('keeps card labels and details inside their cards', () => {
+    const steps = Array.from({ length: 5 }, (_, index) => ({
+      title: `خطوة ${index + 1}`,
+      say: `شرح ${index + 1}`,
+      ops: [{ op: 'write' as const, text: `محتوى ${index + 1}`, x: 80, y: 120 }],
+    }));
+    const commands = opsToCommands(parseLessonScript({ title: 'درس', steps }), emptyDoc(), { flowLayout: true });
+    const elements = commands.flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
+    const cards = elements.filter((element) => element.kind === 'shape');
+    const labels = elements.filter((element) => element.kind === 'text' && element.fontSize === 28);
+    expect(cards).toHaveLength(5);
+    expect(labels).toHaveLength(5);
+    for (const label of labels) {
+      const card = cards.find((candidate) =>
+        label.x >= candidate.x && label.y >= candidate.y
+        && label.x + label.w <= candidate.x + candidate.w
+        && label.y + label.h <= candidate.y + candidate.h,
+      );
+      expect(card, `label ${label.text} escaped its card`).toBeDefined();
+    }
+  });
+
+  it('keeps the first definition and the closing step in the flow layout', () => {
+    const steps = [
+      { title: 'مقدمة', say: 'نبدأ بتعريف الكسر.', ops: [{ op: 'write', text: 'الكسر هو جزء من كل', x: 80, y: 120 }] },
+      ...Array.from({ length: 7 }, (_, index) => ({
+        title: `خطوة ${index + 2}`,
+        say: `شرح ${index + 2}`,
+        ops: [{ op: 'write', text: `محتوى ${index + 2}`, x: 80, y: 120 }],
+      })),
+      { title: 'الخلاصة', say: 'نلخص الدرس.', ops: [] },
+    ];
+    const commands = opsToCommands(parseLessonScript({ title: 'الكسور', steps }), emptyDoc(), { flowLayout: true });
+    const texts = commands
+      .flatMap((command) => (command.type === 'element.add' && command.element.kind === 'text' ? [command.element.text] : []))
+      .join(' | ');
+    expect(texts).toContain('الكسر هو جزء من كل');
+    expect(texts).toContain('الخلاصة');
+  });
+
+  it('rejects a text-only lesson when a visual is required', () => {
+    const textOnly = {
+      steps: [{ title: 'نص', say: 'نص', ops: [{ op: 'write', text: 'فقط نص', x: 80, y: 120 }] }],
+    };
+    expect(parseLessonScript(textOnly).steps).toHaveLength(1);
+    expect(() => parseLessonScript(textOnly, { requireVisual: true })).toThrow(AiProtocolError);
+  });
+
+  it('moves a line that would cross a text label', () => {
+    const script = parseLessonScript({
+      steps: [{
+        title: 'رسم',
+        say: 'سهم',
+        ops: [
+          { op: 'write', text: 'تبخر', x: 400, y: 200, w: 300, fontSize: 30 },
+          { op: 'line', x1: 550, y1: 100, x2: 550, y2: 500, arrow: true },
+        ],
+      }],
+    });
+    const commands = opsToCommands(script, emptyDoc());
+    const line = commands
+      .flatMap((command) => (command.type === 'element.add' ? [command.element] : []))
+      .find((element) => element.kind === 'line');
+    expect(line?.kind).toBe('line');
+    if (line?.kind !== 'line') throw new Error('line missing');
+    const overlaps = line.x1 < 700 && line.x1 > 400;
+    expect(overlaps).toBe(false);
+  });
+
   it('parses fenced JSON and produces BoardCommands', () => {
     const script = parseLessonScript(`\`\`\`json\n${JSON.stringify(valid)}\n\`\`\``);
     const commands = opsToCommands(script, emptyDoc());

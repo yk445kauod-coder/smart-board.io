@@ -21,6 +21,13 @@ function draftFrom(row: AdminBillingRow): Draft {
   };
 }
 
+function planPrice(plan: Plan): string {
+  if (plan.id === 'enterprise') return 'حسب الطلب';
+  if (plan.priceCents === 0) return 'مجاني';
+  const amount = new Intl.NumberFormat('en-EG').format(plan.priceCents / 100);
+  return plan.currency === 'EGP' ? `${amount} ج.م` : `${amount} ${plan.currency}`;
+}
+
 function bytes(value: number): string {
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
@@ -112,7 +119,7 @@ export function AdminBillingPage() {
               <span className="text-xs text-slate-500" dir="ltr">{plan.id}</span>
             </div>
             <p className="mt-1 text-lg font-bold text-slate-900">
-              {plan.priceCents === 0 ? 'مجاني' : `$${(plan.priceCents / 100).toFixed(0)}`}
+              {planPrice(plan)}
             </p>
             <dl className="mt-2 space-y-1 text-xs text-slate-500">
               <div className="flex justify-between"><dt>مقاعد</dt><dd>{plan.maxSeats}</dd></div>

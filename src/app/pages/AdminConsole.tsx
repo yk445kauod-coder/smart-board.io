@@ -27,7 +27,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 
 function money(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+  return `${new Intl.NumberFormat('en-EG', { maximumFractionDigits: 2 }).format(cents / 100)} ج.م`;
 }
 
 function bytes(value: number): string {
@@ -166,7 +166,7 @@ export function AdminConsolePage() {
         body: {
           orgId: paymentDraft.orgId,
           amountCents: Math.round(Number(paymentDraft.amount) * 100),
-          currency: 'USD',
+          currency: 'EGP',
           method: paymentDraft.method,
           reference: paymentDraft.reference,
           note: paymentDraft.note,
@@ -321,7 +321,7 @@ export function AdminConsolePage() {
                 <select aria-label="مؤسسة الدفعة" className="rounded-lg border border-slate-200 px-2 py-2 text-sm" value={paymentDraft.orgId} onChange={(e) => setPaymentDraft((d) => ({ ...d, orgId: e.target.value }))}>
                   {orgOptions.map((row) => <option key={row.orgId} value={row.orgId}>{row.name}</option>)}
                 </select>
-                <input aria-label="مبلغ الدفعة" inputMode="decimal" placeholder="المبلغ بالدولار" className="rounded-lg border border-slate-200 px-2 py-2 text-sm" value={paymentDraft.amount} onChange={(e) => setPaymentDraft((d) => ({ ...d, amount: e.target.value }))} />
+                <input aria-label="مبلغ الدفعة" inputMode="decimal" placeholder="المبلغ بالجنيه" className="rounded-lg border border-slate-200 px-2 py-2 text-sm" value={paymentDraft.amount} onChange={(e) => setPaymentDraft((d) => ({ ...d, amount: e.target.value }))} />
                 <input aria-label="طريقة الدفع" placeholder="طريقة الدفع" className="rounded-lg border border-slate-200 px-2 py-2 text-sm" value={paymentDraft.method} onChange={(e) => setPaymentDraft((d) => ({ ...d, method: e.target.value }))} />
                 <input aria-label="مرجع الدفعة" placeholder="مرجع" className="rounded-lg border border-slate-200 px-2 py-2 text-sm" value={paymentDraft.reference} onChange={(e) => setPaymentDraft((d) => ({ ...d, reference: e.target.value }))} />
                 <input aria-label="ملاحظة الدفعة" placeholder="ملاحظة" className="rounded-lg border border-slate-200 px-2 py-2 text-sm sm:col-span-2" value={paymentDraft.note} onChange={(e) => setPaymentDraft((d) => ({ ...d, note: e.target.value }))} />

@@ -5,14 +5,14 @@ import { useWorkspace } from '../workspace';
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex min-w-0 items-center gap-2">
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#00e5ff] to-[#059669] text-lg font-black text-[#04121f] shadow-elev-2">
         S
       </span>
       {!compact && (
-        <span className="flex flex-col leading-tight">
-          <span className="font-display text-base font-bold text-slate-900">SmartBoard AI</span>
-          <span className="text-[11px] text-slate-500">سبورة الفصل الذكية</span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate font-display text-base font-bold text-slate-900">SmartBoard AI</span>
+          <span className="truncate text-[11px] text-slate-500">سبورة الفصل الذكية</span>
         </span>
       )}
     </span>
@@ -58,6 +58,7 @@ const MOBILE_NAV = [
   { to: '/app/atlas', label: 'Atlas' },
   { to: '/app/science', label: 'علوم' },
   { to: '/app/settings', label: 'المؤسسة' },
+  { to: '/pricing', label: 'الأسعار' },
   { to: '/board', label: 'سبورة' },
 ];
 
@@ -82,6 +83,7 @@ export function AppLayout() {
             {features.science_lab !== false && <NavLink to="/app/science" className={navLink}>Science Lab</NavLink>}
             {platformAdmin && <NavLink to="/app/admin" className={navLink}>إدارة المنصة</NavLink>}
             {platformAdmin && <NavLink to="/app/admin/billing" className={navLink}>الخطط</NavLink>}
+            <NavLink to="/pricing" className={navLink}>الأسعار</NavLink>
             <NavLink to="/board" className={navLink}>سبورة سريعة</NavLink>
           </nav>
           <div className="mr-auto flex min-w-0 items-center gap-1.5 sm:gap-2">

@@ -17,6 +17,7 @@ import { AtlasPage } from '../atlas/AtlasPage';
 import { ScienceLabPage } from '../science/ScienceLabPage';
 import { BoardPage, GuestBoardPage } from './pages/BoardPage';
 import { NotFoundPage } from './pages/NotFound';
+import { PricingPage } from './pages/Pricing';
 import { GuardianConsentPage, PrivacyPage, TermsPage } from './pages/Legal';
 
 function LegacyRedirect() {
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/board" element={<GuestBoardPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/legacy" element={<LegacyRedirect />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />

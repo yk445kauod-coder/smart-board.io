@@ -103,6 +103,7 @@ export interface BoardEditorProps {
   saveState: SaveState;
   onTitleChange?: (title: string) => void;
   onDocChange: (doc: BoardDoc) => void;
+  onEditingChange?: (editing: boolean) => void;
   onBack?: () => void;
   onSaveToLibrary?: (doc: BoardDoc) => void;
   onAgentOpen?: () => void;
@@ -112,6 +113,7 @@ export interface BoardEditorProps {
   readOnly?: boolean;
   undoAgentSeq?: number;
   agentBatches?: AgentBatch[];
+  agentOpen?: boolean;
 }
 
 export function BoardEditor({
@@ -120,6 +122,7 @@ export function BoardEditor({
   saveState,
   onTitleChange,
   onDocChange,
+  onEditingChange,
   onBack,
   onSaveToLibrary,
   onAgentOpen,
@@ -129,6 +132,7 @@ export function BoardEditor({
   readOnly = false,
   undoAgentSeq = 0,
   agentBatches = [],
+  agentOpen = false,
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
   const doc = history.present;
@@ -143,6 +147,7 @@ export function BoardEditor({
   const [scale, setScale] = useState(1);
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 800, height: 600 });
+  const [fitRequest, setFitRequest] = useState(0);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
@@ -170,6 +175,10 @@ export function BoardEditor({
     const id = setTimeout(() => editorInputRef.current?.focus(), 30);
     return () => clearTimeout(id);
   }, [editorOpen]);
+
+  useEffect(() => {
+    onEditingChange?.(Boolean(editor && editor.value.trim()));
+  }, [editor, onEditingChange]);
 
   const run = useCallback((command: unknown) => {
     setHistory((current) => {
@@ -207,6 +216,7 @@ export function BoardEditor({
         return current;
       }
     });
+    setFitRequest((value) => value + 1);
   }, [agentBatches, readOnly]);
 
   useEffect(() => {
@@ -475,8 +485,9 @@ export function BoardEditor({
 
   const fitToContent = () => {
     if (doc.elements.length === 0) {
-      setScale(1);
-      setStagePos({ x: 0, y: 0 });
+      const nextScale = clamp(Math.min((size.width - 120) / BOARD_WIDTH, (size.height - 120) / BOARD_HEIGHT), 0.2, 2);
+      setScale(nextScale);
+      setStagePos({ x: (size.width - BOARD_WIDTH * nextScale) / 2, y: (size.height - BOARD_HEIGHT * nextScale) / 2 });
       return;
     }
     let minX = Infinity;
@@ -495,6 +506,23 @@ export function BoardEditor({
     setScale(nextScale);
     setStagePos({ x: (size.width - (maxX - minX) * nextScale) / 2 - minX * nextScale, y: (size.height - (maxY - minY) * nextScale) / 2 - minY * nextScale });
   };
+
+  const hasContent = doc.elements.length > 0;
+  useEffect(() => {
+    if (size.width <= 0 || size.height <= 0) return;
+    // Fit the initial board (empty or loaded) and every viewport resize once.
+    const frame = requestAnimationFrame(() => fitToContent());
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.width, size.height, hasContent]);
+
+  useEffect(() => {
+    if (!agentOpen && fitRequest === 0) return;
+    if (size.width <= 0 || size.height <= 0) return;
+    const frame = requestAnimationFrame(() => fitToContent());
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.width, size.height, fitRequest, agentOpen]);
 
   const deleteSelected = () => {
     if (selectedId) run({ type: 'element.delete', ids: [selectedId] });
@@ -839,7 +867,7 @@ export function BoardEditor({
         </div>
       </div>
 
-      <div className="board-canvas-wrap board-stage" ref={wrapRef}>
+      <div className={`board-canvas-wrap board-stage ${agentOpen ? 'sm:pl-[23rem]' : ''}`} ref={wrapRef}>
         <Stage
           ref={stageRef}
           width={size.width}
@@ -925,7 +953,7 @@ export function BoardEditor({
       </div>
 
       {!readOnly && <div className="hidden border-t border-slate-800 bg-[#080d1e] px-2 py-2 sm:block">
-        <div className="flex flex-wrap items-center justify-center gap-1">
+        <div className="scroll-thin board-toolbar flex items-center gap-1 overflow-x-auto pb-1">
           {TOOLS.map((item) => (
             <button
               key={item.tool}
@@ -984,7 +1012,7 @@ export function BoardEditor({
           <button type="button" className="tool-btn" onClick={() => zoomBy(1 / 1.2)} aria-label="تصغير">
             <Icon name="zoom-out" className="h-5 w-5" />
           </button>
-          <span className="min-w-12 text-center text-xs text-slate-300">{Math.round(scale * 100)}%</span>
+          <span aria-label="نسبة التكبير" role="status" className="min-w-12 text-center text-xs text-slate-300">{Math.round(scale * 100)}%</span>
           <button type="button" className="tool-btn" onClick={() => zoomBy(1.2)} aria-label="تكبير">
             <Icon name="zoom-in" className="h-5 w-5" />
           </button>
@@ -1017,6 +1045,16 @@ export function BoardEditor({
             >
               <span className="h-5 w-5 rounded-full border-2 border-white" style={{ background: tool === 'sticky' ? stickyColor : color }} />
             </button>
+            {onAgentOpen && (
+              <button
+                type="button"
+                className="tool-btn shrink-0 !text-emerald-700"
+                aria-label="المدرس الذكي"
+                onClick={onAgentOpen}
+              >
+                <Icon name="sparkles" className="h-5 w-5" />
+              </button>
+            )}
             <button
               type="button"
               className="tool-btn shrink-0"

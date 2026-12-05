@@ -457,11 +457,22 @@ grant execute on function public.delete_ai_provider_config(text, text) to app_us
 -- through the SECURITY DEFINER functions below.
 insert into plans (id, name, price_cents, currency, max_seats, ai_daily, tts_daily, pdf_daily, storage_bytes, monthly_credits, sort_order)
 values
-  ('free', 'مجاني', 0, 'USD', 1, 20, 0, 2, 52428800, 0, 10),
-  ('school', 'مدرسة', 4900, 'USD', 30, 300, 50000, 100, 5368709120, 5000, 20),
-  ('center', 'سنتر', 9900, 'USD', 100, 1000, 200000, 300, 21474836480, 20000, 30),
-  ('enterprise', 'مؤسسة', 29900, 'USD', 500, 5000, 1000000, 1000, 107374182400, 100000, 40)
-on conflict (id) do nothing;
+  ('free', 'مجاني', 0, 'EGP', 1, 50, 0, 2, 52428800, 0, 10),
+  ('pro', 'المعلم', 29900, 'EGP', 1, 500, 50000, 50, 1073741824, 500, 20),
+  ('school', 'المدرسة', 149900, 'EGP', 25, 2000, 200000, 200, 5368709120, 5000, 30),
+  ('center', 'السنتر', 299900, 'EGP', 100, 5000, 500000, 500, 21474836480, 20000, 40),
+  ('enterprise', 'المؤسسة', 0, 'EGP', 250, 10000, 1000000, 1000, 107374182400, 100000, 50)
+on conflict (id) do update set
+  name = excluded.name,
+  price_cents = excluded.price_cents,
+  currency = excluded.currency,
+  max_seats = excluded.max_seats,
+  ai_daily = excluded.ai_daily,
+  tts_daily = excluded.tts_daily,
+  pdf_daily = excluded.pdf_daily,
+  storage_bytes = excluded.storage_bytes,
+  monthly_credits = excluded.monthly_credits,
+  sort_order = excluded.sort_order;
 
 insert into org_billing (org_id, plan_id)
 select id, 'free' from organizations

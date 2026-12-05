@@ -153,7 +153,10 @@ function overlaps(a: Box, b: Box, gap: number): boolean {
  * spot. Text/sticky overlap avoidance belongs in code, not in the model.
  */
 export function findFreeSpot(doc: BoardDoc, w: number, h: number, preferred: Pt, gap = 14): Pt {
-  const others = doc.elements.map(elementBounds);
+  // Only text-bearing elements block a new label. A label inside a shape is valid.
+  const others = doc.elements
+    .filter((element) => element.kind === 'text' || element.kind === 'sticky' || element.kind === 'tool')
+    .map(elementBounds);
   const startX = clampAxis(preferred.x, w, BOARD_WIDTH);
   const startY = clampAxis(preferred.y, h, BOARD_HEIGHT);
   const candidates: Pt[] = [{ x: startX, y: startY }];

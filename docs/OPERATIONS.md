@@ -43,6 +43,18 @@ Docs: `http://localhost:8787/docs`
 | `FREELLMAPI_BASE_URL` | empty | Self-hosted FreeLLMAPI base URL |
 | `FREELLMAPI_MODEL` | `auto` | Model sent to FreeLLMAPI |
 
+### Secrets for the current Worker (`wrangler-api.toml`)
+
+```bash
+cd /workspace/project/smart-board.io
+wrangler secret put GEMINI_API_KEY --config wrangler-api.toml
+wrangler secret put OPENROUTER_API_KEY --config wrangler-api.toml
+wrangler secret put POLLINATIONS_API_KEY --config wrangler-api.toml
+wrangler secret put CODECRAFT_API_KEY --config wrangler-api.toml   # development only
+```
+
+Gemini is approved by the owner (ADR-058) but its under-18 terms caveat still applies.
+
 ### Secrets (`wrangler secret put`)
 
 ```bash

@@ -172,8 +172,24 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
     stopSpeaking();
   };
 
+  const emptyBase = () => ({ ...getDoc(), elements: [] });
+
+  const redraw = () => {
+    if (!script) return;
+    onApply([
+      { type: 'board.clear' },
+      ...opsToCommands(script, emptyBase(), { flowLayout: true, topic: effectivePrompt }),
+    ]);
+  };
+
   const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
     if (!effectivePrompt || !token || busy) return;
+    let replaceAll = false;
+    if (mode === 'lesson' && getDoc().elements.length > 0) {
+      replaceAll = window.confirm('السبورة فيها عناصر. اضغط «موافق» لمسح كل عناصر السبورة وبناء الدرس الجديد، أو «إلغاء» لإضافة الدرس فوقها.');
+      if (replaceAll) onApply([{ type: 'board.clear' }]);
+    }
+    const base = replaceAll ? emptyBase() : getDoc();
     const controller = new AbortController();
     controllerRef.current = controller;
     setBusy(true);
@@ -196,8 +212,8 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           audience,
           language: 'ar',
           mode,
-          boardSummary: boardSummary(getDoc()),
-          doc: getDoc(),
+          boardSummary: boardSummary(base),
+          doc: base,
           pdfText: pdfContext?.text,
           pdfPages: pdfContext?.pages,
           sources: sources.map((source) => ({ title: source.title, url: source.url })),
@@ -238,7 +254,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   };
 
   return (
-    <aside className="absolute bottom-24 left-3 z-30 flex max-h-[calc(100dvh-7rem)] w-[min(22rem,calc(100%-1.5rem))] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-elev-3" aria-label="المدرس الذكي">
+    <aside className="absolute bottom-24 left-3 z-30 flex max-h-[62dvh] w-[min(22rem,calc(100%-1.5rem))] sm:max-h-[calc(100dvh-7rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-elev-3" aria-label="المدرس الذكي">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-semibold text-slate-900">المدرس الذكي</h2>
@@ -420,7 +436,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
             </button>
             <button
               type="button"
-              onClick={() => onApply(opsToCommands(script, getDoc()))}
+              onClick={redraw}
               disabled={!agentControl}
               className="rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
             >
@@ -439,10 +455,10 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           كتم
         </button>
       </div>
-      {busy && <p className="text-[11px] text-emerald-700">جارٍ رسم الخطوات… يمكنك الإيقاف في أي وقت ثم «أكمل».</p>}
+      {busy && <p className="text-[11px] text-emerald-700">جارٍ رسم الخطوات… {script?.steps.length ?? 0} خطوة حتى الآن. يمكنك الإيقاف ثم «أكمل».</p>}
       {stopped && !busy && <p className="text-[11px] text-amber-700">تم الإيقاف. «أكمل» يبني على حالة السبورة الحالية.</p>}
 
-      {meta && <p className="text-[11px] text-slate-400">{meta.provider} · {meta.model} · {meta.latencyMs}ms</p>}
+      {meta && <p className="text-[11px] text-slate-400">تم التوليد في {(meta.latencyMs / 1000).toFixed(1)} ثانية</p>}
 
       {script && (
         <ol className="max-h-48 space-y-1 overflow-auto text-xs text-slate-600">
