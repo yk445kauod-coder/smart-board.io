@@ -14,10 +14,6 @@
   },
   "include": [
     "src/**/*.ts",
-    "../src/protocol/types.ts",
-    "../src/protocol/validate.ts",
-    "../src/protocol/scanner.ts",
-    "../src/protocol/prompt.ts",
-    "../src/protocol/parse.ts"
+    "src/protocol/**/*.ts"
   ]
 }

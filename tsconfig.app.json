@@ -9,8 +9,5 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "shared/**/*.ts"
-  ],
-  "exclude": [
-    "src/protocol"
   ]
 }

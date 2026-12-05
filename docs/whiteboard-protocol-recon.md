@@ -1,8 +1,8 @@
 # Whiteboard protocol — technical recon (for the SmartBoard AI migration)
 
-> **Status:** research note, not an approved design. Written 2026-11-27 while evaluating
-> `molly554/whiteboard-ai-tutor` (MIT, v0.4.0) as a replacement for our React Flow board engine.
-> No product code has been changed.
+> **Status: مرفوض/مُلغى (2026-12-06).** قرار المالك: لا نستبدل محركنا القديم ببروتوكول
+> `molly554/whiteboard-ai-tutor`. بقي هذا الملف كسجل بحث فقط؛ الكود المرجعي نُقل خارج
+> مسار المنتج. المحرك المعتمد هو `shared/ai/protocol.ts` + `opsToCommands` + `BoardEditor`.
 
 ---
 

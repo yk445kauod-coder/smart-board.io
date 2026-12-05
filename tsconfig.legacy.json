@@ -22,7 +22,6 @@
     "lib/**/*.ts",
     "types.ts",
     "data/**/*.ts",
-    "src/protocol/**/*.ts",
     "functions/**/*.ts",
     "worker-api.ts"
   ]

@@ -71,6 +71,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [pdfContext, setPdfContext] = useState<PdfSelection | null>(null);
   const [agentBatches, setAgentBatches] = useState<AgentBatch[]>([]);
   const [agentUndoSeq, setAgentUndoSeq] = useState(0);
+  const [focusStep, setFocusStep] = useState<number | null>(null);
   const docRef = useRef<BoardDoc | null>(null);
   const titleRef = useRef(title);
   useEffect(() => {
@@ -284,13 +285,14 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onEditingChange={onEditingChange}
         onBack={() => navigate(guest ? '/' : '/app/projects')}
         onSaveToLibrary={guest ? undefined : saveToLibrary}
-        onAgentOpen={guest ? undefined : () => setAgentOpen(true)}
+        onAgentOpen={guest ? undefined : () => { setFocusStep(null); setAgentOpen(true); }}
         onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
         onLiveOpen={guest ? undefined : () => setLiveOpen(true)}
         onToolOpen={guest ? undefined : (tool, params) => navigate(`/app/${tool === 'atlas' ? 'atlas' : 'science'}${params ? `?${params}` : ''}`)}
         agentBatches={agentBatches}
         undoAgentSeq={agentUndoSeq}
         agentOpen={agentOpen}
+        focusStep={focusStep}
       />
       {!guest && agentOpen && (
         <AgentPanel
@@ -299,9 +301,10 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           getDoc={() => docRef.current ?? doc}
           pdfContext={pdfContext}
           onClearPdf={() => setPdfContext(null)}
-          onApply={(commands) => setAgentBatches((previous) => [...previous, { seq: (previous.at(-1)?.seq ?? 0) + 1, commands }])}
+          onApply={(commands, focusKey) => setAgentBatches((previous) => [...previous, { seq: (previous.at(-1)?.seq ?? 0) + 1, commands, focusKey }])}
+          onFocusStep={(stepIndex) => setFocusStep(stepIndex)}
           onUndoAgent={() => setAgentUndoSeq((value) => value + 1)}
-          onClose={() => setAgentOpen(false)}
+          onClose={() => { setAgentOpen(false); setFocusStep(null); }}
         />
       )}
       {liveOpen && !guest && (

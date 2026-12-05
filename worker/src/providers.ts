@@ -1,6 +1,6 @@
 import type { Env } from './env';
 import type { ModelDef } from './models';
-import type { ChatTurn } from '../../src/protocol/types';
+import type { ChatTurn } from './protocol/types';
 
 export interface StreamChatOptions {
   model: ModelDef;

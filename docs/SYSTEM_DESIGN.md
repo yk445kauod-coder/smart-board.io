@@ -31,8 +31,8 @@ flowchart LR
 
 | Component | Responsibility | Location |
 | :--- | :--- | :--- |
-| SPA | Board, Protocol Studio, billing modal | `App.tsx`, `components/` |
-| Protocol core | Types, prompt, scanner, validator, parser | `src/protocol/` |
+| SPA | Board, billing modal | `App.tsx`, `components/` |
+| Protocol core (legacy D1 only) | Types, prompt, scanner, validator, parser — not in the product | `worker/src/protocol/` |
 | API worker | Auth, lessons, streaming, keys, billing, admin, MCP | `worker/src/` |
 | OmniRouter | Plan-aware provider chain + offline builder | `worker/src/omni.ts`, `providers.ts` |
 | D1 schema | Tenants, lessons, usage, subscriptions, audit | `worker/migrations/` |

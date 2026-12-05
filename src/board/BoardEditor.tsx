@@ -114,9 +114,36 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+type Bounds = { x: number; y: number; w: number; h: number };
+
+function boundsOfCommands(commands: BoardCommand[]): Bounds | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const command of commands) {
+    if (command.type !== 'element.add') continue;
+    const box = elementBounds(command.element);
+    minX = Math.min(minX, box.x);
+    minY = Math.min(minY, box.y);
+    maxX = Math.max(maxX, box.x + box.w);
+    maxY = Math.max(maxY, box.y + box.h);
+  }
+  return Number.isFinite(minX) ? { x: minX, y: minY, w: maxX - minX, h: maxY - minY } : null;
+}
+
+function unionBounds(a: Bounds | null, b: Bounds | null): Bounds | null {
+  if (!a) return b;
+  if (!b) return a;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
 export interface AgentBatch {
   seq: number;
   commands: BoardCommand[];
+  focusKey?: number;
 }
 
 export interface BoardEditorProps {
@@ -136,6 +163,7 @@ export interface BoardEditorProps {
   undoAgentSeq?: number;
   agentBatches?: AgentBatch[];
   agentOpen?: boolean;
+  focusStep?: number | null;
 }
 
 export function BoardEditor({
@@ -155,6 +183,7 @@ export function BoardEditor({
   undoAgentSeq = 0,
   agentBatches = [],
   agentOpen = false,
+  focusStep = null,
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
   const doc = history.present;
@@ -170,6 +199,10 @@ export function BoardEditor({
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [fitRequest, setFitRequest] = useState(0);
+  const agentFocusRef = useRef<Bounds | null>(null);
+  const pendingFocusRef = useRef<Bounds | null>(null);
+  const stepFocusRef = useRef<{ key: number; box: Bounds } | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
   const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
 
@@ -296,8 +329,43 @@ export function BoardEditor({
         return current;
       }
     });
-    setFitRequest((value) => value + 1);
-  }, [agentBatches, readOnly]);
+    if (size.width < 640) {
+      const groups = new Map<number, Bounds>();
+      for (const batch of pending) {
+        const box = boundsOfCommands(batch.commands);
+        if (!box) continue;
+        const key = batch.focusKey ?? -1;
+        groups.set(key, unionBounds(groups.get(key) ?? null, box)!);
+      }
+      const latestKey = pending.at(-1)?.focusKey ?? -1;
+      const focus = groups.get(latestKey) ?? null;
+      if (focus) {
+        const current = stepFocusRef.current;
+        stepFocusRef.current = current && current.key === latestKey
+          ? { key: latestKey, box: unionBounds(current.box, focus)! }
+          : { key: latestKey, box: focus };
+        pendingFocusRef.current = stepFocusRef.current.box;
+      }
+      if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = window.setTimeout(() => {
+        agentFocusRef.current = pendingFocusRef.current;
+        pendingFocusRef.current = null;
+        setFitRequest((value) => value + 1);
+      }, 450);
+    } else {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+      pendingFocusRef.current = null;
+      agentFocusRef.current = null;
+      setFitRequest((value) => value + 1);
+    }
+  }, [agentBatches, readOnly, size.width]);
+
+  useEffect(() => () => {
+    if (focusTimerRef.current !== null) window.clearTimeout(focusTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!undoAgentSeq || undoAgentSeq === lastUndoAgent.current) return;
@@ -563,6 +631,16 @@ export function BoardEditor({
     setStagePos({ x: center.x - boardPoint.x * nextScale, y: center.y - boardPoint.y * nextScale });
   };
 
+  const fitBounds = (box: Bounds) => {
+    const pad = 28;
+    const nextScale = clamp(Math.min((size.width - pad * 2) / Math.max(box.w, 1), (size.height - pad * 2) / Math.max(box.h, 1)), 0.2, 0.6);
+    setScale(nextScale);
+    setStagePos({
+      x: (size.width - box.w * nextScale) / 2 - box.x * nextScale,
+      y: (size.height - box.h * nextScale) / 2 - box.y * nextScale,
+    });
+  };
+
   const fitBoard = () => {
     const nextScale = clamp(Math.min((size.width - 32) / BOARD_WIDTH, (size.height - 32) / BOARD_HEIGHT), 0.15, 2);
     setScale(nextScale);
@@ -606,10 +684,41 @@ export function BoardEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.width, size.height, hasContent]);
 
+  const lastFocusStep = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusStep === null) {
+      lastFocusStep.current = null;
+      return;
+    }
+    if (focusStep === lastFocusStep.current) return;
+    const prefix = `ai-${focusStep + 1}-`;
+    const elements = doc.elements.filter((element) => element.id.startsWith(prefix));
+    if (elements.length === 0) return;
+    lastFocusStep.current = focusStep;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const element of elements) {
+      const box = elementBounds(element);
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.w);
+      maxY = Math.max(maxY, box.y + box.h);
+    }
+    const frame = requestAnimationFrame(() => fitBounds({ x: minX, y: minY, w: maxX - minX, h: maxY - minY }));
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusStep, doc.elements, size.width, size.height]);
+
   useEffect(() => {
     if (!agentOpen && fitRequest === 0) return;
     if (size.width <= 0 || size.height <= 0) return;
-    const frame = requestAnimationFrame(() => fitToContent());
+    const focus = agentFocusRef.current;
+    const frame = requestAnimationFrame(() => {
+      if (size.width < 640 && focus) fitBounds(focus);
+      else fitToContent();
+    });
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.width, size.height, fitRequest, agentOpen]);
@@ -865,7 +974,7 @@ export function BoardEditor({
   );
 
   return (
-    <div className="board-shell bg-slate-100" data-element-count={doc.elements.length}>
+    <div className="board-shell bg-slate-100" data-element-count={doc.elements.length} data-scale={scale.toFixed(2)}>
       <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-2 py-1.5 sm:hidden">
         {onBack && (
           <button type="button" onClick={onBack} className="tool-btn shrink-0 !text-slate-700 hover:!bg-slate-100" aria-label="رجوع">
@@ -1000,6 +1109,18 @@ export function BoardEditor({
             })()}
           </Layer>
         </Stage>
+
+        {!readOnly && onAgentOpen && !agentOpen && (
+          <button
+            type="button"
+            onClick={onAgentOpen}
+            aria-label="المدرس الذكي"
+            className="absolute bottom-3 right-3 z-20 flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-elev-3 active:scale-95 sm:hidden"
+          >
+            <Icon name="sparkles" className="h-5 w-5" />
+            <span>المدرس الذكي</span>
+          </button>
+        )}
 
         {doc.elements.length === 0 && !editor && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
