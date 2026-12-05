@@ -1,6 +1,6 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-06 · الفرع: `fix/session-and-lesson-visuals` · الحالة: **قوالب الرسم، صور Mermaid/LaTeX، عرض الصور فعلياً، وطابور رسم لحظي. PR #64 مفتوح وكل فحوصه ناجحة (verify + Cloudflare Pages + Vercel). `pnpm verify`: 151 اختبار وحدة و14 E2E (8 متخطاة لغياب حساب E2E). لم يُدمج/يُنشر بعد. تبقّى G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) ومراجعة شروط المزودين قبل إعلان «جاهز للإنتاج»**.
+آخر تحديث: 2026-12-06 · الفرع: `main` @ `8213624` · الحالة: **PR #64 مدموج ومنشور إلى production `smartboard-eg.pages.dev` (deployment `d6cf3c42`). Mermaid/LaTeX والصور الحقيقية وطابور الرسم اللحظي على الإنتاج. main CI ناجح، وفحص الإنتاج: `/api/health` 200 `db:true`، `/board` 200 مع 3 canvases و0 page errors. تبقّى G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) ومراجعة شروط المزودين قبل إعلان «جاهز للإنتاج» الكامل**.
 
 ## 3.2c Mermaid وLaTeX والرسم اللحظي (2026-12-06)
 
@@ -30,6 +30,19 @@
 - `smartboardai` كان يفشل لأن أمر بنائه `pnpm install --no-frozen-lockfile && pnpm build`؛
   غُيّر عبر Cloudflare API إلى `npm run build`، ثم أُعيد النشر ونجح (deployment
   `8c763b1d-1e37-4285-baec-1beb20cde5b8`). لا تغيير كود لهذا الإصلاح.
+
+### نشر الإنتاج (2026-12-06)
+
+- **الدمج:** PR #64 squash في `main` عند `8213624`؛ main CI `verify` ناجح (run `47556818292`).
+- **النشر:** `wrangler pages deploy dist --project-name smartboard-eg --branch main` → deployment
+  `d6cf3c42.smartboard-eg.pages.dev` أصبح canonical production.
+- **فحص الصحة:** `GET https://smartboard-eg.pages.dev/api/health` → `200 {"ok":true,"db":true}`.
+- **فحص الواجهة:** Playwright على `https://smartboard-eg.pages.dev/board` → 3 Konva canvases،
+  0 page errors، والصفحة الرئيسية 200، وملفات `main/konva/react/styles` 200.
+- **التحقق من الميزة:** كود Mermaid/LaTeX موجود في حزمة الإنتاج (chunks ديناميكية)، لكن اختبار
+  Diagram Lab على الإنتاج يحتاج حساباً مسجلاً؛ لم يُختبر بحساب إنتاج في هذه الجلسة.
+- **الدفع:** لا توجد بوابة دفع آلية في هذه الجلسة؛ البيع الحالي يدوي عبر أكواد التفعيل/الخطط.
+  تحصيل الأموال فعلياً يحتاج بيانات حساب الدفع/التحويل من المالك.
 
 **حدود:**
 - Mermaid حزمة ثقيلة (chunks ديناميكية كبيرة)؛ لا تُحمّل إلا عند فتح المختبر أو وجود op.
