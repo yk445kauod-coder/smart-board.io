@@ -239,6 +239,9 @@ export function SettingsPage() {
                 الرصيد: {billing.billing?.creditBalance === null ? 'غير محدود' : `${billing.billing?.creditBalance ?? 0} اعتماد`}
                 {' · '}AI اليوم: {billing.usage?.aiToday ?? 0}
               </p>
+              <Link to="/pricing" className="mt-2 inline-flex text-xs font-semibold text-emerald-700 hover:underline">
+                الأسعار والترقية
+              </Link>
             </div>
             {platformAdmin && (
               <Link to="/app/admin/billing" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">
