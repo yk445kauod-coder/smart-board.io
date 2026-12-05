@@ -145,9 +145,14 @@ Set up this app on Neon.
 1. Workers AI: الأساسي.
 2. OpenRouter (موديلات :free): مفتاح OPENROUTER_API_KEY.
 3. Pollinations: مفتاح POLLINATIONS_API_KEY. تأكد من الحصة المجانية الفعلية للمفتاح.
-4. CodeCraft (https://codecraftapi.com/v1، مفتاح CODECRAFT_API_KEY): للتطوير ببيانات وهمية فقط، ومقفول في production.
-- Gemini: لا تضفه. شروط الـ API تمنع التطبيقات الموجهة لمن هم أقل من 18 أو المرجح استخدامهم لها.
-- Workers AI و OpenRouter و Pollinations لا تدخل production قبل مراجعة شروطها وتوثيقها.
+4. Gemini: أضافه المالك صراحةً في 2026-12-05 (تجاوز لقاعدة المنع السابقة) بمفتاح GEMINI_API_KEY.
+   يبقى تحذير الشروط قائماً: Google تمنع التطبيقات الموجّهة لمن هم أقل من 18؛ لا يُستخدم مع بيانات طلاب
+   حقيقية قبل مراجعة قانونية. التفاصيل ADR-058.
+5. CodeCraft (https://codecraftapi.com/v1، مفتاح CODECRAFT_API_KEY): للتطوير ببيانات وهمية فقط، ومقفول في production.
+- Workers AI و OpenRouter و Pollinations و Gemini لا تدخل production قبل مراجعة شروطها وتوثيقها.
+- **TTS keyless:** TextToSpeechH (`/api/generate`) بلا مفتاح، صوت عربي MSA/إنجليزي، وشروطه تمنح
+  حقوقاً تجارية؛ endpoint غير رسمي بلا SLA، لذلك المتصفح يعود لصوت النظام عند أي فشل. BelMasry
+  من وزارة الاتصالات مجاني لكنه يتطلب حساب Keycloak وليس keyless؛ لم يُدمج.
 
 ### المفاتيح (أنا أضيف القيم)
 | الاسم | الاستخدام | مكانه |
@@ -156,6 +161,7 @@ Set up this app on Neon.
 | CLOUDFLARE_API_TOKEN | النشر (أقل صلاحيات: Pages و Workers AI) | OpenHands Secrets |
 | OPENROUTER_API_KEY | مزود احتياطي | Secrets + Cloudflare secrets |
 | POLLINATIONS_API_KEY | مزود احتياطي | Secrets + Cloudflare secrets |
+| GEMINI_API_KEY | Gemini (owner-approved 2026-12-05) | Secrets + Cloudflare secrets |
 | CODECRAFT_API_KEY | CodeCraft: https://codecraftapi.com/v1 (متوافق مع OpenAI). الخطة المجانية: 500 ألف token شهرياً و100 طلب في الدقيقة. للتطوير فقط | OpenHands Secrets و .dev.vars فقط |
 | NEON_API_KEY | أوامر Neon بدون متصفح | OpenHands Secrets فقط |
 

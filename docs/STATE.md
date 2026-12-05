@@ -1,6 +1,6 @@
 # STATE — SmartBoard AI
 
-آخر تحديث: 2026-12-05 · الفرع: `fix/review-2026-12-05` · الحالة: **PR #58 مدموج ومنشور؛ API وواجهة الإنتاج يعملان، وAI والسبورة وAtlas وPDF Lab وScience Lab و/admin مختبَرون فعلياً في الإنتاج. أحدث مراجعة أدوار: 139 اختبار وحدة و14 E2E. تبقّى G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) وTTS خادمي قبل إعلان «جاهز للإنتاج»**.
+آخر تحديث: 2026-12-05 · الفرع: `fix/review-2026-12-05` · الحالة: **PR #58 مدموج ومنشور؛ API وواجهة الإنتاج يعملان، وAI والسبورة وAtlas وPDF Lab وScience Lab و/admin مختبَرون فعلياً في الإنتاج. أحدث مراجعة أدوار: 145 اختبار وحدة و14 E2E. تبقّى G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) ومراجعة شروط Gemini/TTS قبل إعلان «جاهز للإنتاج»**.
 
 > **إغلاق الإنتاج (2026-12-03):** دُمج PR #58 squash في `main` (`7e35d73`)، وCI `verify` ناجح
 > (133 اختبار وحدة + E2E). نُشر Worker `smartboard-ai-api` وPages production.
@@ -126,6 +126,34 @@
 **حدود:** لم يُختبر قلم/جهاز فعلي، ولا TTS عربي خادمي، ولا PDF/Atlas/Science/Live في هذه الجولة.
 **طلب TTS/Gemini/Groq/keyless:** Gemini ممنوع بقواعد المشروع (ADR-014/046) ولم يُضف؛ Groq بلا
 مفتاح؛ keyless الإضافي يحتاج مراجعة شروط. التفاصيل في تقرير الجودة §8.
+
+## 3.6 Gemini وTTS keyless (2026-12-05)
+
+**Gemini (طلب المالك الصريح):** أُضيف `gemini` كـ`ProviderAdapter` مستقل في
+`api/ai/providers.ts` (لا OpenAI-compatible): `generateContent` للطلب العادي،
+`streamGenerateContent?alt=sse` للبث، مع `systemInstruction` و`responseMimeType=application/json`.
+الموديل الافتراضي `gemini-2.5-flash`، والمفتاح في Cloudflare secret `GEMINI_API_KEY`،
+و`AI_APPROVED_PROVIDERS` يضم `gemini` في production وstaging. **تحذير:** شروط Google ما زالت
+تمنع التطبيقات الموجّهة لمن هم أقل من 18؛ أُضيف بقرار المالك (ADR-058) ولا يُستخدم مع بيانات
+طلاب حقيقية قبل مراجعة قانونية.
+**الأدلة:** اختبار حي `provider=gemini model=gemini-2.5-flash chars=81`، وبث `chunks=2`،
+واختبارا وحدة في `provider-adapters.test.ts`، و`pnpm test` = **145/145**.
+**إثبات الإنتاج:** بعد تعطيل مؤقت لمزودي workers-ai/openrouter/pollinations في حساب QA، أعاد
+`POST /api/orgs/:orgId/ai/lesson` من Worker المنشور:
+`status=200 provider=gemini model=gemini-2.5-flash steps=3 title=الكسور الاعتيادية`.
+ثم أُعيدت إعدادات المزودين، وحُذف حساب QA وsecret الإدارة المؤقت؛ لا توجد بيانات اختبار متبقية.
+
+**TTS keyless:** `src/ai/tts.ts` يغلّف TextToSpeechH (`/api/generate`) بلا مفتاح، والصوت
+`ar-SA-ZariyahNeural` (MSA) أو `en-US-JennyNeural`. `src/ai/speech.ts` يشغّل السحابة أولاً
+ثم يعود لـWeb Speech، ويُسلسل الخطوات ويلغي عند `stopSpeaking`. **دليل حقيقي:** رد 200 من
+أصل الإنتاج، MP3 مدته **3.7 ثانية**، `canPlayType=probably`، و`tests/unit/tts.test.ts`.
+**حدود:** endpoint غير رسمي بلا SLA؛ قد يتوقف أو يغيّر شكله. BelMasry (وزارة الاتصالات)
+مجاني لكنه يتطلب حساب Keycloak وليس keyless، فلم يُدمج. لا Groq بطلب المالك.
+
+**النشر (2026-12-05):** Worker `smartboard-ai-api` version `1d0b2632-d2a8-48b7-9437-f074ebad9f95`
+مع `GEMINI_API_KEY` في secrets؛ Pages `bfb8198d.smartboard-eg.pages.dev` وأُسند
+`smartboard-eg.pages.dev`. الحزمة الإنتاجية تحتوي `texttospeechh.com/api/generate`
+و`ar-SA-ZariyahNeural`.
 
 ## 1. كيف تتحقق بنفسك
 

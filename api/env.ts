@@ -22,6 +22,9 @@ export interface Env {
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_API_TOKEN?: string;
   OPENROUTER_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GEMINI_ENABLED?: string;
   POLLINATIONS_API_KEY?: string;
   CODECRAFT_API_KEY?: string;
   CODECRAFT_MODEL?: string;
