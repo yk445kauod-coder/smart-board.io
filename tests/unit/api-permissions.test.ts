@@ -73,6 +73,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
 /** Routes that change data or expose privileged reads must name their action. */
 const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
   { method: 'GET', path: '/api/orgs/:orgId/billing', action: 'billing.read' },
+  { method: 'GET', path: '/api/orgs/:orgId/members', action: 'members.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/activate', action: 'org.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson', action: 'board.write' },
   { method: 'PATCH', path: '/api/orgs/:orgId/ai/control', action: 'org.manage' },

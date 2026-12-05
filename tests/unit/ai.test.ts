@@ -176,6 +176,24 @@ describe('visual lesson templates', () => {
     expect(opsToCommands(script, emptyDoc())).toEqual([]);
   });
 
+  it('keeps a rich model diagram instead of replacing it with the static template', () => {
+    const model = parseLessonScript({
+      title: 'دورة الماء الخاصة',
+      steps: [{
+        title: 'التبخر',
+        say: 'الماء يتبخر.',
+        ops: [
+          { op: 'ellipse', x: 200, y: 200, w: 160, h: 100 },
+          { op: 'line', x1: 280, y1: 300, x2: 280, y2: 450, arrow: true },
+          { op: 'write', text: 'تبخر', x: 330, y: 350 },
+        ],
+      }],
+    });
+    const script = applyVisualTemplate(model, 'اشرح دورة الماء');
+    expect(script.title).toBe('دورة الماء الخاصة');
+    expect(script.steps[0]?.ops).toEqual(model.steps[0]?.ops);
+  });
+
   it('replaces a card-only model response with the matched diagram and keeps its narration', () => {
     const model = parseLessonScript({
       title: 'دورة الماء',

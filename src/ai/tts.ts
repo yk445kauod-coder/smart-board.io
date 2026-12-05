@@ -14,7 +14,9 @@ export const TEXT_TO_SPEECH_ENDPOINT = 'https://www.texttospeechh.com/api/genera
 export const TEXT_TO_SPEECH_STATUS_ENDPOINT = 'https://www.texttospeechh.com/api/status';
 
 export function ttsVoice(lang = 'ar'): string {
-  return lang.toLowerCase().startsWith('en') ? 'en-US-JennyNeural' : 'ar-SA-ZariyahNeural';
+  // Salma is a softer Egyptian Arabic female voice; Zariyah/Shakir can sound
+  // unusually deep on phones and made the lesson narration feel alarming.
+  return lang.toLowerCase().startsWith('en') ? 'en-US-JennyNeural' : 'ar-EG-SalmaNeural';
 }
 
 export function dataUriToBlob(uri: string): Blob | null {
@@ -76,8 +78,8 @@ export const keylessTts: TtsProvider = {
       body: JSON.stringify({
         text: clean,
         voice: ttsVoice(lang),
-        rate: '+0%',
-        pitch: '+0Hz',
+        rate: '-5%',
+        pitch: '+5Hz',
         style: 'neutral',
       }),
       signal,

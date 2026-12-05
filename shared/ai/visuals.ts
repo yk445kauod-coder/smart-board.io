@@ -293,22 +293,29 @@ export function matchVisualTemplate(prompt: string): VisualTemplate | null {
   return VISUAL_TEMPLATES.find((template) => template.match.test(prompt)) ?? null;
 }
 
-/** Replaces weak text-only/card visuals with a deterministic diagram, keeping the model's narration. */
+const STRONG_VISUAL_OPS = new Set(['line', 'ellipse', 'path', 'tool', 'mermaid', 'latex']);
+
+function hasStrongVisual(step: LessonStep): boolean {
+  return step.ops.some((op) => STRONG_VISUAL_OPS.has(op.op));
+}
+
+/**
+ * Replaces only weak text/card steps with a deterministic diagram, keeping the
+ * model's narration. A valid model diagram is never thrown away: the templates
+ * are a safety net, not the lesson itself.
+ */
 export function applyVisualTemplate(script: LessonScript, prompt: string): LessonScript {
   const template = matchVisualTemplate(prompt);
   if (!template) return script;
   return {
-    title: template.title,
-    steps: template.steps.map((templateStep, index) => ({
-      ...templateStep,
-      say: script.steps[index]?.say ?? templateStep.say,
-    })),
+    title: script.title || template.title,
+    steps: script.steps.map((step, index) => templateStepAt(prompt, index, step)),
   };
 }
 
 export function templateStepAt(prompt: string, index: number, modelStep: LessonStep): LessonStep {
   const template = matchVisualTemplate(prompt);
   const templateStep = template?.steps[index];
-  if (!templateStep) return modelStep;
+  if (!templateStep || hasStrongVisual(modelStep)) return modelStep;
   return { ...templateStep, say: modelStep.say || templateStep.say };
 }
