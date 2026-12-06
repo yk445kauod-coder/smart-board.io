@@ -44,6 +44,13 @@ https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.1.
 **Not tested:** installing either APK on a physical Samsung M11; that is the remaining
 acceptance item.
 
+**Deployment (2026-12-06):**
+- PR: https://github.com/yk445kauod-coder/smart-board.io/pull/78 (squash `64a35c3`).
+- Production API: version `7bffa14f-bc5c-4d77-a018-d5d22779e3af`; `GET /health` → 200 `{ok:true,db:true}`.
+- Production Pages: `https://smartboard-eg.pages.dev` → 200; deployment `d17f8c8c.smartboard-eg.pages.dev`.
+- Production signup proof: new account → `/api/consent` 201 → `/api/me` returned one owner workspace → `DELETE /api/me` removed 1 org; no test data left.
+- Android release: `https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.1` (arm64 22.1 MB, armv7 20.7 MB).
+
 **Known limits / pending:**
 - Plan rows still advertise 50–10,000 AI requests/day while the measured free ceiling is ~25 full lessons/day. `docs/CAPACITY.md` contains the measured numbers and a conservative proposal; **the owner must approve changing plan rows**.
 - The APK is rebuilt only by `.github/workflows/android.yml`; the keystore must be the same as the previously installed APK or Android reports “app not installed” on update. Required secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Without them CI generates an ephemeral key, so the 1.0.1 APKs are installable but future updates will require uninstalling first.
