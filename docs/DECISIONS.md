@@ -1523,12 +1523,16 @@ SMTP/مزود بريد. `requireAuth` كان يرفض كل طلب غير `/api/m
 
 **الأدلة (2026-12-06):** signup 200 `emailVerified:false`؛ send OTP 200؛ verify برمز خاطئ
 400 `INVALID_OTP`؛ Playwright سجّل حساباً ووصل إلى `/verify` وظهر حقل الرمز.
-**غير مختبر:** وصول البريد فعلياً (لا وصول لصندوق البريد)، وSMTP مخصص للإنتاج.
+**SMTP مُثبت:** المزود المشترك `auth@mail.myneon.app` سلّم رسالة حقيقية إلى صندوق mail.tm
+بعنوان «Verify Your Email Address - Smai». بعد تفعيل `sendVerificationEmailOnSignUp=true`
+أرسل التسجيل الرمز تلقائياً، و`verify-email` أعاد `200` و`emailVerified:true`.
+تم التحقق مباشرة من صف `neon_auth.project_config` بعد التحديث.
 
-**الحدود:** إذا كان SMTP غير مفعّل في مشروع Neon، قد يعيد الـendpoint 200 دون تسليم.
-يلزم تفعيل SMTP من لوحة Neon والتحقق بصندوق حقيقي قبل `REQUIRE_VERIFIED_EMAIL=1`.
+**الحدود:** المزود المشترك `shared` مخصص للتطوير حسب توثيق Neon، وحدود الإرسال غير معلنة.
+قبل الإنتاج يلزم SMTP مخصص (مثل Brevo/Resend) مع نطاق موثّق؛ لم يُضبط لعدم وجود بيانات
+اعتماد. `requireEmailVerification` بقي `false` حتى لا تُقفل الحسابات القائمة غير الموثقة.
 
-**الحالة:** مُنفّذ في الواجهة؛ تسليم البريد يحتاج تأكيد المالك.
+**الحالة:** SMTP المشترك مُفعّل ومُثبت؛ SMTP الإنتاج المخصص معلّق.
 
 ## ADR-083 — محتوى APK من الويب عبر `tauri.android.conf.json` (2026-12-06)
 
