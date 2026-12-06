@@ -12,6 +12,8 @@ binding = "AI"
 [vars]
 APP_ORIGIN = "https://smartboard-eg.pages.dev,https://smartboardai.pages.dev,http://localhost:3000,http://127.0.0.1:3000,tauri://localhost,http://tauri.localhost"
 ENVIRONMENT = "production"
+# Neon Auth has no verification-email delivery configured yet; enabling this blocks signups.
+REQUIRE_VERIFIED_EMAIL = "0"
 AI_APPROVED_PROVIDERS = "workers-ai,openrouter,pollinations"
 AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 GEMINI_MODEL = "gemini-2.5-flash"
@@ -31,6 +33,7 @@ binding = "AI"
 [env.staging.vars]
 APP_ORIGIN = "https://smartboard-ai-staging.pages.dev,https://staging.smartboard-eg.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173"
 ENVIRONMENT = "staging"
+REQUIRE_VERIFIED_EMAIL = "0"
 AI_APPROVED_PROVIDERS = "workers-ai,openrouter,pollinations"
 AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 GEMINI_MODEL = "gemini-2.5-flash"

@@ -41,6 +41,12 @@ export interface Env {
   FREEAI_API_KEY?: string;
   FREEAI_MODEL?: string;
   FREEAI_BASE_URL?: string;
+  FREELLMAPI_BASE_URL?: string;
+  FREELLMAPI_API_KEY?: string;
+  FREELLMAPI_MODEL?: string;
+  OMNIROUTE_BASE_URL?: string;
+  OMNIROUTE_API_KEY?: string;
+  OMNIROUTE_MODEL?: string;
   AI_MODEL?: string;
   AI_MOCK?: string;
   FEATURE_AI_AGENT?: string;
@@ -49,6 +55,7 @@ export interface Env {
   AI_DAILY_USER_LIMIT?: string;
   AI_DAILY_PLATFORM_LIMIT?: string;
   PLATFORM_ADMIN_EMAILS?: string;
+  REQUIRE_VERIFIED_EMAIL?: string;
   PLATFORM_ADMIN_USER_IDS?: string;
   STORAGE_ORG_LIMIT_BYTES?: string;
   STORAGE_PLATFORM_LIMIT_BYTES?: string;

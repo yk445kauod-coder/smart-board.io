@@ -46,7 +46,7 @@ for tool in "$ZIPALIGN" "$APKSIGNER" keytool openssl; do
 done
 
 VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-TARGETS="${ANDROID_TARGETS:-aarch64 armv7 i686 x86_64}"
+TARGETS="${ANDROID_TARGETS:-aarch64 armv7}"
 PNPM="pnpm"
 if ! command -v pnpm >/dev/null 2>&1; then PNPM="corepack pnpm"; fi
 KEYSTORE_DIR="${SMARTBOARD_ANDROID_KEYSTORE_DIR:-$HOME/.config/smartboard-android}"
@@ -93,10 +93,13 @@ if [ -z "$UNSIGNED" ]; then
   exit 1
 fi
 
-BASE_NAME="smartboard-ai-${VERSION}-universal"
+BASE_NAME="smartboard-ai-${VERSION}-arm64-armv7"
 ALIGNED="$OUT_DIR/${BASE_NAME}-aligned.apk"
 OUTPUT="$OUT_DIR/${BASE_NAME}.apk"
-"$ZIPALIGN" -p -f 4 "$UNSIGNED" "$ALIGNED"
+if ! "$ZIPALIGN" -P 16 -p -f 4 "$UNSIGNED" "$ALIGNED"; then
+  # Older build-tools lack -P; keep 4 KB alignment as a fallback.
+  "$ZIPALIGN" -p -f 4 "$UNSIGNED" "$ALIGNED"
+fi
 SMARTBOARD_ANDROID_STORE_PASS="$PASSWORD" SMARTBOARD_ANDROID_KEY_PASS="$KEY_PASSWORD" "$APKSIGNER" sign \
   --ks "$KEYSTORE" \
   --ks-key-alias "$KEY_ALIAS" \

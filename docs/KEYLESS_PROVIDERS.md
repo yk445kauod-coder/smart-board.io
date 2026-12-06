@@ -1,5 +1,15 @@
 # Keyless LLM providers — research (2026-12-03)
 
+
+> **تحديث 2026-12-06:** الـkeyless ليست الأساس؛ أُعيد ترتيب الأولوية إلى
+> Workers AI ← OpenRouter ← Pollinations ← OVHcloud ← BlockRun ← Free.ai ← Kilo
+> ← FreeLLMAPI/OmniRoute (تطوير فقط) ← CodeCraft. السبب: طلب حقيقي استغرق 139s
+> لأن OVH/BlockRun/Free.ai/Kilo جُرّبت قبل Workers AI وفشلت/بطؤت. أُضيف
+> `freellmapi` كمزود خارجي OpenAI-compatible للتطوير فقط عبر
+> `FREELLMAPI_BASE_URL`/`FREELLMAPI_API_KEY` أو `OMNIROUTE_*`. production ما زال
+> محكوماً بـ`AI_APPROVED_PROVIDERS`، ولا يدخل OVH/BlockRun/Kilo/Free.ai/FreeLLMAPI
+> قبل مراجعة شروطهم. التفاصيل في ADR-077.
+
 الهدف: البحث عن مزود **بلا مفتاح** أكثر سخاءً/جودة من OVHcloud، مع تسجيل الشروط
 والحدود وما يحدث عند نفادها. تمت إضافة BlockRun وKilo وFree.ai إلى الراوتر بعد موافقة المالك (2026-12-03)؛ كلها خلف flags، والثلاثة يبقون غير معتمدين للإنتاج حتى مراجعة الشروط.
 

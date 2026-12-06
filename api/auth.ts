@@ -43,7 +43,9 @@ export async function verifyBearer(env: Env, header: string | undefined): Promis
 
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const user = await verifyBearer(c.env, c.req.header('authorization'));
-  if (!user.emailVerified && c.req.path !== '/api/me') {
+  const verificationRequired = c.env.REQUIRE_VERIFIED_EMAIL === '1';
+  const verificationExempt = c.req.path === '/api/me' || c.req.path === '/api/consent';
+  if (verificationRequired && !user.emailVerified && !verificationExempt) {
     throw new HTTPException(403, { message: 'email_not_verified' });
   }
   c.set('user', user);
