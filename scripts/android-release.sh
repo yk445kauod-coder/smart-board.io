@@ -94,7 +94,7 @@ if [ "${#UNSIGNED_APKS[@]}" -eq 0 ]; then
 fi
 
 for UNSIGNED in "${UNSIGNED_APKS[@]}"; do
-  case "$(basename "$UNSIGNED")" in
+  case "$UNSIGNED" in
     *arm64*|*aarch64*) ABI="arm64-v8a" ;;
     *armv7*|*armeabi*) ABI="armeabi-v7a" ;;
     *) ABI="universal" ;;
