@@ -737,3 +737,25 @@ grant execute on function public.billing_refund_credit(uuid, text, integer, text
 grant execute on function public.billing_admin_set(uuid, text, text, integer, integer, text, text) to app_user;
 grant execute on function public.billing_snapshot(uuid) to app_user;
 grant execute on function public.billing_admin_list() to app_user;
+
+
+-- Explicit board share links. Students may read a teacher board only with a
+-- valid unexpired token; every query still carries app.current_org_id.
+grant select, insert, update, delete on board_shares to app_user;
+alter table board_shares enable row level security;
+alter table board_shares force row level security;
+drop policy if exists board_shares_org on board_shares;
+create policy board_shares_org on board_shares
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+
+-- Under-18 gate: consent is written once by the user and read on workspace
+-- creation. RLS scopes every read/write to the authenticated user.
+grant select, insert, update, delete on user_consents to app_user;
+alter table user_consents enable row level security;
+alter table user_consents force row level security;
+drop policy if exists user_consents_self on user_consents;
+create policy user_consents_self on user_consents
+  using (user_id = nullif(current_setting('app.current_user_id', true), ''))
+  with check (user_id = nullif(current_setting('app.current_user_id', true), ''));

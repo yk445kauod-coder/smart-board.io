@@ -1,5 +1,43 @@
 # PLAN — SmartBoard AI
 
+## Professional pass (2026-11-27)
+
+- [x] **PRO-MOB-01** أول pinch يكبّر ولا يرسم. — دليل: E2E `first pinch zooms instead of painting ink` (CDP pinch، عناصر = 0).
+  - القبول: تغيّر نسبة التكبير، ولا يُضاف أي stroke.
+- [x] **PRO-MOB-02** كل أدوات الهاتف داخل الشاشة عند 320/360/390 ووضع أفقي. — دليل: `mobile-board.spec.ts` يفحص `boundingBox()` لكل زر؛ `responsive.spec.ts` 4 مقاسات.
+  - القبول: `x >= 0 && right <= innerWidth` لكل زر.
+- [x] **PRO-MOB-03** نص الدرس والمحرر مقروء على الهاتف. — دليل: fit بالعرض بحد أدنى 0.45؛ محرر ≥160×96 وخط ≥14px؛ E2E sticky.
+  - القبول: خط المحرر ≥14px، ونص الدرس لا يُصغّر إلى 4px.
+- [x] **PRO-MOB-04** التركيز على خطوة الوكيل لا يختبئ خلف اللوحة. — دليل: `fitBounds(box, bottomInset)` مع 62dvh.
+  - القبول: صندوق الخطوة داخل المساحة المرئية أعلى اللوحة.
+- [x] **PRO-MOB-05** التكبير/التمرير لا يُصفَّر عند أول رسم أو دوران أو فتح الكيبورد. — دليل: `fittedRef` + الحفاظ على نقطة المركز عند resize.
+  - القبول: scale لا يتغير عند resize؛ أول stroke لا يعيد fit.
+- [x] **PRO-SCI-01** الجدول الدوري صحيح علمياً. — دليل: `data/periodic.ts` مع `gridRow/gridColumn`؛ E2E authenticated يفحص He=18 وO=16 (متخطى بدون حساب).
+  - القبول: 118 خلية فريدة، He 1/18، O 2/16، اللانثانيدات صف 9 والأكتينيدات صف 10.
+- [x] **PRO-LIVE-01** إعادة اتصال Live مع backoff. — دليل: `useLiveBoard` 5 محاولات 1–30s و`stale`.
+  - القبول: انقطاع الشبكة لا يترك «إعادة الاتصال» بلا محاولة.
+- [x] **PRO-PWA-01** precache أصغر وغير ذري. — دليل: `public/sw.js` v7 بدون promo assets؛ كل أصل على حدة.
+- [x] **PRO-AI-01** مهلة 20s لكل مزود. — دليل: `providerFetch` + `ProviderError('timeout', retryable)`.
+- [x] **PRO-AI-02** استرداد الرصيد وإطلاق الحصة عند فشل التوليد. — دليل: `releaseAiQuota` + `refundOrgCredit` في مساري lesson/stream.
+- [x] **PRO-AI-03** مصادر العميل ليست في system prompt وURLs http(s) فقط. — دليل: اختبار «keeps client-supplied sources out of the system prompt…».
+- [x] **PRO-AI-04** المزودون المجانيون/keyless لا يستلمون السبورة أو PDF. — دليل: `contextPolicy: 'prompt-only'` واختبار router.
+- [x] **PRO-AI-05** بحث تلقائي عند غياب المصادر. — دليل: `resolveLessonSources` (Wikipedia، فشل غير قاتل).
+- [x] **PRO-PDF-01** OCR على رندر مكبّر. — دليل: `PdfLab.runOcr` يستخدم canvas بحد أدنى 2×/1600px.
+- [x] **PRO-SEC-01** منع كتابة الطالب على سبورة طالب آخر. — دليل: فحص `createdBy` في PATCH وقراءة الطالب تقتصر على سبورته أو سبورة غير طالب.
+- [x] **PRO-SEC-02** رفض `email_verified:false`. — دليل: `requireAuth` ما عدا `/api/me`.
+- [x] **PRO-SEC-03** حد المقاعد ذري. — دليل: `addMember(maxSeats)` + `pg_advisory_xact_lock`.
+- [x] **PRO-SEC-04** منع SSRF في `baseUrl`. — دليل: `isSafeProviderUrl` يرفض localhost/private/link-local.
+- [x] **PRO-SEC-05** RLS isolation proof. — دليل: `DATABASE_URL` من `.env.local` ثم `pnpm test:isolation` → `ISOLATION PASS` (يشمل `user_consents` و`board_shares`).
+- [x] **PRO-LEGAL-01** موافقة ولي الأمر/عمر المستخدم. — دليل: جدول `user_consents` + `GET/POST /api/consent` + بوابة `ConsentGate` تمنع المتابعة قبل الإقرار؛ تُحفظ فئة العمر وبريد الولي وإقراره. **التحقق القانوني من هوية الولي ما زال مطلوباً قبل الإطلاق.**
+  - القبول: حساب أقل من 18 بلا إقرار لا ينشئ مساحة عمل؛ الإقرار يُحفظ مرة واحدة على الأقل.
+- [ ] **PRO-ADM-01** Impersonation. — enum فقط؛ لا endpoint/UI.
+- [x] **PRO-TTS-01** TTS عبر Worker مع rate limit. — دليل: `POST /api/orgs/:orgId/tts` (مصادقة + `board.read` + حد 20/دقيقة + نص ≤800) يعيد `audio/mpeg`؛ اختبار وحدة للوكيل، واختبار حي للمزوّد 200 MP3. الواجهة تستخدم الوكيل عند تسجيل الدخول، وتبقي المتصفح كبديل للضيف/الفشل.
+  - القبول: لا يظهر مفتاح/مزود TTS في المتصفح للمستخدم المسجل، وكل طلب يمر بجلسة وحد.
+- [x] **PRO-SHARE-01** مشاركة سبورة Live برابط منتهي. — دليل: `board_shares` (SHA-256، انتهاء 7 أيام، إلغاء)، زر «إنشاء رابط مشاركة» في `LivePanel`، و`assertBoardRead` يتحقق من التوكن؛ اختبار RBAC + `ISOLATION PASS`.
+  - القبول: رابط صالح يقرأ، ورابط ملغى/منتهٍ/من مؤسسة أخرى يُرفض.
+- [ ] **PRO-APK-01** إعادة بناء APK بالحزمة الجديدة. — لم يُعد البناء في هذه الجلسة.
+
+
 > **المرحلة 1 مدموجة في `main` (PR #10–#13). PR #58 (`phase-1-closure`) دُمج squash في `main` (`7e35d73`) ونُشر إلى Cloudflare production في 2026-12-03.**
 
 خطة كل المميزات ومعايير القبول، على 3 مراحل. الحالة: `[ ]` لم تبدأ، `[~]` قيد التنفيذ،
@@ -269,7 +307,7 @@
   - [x] **P3-ADM-01a** الخطط والحدود والاستهلاك وتغيير الخطة والتعليق/التفعيل وتصفير/تحويل الرصيد وledger — `/app/admin/billing` + `/api/admin/billing`.
   - [x] **P3-ADM-01b** بقية `/admin`: إدارة المستخدمين والأدوار من واجهة المنصة، أكواد التفعيل، الدفع اليدوي، impersonation + audit، feature flags، تقارير الإيرادات. — `src/app/pages/AdminConsole.tsx` + 12 دالة في `db/admin.sql` + 10 مسارات API + migration `0008`؛ `ISOLATION PASS` يثبت الترقية والرصيد ومنع التكرار والتقارير والمعاينة. دليل E2E: `tests/e2e/admin.spec.ts` ناجح بحساب مالك منصة مؤقت (تبويبات المستخدمين/الأكواد/المفاتيح)، ثم حُذف الحساب.
 - [x] **P3-ATL-01** Atlas بـ MapLibre + OpenFreeMap (مصدر قابل للتبديل) وتحكم الوكيل. — `src/atlas/AtlasPage.tsx` (MapLibre + pins + region) و`op:"tool"` للوكيل، وOpenFreeMap قابل للتبديل عبر `VITE_MAP_STYLE_URL`؛ تحقق إنتاج 2026-12-03: الخريطة والبلاطات ظهرت، 0 أخطاء console بعد نسخ `maplibre-gl-worker.mjs` إلى `dist/assets`. **حد:** لم يُختبر انقطاع OpenFreeMap نفسه.
-- [x] **P3-SCI-01** Science Lab: PhET/3Dmol.js/جدول دوري مفتوح — فقط رخص واضحة تسمح بالاستخدام التجاري. — 118 عنصراً في `src/science/elements.ts`، عارض 3Dmol (BSD-3-Clause) في `ScienceLabPage`، ورابط PhET اختياري؛ **PhET لم يُدمج** لأن شروط الاستخدام التجاري تحتاج مراجعة. تحقق إنتاج 2026-12-03: الجدول وH₂O ظهرا بصرياً، 0 أخطاء console.
+- [x] **P3-SCI-01** Science Lab: PhET/3Dmol.js/جدول دوري مفتوح — فقط رخص واضحة تسمح بالاستخدام التجاري. — 118 عنصراً من `data/periodic.ts` (مصدر الحقيقة بعد إصلاح 2026-11-27) مع `gridRow/gridColumn`، عارض 3Dmol (BSD-3-Clause) في `ScienceLabPage`، ولا رابط PhET (لم يُدمج لأن الشروط التجارية تحتاج مراجعة). **تصحيح:** التحقق السابق 2026-12-03 لم يكتشف أن الجدول كان يُرسم بترتيب العدد الذري؛ أُصلح وأُضيف فحص E2E.
 - [~] **P3-GATE-01** إعادة بوابة الإطلاق. — `/admin` وAtlas وScience Lab تحققت في الإنتاج 2026-12-03؛ البوابة نفسها ما زالت مفتوحة على G-08 (جهاز/قلم) وG-09 (مراجعة قانونية) وSMTP مخصص.
 
 ---

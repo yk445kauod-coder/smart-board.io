@@ -84,12 +84,18 @@ async function readToken(): Promise<string | null> {
   }
 }
 
+export interface SignupConsent {
+  ageBand: 'adult' | 'minor';
+  guardianConsent: boolean;
+  guardianEmail?: string;
+}
+
 interface AuthContextValue {
   user: SessionUser | null;
   token: string | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, name: string) => Promise<void>;
+  signUp: (email: string, password: string, name: string, consent?: SignupConsent) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -212,13 +218,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh]);
 
-  const signUp = useCallback(async (email: string, password: string, name: string) => {
+  const signUp = useCallback(async (email: string, password: string, name: string, consent?: SignupConsent) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
     try {
       const result = await client.signUp.email({ email, password, name });
       const error = extractError(result);
       if (error) throw new Error(error);
       await refresh();
+      if (consent) {
+        const sessionToken = await readToken();
+        if (!sessionToken) throw new Error('تعذّر حفظ الموافقة؛ سجّل الدخول وأكملها من الإعدادات.');
+        await apiFetch('/api/consent', { method: 'POST', token: sessionToken, body: consent });
+      }
     } catch (error) {
       throw authError(error);
     }

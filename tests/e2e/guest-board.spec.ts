@@ -42,7 +42,7 @@ test('landing page and guest board survive a reload', async ({ page }) => {
 
   await expect.poll(() => guestElements(page)).toBe(2);
 
-  const zoom = page.getByLabel('نسبة التكبير');
+  const zoom = page.getByLabel('نسبة التكبير', { exact: true });
   const before = Number((await zoom.innerText()).replace('%', ''));
   await page.getByRole('button', { name: 'تكبير' }).click();
   await expect.poll(async () => Number((await zoom.innerText()).replace('%', ''))).toBeGreaterThan(before);

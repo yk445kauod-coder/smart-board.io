@@ -34,13 +34,18 @@ export async function verifyBearer(env: Env, header: string | undefined): Promis
     });
     const id = payload.sub;
     if (!id) throw new Error('missing sub');
-    return { id, email: claimString(payload, 'email'), name: claimString(payload, 'name') };
+    const emailVerified = payload.email_verified !== false && payload.emailVerified !== false;
+    return { id, email: claimString(payload, 'email'), name: claimString(payload, 'name'), emailVerified };
   } catch {
     throw new HTTPException(401, { message: 'invalid or expired session' });
   }
 }
 
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
-  c.set('user', await verifyBearer(c.env, c.req.header('authorization')));
+  const user = await verifyBearer(c.env, c.req.header('authorization'));
+  if (!user.emailVerified && c.req.path !== '/api/me') {
+    throw new HTTPException(403, { message: 'email_not_verified' });
+  }
+  c.set('user', user);
   await next();
 };
