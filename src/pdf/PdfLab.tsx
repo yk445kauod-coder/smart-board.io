@@ -103,7 +103,7 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
     if (!pdf) return '';
     const parts: string[] = [];
     for (let index = 1; index <= pdf.numPages; index += 1) {
-      parts.push(await extractPageText(pdf, index));
+      parts.push(`[صفحة ${index}]\n${await extractPageText(pdf, index)}`);
       setProgress(Math.round((index / pdf.numPages) * 100));
     }
     const text = parts.join('\n\n');
@@ -267,7 +267,7 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
                 أرسل كل النص
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">حد السياق المرسل 12,000 حرف. OCR يعمل داخل المتصفح ويحمّل بيانات اللغة مرة واحدة من CDN.</p>
+            <p className="text-[11px] text-slate-400">حد السياق المرسل 16,000 حرف. OCR يعمل داخل المتصفح ويحمّل بيانات اللغة مرة واحدة من CDN.</p>
           </aside>
         </div>
       </section>

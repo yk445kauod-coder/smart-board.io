@@ -56,6 +56,7 @@ const MOBILE_NAV = [
   { to: '/app/projects', label: 'المشاريع' },
   { to: '/app/library', label: 'المكتبة' },
   { to: '/app/files', label: 'الملفات' },
+  { to: '/app/knowledge', label: 'قاعدة المعرفة' },
   { to: '/app/atlas', label: 'Atlas' },
   { to: '/app/science', label: 'علوم' },
   { to: '/app/settings', label: 'المؤسسة' },
@@ -81,6 +82,7 @@ export function AppLayout() {
             <NavLink to="/app/projects" className={navLink}>المشاريع</NavLink>
             <NavLink to="/app/library" className={navLink}>المكتبة</NavLink>
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
+            <NavLink to="/app/knowledge" className={navLink}>قاعدة المعرفة</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
             {features.atlas !== false && <NavLink to="/app/atlas" className={navLink}>Atlas</NavLink>}
             {features.science_lab !== false && <NavLink to="/app/science" className={navLink}>Science Lab</NavLink>}

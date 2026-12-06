@@ -92,7 +92,11 @@ import { LessonStepScanner } from '../shared/ai/scanner';
 import { RouterError } from '../shared/ai/router';
 import { createRouter, providerCatalog, providerStatus } from './ai/providers';
 import { searchWikipedia } from './ai/search';
+import { embedTexts } from './ai/embeddings';
 import { parseAiLimits } from '../shared/ai/quota';
+import { chunkText } from '../shared/knowledge/chunk';
+import { RAG_EMBEDDING_MODEL, RAG_MAX_CHUNKS_PER_DOC, RAG_TOP_K, KNOWLEDGE_KINDS } from '../shared/knowledge/model';
+import { createKnowledgeDocument, deleteKnowledgeDocument, listKnowledgeDocuments, searchKnowledge } from '../db/knowledge';
 import { AdminBillingUpdateSchema } from '../shared/billing/model';
 import {
   ActivationCodeCreateSchema,
@@ -232,14 +236,22 @@ const AiLessonRequest = z.object({
   doc: BoardDoc.optional(),
   pdfText: z.string().max(20000).optional(),
   pdfPages: z.number().int().min(1).max(500).optional(),
-  mode: z.enum(['lesson', 'continue']).default('lesson'),
+  mode: z.enum(['lesson', 'continue', 'exam', 'questions', 'homework']).default('lesson'),
   audience: z.enum(['student', 'class']).default('class'),
+  useKnowledge: z.boolean().default(true),
   sources: z.array(z.object({
     title: z.string().trim().min(1).max(200),
     url: z.string().url().max(500).refine((value) => /^https?:\/\//i.test(value), 'http(s) source URL required'),
   })).max(5).default([]),
 });
 const AiControl = z.object({ enabled: z.boolean() });
+const KnowledgeCreate = z.object({
+  title: z.string().trim().min(1).max(200),
+  kind: z.enum(KNOWLEDGE_KINDS),
+  sourceName: z.string().trim().max(200).default(''),
+  pages: z.number().int().min(1).max(2000).nullish(),
+  text: z.string().trim().min(20).max(200_000),
+});
 
 app.get('/health', async (c) => {
   try {
@@ -719,6 +731,19 @@ app.post('/api/orgs/:orgId/tts', permit('board.read'), async (c) => {
   throw new HTTPException(504, { message: 'tts_timeout' });
 });
 
+async function retrieveKnowledge(c: Context<AppEnv>, query: string): Promise<Awaited<ReturnType<typeof searchKnowledge>>> {
+  if (!c.env.AI && !(c.env.CLOUDFLARE_ACCOUNT_ID && c.env.CLOUDFLARE_API_TOKEN)) return [];
+  try {
+    if ((await listKnowledgeDocuments(pool(c), c.get('org'))).length === 0) return [];
+    const [vector] = await embedTexts(c.env, [query]);
+    if (!vector) return [];
+    return await searchKnowledge(pool(c), c.get('org'), vector, RAG_TOP_K);
+  } catch (error) {
+    console.error('rag_retrieval_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    return [];
+  }
+}
+
 async function resolveLessonSources(
   body: { prompt: string; language: 'ar' | 'en'; sources: Array<{ title: string; url: string }> },
 ): Promise<Array<{ title: string; url: string }>> {
@@ -743,21 +768,25 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
     grade: body.grade,
     boardSummary: body.boardSummary,
     sources,
+    rag: body.useKnowledge ? await retrieveKnowledge(c, body.prompt) : [],
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
+    mode: body.mode,
     audience: body.audience,
   });
-  const template = body.mode === 'continue' ? null : matchVisualTemplate(body.prompt);
+  const template = body.mode === 'lesson' ? matchVisualTemplate(body.prompt) : null;
   const reservation = await reserveAi(c, 'draw');
   try {
+    const requireVisual = body.mode === 'lesson' || body.mode === 'continue';
     const result = await createRouter(c.env, await loadProviderOverrides(c)).complete({
       task: 'draw',
       messages,
       validate: (text) => {
-        parseLessonScript(text, { requireVisual: !template });
+        parseLessonScript(text, { requireVisual });
       },
     });
-    const script = applyVisualTemplate(parseLessonScript(result.text, { requireVisual: !template }), body.prompt);
+    const parsed = parseLessonScript(result.text, { requireVisual });
+    const script = template ? applyVisualTemplate(parsed, body.prompt) : parsed;
     await finishAiQuota(pool(c), org, reservation.id, {
       provider: result.provider,
       model: result.model,
@@ -795,12 +824,13 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     grade: body.grade,
     boardSummary: body.boardSummary,
     sources,
+    rag: body.useKnowledge ? await retrieveKnowledge(c, body.prompt) : [],
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
     mode: body.mode,
     audience: body.audience,
   });
-  const template = body.mode === 'continue' ? null : matchVisualTemplate(body.prompt);
+  const template = body.mode === 'lesson' ? matchVisualTemplate(body.prompt) : null;
   const router = createRouter(c.env, await loadProviderOverrides(c));
   const reservation = await reserveAi(c, 'draw');
   const started = Date.now();
@@ -825,7 +855,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
       if (aborted) return;
       writeChain = writeChain.then(async () => {
         if (aborted) return;
-        const visual = templateStepAt(body.prompt, steps.length, step);
+        const visual = template ? templateStepAt(body.prompt, steps.length, step) : step;
         steps.push(visual);
         const all = opsToCommands({ steps: [...steps] }, baseDoc);
         const commands = all.slice(sentCommands);
@@ -844,13 +874,14 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
         task: 'draw',
         messages,
         signal: c.req.raw.signal,
-        validate: (text) => parseLessonScript(text, { requireVisual: !template }),
+        validate: (text) => parseLessonScript(text, { requireVisual: body.mode === 'lesson' || body.mode === 'continue' }),
         onDelta: (text) => {
           for (const step of scanner.push(text)) writeStep(step);
         },
       });
       await writeChain;
-      const script = applyVisualTemplate(parseLessonScript(result.text, { requireVisual: !template }), body.prompt);
+      const parsed = parseLessonScript(result.text, { requireVisual: body.mode === 'lesson' || body.mode === 'continue' });
+      const script = template ? applyVisualTemplate(parsed, body.prompt) : parsed;
       for (let index = steps.length; index < script.steps.length; index += 1) {
         const step = script.steps[index];
         if (step) writeStep(step);
@@ -1049,6 +1080,49 @@ app.patch('/api/orgs/:orgId/boards/:boardId', permit('board.write'), async (c) =
 app.delete('/api/orgs/:orgId/boards/:boardId', permit('board.delete'), async (c) =>
   c.json(await deleteBoard(pool(c), c.get('org'), c.req.param('boardId'))),
 );
+
+app.get('/api/orgs/:orgId/knowledge', permit('library.write'), async (c) => {
+  return c.json({ documents: await listKnowledgeDocuments(pool(c), c.get('org')) });
+});
+
+app.post('/api/orgs/:orgId/knowledge', permit('library.write'), async (c) => {
+  limit(c, 'knowledge-upload', 5, 60_000, c.get('org').userId);
+  const body = await jsonBody(c, KnowledgeCreate);
+  if (body.text.length > RAG_MAX_CHUNKS_PER_DOC * 1200) {
+    throw new HTTPException(413, { message: 'document_too_large' });
+  }
+  const chunks = chunkText(body.text);
+  if (chunks.length === 0) throw new HTTPException(400, { message: 'no_extractable_text' });
+  if (chunks.length > RAG_MAX_CHUNKS_PER_DOC) throw new HTTPException(413, { message: 'document_too_large' });
+  const existing = await listKnowledgeDocuments(pool(c), c.get('org'));
+  if (existing.length >= 200) throw new HTTPException(429, { message: 'knowledge_document_limit' });
+  let vectors: number[][];
+  try {
+    vectors = await embedTexts(c.env, chunks);
+  } catch (error) {
+    console.error('rag_embedding_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(503, { message: 'embeddings_unavailable' });
+  }
+  const document = await createKnowledgeDocument(pool(c), c.get('org'), {
+    title: body.title,
+    kind: body.kind,
+    sourceName: body.sourceName,
+    pages: body.pages ?? null,
+    text: body.text,
+    chunks,
+    vectors,
+    model: RAG_EMBEDDING_MODEL,
+  });
+  return c.json({ document }, 201);
+});
+
+app.delete('/api/orgs/:orgId/knowledge/:documentId', permit('library.write'), async (c) => {
+  const documentId = c.req.param('documentId');
+  if (!z.string().uuid().safeParse(documentId).success) throw new HTTPException(400, { message: 'invalid_document_id' });
+  const removed = await deleteKnowledgeDocument(pool(c), c.get('org'), documentId);
+  if (!removed) throw new HTTPException(404, { message: 'document_not_found' });
+  return c.json({ ok: true });
+});
 
 app.get('/api/orgs/:orgId/library', async (c) => c.json({ items: await listLibrary(pool(c), c.get('org')) }));
 

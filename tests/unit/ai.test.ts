@@ -445,6 +445,41 @@ describe('AI router', () => {
     expect(messages[1]?.content).toContain('2 صفحات');
   });
 
+  it('builds an exam prompt that keeps answers off the board', () => {
+    const messages = buildLessonMessages({ prompt: 'امتحان الكسور', mode: 'exam', grade: 'الخامس' });
+    expect(messages[0]?.content).toContain('ورقة امتحان');
+    expect(messages[0]?.content).toContain('ممنوع كتابة الإجابة');
+    expect(messages[0]?.content).toContain('الإجابة النموذجية');
+    expect(messages[1]?.content).toContain('الصف: الخامس');
+  });
+
+  it('asks for a complete lesson structure with objectives and assessment', () => {
+    const messages = buildLessonMessages({ prompt: 'دورة الماء', mode: 'lesson' });
+    expect(messages[0]?.content).toContain('6 إلى 10 خطوات');
+    expect(messages[0]?.content).toContain('أهداف التعلم');
+    expect(messages[0]?.content).toContain('تقويم خروج');
+  });
+
+  it('supports questions and homework without putting answers on the board', () => {
+    const questions = buildLessonMessages({ prompt: 'دورة الماء', mode: 'questions' });
+    const homework = buildLessonMessages({ prompt: 'دورة الماء', mode: 'homework' });
+    expect(questions[0]?.content).toContain('10–15 سؤالاً');
+    expect(questions[0]?.content).toContain('الإجابات النموذجية في say');
+    expect(homework[0]?.content).toContain('مهام منزلية');
+    expect(homework[0]?.content).toContain('الحلول والإرشادات');
+  });
+
+  it('grounds a lesson in PDF page markers when PDF text is supplied', () => {
+    const messages = buildLessonMessages({
+      prompt: 'ابنِ درساً من الملف',
+      pdfText: '[صفحة 1]\nدورة الماء\n[صفحة 2]\nالتبخر',
+      pdfPages: 2,
+      mode: 'lesson',
+    });
+    expect(messages[1]?.content).toContain('ابنِ الأمثلة والتمارين من هذا المحتوى');
+    expect(messages[1]?.content).toContain('[صفحة 2]');
+  });
+
   it('tells the model whether the lesson is for one student or a class', () => {
     const student = buildLessonMessages({ prompt: 'اشرح', audience: 'student' });
     const classroom = buildLessonMessages({ prompt: 'اشرح', audience: 'class' });

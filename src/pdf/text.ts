@@ -17,7 +17,7 @@ export function joinTextItems(items: PdfTextItem[]): string {
 }
 
 /** Keeps the model context bounded without cutting a surrogate pair. */
-export function truncatePdfContext(text: string, max = 12000): string {
+export function truncatePdfContext(text: string, max = 16000): string {
   const clean = text.trim();
   if (clean.length <= max) return clean;
   let sliced = clean.slice(0, max);
