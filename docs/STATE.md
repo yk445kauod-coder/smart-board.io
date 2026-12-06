@@ -1028,7 +1028,11 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
   - `POST /email-otp/send-verification-otp` → 200 `{"success":true}`.
   - `POST /email-otp/verify-email` برمز خاطئ → 400 `{"code":"INVALID_OTP"}`.
   - Playwright: التسجيل من `/signup` انتهى إلى `/verify?email=…` وظهر حقل الرمز.
-  - **غير مختبر**: وصول البريد فعلياً إلى صندوق بريد (لا وصول لـ inbox) وSMTP الإنتاج.
+  - **SMTP مُثبت (2026-12-06):** المزود المشترك `auth@mail.myneon.app` وصل فعلاً إلى صندوق
+    بريد حقيقي (mail.tm). بعد تفعيل `sendVerificationEmailOnSignUp=true` أرسل التسجيل الرمز
+    تلقائياً دون نداء يدوي، ثم `verify-email` أعاد `200` و`emailVerified:true`.
+  - **حد الإنتاج:** المزود المشترك مخصص للتطوير حسب توثيق Neon؛ يلزم SMTP مخصص (Brevo/Resend…)
+    قبل الإنتاج. لم يُضبط لعدم وجود بيانات اعتماد. حدود الإرسال غير معلنة.
 - **APK/المحتوى**: `src-tauri/tauri.android.conf.json` يجعل نافذة Android تحمّل
   `https://smartboard-eg.pages.dev`، فيتحدث المحتوى من الويب دون بناء APK جديد. هذا
   يسري على APK المبني بهذا الإعداد فقط؛ APK 1.0.1 المثبت حالياً يحتاج تثبيت نسخة
@@ -1042,7 +1046,7 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
 
 ### حدود/معلّق
 - شروط Workers AI/OpenRouter/Pollinations/keyless لم تُراجع قانونياً بعد (ADR-079).
-- تسليم بريد التحقق يعتمد على SMTP Neon Auth؛ يلزم تأكيد من لوحة Neon.
+- SMTP المشترك يعمل ومُثبت، لكنه تطويري؛ SMTP الإنتاج المخصص غير مضبوط لعدم وجود بيانات اعتماد.
 - APK: بناء/تثبيت/فتح على Samsung M11 غير مختبر (P1-APK-02).
 - الشعار 1.9 MB؛ يحتاج ضغطاً قبل الإنتاج.
 - المراجعة القانونية للسياسات وموافقة ولي الأمر ما زالت بند G-09 مفتوحاً.

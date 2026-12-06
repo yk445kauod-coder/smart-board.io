@@ -2,15 +2,24 @@
 
 > APK مخصص للاختبار والتوزيع المباشر. ليس منشوراً على Google Play.
 
-## الملفات (1.0.1)
-- `smartboard-ai-1.0.1-arm64-v8a.apk` — **الموصى به** لهواتف Android الحديثة
-  (Samsung M11 وغيره). موقّع v2/v3، 22,133,000 بايت (21.1 MiB).
-- `smartboard-ai-1.0.1-armeabi-v7a.apk` — للأجهزة 32-bit فقط، 20,723,978 بايت
-  (19.8 MiB).
+## الملفات (1.0.2)
+- `smartboard-ai-1.0.2-arm64-v8a.apk` — **الموصى به** لهواتف Android الحديثة
+  (Samsung M11 وغيره).
+- `smartboard-ai-1.0.2-armeabi-v7a.apk` — للأجهزة 32-bit فقط.
 - ملف `.sha256` بجوار كل APK يحتوي الهاش فقط.
+- الأحجام والهاشات النهائية تُسجَّل في صفحة GitHub Release بعد بناء CI.
 
 > لا تثبّت نسختي arm64 وarmv7 فوق بعضهما: لكل منهما نفس `applicationId`
 > ونفس `versionCode`. اختر ملفاً واحداً يناسب معمارية الجهاز.
+
+## ما الجديد في 1.0.2
+- **المحتوى يُحدَّث من الويب:** `src-tauri/tauri.android.conf.json` يجعل نافذة
+  Android تحمّل `https://smartboard-eg.pages.dev`. أي نشر جديد على Cloudflare Pages
+  يظهر داخل التطبيق دون بناء APK جديد.
+- تحديث الـshell الأصلي فقط (أيقونة، إذن، كود Rust، إصدار WebView) يحتاج APK جديداً.
+- **مهم:** الإصدار 1.0.1 المثبت لا يحتوي هذا الإعداد. ثبّت 1.0.2 مرة واحدة؛ بعده
+  تصبح تحديثات المحتوى تلقائية. إذا كان مفتاح التوقيع مختلفاً عن 1.0.1، احذف النسخة
+  القديمة أولاً ثم ثبّت 1.0.2.
 
 ## التوافق
 - **minSdk 24** (Android 7.0+) و**targetSdk 37**.
@@ -24,9 +33,8 @@
 1. نزّل ملف `arm64-v8a` من GitHub Releases (أو `armeabi-v7a` لجهاز 32-bit).
 2. اسمح بتثبيت التطبيقات من هذا المصدر (Install unknown apps).
 3. افتح الـAPK ثم Install.
-4. إن ظهر «التطبيق غير مثبت»: تحقق من المعمارية (`arm64-v8a` لمعظم الأجهزة)،
-   ومن أن نسخة سابقة موقّعة بمفتاح مختلف ليست مثبتة. احذف النسخة القديمة أولاً
-   إن كان المفتاح تغيّر.
+4. إن ظهر «التطبيق غير مثبت»: تحقق من المعمارية، أو احذف النسخة القديمة إذا
+   كان مفتاح التوقيع مختلفاً.
 
 ## البناء من المصدر
 ```bash
@@ -45,27 +53,20 @@ ANDROID_TARGETS="aarch64 armv7" pnpm android:release
 - لا تُرفع `smartboard-release.jks` أو كلمة مروره إلى Git.
 
 ## الرابط
-https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.1
+https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.2
 
-## التحقق المنفّذ
+## التحقق
 - `pnpm typecheck` ✅
 - `pnpm lint` ✅
-- `pnpm test` ✅ 176/176
+- `pnpm test` ✅
 - `pnpm build` ✅
-- CI: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47669712015 ✅
-- `aapt2 dump badging` ✅ package `io.smartboard.ai`، versionCode `1000001`،
-  versionName `1.0.1`، targetSdk 37، native-code `arm64-v8a` / `armeabi-v7a`.
-- `zipalign -c -P 16 -v 4` ✅ لكلا الملفين.
-- `apksigner verify` ✅ v2/v3 داخل CI.
-- SHA-256:
-  - arm64: `f2ec95d9f710c59448907ada04d2c52cfe871fbb9b8be4cab0c20a78b1a0671c`
-  - armv7: `8dea6e6d0011104b0aaefdbe7999ba54f35615f663796652288a7a8ea6ec6daa`
-- **غير مختبر على جهاز Android فعلي في هذه الجلسة**؛ الاختبارات أعلاه ثابتة
-  (ABIs/Manifest/التوقيع/المحاذاة). يلزم تثبيت الـAPK على Samsung M11 للتأكيد النهائي.
+- CI: يُسجَّل رابط التشغيل في صفحة PR/Release بعد البناء.
+- `aapt2 dump badging` و`zipalign -c -P 16` و`apksigner verify` تُنفَّذ داخل CI.
+- **غير مختبر على جهاز Android فعلي في هذه الجلسة**؛ يلزم تثبيت الـAPK على
+  Samsung M11 للتأكيد النهائي.
 
 ## حدود معروفة
-- التطبيق يعرض واجهة الويب المحزومة داخل Tauri WebView، ويحتاج إنترنت للميزات
-  السحابية (AI/الحساب/المزامنة)؛ السبورة المحلية تعمل دون إنترنت.
-- التوقيع الحالي بمفتاح التطوير/المؤقت إذا لم تُضف أسرار التوقيع؛ أضفها قبل
-  توزيع تحديثات حقيقية.
-- إذا كان جهازك 32-bit فقط استخدم ملف `armeabi-v7a`؛ لا يوجد APK عالمي في 1.0.1.
+- التطبيق يعرض الموقع المنشور داخل Tauri WebView ويحتاج إنترنت عند الفتح.
+- التوقيع الحالي بمفتاح مؤقت إذا لم تُضف أسرار التوقيع؛ أضفها قبل توزيع تحديثات
+  حقيقية فوق نسخة قديمة.
+- إذا كان جهازك 32-bit فقط استخدم ملف `armeabi-v7a`؛ لا يوجد APK عالمي في 1.0.2.

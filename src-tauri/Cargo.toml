@@ -1,6 +1,6 @@
 [package]
 name = "smartboard-ai"
-version = "1.0.1"
+version = "1.0.2"
 description = "SmartBoard AI desktop shell"
 authors = ["SmartBoard AI"]
 edition = "2021"

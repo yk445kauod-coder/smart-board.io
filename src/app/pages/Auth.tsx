@@ -196,7 +196,7 @@ export function VerifyEmailPage() {
 }
 
 export function SignupPage() {
-  const { signUp, sendVerificationEmail } = useAuth();
+  const { signUp } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -236,7 +236,7 @@ export function SignupPage() {
         guardianEmail: adult ? undefined : guardianEmail.trim(),
       });
       if (result.needsVerification) {
-        await sendVerificationEmail(email.trim()).catch(() => undefined);
+        // Neon Auth sends the signup OTP itself when sendVerificationEmailOnSignUp is enabled.
         navigate(`/verify?email=${encodeURIComponent(email.trim())}`, { replace: true });
         return;
       }

@@ -382,6 +382,8 @@
 - [x] **P1-AUTH-11** إرسال رمز تحقق فعلي بعد التسجيل + صفحة `/verify` + إعادة توجيه الدخول غير الموثق.
   - القبول: `signup → /verify`؛ `send-verification-otp` 200؛ رمز خاطئ 400 برسالة عربية واضحة؛
     لا يكسر `P1-AUTH-10` عند تعطيل التحقق. دليل: STATE §10.
+  - **SMTP:** `email_provider=shared` و`sendVerificationEmailOnSignUp=true`؛ وصل الرمز إلى
+    صندوق mail.tm حقيقي، و`verify-email` أعاد `200` و`emailVerified:true`.
 - [~] **P1-APK-03** تحديث محتوى APK من الويب بدل حرق الـsource في الحزمة.
   - القبول: `tauri.android.conf.json` يحمّل `https://smartboard-eg.pages.dev`؛ APK جديد يفتح
     النسخة الحالية من الموقع. **غير مختبر**: لم يُبنَ APK جديد ولم يُثبّت على جهاز.
