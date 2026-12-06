@@ -1,5 +1,57 @@
 # STATE — SmartBoard AI
 
+## 3.5 Production release 1.0.2 and SMTP proof (2026-12-06)
+
+**Trigger:** owner asked to enable SMTP and ship a new release with the new settings.
+
+**Changed:**
+1. Neon Auth `email_provider=shared` (`auth@mail.myneon.app`) and
+   `sendVerificationEmailOnSignUp=true`. Signup now receives the OTP from Neon Auth
+   automatically; the duplicate client-side send was removed from `SignupPage`.
+2. `pnpm-lock.yaml` unchanged; app/Tauri/Cargo versions bumped to `1.0.2`.
+3. Android 1.0.2 loads `https://smartboard-eg.pages.dev/` from
+   `src-tauri/tauri.android.conf.json`, so content updates ship without a new APK.
+4. PR #81 merged (squash `39cff8f`); production Pages deployed by the Cloudflare
+   integration. No Cloudflare token was present locally, so no manual deploy was run.
+
+**SMTP evidence (real inbox, 2026-12-06):**
+```text
+mail.tm inbox → subject: "Verify Your Email Address - Smai"
+from: auth@mail.myneon.app
+verify-email → 200 {"status":true,"user":{"emailVerified":true}}
+production UI: /signup → /verify?email=… → OTP → /app/projects
+page errors: 0
+```
+
+**Production evidence:**
+```text
+https://smartboard-eg.pages.dev/ → 200
+bundle: /assets/main-BAVpkr32.js
+h1: "درسك يبدأ بسبورة واضحة."
+desktop 1440×900 and mobile 390×844: 0 page errors
+```
+
+**Android 1.0.2 evidence (CI run 47707365101, success):**
+- Release: https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.2
+- arm64: `smartboard-ai-1.0.2-arm64-v8a.apk`, 22,141,192 B,
+  SHA-256 `1f7a1ca3e384cbabdc7dc4ac5a6032426f61074fe0f1cc67b6dff9e551d23913`.
+- armv7: `smartboard-ai-1.0.2-armeabi-v7a.apk`, 20,732,170 B,
+  SHA-256 `c21f53ca38e8fff12dfc057ebc18a73dffbb1e13236e38c80e2ace2548f43a7d`.
+- Downloaded arm64 APK inspected: `versionCode=1000002`, `versionName=1.0.2`,
+  `minSdk=24`, `targetSdk=37`, `assets/tauri.conf.json` has
+  `"url":"https://smartboard-eg.pages.dev/"`.
+- Signature verification was not run locally (no Java); CI's `apksigner` step passed.
+- **Not tested:** installing 1.0.2 on a physical Samsung M11.
+
+**Known limits / open risks:**
+- Shared SMTP is Neon's development provider; production needs custom SMTP with a
+  verified domain. No SMTP credentials were available.
+- `requireEmailVerification` remains `false`; the 22 existing unverified test accounts
+  would otherwise be locked out. The app still routes unverified sign-ins to `/verify`.
+- Password reset delivery was not tested in this session.
+- Without Android signing secrets, CI uses an ephemeral key; updating an installed
+  1.0.1 APK requires uninstalling first.
+
 ## 3.4 Keyless-first providers, BlockRun primary (2026-12-06)
 
 **Trigger:** owner corrected ADR-077: keyless providers and BlockRun are primary, not
@@ -112,7 +164,7 @@ acceptance item.
 - Plan rows still advertise 50–10,000 AI requests/day while the measured free ceiling is ~25 full lessons/day. `docs/CAPACITY.md` contains the measured numbers and a conservative proposal; **the owner must approve changing plan rows**.
 - The APK is rebuilt only by `.github/workflows/android.yml`; the keystore must be the same as the previously installed APK or Android reports “app not installed” on update. Required secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Without them CI generates an ephemeral key, so the 1.0.1 APKs are installable but future updates will require uninstalling first.
 - The 1.0.1 release is split per ABI (22.1 MB arm64 / 20.7 MB armv7); there is no universal APK in that release. `docs/ANDROID_RELEASE.md` explains which file to install.
-- Email verification and password reset are still not delivered by Neon Auth. The API gate is off (`REQUIRE_VERIFIED_EMAIL=0`) so signup works; enabling it without an email flow would block every new account.
+- Email verification is delivered by Neon Auth (see §3.5); password reset delivery is still unverified. The API gate is off (`REQUIRE_VERIFIED_EMAIL=0`) so existing unverified accounts keep working.
 - Server TTS still points at the unofficial `texttospeechh.com`; this is not an approved production provider and remains a Phase 2 blocker.
 
 ## 3.2i Professional pass: mobile, AI privacy, security, Science, Live (2026-11-27)

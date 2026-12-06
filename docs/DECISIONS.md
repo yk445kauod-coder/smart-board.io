@@ -1512,13 +1512,14 @@ SMTP/مزود بريد. `requireAuth` كان يرفض كل طلب غير `/api/m
 صفحة تحقق. المستخدم يرى «تحقق من بريدك» بلا بريد.
 
 **القرار:**
-1. بعد `signUp`، إن كان `emailVerified:false`، نستدعي
-   `POST {NEON_AUTH_BASE_URL}/email-otp/send-verification-otp` بالجسم
-   `{email, type:'email-verification'}` ثم ننتقل إلى `/verify?email=…`.
+1. `sendVerificationEmailOnSignUp=true` في Neon Auth يجعل `signUp` يرسل الرمز تلقائياً؛
+   الواجهة تنتقل فقط إلى `/verify?email=…`. زر «إعادة الإرسال» يستدعي
+   `POST {NEON_AUTH_BASE_URL}/email-otp/send-verification-otp`
+   بالجسم `{email, type:'email-verification'}`.
 2. `verifyEmail` يستدعي `POST /email-otp/verify-email` بـ`{email, otp}`.
 3. الدخول غير الموثق ينتقل لنفس الصفحة بدلاً من الدخول إلى `/app` ثم 403.
 4. `REQUIRE_VERIFIED_EMAIL=1` يفعّل الحظر الخادمي لكل المسارات عدا `/api/me` و`/api/consent`.
-   القيمة الافتراضية تبقى `0` حتى يتأكد تسليم البريد في الإنتاج.
+   القيمة الافتراضية تبقى `0` حتى لا تُقفل الحسابات القائمة غير الموثقة.
 5. لا نستخدم كلمات مرور داخل Worker، ولا نخزّن OTP؛ Neon Auth يديرها.
 
 **الأدلة (2026-12-06):** signup 200 `emailVerified:false`؛ send OTP 200؛ verify برمز خاطئ
@@ -1551,6 +1552,8 @@ CSP يسمح لـPages/API/Neon. سطح المكتب يبقى على الحزم�
 - APK 1.0.1 المثبت حالياً لا يحتوي هذا الإعداد؛ يحتاج تثبيت نسخة واحدة جديدة.
 - تحديث shell الأصلي (أيقونة/إذن/كود Rust) ما زال يحتاج APK جديداً.
 - بلا إنترنت، النافذة تعتمد على الموقع؛ لا fallback محلي مضمون.
-- لم يُبنَ APK جديد ولم يُختبر على جهاز في هذه الجلسة.
+- بُني APK 1.0.2 في CI (run 47707365101) ونُشر؛ `assets/tauri.conf.json` داخل الـAPK
+  يحمل `https://smartboard-eg.pages.dev/`، و`versionCode=1000002`.
+- لم يُثبّت على جهاز Android فعلي في هذه الجلسة.
 
-**الحالة:** الإعداد مُضاف؛ البناء/التثبيت غير مختبر.
+**الحالة:** مُنفّذ ومنشور؛ التثبيت على جهاز فعلي غير مختبر.
