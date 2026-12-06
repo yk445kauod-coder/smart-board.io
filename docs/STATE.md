@@ -1,5 +1,48 @@
 # STATE — SmartBoard AI
 
+## 3.3 Mobile shell, honest quotas, and Android 1.0.1 (2026-12-06)
+
+**Trigger:** owner reported a broken mobile layout, an APK that will not install on a Samsung M11 (2 GB RAM), and asked for the real free-tier limits.
+
+**Audit evidence:**
+- Playwright at 390×844: no horizontal overflow on `/app/projects`, `/app/library`, `/app/files`, `/app/knowledge`, `/app/settings`, `/app/atlas`; the old shell hid 5 of 9 destinations behind a single scrollable strip and the fixed bottom bar covered the last ~56 px of every page.
+- `/app/science` scrolled horizontally but its periodic table started at the wrong edge because the scroll container inherited RTL.
+- One real Arabic lesson (1 minute, `الكسور`) returned 200 with 8 steps and provider `workers-ai`; Workers AI measured **396.55 Neurons** for that lesson, so the 10,000/day free allocation is **~25 full lessons/day for the whole account**, not 2,000–10,000.
+- The shipped APK was **79 MB** (four ABIs, including x86/x86_64) and its native libraries were aligned to 4 KB. Android 15+ devices with 16 KB pages can reject such packages.
+
+**Changed:**
+1. **Mobile shell:** four primary tabs + a `المزيد` sheet; `lg` breakpoint for the desktop nav; `pb-24` content padding; safe-area padding; Escape/backdrop close; no page covered by the bar.
+2. **Science:** the periodic table scroll container is `dir="ltr"` (the legend stays RTL), so it opens at hydrogen and can be panned.
+3. **Plan-aware quotas:** `getOrgPlan` reads the organisation's plan; AI and storage limits now use `min(env guard, plan limit)` instead of the plan being display-only. `/api/orgs/:orgId/ai/usage` returns the effective limit.
+4. **Honest billing copy:** settings no longer says “غير محدود” for a zero monthly credit; it distinguishes “no monthly credits on free” from “credits activate after upgrade”.
+5. **RAG observability:** lesson responses include `knowledge: [{title, score}]` so a retrieval test can prove which organisation documents were injected.
+6. **Provider order:** Workers AI/OpenRouter/Pollinations first; OVHcloud/BlockRun/Free.ai/Kilo are fallback-only, and FreeLLMAPI/OmniRoute is a development-only external gateway (`FREELLMAPI_*`/`OMNIROUTE_*`). This removes the 139 s first-call latency caused by trying keyless providers first.
+7. **Android 1.0.1:** versionCode `1000001`; arm64 + armv7 only (x86 emulator ABIs removed); Rust `max-page-size=16384` for all Android targets; `zipalign -P 16` with a 4 KB fallback.
+
+8. **Signup unblocked:** Neon Auth creates users with `emailVerified:false`, but no verification email is configured, so `requireAuth` rejected every new account at `/api/consent`. `REQUIRE_VERIFIED_EMAIL` now defaults to `0`; the gate is available for when a real email flow exists. `account-deletion.spec.ts` passes end to end.
+
+**Verification (this session):**
+```text
+corepack pnpm typecheck → exit 0
+corepack pnpm lint      → exit 0
+corepack pnpm test      → 27 files, 175/175 tests pass
+corepack pnpm build     → built in 29.13s
+pnpm test:isolation     → ISOLATION PASS (real Neon DATABASE_URL)
+account-deletion.spec   → 1 passed (5.7s)
+responsive.spec         → 7 passed (12.6s), including the new phone-shell test
+mobile-board + touch    → 5 passed (8.2s)
+POST /ai/lesson (ar, 1 min) → provider=workers-ai, 8 steps, 13,348 ms model / 14.755 s total
+POST /ai/lesson + RAG  → knowledge=[{title:"مذكرة الكسور للصف الرابع", score:0.534}], 24,092 ms
+GET /ai/usage          → limits {platform:3000, org:50, user:50} for free plan
+```
+The Android build is run by `.github/workflows/android.yml`; its output is recorded after pushing the branch.
+
+**Known limits / pending:**
+- Plan rows still advertise 50–10,000 AI requests/day while the measured free ceiling is ~25 full lessons/day. `docs/CAPACITY.md` contains the measured numbers and a conservative proposal; **the owner must approve changing plan rows**.
+- The APK is rebuilt only by `.github/workflows/android.yml`; the keystore must be the same as the previously installed APK or Android reports “app not installed” on update. Required secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- Email verification and password reset are still not delivered by Neon Auth. The API gate is off (`REQUIRE_VERIFIED_EMAIL=0`) so signup works; enabling it without an email flow would block every new account.
+- Server TTS still points at the unofficial `texttospeechh.com`; this is not an approved production provider and remains a Phase 2 blocker.
+
 ## 3.2i Professional pass: mobile, AI privacy, security, Science, Live (2026-11-27)
 
 **Trigger:** owner asked to fix every gap in the feature-assessment table so the product is genuinely professional, with subagent evaluation.

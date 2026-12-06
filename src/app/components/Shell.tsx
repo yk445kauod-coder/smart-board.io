@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import { ConsentGate } from '../pages/Consent';
@@ -52,23 +52,51 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'
   }`;
 
-const MOBILE_NAV = [
+const MOBILE_PRIMARY = [
   { to: '/app/projects', label: 'المشاريع' },
   { to: '/app/library', label: 'المكتبة' },
   { to: '/app/files', label: 'الملفات' },
-  { to: '/app/knowledge', label: 'قاعدة المعرفة' },
-  { to: '/app/atlas', label: 'Atlas' },
-  { to: '/app/science', label: 'علوم' },
+  { to: '/app/knowledge', label: 'المعرفة' },
+];
+
+interface MobileLink {
+  to: string;
+  label: string;
+  admin?: boolean;
+  feature?: 'atlas' | 'science_lab';
+}
+
+const MOBILE_MORE: MobileLink[] = [
   { to: '/app/settings', label: 'المؤسسة' },
+  { to: '/app/atlas', label: 'Atlas', feature: 'atlas' },
+  { to: '/app/science', label: 'Science Lab', feature: 'science_lab' },
   { to: '/pricing', label: 'الأسعار' },
-  { to: '/board', label: 'سبورة' },
+  { to: '/board', label: 'سبورة سريعة' },
+  { to: '/app/admin', label: 'إدارة المنصة', admin: true },
+  { to: '/app/admin/billing', label: 'الخطط والأرصدة', admin: true },
+  { to: '/app/admin/providers', label: 'مزودو الذكاء', admin: true },
 ];
 
 export function AppLayout() {
   const { user, signOut } = useAuth();
   const { orgs, org, setOrgId, loading, error, platformAdmin, features, consentRequired } = useWorkspace();
   const location = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
   const immersiveBoard = /^\/app\/boards\/[^/]+/.test(location.pathname);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
+
+  const moreLinks = MOBILE_MORE.filter((item) =>
+    (!item.admin || platformAdmin)
+    && (!item.feature || features[item.feature] !== false),
+  );
 
   return (
     <div className={immersiveBoard ? 'h-dvh overflow-hidden bg-slate-100' : 'min-h-dvh bg-slate-50'}>
@@ -78,7 +106,7 @@ export function AppLayout() {
             <span className="sm:hidden"><Brand compact /></span>
             <span className="hidden sm:inline"><Brand /></span>
           </NavLink>
-          <nav className="hidden items-center gap-1 sm:flex" aria-label="التنقل الرئيسي">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="التنقل الرئيسي">
             <NavLink to="/app/projects" className={navLink}>المشاريع</NavLink>
             <NavLink to="/app/library" className={navLink}>المكتبة</NavLink>
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
@@ -120,34 +148,91 @@ export function AppLayout() {
           </div>
         </div>
       </header>}
-      <main className={immersiveBoard ? 'h-dvh w-full overflow-hidden' : 'mx-auto w-full max-w-7xl px-3 py-4 pb-28 sm:px-4 sm:py-6 sm:pb-6'}>
+      <main className={immersiveBoard ? 'h-dvh w-full overflow-hidden' : 'mx-auto w-full max-w-7xl px-3 py-4 pb-24 sm:px-4 sm:py-6 lg:pb-6'}>
         {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
         {loading && orgs.length === 0 ? <Splash label="جارٍ تجهيز مساحة العمل…" /> : consentRequired ? <ConsentGate /> : <Outlet />}
       </main>
       {!immersiveBoard && <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         aria-label="التنقل السفلي"
       >
-        <div className="grid grid-cols-4">
-          {MOBILE_NAV.filter((item) =>
-            (item.to !== '/app/atlas' || features.atlas !== false)
-            && (item.to !== '/app/science' || features.science_lab !== false),
-          ).map((item) => (
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {MOBILE_PRIMARY.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                `flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
                   isActive ? 'text-emerald-700' : 'text-slate-500'
                 }`
               }
             >
-              <span className={`h-1 w-6 rounded-full ${item.to === '/board' ? 'bg-sky-400' : 'bg-transparent'}`} />
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  <span className={`h-1 w-6 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-transparent'}`} />
+                  {item.label}
+                </>
+              )}
             </NavLink>
           ))}
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            aria-controls="mobile-more-menu"
+            onClick={() => setMoreOpen((open) => !open)}
+            className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+              moreOpen ? 'text-emerald-700' : 'text-slate-500'
+            }`}
+          >
+            <span className={`h-1 w-6 rounded-full ${moreOpen ? 'bg-emerald-500' : 'bg-transparent'}`} />
+            المزيد
+          </button>
         </div>
       </nav>}
+      {!immersiveBoard && moreOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="المزيد من التنقل">
+          <button
+            type="button"
+            aria-label="إغلاق القائمة"
+            className="absolute inset-0 bg-slate-900/40"
+            onClick={() => setMoreOpen(false)}
+          />
+          <div
+            id="mobile-more-menu"
+            className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-slate-200 bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-2xl"
+          >
+            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-200" />
+            <div className="grid grid-cols-2 gap-2">
+              {moreLinks.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMoreOpen(false)}
+                  className={({ isActive }) =>
+                    `rounded-xl border px-3 py-3 text-sm font-medium ${
+                      isActive
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <span className="min-w-0 truncate text-xs text-slate-500">{org?.name ?? user?.email}</span>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600"
+              >
+                خروج
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
