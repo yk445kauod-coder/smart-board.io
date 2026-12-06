@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { GLViewer } from '3dmol';
-import { CATEGORY_COLOR, CATEGORY_LABEL, ELEMENTS, type ElementInfo } from './elements';
+import { CATEGORY_COLOR, CATEGORY_LABEL as PERIODIC_LABEL, ELEMENTS as PERIODIC_ELEMENTS } from '../../data/periodic';
 import { useWorkspace } from '../app/workspace';
 import { ErrorNote } from '../app/components/Shell';
+
+const ELEMENTS = PERIODIC_ELEMENTS.map((element) => ({
+  number: element.n,
+  symbol: element.sym,
+  name: element.ar,
+  category: element.cat,
+  row: element.r,
+  col: element.c,
+  mass: element.mass,
+}));
+type ElementInfo = (typeof ELEMENTS)[number];
+const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(PERIODIC_LABEL).map(([key, value]) => [key, value.ar]),
+);
 
 interface Molecule {
   id: string;
@@ -70,31 +84,37 @@ export function ScienceLabPage() {
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [viewerReady, setViewerReady] = useState(false);
 
+  const viewerRef = useRef<GLViewer | null>(null);
+
   useEffect(() => {
     const el = viewerHost.current;
     if (!el) return;
     let cancelled = false;
-    let viewer: GLViewer | null = null;
     setViewerError(null);
-    setViewerReady(false);
-    el.replaceChildren();
     void import('3dmol').then(($3Dmol) => {
       if (cancelled || !viewerHost.current) return;
-      viewer = $3Dmol.createViewer(viewerHost.current, { backgroundColor: 'white' });
-      viewer.addModel(molecule.xyz, 'xyz');
-      viewer.setStyle({}, { stick: { radius: 0.16 }, sphere: { scale: 0.28 } });
-      viewer.zoomTo();
-      viewer.render();
+      viewerRef.current = $3Dmol.createViewer(viewerHost.current, { backgroundColor: 'white' });
       setViewerReady(true);
     }).catch((reason: unknown) => {
       if (!cancelled) setViewerError(reason instanceof Error ? reason.message : 'تعذّر تحميل عارض الجزيئات');
     });
     return () => {
       cancelled = true;
-      viewer?.clear();
+      viewerRef.current?.clear();
+      viewerRef.current = null;
       el.replaceChildren();
     };
-  }, [molecule]);
+  }, []);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || !viewerReady) return;
+    viewer.removeAllModels();
+    viewer.addModel(molecule.xyz, 'xyz');
+    viewer.setStyle({}, { stick: { radius: 0.16 }, sphere: { scale: 0.28 } });
+    viewer.zoomTo();
+    viewer.render();
+  }, [molecule, viewerReady]);
 
   const choose = (element: ElementInfo) => {
     setSelected(element);
@@ -115,11 +135,13 @@ export function ScienceLabPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.35fr_.65fr]">
         <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3">
-          <div className="grid min-w-[720px] grid-cols-[repeat(18,minmax(0,1fr))] gap-1" aria-label="الجدول الدوري">
+          <div className="grid min-w-[720px] grid-cols-[repeat(18,minmax(0,1fr))] grid-rows-[repeat(10,minmax(0,1fr))] gap-1" aria-label="الجدول الدوري">
             {ELEMENTS.map((element) => (
               <button
                 key={element.number}
                 type="button"
+                data-element={element.symbol}
+                style={{ gridRow: element.row, gridColumn: element.col }}
                 onClick={() => choose(element)}
                 aria-label={`${element.name} ${element.symbol}`}
                 aria-pressed={selected?.number === element.number}
@@ -133,7 +155,7 @@ export function ScienceLabPage() {
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-500">
             {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
-              <span key={key} className={`rounded-full px-2 py-0.5 ${CATEGORY_COLOR[key]}`}>{label}</span>
+              <span key={key} className={`rounded-full px-2 py-0.5 ${CATEGORY_COLOR[key as keyof typeof CATEGORY_COLOR] ?? 'bg-slate-100'}`}>{label}</span>
             ))}
           </div>
         </section>

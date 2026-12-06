@@ -2,9 +2,14 @@ import { Pool } from 'pg';
 import { emptyDoc } from '../../shared/board/model';
 import {
   createBoard,
+  createBoardShare,
   createProject,
   ensureWorkspace,
+  getConsent,
+  hasBoardShare,
   recordAiUsage,
+  revokeBoardShares,
+  saveConsent,
   countAiUsageToday,
   reserveAiQuota,
   finishAiQuota,
@@ -33,7 +38,7 @@ import {
   type UserIdentity,
 } from '../../db/repo';
 import { hashActivationCode } from '../../shared/admin/code';
-import { withOrg } from '../../db/scoped';
+import { withOrg, withUser } from '../../db/scoped';
 import { sql } from 'drizzle-orm';
 
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
@@ -88,7 +93,19 @@ try {
   const projectA = await createProject(pool, ctxA, { title: 'مشروع أ', description: '' });
   const projectB = await createProject(pool, ctxB, { title: 'مشروع ب', description: '' });
   check('project created in org A', Boolean(projectA?.id));
-  await createBoard(pool, ctxA, { projectId: projectA!.id, title: 'سبورة أ', doc: emptyDoc() });
+  const boardA = await createBoard(pool, ctxA, { projectId: projectA!.id, title: 'سبورة أ', doc: emptyDoc() });
+  const share = await createBoardShare(pool, ctxA, boardA!.id, 7);
+  check('board share token opens the board for its org only', await hasBoardShare(pool, ctxA, boardA!.id, share.token));
+  check('board share token is rejected in another org', !(await hasBoardShare(pool, ctxB, boardA!.id, share.token)));
+  await revokeBoardShares(pool, ctxA, boardA!.id);
+  check('revoked board share token is rejected', !(await hasBoardShare(pool, ctxA, boardA!.id, share.token)));
+
+  await saveConsent(pool, userA.id, { ageBand: 'adult', guardianConsent: false });
+  const consentA = await getConsent(pool, userA.id);
+  check('consent roundtrips for its own user', consentA?.ageBand === 'adult');
+  check('RLS hides another user consent', (await getConsent(pool, userB.id)) === null);
+  await saveConsent(pool, userB.id, { ageBand: 'minor', guardianConsent: true, guardianEmail: 'guardian@example.test' });
+  check('minor guardian consent is stored', (await getConsent(pool, userB.id))?.guardianConsent === true);
 
   const aProjects = await listProjects(pool, ctxA);
   check('org A sees only its project', aProjects.length === 1 && aProjects[0]?.id === projectA!.id);
@@ -287,6 +304,8 @@ try {
     await client.query("delete from platform_audit where actor_user_id like 'test-%'");
   } finally {
     client.release();
+    await withUser(pool, userA.id, (db) => db.execute(sql`delete from user_consents where user_id = ${userA.id}`)).catch(() => undefined);
+    await withUser(pool, userB.id, (db) => db.execute(sql`delete from user_consents where user_id = ${userB.id}`)).catch(() => undefined);
     await pool.end();
   }
 }

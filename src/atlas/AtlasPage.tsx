@@ -63,11 +63,22 @@ export function AtlasPage() {
       });
       instance.addControl(new NavigationControl({ visualizePitch: true }), 'top-left');
       instance.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
-      instance.on('load', () => { if (!cancelled) setReady(true); });
+      let loaded = false;
+      const timeout = window.setTimeout(() => {
+        if (!cancelled && !loaded) setError('انتهت مهلة تحميل الخريطة');
+      }, 12_000);
+      instance.on('load', () => {
+        loaded = true;
+        window.clearTimeout(timeout);
+        if (!cancelled) { setReady(true); setError(null); }
+      });
+      instance.on('idle', () => { if (!cancelled && loaded) setError(null); });
       instance.on('error', (event) => {
         const message = event.error instanceof Error ? event.error.message : 'تعذّر تحميل مصدر الخريطة';
-        if (!cancelled) setError(message);
+        if (!cancelled && !loaded) setError(message);
       });
+      const clear = () => window.clearTimeout(timeout);
+      instance.once('remove', clear);
       map.current = instance;
     }).catch((reason: unknown) => {
       if (!cancelled) setError(reason instanceof Error ? reason.message : 'تعذّر تحميل MapLibre');
@@ -79,7 +90,8 @@ export function AtlasPage() {
       map.current?.remove();
       map.current = null;
     };
-  }, [region]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!ready || !map.current) return;
@@ -94,6 +106,12 @@ export function AtlasPage() {
     });
     return () => { cancelled = true; };
   }, [ready, pins]);
+
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    const preset = REGIONS.find((item) => item.id === region);
+    if (preset) map.current.flyTo({ center: preset.center, zoom: preset.zoom, duration: 600 });
+  }, [region, ready]);
 
   const go = (id: string) => {
     const preset = REGIONS.find((item) => item.id === id);

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dataUriToBlob, keylessTts, parseTtsPayload, TEXT_TO_SPEECH_ENDPOINT, ttsVoice } from '../../src/ai/tts';
+import { configureTtsProxy, dataUriToBlob, keylessTts, parseTtsPayload, TEXT_TO_SPEECH_ENDPOINT, ttsVoice } from '../../src/ai/tts';
 
 afterEach(() => {
+  configureTtsProxy(null);
   vi.unstubAllGlobals();
 });
 
@@ -40,3 +41,20 @@ describe('keyless TTS provider', () => {
     expect(body.voice).toBe('ar-EG-SalmaNeural');
   });
 });
+
+  it('uses the authenticated Worker proxy when configured', async () => {
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([0x49, 0x44, 0x33]), {
+      status: 200,
+      headers: { 'content-type': 'audio/mpeg' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    configureTtsProxy({ url: '/api/orgs/org-1/tts', token: 'session-token' });
+
+    const audio = await keylessTts.synthesize({ text: 'مرحباً', lang: 'ar-EG' });
+
+    expect(audio.type).toBe('audio/mpeg');
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/orgs/org-1/tts');
+    expect((init?.headers as Record<string, string>).authorization).toBe('Bearer session-token');
+    expect(JSON.parse(String(init?.body))).toEqual({ text: 'مرحباً', lang: 'ar' });
+  });

@@ -19,3 +19,15 @@ test('signup requires an age answer and legal consent', async ({ page }) => {
   await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
   await expect(page.getByText('حدّد عمرك قبل إنشاء الحساب.')).toBeVisible();
 });
+
+test('minor signup requires a guardian email before account creation', async ({ page }) => {
+  await page.goto('/signup');
+  await page.getByRole('textbox', { name: 'الاسم' }).fill('فحص ولي الأمر');
+  await page.getByRole('textbox', { name: 'الإيميل' }).fill(`minor-${Date.now()}@example.test`);
+  await page.getByLabel('كلمة المرور').fill('Legal-Pass-12345');
+  await page.getByLabel('أقل من 18').check();
+  await page.getByRole('checkbox').first().check();
+  await page.getByRole('checkbox').last().check();
+  await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
+  await expect(page.getByText('أدخل بريد ولي الأمر لحسابات أقل من 18.')).toBeVisible();
+});
