@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { BoardCommand, BoardDoc } from '../../shared/board/model';
+import type { BoardCommand, BoardDoc, BoardElement } from '../../shared/board/model';
 import { opsToCommands, type LessonScript } from '../../shared/ai/protocol';
-import { findFreeSpot } from '../../shared/board/geometry';
+import { elementBounds, findFreeSpot } from '../../shared/board/geometry';
 import { diagramCommands, type DiagramKind, type RenderedDiagram } from '../board/diagrams';
 import { DiagramLab } from './DiagramLab';
 import { apiFetch, ApiError } from '../app/api';
@@ -18,6 +18,7 @@ interface AgentPanelProps {
   orgId: string;
   token: string | null;
   getDoc: () => BoardDoc;
+  selection?: BoardElement | null;
   pdfContext?: PdfSelection | null;
   onClearPdf?: () => void;
   onApply: (commands: BoardCommand[], focusKey?: number) => void;
@@ -41,15 +42,50 @@ interface Source {
   extract: string;
 }
 
-function boardSummary(doc: BoardDoc): string {
+const KIND_LABEL: Record<BoardElement['kind'], string> = {
+  stroke: 'رسم',
+  text: 'نص',
+  shape: 'شكل',
+  line: 'خط',
+  sticky: 'ملاحظة',
+  tool: 'أداة',
+  image: 'صورة',
+};
+
+function selectionDetail(element: BoardElement): string {
+  switch (element.kind) {
+    case 'text':
+    case 'sticky':
+      return `${KIND_LABEL[element.kind]}: ${element.text.slice(0, 160)}`;
+    case 'shape':
+      return `شكل ${element.shape}`;
+    case 'line':
+      return `خط ${element.arrow ? 'بسهم' : 'عادي'}`;
+    case 'stroke':
+      return `رسم حر من ${element.points.length} نقطة`;
+    case 'tool':
+      return `أداة ${element.tool}: ${element.title}`;
+    case 'image':
+      return `صورة: ${element.alt.slice(0, 120)}`;
+  }
+}
+
+function boardSummary(doc: BoardDoc, selection?: BoardElement | null): string {
   const texts = doc.elements
     .filter((element) => element.kind === 'text' || element.kind === 'sticky')
     .slice(-12)
     .map((element) => `- ${element.text.slice(0, 120)}`);
-  return [`العنوان: ${doc.title}`, `عدد العناصر: ${doc.elements.length}`, ...texts].join('\n');
+  const lines = [`العنوان: ${doc.title}`, `عدد العناصر: ${doc.elements.length}`, ...texts];
+  if (selection) {
+    const bounds = elementBounds(selection);
+    lines.push(
+      `- العنصر المحدد: id=${selection.id} kind=${selection.kind} x=${Math.round(bounds.x)} y=${Math.round(bounds.y)} w=${Math.round(bounds.w)} h=${Math.round(bounds.h)} — ${selectionDetail(selection)}`,
+    );
+  }
+  return lines.join('\n');
 }
 
-export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApply, onFocusStep, onUndoAgent, onClose }: AgentPanelProps) {
+export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClearPdf, onApply, onFocusStep, onUndoAgent, onClose }: AgentPanelProps) {
   const [prompt, setPrompt] = useState('');
   const [duration, setDuration] = useState(10);
   const [audience, setAudience] = useState<'class' | 'student'>('class');
@@ -257,7 +293,7 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
           audience,
           language: 'ar',
           mode,
-          boardSummary: boardSummary(base),
+          boardSummary: boardSummary(base, selection),
           doc: base,
           pdfText: pdfContext?.text,
           pdfPages: pdfContext?.pages,
@@ -322,6 +358,15 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
       {diagramOpen && <DiagramLab onAdd={addDiagram} onClose={() => setDiagramOpen(false)} />}
 
       {error && <ErrorNote>{error}</ErrorNote>}
+
+      {selection && (
+        <div className="flex items-start gap-2 rounded-xl border border-violet-200 bg-violet-50 px-2.5 py-2 text-[11px] text-violet-900">
+          <span className="min-w-0 flex-1">
+            المحدد: <strong>{KIND_LABEL[selection.kind]}</strong> — {selectionDetail(selection)}
+          </span>
+          <span className="shrink-0 text-violet-500">سياق للوكيل</span>
+        </div>
+      )}
 
       {pdfContext && (
         <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-2 text-[11px] text-sky-900">

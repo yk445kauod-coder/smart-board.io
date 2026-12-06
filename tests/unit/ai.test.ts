@@ -161,6 +161,20 @@ describe('visual lesson templates', () => {
     }
   });
 
+  it('keeps exercise answers off the board and shades exactly one pizza quarter', () => {
+    const fractions = matchVisualTemplate('اشرح الكسور الاعتيادية');
+    expect(fractions?.id).toBe('fractions');
+    const practice = fractions?.steps.find((step) => step.title === 'تدرّب');
+    const practiceWrites = practice?.ops.filter((op) => op.op === 'write').map((op) => op.text) ?? [];
+    expect(practiceWrites).not.toContain('3/5');
+    expect(practiceWrites).toContain('؟');
+
+    const pizza = fractions?.steps.find((step) => step.title === 'مثال من الحياة');
+    const fills = pizza?.ops.filter((op) => op.op === 'rect').map((op) => op.fill) ?? [];
+    expect(fills.filter((fill) => fill === '#fbbf24')).toHaveLength(1);
+    expect(fills.filter((fill) => fill === '#fef3c7')).toHaveLength(1);
+  });
+
   it('accepts mermaid and latex ops without rendering them on the server', () => {
     const script = parseLessonScript({
       title: 'معادلة',

@@ -34,6 +34,24 @@ node scripts/check-secrets.mjs       → pass
 **Still not production-ready:** legal review/guardian identity verification, impersonation, server STT, real-device APK/Atlas/3Dmol verification, rebuilt APK, and an SLA for the unofficial TTS upstream. See the professional-pass document for the full list.
 
 
+## 3.2l سياق العنصر المحدد للوكيل ودقة قالب الكسور (2026-11-27)
+
+**الطلب:** التأكد أن السبورة والوكيل في مستوى منتج ينافس، ثم دمج تحسين ملموس.
+
+**ما تغيّر:**
+1. **سياق التحديد:** `BoardEditor` يمرّر العنصر المحدد إلى `BoardPage` ثم `AgentPanel`. الملخص يضم `id` والنوع والموضع والنص، وشريط «المحدد — سياق للوكيل» يظهر فوق الطلب. تعليمات الوكيل تسمح بـ`erase` للمعرّف المحدد ثم إعادة الرسم.
+2. **قالب الكسور:** البيتزا صارت مربعة بأربعة أرباع، ربع واحد فقط ملوّن (`#fbbf24`)، والإجابة `3/5` استُبدلت بـ`؟`؛ الإجابة في `say` فقط.
+3. **تعليمات الوكيل:** «الإجابة في say فقط» و«العنصر المحدد» ووسم `boardSummary` كبيانات غير موثوقة.
+
+**التحقق:**
+```text
+npx tsc -p tsconfig.app.json --noEmit → pass
+npx tsc -p tsconfig.api.json --noEmit  → pass
+npx eslint .                          → pass
+npx vitest run                        → 25 files, 162/162 tests pass
+```
+`pnpm verify` الكامل: exit 0 — 162 اختباراً، `ISOLATION PASS`، build، 18 E2E ناجحاً و8 متخطاة. **غير مختبر:** تفاعل تحديد حقيقي مع الوكيل في متصفح مصادق (يحتاج `E2E_EMAIL`/`E2E_PASSWORD`).
+
 ## 3.2k تعطيل Gemini في إعداد النشر (2026-11-27)
 
 `wrangler-api.toml` كان يضع `gemini` في `AI_APPROVED_PROVIDERS` مع `GEMINI_ENABLED=1` رغم منع قواعد المشروع الحالية. أُزيل من قائمة production وstaging وضُبط `GEMINI_ENABLED=0`؛ المحول يبقى في الكود للتاريخ فقط. راجع ADR-070.
