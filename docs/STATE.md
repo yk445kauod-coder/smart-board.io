@@ -1,5 +1,62 @@
 # STATE — SmartBoard AI
 
+## 3.4 Keyless-first providers, BlockRun primary (2026-12-06)
+
+**Trigger:** owner corrected ADR-077: keyless providers and BlockRun are primary, not
+fallback, because the keyed free quotas are too small.
+
+**Changed:**
+1. Router priority: `blockrun(10) → ovhcloud(20) → freeai(30) → kilo(40) →
+   workers-ai(50) → openrouter(60) → pollinations(70) → freellmapi(75, dev) →
+   gemini(80, disabled) → codecraft(90, dev)`.
+2. BlockRun default model is now `nvidia/nemotron-3.5-bolt`. The previous
+   `nemotron-3-ultra-550b` and `nemotron-3.5-lightning` returned empty content or
+   exceeded 45 s on a full Arabic lesson.
+3. Production `AI_APPROVED_PROVIDERS` now includes the four keyless providers;
+   `BLOCKRUN_ENABLED`, `OVH_AI_ENABLED`, `FREEAI_ENABLED`, `KILO_ENABLED` are `1`
+   in both production and staging.
+4. Keyless adapters use a 45 s timeout and one transport attempt; keyed providers keep
+   20 s and two attempts. This prevents four keyless providers from multiplying a
+   failure into the old 139 s request.
+5. Keyless stays `prompt-only`: no board summary, PDF text, student name, email or phone.
+
+**Evidence (real requests, 2026-12-06):**
+```text
+Direct adapter benchmark, Arabic water-cycle lesson:
+blockrun / nvidia/nemotron-3.5-bolt → 15.2s, 10 steps, valid JSON
+blockrun / nemotron-3-ultra-550b   → >45s, empty
+blockrun / nemotron-3.5-lightning  → 43.8s, empty
+blockrun / minimax-m3.1-flash      → 37.4s, empty
+kilo / nemotron-3.5-lightning:free → >45s
+freeai / qwen7b                    → >45s
+ovhcloud                           → HTTP 429 (2/min IP limit)
+
+Production Worker lesson after deploy:
+POST /api/orgs/:id/ai/lesson → 200 in 19.72s, provider=blockrun,
+model=nvidia/nemotron-3.5-bolt, 9 steps.
+```
+Before the model change the same production lesson took 59–74 s and ended on
+`workers-ai`; the keyless attempts had all failed. The test account was deleted with
+`DELETE /api/me` (1 org removed).
+
+**Verification:**
+```text
+corepack pnpm test      → 27 files, 177/177 tests
+corepack pnpm typecheck → exit 0
+corepack pnpm lint      → exit 0
+corepack pnpm build     → exit 0 (28.49s)
+Worker deploy           → version e6b92ba3-0ea1-49e4-a638-53115256008c
+```
+
+**Known limits / open risks:**
+- BlockRun/Kilo free tiers may log or use prompts; no PII is sent, but legal review for
+  commercial use and under-18 users is still open. Owner explicitly accepted this risk.
+- Keyless is `prompt-only`, so PDF/board context is not sent to the primary provider.
+  This is a product limitation for PDF lessons, not a silent success.
+- No SLA: BlockRun 30/min, OVH 2/min, Free.ai 30K tokens/day, Kilo 200/hr. 429s are
+  expected; Workers AI remains the first keyed fallback.
+- The 1.0.1 APK install on a physical Samsung M11 is still untested.
+
 ## 3.3 Mobile shell, honest quotas, and Android 1.0.1 (2026-12-06)
 
 **Trigger:** owner reported a broken mobile layout, an APK that will not install on a Samsung M11 (2 GB RAM), and asked for the real free-tier limits.
@@ -862,9 +919,10 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
 - **AI**: streaming وإيقاف/أكمل وSTT وPDF Lab/Live وAgent control منفذة ومختبرة بـ mock؛
   لا benchmark عربي للموديلات. المزودون الحقيقيون لم يُختبروا، ولا rollback للخطوات إذا فشل المزود بعد إرسال جزء.
   بحث Wikipedia يعمل ويعرض المصادر، لكن المصادر لا تُرسم على السبورة بعد.
-- **AI providers**: `AI_APPROVED_PROVIDERS=workers-ai,openrouter,pollinations` في Worker الإنتاج
-  حسب قائمة المالك. **المراجعة القانونية للشروط ما زالت مفتوحة**، فهذا اعتماد تشغيلي مؤقت
-  وليس إغلاقاً لبند بوابة الإطلاق. `AI_MOCK=1` للتطوير فقط.
+- **AI providers**: `AI_APPROVED_PROVIDERS=blockrun,ovhcloud,freeai,kilo,workers-ai,openrouter,pollinations`
+  في Worker الإنتاج بعد ADR-079. BlockRun هو الأول وموديله `nvidia/nemotron-3.5-bolt`
+  (19.72s/9 خطوات مقاسة). **المراجعة القانونية للشروط ما زالت مفتوحة**، فهذا اعتماد
+  تشغيلي مؤقت وليس إغلاقاً لبند بوابة الإطلاق. `AI_MOCK=1` للتطوير فقط.
 - **CodeCraft**: `GET /v1/models` 200 (33 موديلاً)، لكن chat 402 `insufficient_quota`
   (Billing verification failed) لكل موديل/طريقة إرسال. الكود يصنّفه non-retryable ويتجاوزه؛
   يبقى dev-only. تفعيل الخطة المجانية/الرصيد من لوحة CodeCraft مطلوب، وليس تغيير كود.

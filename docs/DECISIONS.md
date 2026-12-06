@@ -1434,3 +1434,37 @@ SMTP/مزود بريد. `requireAuth` كان يرفض كل طلب غير `/api/m
 ادعاءً بأن التسجيل موثّق. المراجعة القانونية لبيانات القاصرين ما زالت مطلوبة.
 
 **الحالة:** مُنفّذ؛ إرسال البريد معلّق.
+
+## ADR-079 — الـkeyless هي الأساس، وBlockRun أول مزود (2026-12-06)
+
+**السياق:** طلب المالك تصحيح ترتيب ADR-077: «الـkeyless أساسي، وBlockRun أساسي،
+وكل الحاجات دي أساسية مش ثانوية لأن المفاتيح العادية غير مناسبة لأنها قليلة جداً».
+الترتيب السابق كان يضع Workers AI/OpenRouter/Pollinations أولاً، والـkeyless احتياطياً.
+
+**القياس (2026-12-06):**
+- BlockRun `nvidia/nemotron-3.5-bolt` على درس عربي كامل: **15.2s محلياً**،
+  **19.7s من Worker منشور**، 9 خطوات، JSON صالح.
+- BlockRun `nemotron-3-ultra-550b`: >45s/فارغ؛ `nemotron-3.5-lightning` و
+  `minimax-m3.1-flash` و`super-120b`: محتوى فارغ بعد 37–44s.
+- OVHcloud: 429 عند 2/min؛ Free.ai: >45s في الدرس الكامل؛ Kilo: >45s.
+- Workers AI fallback: 10.5–12.3s بعد فشل keyless.
+
+**القرار:**
+1. الأولوية: **BlockRun (10) ← OVHcloud (20) ← Free.ai (30) ← Kilo (40) ←
+   Workers AI (50) ← OpenRouter (60) ← Pollinations (70) ← FreeLLMAPI/OmniRoute
+   (75، تطوير) ← Gemini (80، معطّل) ← CodeCraft (90، تطوير)**.
+2. موديل BlockRun الافتراضي `nvidia/nemotron-3.5-bolt`؛ لا نستخدم ultra/lightning
+   للدروس لأنها لا تُرجع محتوى صالحاً في المهلة.
+3. كل keyless `prompt-only`؛ لا boardSummary/PDF/PII.
+4. `AI_APPROVED_PROVIDERS` في production =
+   `blockrun,ovhcloud,freeai,kilo,workers-ai,openrouter,pollinations`.
+5. مهلة keyless 45s ومحاولة نقل واحدة (`maxTransportAttempts=1`) حتى لا يتكرر
+   سيناريو 139s؛ المزودون بالمفاتيح يبقون 20s ومحاولتين.
+6. عند فشل كل keyless يعمل Workers AI ثم المفاتيح؛ التسجيل والحفظ لا يتأثران.
+
+**المخاطر المقبولة:** BlockRun/Kilo طبقات مجانية قد تستخدم الـprompt؛ لا PII.
+الاستخدام التجاري/أقل من 18 غير محسوم قانونياً. المالك قبل المخاطرة صراحةً لتوفير
+الحصة؛ تبقى المراجعة القانونية مطلوبة قبل تسويق واسع. لا SLA، و429 وارد.
+
+**الحالة:** مُنفّذ ومنشور (Worker `e6b92ba3-0ea1-49e4-a638-53115256008c` قبل
+تحديثات docs)؛ ADR-077 مُلغى فعلياً.
