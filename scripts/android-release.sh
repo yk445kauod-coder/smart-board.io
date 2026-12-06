@@ -85,35 +85,41 @@ KEY_PASSWORD="${SMARTBOARD_ANDROID_KEY_PASSWORD:-$PASSWORD}"
 echo "Building SmartBoard AI $VERSION for: $TARGETS"
 # shellcheck disable=SC2086
 VITE_API_BASE="${VITE_API_BASE:-https://smartboard-ai-api.yk445kauod.workers.dev}" \
-  $PNPM tauri android build --apk --target $TARGETS --ci
+  $PNPM tauri android build --apk --split-per-abi --target $TARGETS --ci
 
-UNSIGNED="$(find "$ROOT/src-tauri/gen/android/app/build/outputs/apk" -path '*/release/*' -name '*-unsigned.apk' -print | head -1)"
-if [ -z "$UNSIGNED" ]; then
+mapfile -t UNSIGNED_APKS < <(find "$ROOT/src-tauri/gen/android/app/build/outputs/apk" -path '*/release/*' -name '*-unsigned.apk' -print | sort)
+if [ "${#UNSIGNED_APKS[@]}" -eq 0 ]; then
   echo "Release APK not found. Check the Tauri build output." >&2
   exit 1
 fi
 
-BASE_NAME="smartboard-ai-${VERSION}-arm64-armv7"
-ALIGNED="$OUT_DIR/${BASE_NAME}-aligned.apk"
-OUTPUT="$OUT_DIR/${BASE_NAME}.apk"
-if ! "$ZIPALIGN" -P 16 -p -f 4 "$UNSIGNED" "$ALIGNED"; then
-  # Older build-tools lack -P; keep 4 KB alignment as a fallback.
-  "$ZIPALIGN" -p -f 4 "$UNSIGNED" "$ALIGNED"
-fi
-SMARTBOARD_ANDROID_STORE_PASS="$PASSWORD" SMARTBOARD_ANDROID_KEY_PASS="$KEY_PASSWORD" "$APKSIGNER" sign \
-  --ks "$KEYSTORE" \
-  --ks-key-alias "$KEY_ALIAS" \
-  --ks-pass env:SMARTBOARD_ANDROID_STORE_PASS \
-  --key-pass env:SMARTBOARD_ANDROID_KEY_PASS \
-  --out "$OUTPUT" \
-  "$ALIGNED"
-rm -f "$ALIGNED"
-
-"$APKSIGNER" verify --verbose --print-certs "$OUTPUT" | sed -n '1,12p'
-echo "APK: $OUTPUT"
-if command -v sha256sum >/dev/null 2>&1; then
-  sha256sum "$OUTPUT" | awk '{print $1}' > "$OUTPUT.sha256"
-else
-  shasum -a 256 "$OUTPUT" | awk '{print $1}' > "$OUTPUT.sha256"
-fi
-echo "SHA-256: $(cat "$OUTPUT.sha256")"
+for UNSIGNED in "${UNSIGNED_APKS[@]}"; do
+  case "$(basename "$UNSIGNED")" in
+    *arm64*|*aarch64*) ABI="arm64-v8a" ;;
+    *armv7*|*armeabi*) ABI="armeabi-v7a" ;;
+    *) ABI="universal" ;;
+  esac
+  BASE_NAME="smartboard-ai-${VERSION}-${ABI}"
+  ALIGNED="$OUT_DIR/${BASE_NAME}-aligned.apk"
+  OUTPUT="$OUT_DIR/${BASE_NAME}.apk"
+  if ! "$ZIPALIGN" -P 16 -p -f 4 "$UNSIGNED" "$ALIGNED"; then
+    # Older build-tools lack -P; keep 4 KB alignment as a fallback.
+    "$ZIPALIGN" -p -f 4 "$UNSIGNED" "$ALIGNED"
+  fi
+  SMARTBOARD_ANDROID_STORE_PASS="$PASSWORD" SMARTBOARD_ANDROID_KEY_PASS="$KEY_PASSWORD" "$APKSIGNER" sign \
+    --ks "$KEYSTORE" \
+    --ks-key-alias "$KEY_ALIAS" \
+    --ks-pass env:SMARTBOARD_ANDROID_STORE_PASS \
+    --key-pass env:SMARTBOARD_ANDROID_KEY_PASS \
+    --out "$OUTPUT" \
+    "$ALIGNED"
+  rm -f "$ALIGNED"
+  "$APKSIGNER" verify --verbose --print-certs "$OUTPUT" | sed -n '1,12p'
+  echo "APK: $OUTPUT"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$OUTPUT" | awk '{print $1}' > "$OUTPUT.sha256"
+  else
+    shasum -a 256 "$OUTPUT" | awk '{print $1}' > "$OUTPUT.sha256"
+  fi
+  echo "SHA-256: $(cat "$OUTPUT.sha256")"
+done
