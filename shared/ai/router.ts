@@ -39,6 +39,10 @@ export interface ProviderAdapter {
    * 'prompt-only' keeps the teacher request and drops everything before it.
    */
   contextPolicy?: 'full' | 'prompt-only';
+  /** Per-provider HTTP timeout. Slow free tiers get a larger budget than keyed fallbacks. */
+  timeoutMs?: number;
+  /** Free tiers should fail over after one 429/5xx instead of retrying the same IP-limited endpoint. */
+  maxTransportAttempts?: number;
   complete(request: CompletionRequest): Promise<ProviderCompletion>;
   /** Optional token stream. Must return the full text as well. */
   stream?(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion>;
@@ -203,7 +207,8 @@ export class ModelRouter {
         : request.messages;
       let stopProvider = false;
       validationLoop: for (let validationAttempt = 1; validationAttempt <= this.maxValidationAttempts; validationAttempt += 1) {
-        for (let transportAttempt = 1; transportAttempt <= this.maxTransportAttempts; transportAttempt += 1) {
+        const transportLimit = provider.maxTransportAttempts ?? this.maxTransportAttempts;
+        for (let transportAttempt = 1; transportAttempt <= transportLimit; transportAttempt += 1) {
           const started = Date.now();
           let text = '';
           let emitted = false;
@@ -240,7 +245,7 @@ export class ModelRouter {
               throw new RouterError('stream failed after partial output', attempts);
             }
             if (!validating) {
-              if (isRetryableProviderError(error) && transportAttempt < this.maxTransportAttempts) {
+              if (isRetryableProviderError(error) && transportAttempt < transportLimit) {
                 if (this.retryDelayMs > 0) await this.sleep(this.retryDelayMs);
                 continue;
               }
@@ -277,7 +282,8 @@ export class ModelRouter {
         : request.messages;
       let stopProvider = false;
       validationLoop: for (let validationAttempt = 1; validationAttempt <= this.maxValidationAttempts; validationAttempt += 1) {
-        for (let transportAttempt = 1; transportAttempt <= this.maxTransportAttempts; transportAttempt += 1) {
+        const transportLimit = provider.maxTransportAttempts ?? this.maxTransportAttempts;
+        for (let transportAttempt = 1; transportAttempt <= transportLimit; transportAttempt += 1) {
           const started = Date.now();
           let validating = false;
           try {
@@ -291,7 +297,7 @@ export class ModelRouter {
             const reason = error instanceof Error ? error.message : String(error);
             attempts.push(`${provider.id}#${validationAttempt}.${transportAttempt}: ${reason}`);
             if (!validating) {
-              if (isRetryableProviderError(error) && transportAttempt < this.maxTransportAttempts) {
+              if (isRetryableProviderError(error) && transportAttempt < transportLimit) {
                 if (this.retryDelayMs > 0) await this.sleep(this.retryDelayMs);
                 continue;
               }
