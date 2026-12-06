@@ -160,6 +160,7 @@ export interface BoardEditorProps {
   onTitleChange?: (title: string) => void;
   onDocChange: (doc: BoardDoc) => void;
   onEditingChange?: (editing: boolean) => void;
+  onSelectionChange?: (element: BoardElement | null) => void;
   onBack?: () => void;
   onSaveToLibrary?: (doc: BoardDoc) => void;
   onAgentOpen?: () => void;
@@ -180,6 +181,7 @@ export function BoardEditor({
   onTitleChange,
   onDocChange,
   onEditingChange,
+  onSelectionChange,
   onBack,
   onSaveToLibrary,
   onAgentOpen,
@@ -292,6 +294,10 @@ export function BoardEditor({
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  useEffect(() => {
+    onSelectionChange?.(doc.elements.find((element) => element.id === selectedId) ?? null);
+  }, [doc.elements, onSelectionChange, selectedId]);
 
   // Focus after the opening pointerup, otherwise the browser's default focus
   // handling blurs the textarea immediately and commits an empty element.
