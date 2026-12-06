@@ -48,9 +48,9 @@ node scripts/check-secrets.mjs       → pass
 npx tsc -p tsconfig.app.json --noEmit → pass
 npx tsc -p tsconfig.api.json --noEmit  → pass
 npx eslint .                          → pass
-npx vitest run                        → 25 files, 162/162 tests pass
+npx vitest run                        → 26 files, 165/165 tests pass
 ```
-`pnpm verify` الكامل: exit 0 — 162 اختباراً، `ISOLATION PASS`، build، 18 E2E ناجحاً و8 متخطاة. **غير مختبر:** تفاعل تحديد حقيقي مع الوكيل في متصفح مصادق (يحتاج `E2E_EMAIL`/`E2E_PASSWORD`).
+`pnpm verify` الكامل: exit 0 — 165 اختباراً، `ISOLATION PASS`، build، 18 E2E ناجحاً و8 متخطاة. الدمج: PR #75 → `acb458f`. النشر: Pages (`smartboard-eg` و`smartboardai`) وWorker `smartboard-ai-api`؛ `/api/health` = `{"ok":true,"db":true}`، `/api/consent` = 401، `/board` = 200. **غير مختبر:** تفاعل تحديد حقيقي مع الوكيل في متصفح مصادق (يحتاج `E2E_EMAIL`/`E2E_PASSWORD`).
 
 ## 3.2k تعطيل Gemini في إعداد النشر (2026-11-27)
 
