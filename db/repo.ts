@@ -29,6 +29,7 @@ import {
   boards,
   libraryItems,
   memberships,
+  orgBilling,
   organizations,
   plans,
   projects,
@@ -103,6 +104,31 @@ export async function listPlans(pool: Pool, userId: string): Promise<Plan[]> {
       active: row.active,
       sortOrder: row.sortOrder,
     }));
+  });
+}
+
+export async function getOrgPlan(pool: Pool, ctx: OrgContext): Promise<Plan | null> {
+  return withOrg(pool, ctx, async (db) => {
+    const [row] = await db
+      .select({
+        id: plans.id,
+        name: plans.name,
+        priceCents: plans.priceCents,
+        currency: plans.currency,
+        maxSeats: plans.maxSeats,
+        aiDaily: plans.aiDaily,
+        ttsDaily: plans.ttsDaily,
+        pdfDaily: plans.pdfDaily,
+        storageBytes: plans.storageBytes,
+        monthlyCredits: plans.monthlyCredits,
+        active: plans.active,
+        sortOrder: plans.sortOrder,
+      })
+      .from(orgBilling)
+      .innerJoin(plans, eq(orgBilling.planId, plans.id))
+      .where(eq(orgBilling.orgId, ctx.orgId))
+      .limit(1);
+    return row ?? null;
   });
 }
 

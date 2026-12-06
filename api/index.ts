@@ -65,6 +65,7 @@ import {
   listPlatformAudit,
   setAiEnabled,
   recordAudit,
+  getOrgPlan,
   getStorageSnapshot,
   commitStorage,
   releaseCommittedStorage,
@@ -581,8 +582,27 @@ async function requireAiEnabled(c: Context<AppEnv>): Promise<void> {
   }
 }
 
+async function effectiveAiLimits(c: Context<AppEnv>, org: OrgContext) {
+  const envLimits = parseAiLimits(c.env);
+  let plan: Awaited<ReturnType<typeof getOrgPlan>> = null;
+  try {
+    plan = await getOrgPlan(pool(c), org);
+  } catch {
+    // Keep the env guard if the plan lookup fails; never fail open.
+  }
+  if (!plan) return envLimits;
+  const orgLimit = Math.max(0, Math.min(envLimits.org, plan.aiDaily));
+  return {
+    ...envLimits,
+    org: orgLimit,
+    user: Math.min(envLimits.user, orgLimit),
+  };
+}
+
 async function reserveAi(c: Context<AppEnv>, task: string): Promise<{ id: string; charged: boolean }> {
   const org = c.get('org');
+  const limits = await effectiveAiLimits(c, org);
+  if (limits.org <= 0) throw new HTTPException(429, { message: 'ai_daily_limit_reached' });
   let charge: Awaited<ReturnType<typeof consumeOrgCredit>> = { ok: true, charged: false, balance: null };
   try {
     charge = await consumeOrgCredit(pool(c), org, 1, `ai_${task}`, c.get('requestId'));
@@ -596,7 +616,7 @@ async function reserveAi(c: Context<AppEnv>, task: string): Promise<{ id: string
   let reservation: Awaited<ReturnType<typeof reserveAiQuota>>;
   try {
     reservation = await reserveAiQuota(pool(c), org, {
-      ...parseAiLimits(c.env),
+      ...limits,
       task,
       ttlSeconds: 900,
     });
@@ -761,6 +781,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
   const org = c.get('org');
   const body = await jsonBody(c, AiLessonRequest);
   const sources = await resolveLessonSources(body);
+  const rag = body.useKnowledge ? await retrieveKnowledge(c, body.prompt) : [];
   const messages = buildLessonMessages({
     prompt: body.prompt,
     language: body.language,
@@ -768,7 +789,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
     grade: body.grade,
     boardSummary: body.boardSummary,
     sources,
-    rag: body.useKnowledge ? await retrieveKnowledge(c, body.prompt) : [],
+    rag,
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
     mode: body.mode,
@@ -798,6 +819,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       provider: result.provider,
       model: result.model,
       latencyMs: result.latencyMs,
+      knowledge: rag.map(({ title, score }) => ({ title, score: Math.round(score * 1000) / 1000 })),
     });
   } catch (error) {
     await releaseAiQuota(pool(c), org, reservation.id).catch(() => undefined);
@@ -817,6 +839,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
   const body = await jsonBody(c, AiLessonRequest);
   const baseDoc = body.doc ?? emptyDoc();
   const sources = await resolveLessonSources(body);
+  const rag = body.useKnowledge ? await retrieveKnowledge(c, body.prompt) : [];
   const messages = buildLessonMessages({
     prompt: body.prompt,
     language: body.language,
@@ -824,7 +847,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     grade: body.grade,
     boardSummary: body.boardSummary,
     sources,
-    rag: body.useKnowledge ? await retrieveKnowledge(c, body.prompt) : [],
+    rag,
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
     mode: body.mode,
@@ -896,6 +919,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
             provider: result.provider,
             model: result.model,
             latencyMs: result.latencyMs,
+            knowledge: rag.map(({ title, score }) => ({ title, score: Math.round(score * 1000) / 1000 })),
           }),
         });
       }
@@ -941,7 +965,7 @@ app.get('/api/orgs/:orgId/ai/usage', async (c) => {
   const org = c.get('org');
   const [snapshot, limits] = await Promise.all([
     getAiQuotaSnapshot(pool(c), org),
-    Promise.resolve(parseAiLimits(c.env)),
+    effectiveAiLimits(c, org),
   ]);
   return c.json({
     enabled: snapshot.enabled,
@@ -1152,13 +1176,20 @@ app.post('/api/orgs/:orgId/boards/:boardId/live', permit('board.read'), async (c
   return c.json({ sealed });
 });
 
-function storageLimits(c: Context<AppEnv>): { orgBytes: number; platformBytes: number } {
+async function storageLimits(c: Context<AppEnv>): Promise<{ orgBytes: number; platformBytes: number }> {
   const positive = (value: string | undefined, fallback: number) => {
     const parsed = Number(value);
     return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
   };
+  const envOrg = positive(c.env.STORAGE_ORG_LIMIT_BYTES, DEFAULT_STORAGE_ORG_LIMIT);
+  let plan: Awaited<ReturnType<typeof getOrgPlan>> = null;
+  try {
+    plan = await getOrgPlan(pool(c), c.get('org'));
+  } catch {
+    // Keep the env guard if the plan lookup fails.
+  }
   return {
-    orgBytes: positive(c.env.STORAGE_ORG_LIMIT_BYTES, DEFAULT_STORAGE_ORG_LIMIT),
+    orgBytes: plan ? Math.min(envOrg, plan.storageBytes) : envOrg,
     platformBytes: positive(c.env.STORAGE_PLATFORM_LIMIT_BYTES, DEFAULT_STORAGE_PLATFORM_LIMIT),
   };
 }
@@ -1203,7 +1234,7 @@ function fileHeaders(object: { contentType: string; size: number; cacheControl: 
 
 app.get('/api/orgs/:orgId/storage', async (c) => {
   const snapshot = await getStorageSnapshot(pool(c), c.get('org'));
-  const limits = storageLimits(c);
+  const limits = await storageLimits(c);
   c.header('cache-control', 'no-store');
   return c.json({
     usedBytes: snapshot?.usedBytes ?? 0,
@@ -1225,7 +1256,7 @@ app.post('/api/orgs/:orgId/uploads', permit('storage.write'), async (c) => {
   if (body.byteLength > MAX_UPLOAD_BYTES) throw new HTTPException(413, { message: 'upload too large' });
   const key = `${org.orgId}/${randomUUID()}.${ext}`;
   const storage = storageFor(c);
-  await reserveStorage(pool(c), org, body.byteLength, storageLimits(c));
+  await reserveStorage(pool(c), org, body.byteLength, await storageLimits(c));
   try {
     await storage.put(key, body, contentType);
   } catch (error) {

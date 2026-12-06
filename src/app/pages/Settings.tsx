@@ -238,8 +238,19 @@ export function SettingsPage() {
                 {billing.plan.name} · {billing.billing?.status === 'suspended' ? 'موقوف' : 'نشط'} · {billing.billing?.seats ?? 1} مقعد
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                الرصيد: {billing.billing?.creditBalance === null ? 'غير محدود' : `${billing.billing?.creditBalance ?? 0} اعتماد`}
-                {' · '}AI اليوم: {billing.usage?.aiToday ?? 0}
+                رصيد الاعتمادات:{' '}
+                {billing.billing?.creditBalance !== null
+                  ? `${billing.billing?.creditBalance ?? 0} اعتماد`
+                  : billing.plan.monthlyCredits > 0
+                    ? `غير مُفعّل — ${billing.plan.monthlyCredits} اعتماد شهرياً بعد الترقية`
+                    : 'لا يوجد رصيد شهري في الخطة المجانية'}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                حدّ AI اليومي: {billing.usage?.aiToday ?? 0}
+                {' / '}
+                {aiUsage?.limits.org ?? billing.plan.aiDaily}
+                {' '}
+                <span className="text-slate-400">(الخطة تسمح بـ {billing.plan.aiDaily} طلباً)</span>
               </p>
               <Link to="/pricing" className="mt-2 inline-flex text-xs font-semibold text-emerald-700 hover:underline">
                 الأسعار والترقية

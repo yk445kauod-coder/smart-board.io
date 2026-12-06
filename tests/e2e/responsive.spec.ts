@@ -1,5 +1,33 @@
 import { expect, test } from '@playwright/test';
 
+const email = process.env.E2E_EMAIL;
+const password = process.env.E2E_PASSWORD;
+
+test('phone app shell has five reachable tabs and a working more sheet', async ({ page }) => {
+  test.skip(!email || !password, 'set E2E_EMAIL and E2E_PASSWORD to run authenticated E2E');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/login');
+  await page.locator('input[type=email]').fill(email!);
+  await page.locator('input[type=password]').fill(password!);
+  await page.getByRole('button', { name: 'دخول' }).click();
+  await page.waitForURL('**/app/projects');
+
+  const bottom = page.getByRole('navigation', { name: 'التنقل السفلي' });
+  await expect(bottom).toBeVisible();
+  await expect(bottom.getByRole('link')).toHaveCount(4);
+  await expect(bottom.getByRole('button', { name: 'المزيد' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+  await bottom.getByRole('button', { name: 'المزيد' }).click();
+  const sheet = page.getByRole('dialog', { name: 'المزيد من التنقل' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'المؤسسة' })).toBeVisible();
+  await sheet.getByRole('link', { name: 'المؤسسة' }).click();
+  await page.waitForURL('**/app/settings');
+  await expect(sheet).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+});
+
 const VIEWPORTS = [
   { name: 'small-phone', width: 320, height: 568 },
   { name: 'phone', width: 390, height: 844 },
