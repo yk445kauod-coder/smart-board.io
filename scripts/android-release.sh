@@ -96,7 +96,7 @@ fi
 for UNSIGNED in "${UNSIGNED_APKS[@]}"; do
   case "$UNSIGNED" in
     *arm64*|*aarch64*) ABI="arm64-v8a" ;;
-    *armv7*|*armeabi*) ABI="armeabi-v7a" ;;
+    *armv7*|*armeabi*|*/arm/*) ABI="armeabi-v7a" ;;
     *) ABI="universal" ;;
   esac
   BASE_NAME="smartboard-ai-${VERSION}-${ABI}"
