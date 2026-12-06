@@ -80,7 +80,7 @@
   - القبول: أوامر الخطوة تظهر تدريجياً، وزر الإيقاف يوقف الطابور.
 - [~] **P2-VIS-06** مكتبات مرئية إضافية (Charts/MapLibre/Science) — MapLibre و3Dmol وAtlas موجودة مسبقاً؛ لا مكتبة Charts جديدة في هذه الجلسة.
   - القبول: كل مكتبة خلف feature flag/حدود واضحة، ولا تزيد الحزمة الأساسية بلا داعٍ.
-- [x] **P2-VIS-07** الوكيل يرى العنصر المحدد على السبورة (id، النوع، الموضع، النص) ويستطيع تعديله بـ`erase` ثم إعادة الرسم. — دليل: `onSelectionChange` في `BoardEditor`، `selection` في `AgentPanel`، وقاعدة `العنصر المحدد` في `shared/ai/prompt.ts`؛ اختبارات typecheck/lint.
+- [x] **P2-VIS-07** الوكيل يرى العنصر المحدد على السبورة (id، النوع، الموضع، النص) ويستطيع تعديله بـ`erase` ثم إعادة الرسم. — دليل: `onSelectionChange` في `BoardEditor`، `selection` في `AgentPanel`، وقاعدة `العنصر المحدد` في `shared/ai/prompt.ts`؛ اختبارات `tests/unit/board-summary.test.ts` + typecheck/lint.
   - القبول: تحديد نص/شكل ثم فتح الوكيل يعرض شريط «المحدد» ويمرّر معرّفه في `boardSummary`.
 - [x] **P2-VIS-08** إصلاح دقة قالب الكسور: ربع واحد فقط ملوّن في البيتزا، والإجابة لا تُرسم على السبورة. — دليل: `shared/ai/visuals.ts` + اختبار «keeps exercise answers off the board and shades exactly one pizza quarter».
   - القبول: البيتزا تحتوي مربعاً واحداً ملوّناً فقط، وسؤال التمرين لا يعرض `3/5` قبل الشرح الصوتي.
