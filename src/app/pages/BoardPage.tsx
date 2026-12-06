@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BoardDoc, emptyDoc } from '../../../shared/board/model';
+import { BoardDoc, emptyDoc, type BoardElement } from '../../../shared/board/model';
 import { BoardEditor, type AgentBatch, type SaveState } from '../../board/BoardEditor';
 import { AgentPanel } from '../../ai/AgentPanel';
 import type { PdfSelection } from '../../pdf/PdfLab';
@@ -72,6 +72,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [agentBatches, setAgentBatches] = useState<AgentBatch[]>([]);
   const [agentUndoSeq, setAgentUndoSeq] = useState(0);
   const [focusStep, setFocusStep] = useState<number | null>(null);
+  const [selectedElement, setSelectedElement] = useState<BoardElement | null>(null);
   const docRef = useRef<BoardDoc | null>(null);
   const titleRef = useRef(title);
   useEffect(() => {
@@ -283,6 +284,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         onTitleChange={onTitleChange}
         onDocChange={onDocChange}
         onEditingChange={onEditingChange}
+        onSelectionChange={setSelectedElement}
         onBack={() => navigate(guest ? '/' : '/app/projects')}
         onSaveToLibrary={guest ? undefined : saveToLibrary}
         onAgentOpen={guest ? undefined : () => { setFocusStep(null); setAgentOpen(true); }}
@@ -299,6 +301,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           orgId={orgId}
           token={token}
           getDoc={() => docRef.current ?? doc}
+          selection={selectedElement}
           pdfContext={pdfContext}
           onClearPdf={() => setPdfContext(null)}
           onApply={(commands, focusKey) => setAgentBatches((previous) => [...previous, { seq: (previous.at(-1)?.seq ?? 0) + 1, commands, focusKey }])}
