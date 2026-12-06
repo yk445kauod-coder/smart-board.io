@@ -27,10 +27,14 @@
 - [x] **PRO-SEC-02** رفض `email_verified:false`. — دليل: `requireAuth` ما عدا `/api/me`.
 - [x] **PRO-SEC-03** حد المقاعد ذري. — دليل: `addMember(maxSeats)` + `pg_advisory_xact_lock`.
 - [x] **PRO-SEC-04** منع SSRF في `baseUrl`. — دليل: `isSafeProviderUrl` يرفض localhost/private/link-local.
-- [~] **PRO-SEC-05** RLS isolation proof. — الكود موجود لكن `tests/integration/isolation.ts` يتخطى نفسه بدون `DATABASE_URL`؛ **غير مختبر** في هذه الجلسة.
-- [ ] **PRO-LEGAL-01** موافقة ولي الأمر/عمر المستخدم. — غير منفذ؛ يحتاج migration وUI ومراجعة قانونية.
+- [x] **PRO-SEC-05** RLS isolation proof. — دليل: `DATABASE_URL` من `.env.local` ثم `pnpm test:isolation` → `ISOLATION PASS` (يشمل `user_consents` و`board_shares`).
+- [x] **PRO-LEGAL-01** موافقة ولي الأمر/عمر المستخدم. — دليل: جدول `user_consents` + `GET/POST /api/consent` + بوابة `ConsentGate` تمنع المتابعة قبل الإقرار؛ تُحفظ فئة العمر وبريد الولي وإقراره. **التحقق القانوني من هوية الولي ما زال مطلوباً قبل الإطلاق.**
+  - القبول: حساب أقل من 18 بلا إقرار لا ينشئ مساحة عمل؛ الإقرار يُحفظ مرة واحدة على الأقل.
 - [ ] **PRO-ADM-01** Impersonation. — enum فقط؛ لا endpoint/UI.
-- [ ] **PRO-TTS-01** TTS عبر Worker مع rate limit. — ما زال المتصفح ينادي `texttospeechh.com` مع timeout وfallback.
+- [x] **PRO-TTS-01** TTS عبر Worker مع rate limit. — دليل: `POST /api/orgs/:orgId/tts` (مصادقة + `board.read` + حد 20/دقيقة + نص ≤800) يعيد `audio/mpeg`؛ اختبار وحدة للوكيل، واختبار حي للمزوّد 200 MP3. الواجهة تستخدم الوكيل عند تسجيل الدخول، وتبقي المتصفح كبديل للضيف/الفشل.
+  - القبول: لا يظهر مفتاح/مزود TTS في المتصفح للمستخدم المسجل، وكل طلب يمر بجلسة وحد.
+- [x] **PRO-SHARE-01** مشاركة سبورة Live برابط منتهي. — دليل: `board_shares` (SHA-256، انتهاء 7 أيام، إلغاء)، زر «إنشاء رابط مشاركة» في `LivePanel`، و`assertBoardRead` يتحقق من التوكن؛ اختبار RBAC + `ISOLATION PASS`.
+  - القبول: رابط صالح يقرأ، ورابط ملغى/منتهٍ/من مؤسسة أخرى يُرفض.
 - [ ] **PRO-APK-01** إعادة بناء APK بالحزمة الجديدة. — لم يُعد البناء في هذه الجلسة.
 
 

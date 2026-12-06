@@ -14,7 +14,8 @@ vi.mock('../../db/repo', async (importOriginal) => {
   return {
     ...actual,
     getMembership: async () => 'student' as const,
-    getBoard: async () => ({ id: 'board-1', createdBy: 'user-test' }),
+    getBoard: async (_pool: unknown, _ctx: unknown, boardId: string) => ({ id: boardId, createdBy: boardId === 'board-2' ? 'teacher-1' : 'user-test' }),
+    hasBoardShare: async (_pool: unknown, _ctx: unknown, _boardId: string, token: string) => token === 'good-share',
   };
 });
 
@@ -82,3 +83,36 @@ describe('RBAC guard on org routes', () => {
     }
   });
 });
+
+  it('requires a valid share token for a student reading a teacher board', async () => {
+    const denied = await app.request('/api/orgs/org-1/boards/board-2', {
+      headers: { authorization: 'Bearer test' },
+    }, env);
+    expect(denied.status).toBe(403);
+
+    const bad = await app.request('/api/orgs/org-1/boards/board-2?share=wrong', {
+      headers: { authorization: 'Bearer test' },
+    }, env);
+    expect(bad.status).toBe(403);
+
+    const allowed = await app.request('/api/orgs/org-1/boards/board-2?share=good-share', {
+      headers: { authorization: 'Bearer test' },
+    }, env);
+    expect(allowed.status).toBe(200);
+  });
+
+  it('proxies TTS through the Worker and returns audio', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ audioDataUri: 'data:audio/mpeg;base64,SUQz' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await app.request('/api/orgs/org-1/tts', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'مرحباً', lang: 'ar' }),
+    }, env);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('audio/mpeg');
+    vi.unstubAllGlobals();
+  });

@@ -19,6 +19,7 @@ interface WorkspaceValue {
   orgId: string;
   platformAdmin: boolean;
   features: FeatureMap;
+  consentRequired: boolean;
   setOrgId: (id: string) => void;
   loading: boolean;
   error: string | null;
@@ -49,6 +50,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [platformAdmin, setPlatformAdmin] = useState(false);
   const [features, setFeatures] = useState<FeatureMap>({ ...DEFAULT_FEATURES });
+  const [consentRequired, setConsentRequired] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!token) {
@@ -61,8 +63,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const result = await apiFetch<{ orgs: OrgSummary[]; platformAdmin?: boolean; features?: FeatureMap }>('/api/me', { token });
+      const result = await apiFetch<{ orgs: OrgSummary[]; platformAdmin?: boolean; features?: FeatureMap; consentRequired?: boolean }>('/api/me', { token });
       setOrgs(result.orgs);
+      setConsentRequired(Boolean(result.consentRequired));
       setPlatformAdmin(Boolean(result.platformAdmin));
       setFeatures({ ...DEFAULT_FEATURES, ...(result.features ?? {}) });
       try { localStorage.setItem(ORGS_CACHE_KEY, JSON.stringify(result.orgs)); } catch { /* ignore */ }
@@ -103,11 +106,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     orgId: orgs.find((o) => o.id === orgId)?.id ?? orgs[0]?.id ?? '',
     platformAdmin,
     features,
+    consentRequired,
     setOrgId,
     loading,
     error,
     refresh,
-  }), [orgs, orgId, platformAdmin, features, setOrgId, loading, error, refresh]);
+  }), [orgs, orgId, platformAdmin, features, consentRequired, setOrgId, loading, error, refresh]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

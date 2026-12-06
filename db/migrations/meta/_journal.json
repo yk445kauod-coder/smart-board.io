@@ -64,6 +64,20 @@
       "when": 1796334764955,
       "tag": "0008_aspiring_eddie_brock",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796555487569,
+      "tag": "0009_damp_agent_zero",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796555585497,
+      "tag": "0010_wild_oracle",
+      "breakpoints": true
     }
   ]
 }

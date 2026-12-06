@@ -14,6 +14,9 @@ import type { OrgContext } from '../db/scoped';
 import {
   addMember,
   createBoard,
+  createBoardShare,
+  hasBoardShare,
+  revokeBoardShares,
   createLibraryItem,
   createOrg,
   createProject,
@@ -24,6 +27,7 @@ import {
   deleteProject,
   ensureWorkspace,
   getBoard,
+  getConsent,
   getMembership,
   getProject,
   healthCheck,
@@ -71,6 +75,7 @@ import {
   DEFAULT_STORAGE_PLATFORM_LIMIT,
   removeMember,
   resolveUserId,
+  saveConsent,
   updateBoard,
   updateMemberRole,
   updateProject,
@@ -254,14 +259,48 @@ app.get('/api/health', async (c) => {
   }
 });
 
+const ConsentInput = z.object({
+  ageBand: z.enum(['adult', 'minor']),
+  guardianConsent: z.boolean().default(false),
+  guardianEmail: z.string().trim().toLowerCase().email().max(254).optional(),
+}).superRefine((value, ctx) => {
+  if (value.ageBand === 'minor' && !value.guardianConsent) {
+    ctx.addIssue({ code: 'custom', path: ['guardianConsent'], message: 'guardian_consent_required' });
+  }
+  if (value.ageBand === 'minor' && !value.guardianEmail) {
+    ctx.addIssue({ code: 'custom', path: ['guardianEmail'], message: 'guardian_email_required' });
+  }
+});
+
+app.get('/api/consent', requireAuth, async (c) => c.json({ consent: await getConsent(pool(c), c.get('user').id) }));
+
+app.post('/api/consent', requireAuth, async (c) => {
+  limit(c, 'consent', 10, 60_000, c.get('user').id);
+  const body = await jsonBody(c, ConsentInput);
+  const consent = await saveConsent(pool(c), c.get('user').id, body);
+  return c.json({ consent }, 201);
+});
+
 app.get('/api/me', requireAuth, async (c) => {
   const user = c.get('user');
-  const orgs = await ensureWorkspace(pool(c), user);
+  const existing = await listOrgs(pool(c), user.id);
+  const consent = await getConsent(pool(c), user.id).catch(() => null);
+  if (!consent) {
+    return c.json({
+      user: { id: user.id, email: user.email, name: user.name },
+      platformAdmin: isPlatformAdmin(user, c.env),
+      features: await featureMap(pool(c), user.id).catch(() => ({ ...DEFAULT_FEATURES })),
+      orgs: existing,
+      consentRequired: true,
+    });
+  }
+  const orgs = existing.length > 0 ? existing : await ensureWorkspace(pool(c), user);
   return c.json({
     user: { id: user.id, email: user.email, name: user.name },
     platformAdmin: isPlatformAdmin(user, c.env),
     features: await featureMap(pool(c), user.id).catch(() => ({ ...DEFAULT_FEATURES })),
     orgs,
+    consentRequired: false,
   });
 });
 
@@ -488,6 +527,10 @@ app.delete('/api/me', requireAuth, async (c) => {
 
 app.post('/api/orgs', requireAuth, async (c) => {
   limit(c, 'org-create', 10, 60_000);
+  const user = c.get('user');
+  if (!(await getConsent(pool(c), user.id).catch(() => null))) {
+    throw new HTTPException(403, { message: 'consent_required' });
+  }
   const body = await jsonBody(c, OrgCreate);
   const org = await createOrg(pool(c), c.get('user'), body);
   return c.json({ org }, 201);
@@ -583,6 +626,97 @@ app.get('/api/orgs/:orgId/ai/search', async (c) => {
     console.error('wikipedia_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
     throw new HTTPException(502, { message: 'search_unavailable' });
   }
+});
+
+const TtsRequest = z.object({
+  text: z.string().trim().min(1).max(800),
+  lang: z.enum(['ar', 'en']).default('ar'),
+});
+
+const TTS_UPSTREAM = 'https://www.texttospeechh.com/api/generate';
+const TTS_STATUS = 'https://www.texttospeechh.com/api/status';
+
+function ttsVoiceFor(lang: 'ar' | 'en'): string {
+  return lang === 'en' ? 'en-US-JennyNeural' : 'ar-EG-SalmaNeural';
+}
+
+function decodeAudioDataUri(value: unknown): { bytes: Uint8Array; mime: string } | null {
+  if (typeof value !== 'string') return null;
+  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(value);
+  if (!match) return null;
+  try {
+    const binary = match[2] ? atob(match[3] ?? '') : decodeURIComponent(match[3] ?? '');
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return { bytes, mime: match[1] || 'audio/mpeg' };
+  } catch {
+    return null;
+  }
+}
+
+async function ttsUpstream(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+app.post('/api/orgs/:orgId/tts', permit('board.read'), async (c) => {
+  limit(c, 'tts', 20, 60_000, c.get('org').userId);
+  const body = await jsonBody(c, TtsRequest);
+  const started = await ttsUpstream(TTS_UPSTREAM, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      text: body.text,
+      voice: ttsVoiceFor(body.lang),
+      rate: '-5%',
+      pitch: '+5Hz',
+      style: 'neutral',
+    }),
+  });
+  if (!started.ok) throw new HTTPException(502, { message: 'tts_upstream_error' });
+  const payload = await started.json().catch(() => ({})) as Record<string, unknown>;
+  const direct = decodeAudioDataUri(payload.audioDataUri ?? payload.audio);
+  if (direct) {
+    return c.body(direct.bytes, 200, {
+      'content-type': direct.mime,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    });
+  }
+  const jobId = typeof payload.jobId === 'string' ? payload.jobId : '';
+  if (!jobId) throw new HTTPException(502, { message: 'tts_upstream_empty' });
+
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const status = await ttsUpstream(`${TTS_STATUS}?jobId=${encodeURIComponent(jobId)}&download=true`, {});
+    if (!status.ok) continue;
+    const type = status.headers.get('content-type') ?? '';
+    if (type.startsWith('audio/')) {
+      return c.body(await status.arrayBuffer(), 200, {
+        'content-type': type,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+    }
+    if (type.includes('application/json')) {
+      const result = await status.json().catch(() => ({})) as Record<string, unknown>;
+      const ready = decodeAudioDataUri(result.audioDataUri ?? result.audio);
+      if (ready) {
+        return c.body(ready.bytes, 200, {
+          'content-type': ready.mime,
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        });
+      }
+      if (result.state === 'FAILED') throw new HTTPException(502, { message: 'tts_job_failed' });
+    }
+  }
+  throw new HTTPException(504, { message: 'tts_timeout' });
 });
 
 async function resolveLessonSources(
@@ -858,12 +992,41 @@ app.post('/api/orgs/:orgId/boards', permit('project.write'), async (c) => {
   return c.json({ board: await createBoard(pool(c), c.get('org'), body) }, 201);
 });
 
-async function assertBoardRead(c: Context<AppEnv>, board: { createdBy: string }): Promise<void> {
+async function assertBoardRead(c: Context<AppEnv>, board: { id: string; createdBy: string }): Promise<void> {
   const org = c.get('org');
   if (org.role !== 'student' || board.createdBy === org.userId) return;
-  const ownerRole = await getMembership(pool(c), board.createdBy, org.orgId);
-  if (!ownerRole || ownerRole === 'student') throw new HTTPException(403, { message: 'board_forbidden' });
+  const share = (c.req.query('share') ?? c.req.header('x-board-share') ?? '').trim();
+  if (share && await hasBoardShare(pool(c), org, board.id, share)) return;
+  throw new HTTPException(403, { message: 'board_forbidden' });
 }
+
+const BoardShareCreate = z.object({ days: z.number().int().min(1).max(30).default(7) });
+
+app.post('/api/orgs/:orgId/boards/:boardId/share', permit('board.write'), async (c) => {
+  limit(c, 'board-share', 20, 60_000, c.get('org').userId);
+  const org = c.get('org');
+  const board = await getBoard(pool(c), org, c.req.param('boardId'));
+  if (!board) throw new HTTPException(404, { message: 'board not found' });
+  if (org.role === 'student' && board.createdBy !== org.userId) {
+    throw new HTTPException(403, { message: 'board_not_owned' });
+  }
+  const body = await jsonBody(c, BoardShareCreate);
+  const share = await createBoardShare(pool(c), org, board.id, body.days);
+  await recordAudit(pool(c), org, 'board.share', board.id, { expiresAt: share.expiresAt });
+  return c.json({ share }, 201);
+});
+
+app.delete('/api/orgs/:orgId/boards/:boardId/share', permit('board.write'), async (c) => {
+  const org = c.get('org');
+  const board = await getBoard(pool(c), org, c.req.param('boardId'));
+  if (!board) throw new HTTPException(404, { message: 'board not found' });
+  if (org.role === 'student' && board.createdBy !== org.userId) {
+    throw new HTTPException(403, { message: 'board_not_owned' });
+  }
+  await revokeBoardShares(pool(c), org, board.id);
+  await recordAudit(pool(c), org, 'board.share_revoke', board.id, {});
+  return c.json({ ok: true });
+});
 
 app.get('/api/orgs/:orgId/boards/:boardId', async (c) => {
   const board = await getBoard(pool(c), c.get('org'), c.req.param('boardId'));

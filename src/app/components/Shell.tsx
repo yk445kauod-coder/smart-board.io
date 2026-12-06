@@ -2,6 +2,7 @@ import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
+import { ConsentGate } from '../pages/Consent';
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -64,7 +65,7 @@ const MOBILE_NAV = [
 
 export function AppLayout() {
   const { user, signOut } = useAuth();
-  const { orgs, org, setOrgId, loading, error, platformAdmin, features } = useWorkspace();
+  const { orgs, org, setOrgId, loading, error, platformAdmin, features, consentRequired } = useWorkspace();
   const location = useLocation();
   const immersiveBoard = /^\/app\/boards\/[^/]+/.test(location.pathname);
 
@@ -119,7 +120,7 @@ export function AppLayout() {
       </header>}
       <main className={immersiveBoard ? 'h-dvh w-full overflow-hidden' : 'mx-auto w-full max-w-7xl px-3 py-4 pb-28 sm:px-4 sm:py-6 sm:pb-6'}>
         {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
-        {loading && orgs.length === 0 ? <Splash label="جارٍ تجهيز مساحة العمل…" /> : <Outlet />}
+        {loading && orgs.length === 0 ? <Splash label="جارٍ تجهيز مساحة العمل…" /> : consentRequired ? <ConsentGate /> : <Outlet />}
       </main>
       {!immersiveBoard && <nav
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"

@@ -70,9 +70,9 @@ npx tsc -p tsconfig.app.json          → pass
 npx tsc -p tsconfig.api.json          → pass
 npx tsc -p tsconfig.legacy.json       → pass
 npx tsc -p worker/tsconfig.json       → pass
-npx vitest run                        → 24 files, 156/156 tests pass
+npx vitest run                        → 25 files, 161/161 tests pass
 npx vite build                        → pass
-npx playwright test                   → 17 passed, 8 skipped (auth/env), 0 failed
+npx playwright test                   → 18 passed, 8 skipped (auth/env), 0 failed
 npx playwright test mobile-board responsive → 10/10 pass
 node scripts/check-secrets.mjs        → 411 tracked files, no keys
 ```
@@ -81,10 +81,10 @@ The 8 skipped E2E tests require `E2E_EMAIL`/`E2E_PASSWORD` or a configured datab
 
 ## Remaining blockers (not fixed here)
 
-1. **Under-18 / parental consent** is still absent (no age band, no guardian consent record). Legal review required; launch gate G-09 remains open.
+1. **Under-18 / parental consent** is now persisted in `user_consents` and enforced by `ConsentGate`, but the guardian's identity is still self-declared. Legal review and verification remain required; G-09 stays open.
 2. **Impersonation** exists only as an audit enum; there is no endpoint/UI.
-3. **RLS isolation test is skipped without `DATABASE_URL`.** `pnpm verify` can be green without proving isolation. Run `DATABASE_URL=... npx tsx tests/integration/isolation.ts` in CI with a real branch.
-4. **TTS still calls `texttospeechh.com` directly from the browser** (now with a 12 s timeout and Web Speech fallback). It is an unofficial keyless endpoint with no SLA; a server proxy/rate limit is not implemented.
+3. **RLS isolation is now proven against the real branch** (`ISOLATION PASS`, including `board_shares` and `user_consents`). CI still needs a `DATABASE_URL` secret to run it instead of skipping.
+4. **TTS now goes through the Worker** (`POST /api/orgs/:orgId/tts`, 20/min, ≤800 chars), and signed-in clients use it. The upstream is still an unofficial keyless endpoint with no SLA; guests fall back to Web Speech.
 5. **STT is browser-only.** No Whisper/Workers AI transcription exists.
 6. **Provider live behavior** (429/5xx/timeout) and real Arabic TTS/OCR quality were not exercised against external services.
 7. **Atlas tiles and 3Dmol rendering** were not visually verified in an authenticated E2E run this session.

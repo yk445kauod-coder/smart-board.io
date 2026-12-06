@@ -8,6 +8,7 @@ import { apiFetch, ApiError } from '../app/api';
 import { errorMessage } from '../../shared/errors';
 import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
+import { configureTtsProxy } from './tts';
 import { streamLesson } from './stream';
 import { appendTranscript, createSpeechRecognizer, type SpeechRecognizer } from './recognition';
 import { createLessonClock, formatLessonClock, type LessonClock } from './lessonClock';
@@ -78,6 +79,11 @@ export function AgentPanel({ orgId, token, getDoc, pdfContext, onClearPdf, onApp
   const timerStartedAtRef = useRef<number | null>(null);
   const timerElapsedRef = useRef(0);
   const effectivePrompt = prompt.trim() || (pdfContext ? `اشرح محتوى ملف ${pdfContext.title}` : '');
+
+  useEffect(() => {
+    configureTtsProxy(orgId && token ? { url: `/api/orgs/${orgId}/tts`, token } : null);
+    return () => configureTtsProxy(null);
+  }, [orgId, token]);
 
   useEffect(() => {
     recognizerRef.current = createSpeechRecognizer({

@@ -13,6 +13,13 @@ export interface TtsProvider {
 export const TEXT_TO_SPEECH_ENDPOINT = 'https://www.texttospeechh.com/api/generate';
 export const TEXT_TO_SPEECH_STATUS_ENDPOINT = 'https://www.texttospeechh.com/api/status';
 
+let proxyConfig: { url: string; token: string } | null = null;
+
+/** The app configures this when an authenticated org is open. */
+export function configureTtsProxy(config: { url: string; token: string } | null): void {
+  proxyConfig = config;
+}
+
 export function ttsVoice(lang = 'ar'): string {
   // Salma is a softer Egyptian Arabic female voice; Zariyah/Shakir can sound
   // unusually deep on phones and made the lesson narration feel alarming.
@@ -86,6 +93,16 @@ export const keylessTts: TtsProvider = {
   async synthesize({ text, lang = 'ar', signal }: TtsRequest): Promise<Blob> {
     const clean = text.trim();
     if (!clean) throw new Error('empty text');
+    if (proxyConfig) {
+      const proxied = await ttsFetch(proxyConfig.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${proxyConfig.token}` },
+        body: JSON.stringify({ text: clean, lang: lang.toLowerCase().startsWith('en') ? 'en' : 'ar' }),
+        signal,
+      });
+      if (!proxied.ok) throw new Error(`tts proxy HTTP ${proxied.status}`);
+      return proxied.blob();
+    }
     const response = await ttsFetch(TEXT_TO_SPEECH_ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

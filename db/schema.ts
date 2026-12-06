@@ -106,6 +106,46 @@ export const boardLive = pgTable(
   (t) => [index('board_live_org_idx').on(t.orgId)],
 );
 
+/** One immutable-enough consent record per auth user. age_band and guardian
+ * details are the minimum needed to gate under-18 accounts; no birth date. */
+export const userConsents = pgTable(
+  'user_consents',
+  {
+    userId: text('user_id').primaryKey(),
+    ageBand: text('age_band').notNull(),
+    guardianConsent: boolean('guardian_consent').notNull().default(false),
+    guardianEmail: text('guardian_email'),
+    legalVersion: text('legal_version').notNull().default('2026-11-27'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('user_consents_age_check', sql`${t.ageBand} in ('adult','minor')`)],
+);
+
+/** Explicit, expiring share links. The plaintext token is returned once and
+ * only its SHA-256 hash is stored. Live/read access for students requires one. */
+export const boardShares = pgTable(
+  'board_shares',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdBy: text('created_by').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('board_shares_board_idx').on(t.boardId, t.expiresAt),
+    index('board_shares_org_idx').on(t.orgId),
+  ],
+);
+
 export const libraryItems = pgTable(
   'library_items',
   {

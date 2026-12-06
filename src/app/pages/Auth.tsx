@@ -116,6 +116,7 @@ export function SignupPage() {
   const [password, setPassword] = useState('');
   const [adult, setAdult] = useState<boolean | null>(null);
   const [guardianConsent, setGuardianConsent] = useState(false);
+  const [guardianEmail, setGuardianEmail] = useState('');
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,10 +136,18 @@ export function SignupPage() {
       setError('من هم أقل من 18 يحتاجون إقرار موافقة ولي الأمر. راجع صفحة موافقة ولي الأمر.');
       return;
     }
+    if (!adult && !/^\S+@\S+\.\S+$/.test(guardianEmail.trim())) {
+      setError('أدخل بريد ولي الأمر لحسابات أقل من 18.');
+      return;
+    }
     setBusy(true);
     try {
       const display = name.trim() || email.split('@')[0] || 'مدرّس';
-      await signUp(email.trim(), password, display);
+      await signUp(email.trim(), password, display, {
+        ageBand: adult ? 'adult' : 'minor',
+        guardianConsent,
+        guardianEmail: adult ? undefined : guardianEmail.trim(),
+      });
       navigate('/app/projects', { replace: true });
     } catch (err) {
       setError(messageFromError(err, 'تعذّر إنشاء الحساب'));
@@ -206,6 +215,18 @@ export function SignupPage() {
               هذا إقرار ذاتي مؤقت حتى اعتماد آلية تحقق قانونية.{' '}
               <Link className="font-semibold underline" to="/guardian-consent">التفاصيل</Link>
             </span>
+          </label>
+        )}
+        {adult === false && (
+          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            بريد ولي الأمر
+            <input
+              className={inputClass}
+              type="email"
+              autoComplete="email"
+              value={guardianEmail}
+              onChange={(e) => setGuardianEmail(e.target.value)}
+            />
           </label>
         )}
         <label className="flex items-start gap-2 text-sm leading-6 text-slate-600">
