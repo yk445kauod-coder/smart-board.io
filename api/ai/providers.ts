@@ -176,10 +176,17 @@ function providerFailure(id: string, status: number, payload: Record<string, unk
 }
 
 const PROVIDER_TIMEOUT_MS = 20_000;
+/** Free keyless endpoints measured 23–56s on a full Arabic lesson; 20s killed them. */
+const KEYLESS_TIMEOUT_MS = 45_000;
 
-async function providerFetch(id: string, input: RequestInfo | URL, init: RequestInit): Promise<Response> {
+async function providerFetch(
+  id: string,
+  input: RequestInfo | URL,
+  init: RequestInit,
+  timeoutMs: number = PROVIDER_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const external = init.signal;
   const forwardAbort = () => controller.abort();
   if (external?.aborted) controller.abort();
@@ -191,7 +198,7 @@ async function providerFetch(id: string, input: RequestInfo | URL, init: Request
       throw new ProviderError(`${id} aborted`, { code: 'aborted', retryable: false });
     }
     if (controller.signal.aborted) {
-      throw new ProviderError(`${id} timed out after ${PROVIDER_TIMEOUT_MS}ms`, { code: 'timeout', retryable: true });
+      throw new ProviderError(`${id} timed out after ${timeoutMs}ms`, { code: 'timeout', retryable: true });
     }
     const message = error instanceof Error ? error.message : String(error);
     throw new ProviderError(`${id} network error: ${message}`, { code: 'network_error', retryable: true });
@@ -253,6 +260,8 @@ interface OpenAiAdapterConfig {
   tasks?: AiTask[];
   extraHeaders?: Record<string, string>;
   contextPolicy?: 'full' | 'prompt-only';
+  timeoutMs?: number;
+  maxTransportAttempts?: number;
 }
 
 function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
@@ -261,6 +270,8 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
     label: config.label,
     tasks: config.tasks ?? ALL_TASKS,
     contextPolicy: config.contextPolicy,
+    timeoutMs: config.timeoutMs,
+    maxTransportAttempts: config.maxTransportAttempts,
     async complete(request: CompletionRequest): Promise<ProviderCompletion> {
       const response = await providerFetch(config.id, `${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
@@ -277,7 +288,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
           response_format: { type: 'json_object' },
         }),
         signal: request.signal,
-      });
+      }, config.timeoutMs);
       const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
       if (!response.ok) throw providerFailure(config.id, response.status, payload);
       const text = textFrom(payload);
@@ -300,7 +311,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
           stream: true,
         }),
         signal: request.signal,
-      });
+      }, config.timeoutMs);
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
         throw providerFailure(config.id, response.status, payload);
@@ -408,16 +419,19 @@ interface ProviderSpec {
   keyPresent: boolean;
   productionApproved: boolean;
   configurable: boolean;
+  timeoutMs?: number;
+  maxTransportAttempts?: number;
 }
 
 const DEFAULT_PRIORITY: Record<string, number> = {
-  'workers-ai': 10,
-  openrouter: 20,
-  pollinations: 30,
-  ovhcloud: 40,
-  blockrun: 50,
-  freeai: 60,
-  kilo: 70,
+  // Owner decision 2026-12-06: keyless endpoints are primary because keyed free quotas are too small.
+  blockrun: 10,
+  ovhcloud: 20,
+  freeai: 30,
+  kilo: 40,
+  'workers-ai': 50,
+  openrouter: 60,
+  pollinations: 70,
   freellmapi: 75,
   gemini: 80,
   codecraft: 90,
@@ -439,6 +453,8 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       apiKey?: string;
       extraHeaders?: Record<string, string>;
       contextPolicy?: 'full' | 'prompt-only';
+      timeoutMs?: number;
+      maxTransportAttempts?: number;
       enabled: boolean;
       requiresKey?: boolean;
       keyPresent?: boolean;
@@ -479,6 +495,8 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       keyPresent,
       productionApproved,
       configurable: defaults.configurable ?? true,
+      timeoutMs: defaults.timeoutMs,
+      maxTransportAttempts: defaults.maxTransportAttempts,
     };
   };
 
@@ -490,14 +508,18 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
+      timeoutMs: KEYLESS_TIMEOUT_MS,
+      maxTransportAttempts: 1,
       enabled: env.OVH_AI_ENABLED === '1',
     }),
     spec('blockrun', {
       label: (model) => `BlockRun keyless (${model})`,
-      model: env.BLOCKRUN_MODEL ?? 'nvidia/nemotron-3-ultra-550b',
+      model: env.BLOCKRUN_MODEL ?? 'nvidia/nemotron-3.5-bolt',
       baseUrl: env.BLOCKRUN_BASE_URL ?? 'https://blockrun.ai/api/v1',
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
+      timeoutMs: KEYLESS_TIMEOUT_MS,
+      maxTransportAttempts: 1,
       enabled: env.BLOCKRUN_ENABLED === '1',
     }),
     spec('freeai', {
@@ -507,6 +529,8 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       apiKey: env.FREEAI_API_KEY,
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
+      timeoutMs: KEYLESS_TIMEOUT_MS,
+      maxTransportAttempts: 1,
       enabled: env.FREEAI_ENABLED === '1' || Boolean(env.FREEAI_API_KEY),
       keyPresent: Boolean(env.FREEAI_API_KEY),
     }),
@@ -516,6 +540,8 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       baseUrl: env.KILO_BASE_URL ?? 'https://api.kilo.ai/api/gateway',
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
+      timeoutMs: KEYLESS_TIMEOUT_MS,
+      maxTransportAttempts: 1,
       enabled: env.KILO_ENABLED === '1',
     }),
     spec('freellmapi', {
@@ -604,6 +630,8 @@ export function buildProviders(env: Env, overrides: ProviderOverrides = {}): Pro
         tasks: item.tasks,
         extraHeaders: item.extraHeaders,
         contextPolicy: item.contextPolicy,
+        timeoutMs: item.timeoutMs,
+        maxTransportAttempts: item.maxTransportAttempts,
       });
     })
     .filter((item): item is ProviderAdapter => Boolean(item));

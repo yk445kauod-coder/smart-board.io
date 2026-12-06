@@ -623,7 +623,7 @@ describe('AI router', () => {
     expect(allowed.map((item) => item.id)).toEqual(['blockrun', 'freeai', 'kilo']);
   });
 
-  it('puts accepted keyless providers after the keyed fallbacks', () => {
+  it('puts accepted keyless providers before the keyed fallbacks', () => {
     const providers = buildProviders({
       ENVIRONMENT: 'development',
       OVH_AI_ENABLED: '1',
@@ -635,8 +635,24 @@ describe('AI router', () => {
       CODECRAFT_API_KEY: 'test-key',
     } as never);
     expect(providers.map((item) => item.id)).toEqual([
-      'openrouter', 'pollinations', 'ovhcloud', 'blockrun', 'freeai', 'kilo', 'codecraft', 'mock',
+      'blockrun', 'ovhcloud', 'freeai', 'kilo', 'openrouter', 'pollinations', 'codecraft', 'mock',
     ]);
+  });
+
+  it('keeps keyless providers primary in production when the owner approves them', () => {
+    const providers = buildProviders({
+      ENVIRONMENT: 'production',
+      BLOCKRUN_ENABLED: '1',
+      OVH_AI_ENABLED: '1',
+      FREEAI_ENABLED: '1',
+      KILO_ENABLED: '1',
+      AI_APPROVED_PROVIDERS: 'blockrun,ovhcloud,freeai,kilo',
+    } as never);
+    expect(providers.map((item) => item.id)).toEqual(['blockrun', 'ovhcloud', 'freeai', 'kilo']);
+    expect(providers.every((item) => item.contextPolicy === 'prompt-only')).toBe(true);
+    expect(providers.every((item) => item.maxTransportAttempts === 1)).toBe(true);
+    expect(providers.every((item) => item.timeoutMs === 45_000)).toBe(true);
+    expect(providers[0]?.label).toContain('nemotron-3.5-bolt');
   });
 
   it('keeps board and PDF context away from keyless/free providers', async () => {
@@ -715,7 +731,7 @@ describe('AI router', () => {
     expect(decodeURIComponent(messages[1]?.content ?? '')).toContain('https://ar.wikipedia.org/wiki/ماء');
   });
 
-  it('keeps OVHcloud after the keyed fallbacks when enabled', () => {
+  it('puts OVHcloud before the keyed fallbacks when enabled', () => {
     const providers = buildProviders({
       ENVIRONMENT: 'development',
       OVH_AI_ENABLED: '1',
@@ -723,7 +739,7 @@ describe('AI router', () => {
       POLLINATIONS_API_KEY: 'test-key',
       CODECRAFT_API_KEY: 'test-key',
     } as never);
-    expect(providers.map((item) => item.id)).toEqual(['openrouter', 'pollinations', 'ovhcloud', 'codecraft', 'mock']);
+    expect(providers.map((item) => item.id)).toEqual(['ovhcloud', 'openrouter', 'pollinations', 'codecraft', 'mock']);
   });
 
   it('adds FreeLLMAPI only with a base URL and only outside production', () => {

@@ -131,9 +131,9 @@ Set up this app on Neon.
 - ممنوع: تعدد الحسابات للتحايل على الحصص، ومزودون عبر cookies المواقع أو اشتراكات شخصية، وأي endpoint مجهول.
 - المزودون keyless: ابحث عنهم وأضفهم بـ adapters. المسموح في production فقط خدمة معروفة تعلن رسمياً عن استخدام بدون مفتاح وشروطها تسمح باستخدامنا، والباقي للتطوير ببيانات تجريبية.
 - حدود keyless غالباً لكل IP، وطلبات Workers تخرج من عناوين مشتركة: اختبر من Worker منشور فعلاً، ولو الشروط تسمح بالنداء من المتصفح فاستخدمه للمحتوى غير الشخصي فقط.
-- الـ keyless طبقة إضافية في الـ fallback، وليس المزود الأساسي الوحيد، وكل ردوده تمر بنفس التحقق.
+- **قرار المالك 2026-12-06:** الـkeyless هي الطبقة الأساسية، وBlockRun أول مزود، ثم OVHcloud ثم Free.ai ثم Kilo؛ المزودون بالمفاتيح (Workers AI/OpenRouter/Pollinations) fallback لأن حصصهم أقل. كل ردود keyless تمر بنفس التحقق، وتبقى `prompt-only` بلا PII/PDF/سبورة.
 - نقاط بداية keyless (فحص 2026-11-27، أعد التحقق):
-  - OVHcloud AI Endpoints المجهول: طلبان في الدقيقة لكل IP ولكل موديل. مرشح للـ fallback بعد مراجعة شروطه.
+  - OVHcloud AI Endpoints المجهول: طلبان في الدقيقة لكل IP ولكل موديل. أساسي #2 في production منذ 2026-12-06 (ADR-079).
   - LLM7: لا تستخدمه.
   - Pollinations: المسار القديم بدون مفتاح وحدوده غير منشورة، والحالي يطلب مفتاحاً: تطوير فقط.
   - https://github.com/0xzr/freellmpool (MIT، Python): مرجع لقائمة المزودين وأداة تجربة محلية، وليس للـ Workers.
@@ -142,13 +142,17 @@ Set up this app on Neon.
 - أسماء المفاتيح في قسم "المفاتيح". اقرأها من البيئة فقط، ولا تطبعها أو تكتبها في أي ملف أو commit أو log.
 
 ### المزودون المعتمدون (تغلب على أي ذكر آخر)
-1. Workers AI: الأساسي.
-2. OpenRouter (موديلات :free): مفتاح OPENROUTER_API_KEY.
-3. Pollinations: مفتاح POLLINATIONS_API_KEY. تأكد من الحصة المجانية الفعلية للمفتاح.
-4. Gemini: أضافه المالك صراحةً في 2026-12-05 (تجاوز لقاعدة المنع السابقة) بمفتاح GEMINI_API_KEY.
-   يبقى تحذير الشروط قائماً: Google تمنع التطبيقات الموجّهة لمن هم أقل من 18؛ لا يُستخدم مع بيانات طلاب
-   حقيقية قبل مراجعة قانونية. التفاصيل ADR-058.
-5. CodeCraft (https://codecraftapi.com/v1، مفتاح CODECRAFT_API_KEY): للتطوير ببيانات وهمية فقط، ومقفول في production.
+1. **BlockRun (keyless، الأساسي):** `nvidia/nemotron-3.5-bolt`، 30/min + 300/hr لكل IP.
+2. **OVHcloud AI Endpoints (keyless):** Mistral 24B، 2/min لكل IP.
+3. **Free.ai (keyless):** `qwen7b`، 60 RPM / 30K tokens/day.
+4. **Kilo Gateway (keyless):** `nemotron-3.5-lightning:free`، 200/hr.
+5. **Workers AI:** fallback أول عند فشل keyless؛ 10,000 Neurons/day.
+6. **OpenRouter** (موديلات :free): مفتاح OPENROUTER_API_KEY.
+7. **Pollinations:** مفتاح POLLINATIONS_API_KEY. تأكد من الحصة المجانية الفعلية للمفتاح.
+8. **Gemini:** أضافه المالك صراحةً في 2026-12-05، لكنه معطّل (`GEMINI_ENABLED=0`) وليس أساسياً.
+9. **CodeCraft** (https://codecraftapi.com/v1): للتطوير ببيانات وهمية فقط، ومقفول في production.
+- `AI_APPROVED_PROVIDERS` في production = `blockrun,ovhcloud,freeai,kilo,workers-ai,openrouter,pollinations`.
+- كل keyless `prompt-only`؛ لا تُرسل أسماء طلاب/بريد/هاتف/PDF. مراجعة شروط BlockRun/Kilo التجارية وأقل من 18 ما زالت مفتوحة لكن المالك قبل المخاطرة لتوفير الحصة.
 - Workers AI و OpenRouter و Pollinations و Gemini لا تدخل production قبل مراجعة شروطها وتوثيقها.
 - **TTS keyless:** TextToSpeechH (`/api/generate`) بلا مفتاح، صوت عربي MSA/إنجليزي، وشروطه تمنح
   حقوقاً تجارية؛ endpoint غير رسمي بلا SLA، لذلك المتصفح يعود لصوت النظام عند أي فشل. BelMasry
