@@ -23,10 +23,16 @@ interface AuthClientLike {
   signIn: { email: (input: { email: string; password: string }) => Promise<unknown> };
   signOut: () => Promise<unknown>;
   getSession: () => Promise<unknown>;
+  sendVerificationEmail: (input: { email: string; callbackURL?: string }) => Promise<unknown>;
+  emailOtp: {
+    sendVerificationOtp: (input: { email: string; type: 'email-verification' }) => Promise<unknown>;
+    verifyEmail: (input: { email: string; otp: string }) => Promise<unknown>;
+  };
 }
 
 const baseUrl = (import.meta.env.VITE_NEON_AUTH_BASE_URL as string | undefined) ?? '';
 const AUTH_CACHE_KEY = 'smartboard:auth-user';
+const PENDING_CONSENT_KEY = 'smartboard:pending-consent';
 const client = baseUrl ? (createAuthClient(baseUrl) as unknown as AuthClientLike) : null;
 
 export const authConfigured = Boolean(client);
@@ -46,6 +52,31 @@ function extractUser(result: unknown): SessionUser | null {
   };
 }
 
+function needsEmailVerification(result: unknown): boolean {
+  if (!result || typeof result !== 'object') return false;
+  const data = 'data' in result ? (result as { data?: unknown }).data : result;
+  if (!data || typeof data !== 'object') return false;
+  const user = 'user' in data ? (data as { user?: unknown }).user : data;
+  return Boolean(user && typeof user === 'object' && (user as Record<string, unknown>).emailVerified === false);
+}
+
+function savePendingConsent(consent: SignupConsent) {
+  try { localStorage.setItem(PENDING_CONSENT_KEY, JSON.stringify(consent)); } catch { /* storage may be disabled */ }
+}
+
+async function flushPendingConsent(token: string) {
+  let consent: SignupConsent | null = null;
+  try {
+    const raw = localStorage.getItem(PENDING_CONSENT_KEY);
+    consent = raw ? (JSON.parse(raw) as SignupConsent) : null;
+  } catch { return; }
+  if (!consent) return;
+  try {
+    await apiFetch('/api/consent', { method: 'POST', token, body: consent });
+    localStorage.removeItem(PENDING_CONSENT_KEY);
+  } catch { /* keep it for the next authenticated visit */ }
+}
+
 function extractError(result: unknown): string | null {
   if (!result || typeof result !== 'object') return null;
   const error = (result as { error?: unknown }).error;
@@ -62,6 +93,9 @@ function authError(error: unknown): Error {
   const message = error instanceof Error ? error.message : '';
   if (/failed to fetch|networkerror|load failed|fetch failed|network request failed/i.test(message)) {
     return new Error('تعذّر الاتصال بخدمة الدخول. تحقق من الشبكة ثم أعد المحاولة.');
+  }
+  if (/invalid otp|invalid code|otp/i.test(message)) {
+    return new Error('رمز التحقق غير صحيح أو منتهي الصلاحية. اطلب رمزاً جديداً.');
   }
   if (/invalid|incorrect|credentials|password|unauthorized/i.test(message)) {
     return new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
@@ -94,8 +128,10 @@ interface AuthContextValue {
   user: SessionUser | null;
   token: string | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, name: string, consent?: SignupConsent) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
+  signUp: (email: string, password: string, name: string, consent?: SignupConsent) => Promise<{ needsVerification: boolean }>;
+  sendVerificationEmail: (email: string) => Promise<void>;
+  verifyEmail: (email: string, otp: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -212,7 +248,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await client.signIn.email({ email, password });
       const error = extractError(result);
       if (error) throw new Error(error);
+      const needsVerification = needsEmailVerification(result);
       await refresh();
+      return { needsVerification };
     } catch (error) {
       throw authError(error);
     }
@@ -224,12 +262,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await client.signUp.email({ email, password, name });
       const error = extractError(result);
       if (error) throw new Error(error);
+      const needsVerification = needsEmailVerification(result);
+      if (consent) savePendingConsent(consent);
       await refresh();
-      if (consent) {
+      if (consent && !needsVerification) {
         const sessionToken = await readToken();
-        if (!sessionToken) throw new Error('تعذّر حفظ الموافقة؛ سجّل الدخول وأكملها من الإعدادات.');
-        await apiFetch('/api/consent', { method: 'POST', token: sessionToken, body: consent });
+        if (sessionToken) await flushPendingConsent(sessionToken);
       }
+      return { needsVerification };
+    } catch (error) {
+      throw authError(error);
+    }
+  }, [refresh]);
+
+  const sendVerificationEmail = useCallback(async (email: string) => {
+    if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
+    try {
+      const result = await client.emailOtp.sendVerificationOtp({ email, type: 'email-verification' });
+      const error = extractError(result);
+      if (error) throw new Error(error);
+    } catch (error) {
+      throw authError(error);
+    }
+  }, []);
+
+  const verifyEmail = useCallback(async (email: string, otp: string) => {
+    if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
+    try {
+      const result = await client.emailOtp.verifyEmail({ email, otp: otp.trim() });
+      const error = extractError(result);
+      if (error) throw new Error(error);
+      await refresh();
+      const sessionToken = await readToken();
+      if (sessionToken) await flushPendingConsent(sessionToken);
     } catch (error) {
       throw authError(error);
     }
@@ -252,8 +317,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   const value = useMemo(
-    () => ({ user, token, loading, signIn, signUp, signOut, deleteAccount, refresh }),
-    [user, token, loading, signIn, signUp, signOut, deleteAccount, refresh],
+    () => ({ user, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh }),
+    [user, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

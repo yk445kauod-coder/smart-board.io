@@ -177,7 +177,7 @@ function providerFailure(id: string, status: number, payload: Record<string, unk
 
 const PROVIDER_TIMEOUT_MS = 20_000;
 /** Free keyless endpoints measured 23–56s on a full Arabic lesson; 20s killed them. */
-const KEYLESS_TIMEOUT_MS = 45_000;
+const KEYLESS_TIMEOUT_MS = 90_000;
 
 async function providerFetch(
   id: string,
@@ -262,6 +262,29 @@ interface OpenAiAdapterConfig {
   contextPolicy?: 'full' | 'prompt-only';
   timeoutMs?: number;
   maxTransportAttempts?: number;
+  /** Some free tiers cap output near 1K tokens; ask for a shorter but still valid lesson. */
+  compact?: boolean;
+}
+
+const COMPACT_LESSON_PROMPT = `أنت SmartBoard AI. أعد JSON فقط بلا أي نص خارجه.
+الشكل: {"title":"عنوان","steps":[{"title":"خطوة","say":"شرح قصير","ops":[...]}]}
+استخدم مفتاح "op" وليس type. أمثلة صحيحة حرفياً:
+{"op":"title","title":"عنوان الدرس"}
+{"op":"write","text":"نص","x":80,"y":140,"fontSize":28}
+{"op":"ellipse","x":500,"y":300,"w":220,"h":140,"color":"#0f766e"}
+{"op":"rect","x":100,"y":300,"w":260,"h":140,"color":"#0f766e"}
+{"op":"line","x1":100,"y1":200,"x2":400,"y2":200,"arrow":true}
+{"op":"path","points":[{"x":100,"y":500},{"x":160,"y":540}]}
+{"op":"sticky","text":"فكرة","x":1000,"y":140}
+اللوحة 1600x900. اكتب 4 خطوات كحد أقصى، وفي كل خطوة 3–5 عمليات، مع رسم حقيقي واحد على الأقل.
+لا تضع نصاً فوق نص، ولا إحداثيات خارج اللوحة. اجعل say جملة أو جملتين.`;
+
+function compactLessonMessages(messages: CompletionRequest['messages']): CompletionRequest['messages'] {
+  const request = [...messages].reverse().find((message) => message.role === 'user');
+  return [
+    { role: 'system', content: COMPACT_LESSON_PROMPT },
+    { role: 'user', content: request?.content ?? 'اشرح الدرس' },
+  ];
 }
 
 function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
@@ -273,6 +296,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
     timeoutMs: config.timeoutMs,
     maxTransportAttempts: config.maxTransportAttempts,
     async complete(request: CompletionRequest): Promise<ProviderCompletion> {
+      const messages = config.compact && request.task === 'draw' ? compactLessonMessages(request.messages) : request.messages;
       const response = await providerFetch(config.id, `${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: {
@@ -282,7 +306,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         },
         body: JSON.stringify({
           model: config.model,
-          messages: request.messages,
+          messages,
           temperature: request.temperature ?? 0.4,
           max_tokens: request.maxTokens ?? 4096,
           response_format: { type: 'json_object' },
@@ -296,6 +320,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
       return { text, provider: config.id, model: config.model };
     },
     async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
+      const messages = config.compact && request.task === 'draw' ? compactLessonMessages(request.messages) : request.messages;
       const response = await providerFetch(config.id, `${config.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: {
@@ -305,7 +330,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         },
         body: JSON.stringify({
           model: config.model,
-          messages: request.messages,
+          messages,
           temperature: request.temperature ?? 0.4,
           max_tokens: request.maxTokens ?? 4096,
           stream: true,
@@ -335,6 +360,53 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         }
       });
       if (!text) throw new ProviderError(`${config.id} returned empty stream`, { code: 'empty_stream', retryable: true });
+      return { text, provider: config.id, model: config.model };
+    },
+  };
+}
+
+function anthropicAdapter(config: { id: string; label: string; baseUrl: string; apiKey: string; model: string; tasks?: AiTask[]; timeoutMs?: number }): ProviderAdapter {
+  return {
+    id: config.id,
+    label: config.label,
+    tasks: config.tasks ?? ALL_TASKS,
+    timeoutMs: config.timeoutMs,
+    maxTransportAttempts: 1,
+    async complete(request: CompletionRequest): Promise<ProviderCompletion> {
+      const system = request.messages
+        .filter((message) => message.role === 'system')
+        .map((message) => message.content)
+        .join('\n\n');
+      const messages = request.messages
+        .filter((message) => message.role !== 'system')
+        .map((message) => ({ role: message.role, content: message.content }));
+      const response = await providerFetch(config.id, `${config.baseUrl.replace(/\/$/, '')}/v1/messages`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': config.apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: config.model,
+          max_tokens: request.maxTokens ?? 4096,
+          temperature: request.temperature ?? 0.4,
+          ...(system ? { system } : {}),
+          messages,
+        }),
+        signal: request.signal,
+      }, config.timeoutMs);
+      const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!response.ok) throw providerFailure(config.id, response.status, payload);
+      const content = payload.content;
+      const anthropicText = Array.isArray(content)
+        ? content
+            .map((part) => (part && typeof part === 'object' && typeof (part as Record<string, unknown>).text === 'string' ? (part as Record<string, unknown>).text as string : ''))
+            .join('')
+            .trim()
+        : '';
+      const text = anthropicText || textFrom(payload);
+      if (!text) throw new ProviderError(`${config.id} returned empty content`, { code: 'empty_content', retryable: true });
       return { text, provider: config.id, model: config.model };
     },
   };
@@ -399,7 +471,7 @@ function approved(env: Env, id: string): boolean {
   return list.includes(id);
 }
 
-type ProviderKind = 'openai' | 'workers' | 'gemini';
+type ProviderKind = 'openai' | 'workers' | 'gemini' | 'anthropic';
 
 interface ProviderSpec {
   id: string;
@@ -421,6 +493,7 @@ interface ProviderSpec {
   configurable: boolean;
   timeoutMs?: number;
   maxTransportAttempts?: number;
+  compact?: boolean;
 }
 
 const DEFAULT_PRIORITY: Record<string, number> = {
@@ -455,6 +528,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       contextPolicy?: 'full' | 'prompt-only';
       timeoutMs?: number;
       maxTransportAttempts?: number;
+      compact?: boolean;
       enabled: boolean;
       requiresKey?: boolean;
       keyPresent?: boolean;
@@ -497,6 +571,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       configurable: defaults.configurable ?? true,
       timeoutMs: defaults.timeoutMs,
       maxTransportAttempts: defaults.maxTransportAttempts,
+      compact: defaults.compact,
     };
   };
 
@@ -504,7 +579,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
   const specs: ProviderSpec[] = [
     spec('ovhcloud', {
       label: (model) => `OVHcloud AI Endpoints keyless (${model})`,
-      model: env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506',
+      model: env.OVH_AI_MODEL ?? 'Qwen3.5-9B',
       baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
@@ -530,18 +605,20 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
       timeoutMs: KEYLESS_TIMEOUT_MS,
-      maxTransportAttempts: 1,
+      maxTransportAttempts: 2,
+      compact: true,
       enabled: env.FREEAI_ENABLED === '1' || Boolean(env.FREEAI_API_KEY),
       keyPresent: Boolean(env.FREEAI_API_KEY),
     }),
     spec('kilo', {
       label: (model) => `Kilo Gateway keyless (${model})`,
-      model: env.KILO_MODEL ?? 'nvidia/nemotron-3-ultra-550b-a55b:free',
+      model: env.KILO_MODEL ?? 'particle-ai/particle-1:free',
       baseUrl: env.KILO_BASE_URL ?? 'https://api.kilo.ai/api/gateway',
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
       timeoutMs: KEYLESS_TIMEOUT_MS,
       maxTransportAttempts: 1,
+      compact: true,
       enabled: env.KILO_ENABLED === '1',
     }),
     spec('freellmapi', {
@@ -581,7 +658,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
     }),
     spec('openrouter', {
       label: () => 'OpenRouter (free models)',
-      model: 'openrouter/free',
+      model: env.OPENROUTER_MODEL ?? 'particle-ai/particle-1:free',
       baseUrl: 'https://openrouter.ai/api/v1',
       contextPolicy: 'prompt-only',
       apiKey: env.OPENROUTER_API_KEY,
@@ -595,6 +672,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       model: 'openai-fast',
       baseUrl: 'https://text.pollinations.ai/openai',
       contextPolicy: 'prompt-only',
+      compact: true,
       apiKey: env.POLLINATIONS_API_KEY,
       enabled: Boolean(env.POLLINATIONS_API_KEY),
       requiresKey: true,
@@ -602,8 +680,9 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
     }),
     spec('codecraft', {
       label: () => 'CodeCraft (development only)',
-      model: env.CODECRAFT_MODEL ?? 'gpt-5.5',
-      baseUrl: 'https://codecraftapi.com/v1',
+      kind: 'anthropic',
+      model: env.CODECRAFT_MODEL ?? 'claude-opus-4.8',
+      baseUrl: 'https://codecraftapi.com',
       apiKey: env.CODECRAFT_API_KEY,
       enabled: Boolean(env.CODECRAFT_API_KEY) && env.ENVIRONMENT !== 'production',
       requiresKey: true,
@@ -621,6 +700,7 @@ export function buildProviders(env: Env, overrides: ProviderOverrides = {}): Pro
     .map((item) => {
       if (item.kind === 'workers') return workersAiAdapter(env, item.model);
       if (item.kind === 'gemini') return geminiAdapter(env, item.model);
+      if (item.kind === 'anthropic') return anthropicAdapter({ id: item.id, label: item.label, baseUrl: item.baseUrl, apiKey: item.apiKey ?? '', model: item.model, tasks: item.tasks, timeoutMs: item.timeoutMs });
       return openAiCompatibleAdapter({
         id: item.id,
         label: item.label,
@@ -632,6 +712,7 @@ export function buildProviders(env: Env, overrides: ProviderOverrides = {}): Pro
         contextPolicy: item.contextPolicy,
         timeoutMs: item.timeoutMs,
         maxTransportAttempts: item.maxTransportAttempts,
+        compact: item.compact,
       });
     })
     .filter((item): item is ProviderAdapter => Boolean(item));
