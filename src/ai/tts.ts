@@ -47,6 +47,20 @@ export function parseTtsPayload(payload: unknown): { audio: Blob | null; jobId: 
   return { audio, jobId };
 }
 
+async function ttsFetch(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  const forward = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', forward, { once: true });
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', forward);
+  }
+}
+
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -72,7 +86,7 @@ export const keylessTts: TtsProvider = {
   async synthesize({ text, lang = 'ar', signal }: TtsRequest): Promise<Blob> {
     const clean = text.trim();
     if (!clean) throw new Error('empty text');
-    const response = await fetch(TEXT_TO_SPEECH_ENDPOINT, {
+    const response = await ttsFetch(TEXT_TO_SPEECH_ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -91,9 +105,10 @@ export const keylessTts: TtsProvider = {
     if (!parsed.jobId) throw new Error('tts returned no audio');
 
     for (let attempt = 0; attempt < 60; attempt += 1) {
-      const status = await fetch(
+      const status = await ttsFetch(
         `${TEXT_TO_SPEECH_STATUS_ENDPOINT}?jobId=${encodeURIComponent(parsed.jobId)}&download=true`,
-        { signal },
+        {},
+        signal,
       );
       const type = status.headers.get('content-type') ?? '';
       if (status.ok && type.startsWith('audio/')) return status.blob();

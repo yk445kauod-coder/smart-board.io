@@ -38,6 +38,7 @@ import {
   setAiProviderConfig,
   reserveAiQuota,
   finishAiQuota,
+  releaseAiQuota,
   getAiQuotaSnapshot,
   isAiEnabled,
   getBillingSnapshot,
@@ -158,9 +159,9 @@ app.use('/api/*', async (c, next) => {
 const rateBuckets = new Map<string, { count: number; reset: number }>();
 
 /** Best-effort per-isolate limiter. Cloudflare WAF/rate rules are the real edge. */
-function limit(c: { req: { header: (n: string) => string | undefined } }, bucket: string, max: number, windowMs: number): void {
+function limit(c: { req: { header: (n: string) => string | undefined } }, bucket: string, max: number, windowMs: number, identity?: string): void {
   const ip = c.req.header('cf-connecting-ip') ?? 'local';
-  const key = `${bucket}:${ip}`;
+  const key = `${bucket}:${identity ?? ip}`;
   const now = Date.now();
   const entry = rateBuckets.get(key);
   if (!entry || entry.reset < now) {
@@ -230,7 +231,7 @@ const AiLessonRequest = z.object({
   audience: z.enum(['student', 'class']).default('class'),
   sources: z.array(z.object({
     title: z.string().trim().min(1).max(200),
-    url: z.string().url().max(500),
+    url: z.string().url().max(500).refine((value) => /^https?:\/\//i.test(value), 'http(s) source URL required'),
   })).max(5).default([]),
 });
 const AiControl = z.object({ enabled: z.boolean() });
@@ -266,10 +267,26 @@ app.get('/api/me', requireAuth, async (c) => {
 
 const DeleteAccount = z.object({ confirm: z.literal('DELETE') });
 
+function isSafeProviderUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    if (url.username || url.password) return false;
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (host === 'localhost' || host.endsWith('.local') || host === '::1') return false;
+    if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) return false;
+    const match = host.match(/^172\.(\d+)\./);
+    if (match && Number(match[1]) >= 16 && Number(match[1]) <= 31) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const ProviderPatchBody = z.object({
   enabled: z.boolean().optional(),
   model: z.string().trim().max(160).nullable().optional(),
-  baseUrl: z.string().trim().max(300).nullable().optional().refine((value) => !value || /^https?:\/\//i.test(value), 'invalid_base_url'),
+  baseUrl: z.string().trim().max(300).nullable().optional().refine((value) => !value || isSafeProviderUrl(value), 'invalid_base_url'),
   priority: z.number().int().min(0).max(999).optional(),
 });
 
@@ -509,7 +526,7 @@ async function requireAiEnabled(c: Context<AppEnv>): Promise<void> {
   }
 }
 
-async function reserveAi(c: Context<AppEnv>, task: string): Promise<string> {
+async function reserveAi(c: Context<AppEnv>, task: string): Promise<{ id: string; charged: boolean }> {
   const org = c.get('org');
   let charge: Awaited<ReturnType<typeof consumeOrgCredit>> = { ok: true, charged: false, balance: null };
   try {
@@ -542,7 +559,7 @@ async function reserveAi(c: Context<AppEnv>, task: string): Promise<string> {
     if (charge.charged) await refundOrgCredit(pool(c), org, 1, 'ai_refund', c.get('requestId')).catch(() => undefined);
     throw new HTTPException(503, { message: 'ai_quota_unavailable' });
   }
-  return reservation.id;
+  return { id: reservation.id, charged: charge.charged };
 }
 
 app.get('/api/orgs/:orgId/billing', permit('billing.read'), async (c) => {
@@ -556,7 +573,7 @@ app.get('/api/orgs/:orgId/ai/providers', async (c) => {
 
 app.get('/api/orgs/:orgId/ai/search', async (c) => {
   await requireAiEnabled(c);
-  limit(c, 'ai-search', 20, 60_000);
+  limit(c, 'ai-search', 20, 60_000, c.get('org').userId);
   const q = (c.req.query('q') ?? '').trim();
   if (q.length < 2) throw new HTTPException(400, { message: 'query too short' });
   const lang = c.req.query('lang') === 'en' ? 'en' : 'ar';
@@ -568,25 +585,36 @@ app.get('/api/orgs/:orgId/ai/search', async (c) => {
   }
 });
 
+async function resolveLessonSources(
+  body: { prompt: string; language: 'ar' | 'en'; sources: Array<{ title: string; url: string }> },
+): Promise<Array<{ title: string; url: string }>> {
+  if (body.sources.length > 0) return body.sources;
+  try {
+    return await searchWikipedia(body.prompt, body.language);
+  } catch {
+    return [];
+  }
+}
+
 app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
   await requireAiEnabled(c);
-  limit(c, 'ai-lesson', 20, 60_000);
+  limit(c, 'ai-lesson', 20, 60_000, c.get('org').userId);
   const org = c.get('org');
   const body = await jsonBody(c, AiLessonRequest);
+  const sources = await resolveLessonSources(body);
   const messages = buildLessonMessages({
     prompt: body.prompt,
     language: body.language,
     durationMinutes: body.durationMinutes,
     grade: body.grade,
     boardSummary: body.boardSummary,
-    sources: body.sources,
+    sources,
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
     audience: body.audience,
   });
   const template = body.mode === 'continue' ? null : matchVisualTemplate(body.prompt);
-  const reservationId = await reserveAi(c, 'draw');
-  const started = Date.now();
+  const reservation = await reserveAi(c, 'draw');
   try {
     const result = await createRouter(c.env, await loadProviderOverrides(c)).complete({
       task: 'draw',
@@ -596,7 +624,7 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       },
     });
     const script = applyVisualTemplate(parseLessonScript(result.text, { requireVisual: !template }), body.prompt);
-    await finishAiQuota(pool(c), org, reservationId, {
+    await finishAiQuota(pool(c), org, reservation.id, {
       provider: result.provider,
       model: result.model,
       status: 'success',
@@ -609,12 +637,8 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       latencyMs: result.latencyMs,
     });
   } catch (error) {
-    await finishAiQuota(pool(c), org, reservationId, {
-      provider: 'router',
-      model: 'none',
-      status: 'error',
-      latencyMs: Date.now() - started,
-    }).catch(() => undefined);
+    await releaseAiQuota(pool(c), org, reservation.id).catch(() => undefined);
+    if (reservation.charged) await refundOrgCredit(pool(c), org, 1, 'ai_refund', c.get('requestId')).catch(() => undefined);
     if (error instanceof RouterError) {
       console.error('ai_router_failed', c.get('requestId'), error.attempts.join(' | '));
       throw new HTTPException(503, { message: 'ai_unavailable' });
@@ -625,17 +649,18 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
 
 app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) => {
   await requireAiEnabled(c);
-  limit(c, 'ai-lesson', 20, 60_000);
+  limit(c, 'ai-lesson', 20, 60_000, c.get('org').userId);
   const org = c.get('org');
   const body = await jsonBody(c, AiLessonRequest);
   const baseDoc = body.doc ?? emptyDoc();
+  const sources = await resolveLessonSources(body);
   const messages = buildLessonMessages({
     prompt: body.prompt,
     language: body.language,
     durationMinutes: body.durationMinutes,
     grade: body.grade,
     boardSummary: body.boardSummary,
-    sources: body.sources,
+    sources,
     pdfText: body.pdfText,
     pdfPages: body.pdfPages,
     mode: body.mode,
@@ -643,7 +668,7 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
   });
   const template = body.mode === 'continue' ? null : matchVisualTemplate(body.prompt);
   const router = createRouter(c.env, await loadProviderOverrides(c));
-  const reservationId = await reserveAi(c, 'draw');
+  const reservation = await reserveAi(c, 'draw');
   const started = Date.now();
 
   return streamSSE(c, async (stream) => {
@@ -732,9 +757,16 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     } finally {
       // The request pool is closed as soon as the stream response is returned.
       const quotaPool = createPool(c.env.DATABASE_URL);
-      await finishAiQuota(quotaPool, org, reservationId, finalUsage).catch((error) =>
-        console.error('ai_quota_finish_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'),
-      );
+      if (finalUsage.status === 'success') {
+        await finishAiQuota(quotaPool, org, reservation.id, finalUsage).catch((error) =>
+          console.error('ai_quota_finish_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'),
+        );
+      } else {
+        await releaseAiQuota(quotaPool, org, reservation.id).catch(() => undefined);
+        if (reservation.charged) {
+          await refundOrgCredit(quotaPool, org, 1, 'ai_refund', c.get('requestId')).catch(() => undefined);
+        }
+      }
       await quotaPool.end().catch(() => undefined);
     }
   });
@@ -772,12 +804,12 @@ app.post('/api/orgs/:orgId/members', permit('members.manage'), async (c) => {
   const userId = await resolveUserId(pool(c), ctx, body.email);
   if (!userId) throw new HTTPException(404, { message: 'no account with this email; ask them to sign up first' });
   const billing = await getBillingSnapshot(pool(c), ctx).catch(() => null);
+  const seats = billing?.billing?.seats ?? billing?.plan?.maxSeats ?? 1;
   if (billing) {
-    const seats = billing.billing?.seats ?? billing.plan?.maxSeats ?? 1;
     const current = await listMembers(pool(c), ctx);
     if (current.length >= seats) throw new HTTPException(409, { message: 'seat_limit' });
   }
-  const member = await addMember(pool(c), ctx, { userId, email: body.email, role: body.role });
+  const member = await addMember(pool(c), ctx, { userId, email: body.email, role: body.role }, seats);
   return c.json({ member }, 201);
 });
 
@@ -826,15 +858,29 @@ app.post('/api/orgs/:orgId/boards', permit('project.write'), async (c) => {
   return c.json({ board: await createBoard(pool(c), c.get('org'), body) }, 201);
 });
 
+async function assertBoardRead(c: Context<AppEnv>, board: { createdBy: string }): Promise<void> {
+  const org = c.get('org');
+  if (org.role !== 'student' || board.createdBy === org.userId) return;
+  const ownerRole = await getMembership(pool(c), board.createdBy, org.orgId);
+  if (!ownerRole || ownerRole === 'student') throw new HTTPException(403, { message: 'board_forbidden' });
+}
+
 app.get('/api/orgs/:orgId/boards/:boardId', async (c) => {
   const board = await getBoard(pool(c), c.get('org'), c.req.param('boardId'));
   if (!board) throw new HTTPException(404, { message: 'board not found' });
+  await assertBoardRead(c, board);
   return c.json({ board });
 });
 
 app.patch('/api/orgs/:orgId/boards/:boardId', permit('board.write'), async (c) => {
+  const org = c.get('org');
+  const board = await getBoard(pool(c), org, c.req.param('boardId'));
+  if (!board) throw new HTTPException(404, { message: 'board not found' });
+  if (org.role === 'student' && board.createdBy !== org.userId) {
+    throw new HTTPException(403, { message: 'board_not_owned' });
+  }
   const body = await jsonBody(c, BoardUpdate);
-  return c.json({ board: await updateBoard(pool(c), c.get('org'), c.req.param('boardId'), body) });
+  return c.json({ board: await updateBoard(pool(c), org, c.req.param('boardId'), body) });
 });
 
 app.delete('/api/orgs/:orgId/boards/:boardId', permit('board.delete'), async (c) =>
@@ -857,6 +903,7 @@ app.post('/api/orgs/:orgId/boards/:boardId/live', permit('board.read'), async (c
   const boardId = c.req.param('boardId');
   const board = await getBoard(pool(c), org, boardId);
   if (!board) throw new HTTPException(404, { message: 'board not found' });
+  await assertBoardRead(c, board);
   const dbName = c.env.NEON_REALTIME_DB ?? new URL(c.env.DATABASE_URL).pathname.replace(/^\//, '') ?? 'neondb';
   const realtime = createRealtime({ secret: c.env.NEON_REALTIME_SECRET, db: dbName || 'neondb' });
   const sealed = await realtime.seal({

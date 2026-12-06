@@ -25,6 +25,10 @@ test('Atlas and Science Lab open inside the authenticated shell', async ({ page 
   await expect(page.getByTestId('science-lab')).toBeVisible();
   await expect(page.getByTestId('element-card')).toContainText('أكسجين');
   await expect(page.getByRole('button', { name: /هيدروجين/ })).toBeVisible();
+  const he = page.locator('[data-element="He"]');
+  await expect(he).toBeVisible();
+  expect(await he.evaluate((node) => getComputedStyle(node).gridColumnStart)).toBe('18');
+  expect(await page.locator('[data-element="O"]').evaluate((node) => getComputedStyle(node).gridColumnStart)).toBe('16');
 });
 
 test('a regular member cannot open the platform console', async ({ page }) => {

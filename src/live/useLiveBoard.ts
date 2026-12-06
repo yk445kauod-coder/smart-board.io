@@ -78,8 +78,32 @@ export function useLiveBoard(orgId: string, boardId: string, token: string | nul
     let client: ReturnType<typeof createRealtimeClient> | null = null;
     let subscription: { unsubscribe: () => void } | null = null;
     let stop: (() => void) | null = null;
+    let retry = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const start = async () => {
+    const cleanupConnection = () => {
+      stop?.();
+      subscription?.unsubscribe();
+      client?.close();
+      stop = null;
+      subscription = null;
+      client = null;
+    };
+
+    const scheduleReconnect = () => {
+      if (cancelled || retry >= 5 || retryTimer !== null) return;
+      const delay = Math.min(30_000, 1_000 * 2 ** retry);
+      retry += 1;
+      setState((current) => ({ ...current, status: 'stale', error: 'انقطع البث، جارٍ إعادة الاتصال…' }));
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (cancelled) return;
+        cleanupConnection();
+        void start();
+      }, delay);
+    };
+
+    const start = async (): Promise<void> => {
       try {
         const result = await apiFetch<{ sealed: unknown }>(`/api/orgs/${orgId}/boards/${boardId}/live`, {
           method: 'POST',
@@ -93,10 +117,12 @@ export function useLiveBoard(orgId: string, boardId: string, token: string | nul
         stop = live.onChange((snapshot) => {
           if (cancelled) return;
           if (snapshot.error) {
-            setState((current) => ({ ...current, status: 'error', error: snapshot.error.message }));
+            setState((current) => ({ ...current, status: 'stale', error: snapshot.error?.message ?? 'انقطع البث.' }));
+            scheduleReconnect();
             return;
           }
           const parsed = parseLiveRow(snapshot.data?.[0]);
+          retry = 0;
           setState((current) => ({
             ...current,
             doc: parsed?.doc ?? current.doc,
@@ -105,14 +131,16 @@ export function useLiveBoard(orgId: string, boardId: string, token: string | nul
             status: snapshot.status,
             error: null,
           }));
+          if (snapshot.status === 'closed') scheduleReconnect();
         });
       } catch (error) {
         if (!cancelled) {
           setState((current) => ({
             ...current,
-            status: 'error',
+            status: 'stale',
             error: error instanceof Error ? error.message : 'تعذّر الاتصال بالبث المباشر.',
           }));
+          scheduleReconnect();
         }
       }
     };
@@ -120,9 +148,8 @@ export function useLiveBoard(orgId: string, boardId: string, token: string | nul
     void start();
     return () => {
       cancelled = true;
-      stop?.();
-      subscription?.unsubscribe();
-      client?.close();
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      cleanupConnection();
     };
   }, [orgId, boardId, token]);
 

@@ -1,5 +1,38 @@
 # STATE — SmartBoard AI
 
+## 3.2i Professional pass: mobile, AI privacy, security, Science, Live (2026-11-27)
+
+**Trigger:** owner asked to fix every gap in the feature-assessment table so the product is genuinely professional, with subagent evaluation.
+
+**Audit:** four read-only subagents reviewed mobile/APK, AI/voice/PDF, backend/security, and Atlas/Science/Live. The full evidence table and remaining blockers are in `docs/PROFESSIONAL_PASS_2026-11-27.md`.
+
+**Fixed (with evidence):**
+1. **Pinch no longer paints ink.** Second finger cancels the draft; non-primary pointers ignored; scale clamped 0.15–3 and pan clamped to keep 25% of the board visible. E2E `first pinch zooms instead of painting ink` passes.
+2. **Mobile tools fit.** Bottom bar is a 5-column grid; 320/360/390 px and landscape 844×390 all keep every button inside the viewport (E2E bounding-box assertions).
+3. **Readable lessons.** Phone initial fit uses content width with min scale 0.45; sticky/text editors are ≥160×96 at 14–20 px; agent focus subtracts the 62dvh sheet height.
+4. **Zoom survives.** Initial fit runs once; resize/rotation/keyboard preserves the centre board point.
+5. **Science periodic table is scientifically correct.** Shipped `data/periodic.ts` with explicit grid positions (He 1/18, O 2/16, lanthanides 9, actinides 10); one 3Dmol viewer per page.
+6. **Live reconnects** with exponential backoff and re-seals the query; `stale` is shown while reconnecting.
+7. **PWA precache** dropped 6.5 MB of unused promo assets; per-asset install; cache `v7`.
+8. **AI hardening:** 20 s provider timeout; failed generations release quota and refund the credit; client sources moved out of the system prompt and restricted to http(s); keyless/free providers are `prompt-only`; automatic Wikipedia lookup when no sources are supplied.
+9. **PDF OCR** renders at `max(2, 1600/width)` before Tesseract.
+10. **Security:** `email_verified:false` is rejected (except `/api/me`); students cannot PATCH other students' boards and can read only their own or a non-student's board; seat count is locked atomically; provider `baseUrl` rejects private/localhost URLs; AI rate limits key on user id.
+
+**Verification:**
+```text
+npx eslint .                         → 0 errors
+npx tsc -p tsconfig.app/api/legacy/worker → pass
+npx vitest run                       → 156/156
+npx vite build                       → pass
+npx playwright test                  → 17 passed, 8 skipped, 0 failed
+node scripts/check-secrets.mjs       → pass
+```
+
+**Correction to earlier claims:** §3.2g said mobile E2E was 8/8; the suite actually had 7 tests and used viewport-blind assertions. It now has 10 real assertions and passes. The Science table was previously marked verified while rendering in atomic-number order; that is fixed.
+
+**Still not production-ready:** under-18/parental consent, impersonation, real RLS isolation run (needs `DATABASE_URL`), TTS proxy/SLA, server STT, real-device APK/Atlas/3Dmol verification, and a rebuilt APK. See the professional-pass document for the full list.
+
+
 ## 3.2h إصدار Android APK عالمي (2026-12-06)
 
 **الطلب:** «النسخة على الهاتف زبالة، اعمل على GitHub نسخة release APK، وتأكد أنه يشتغل
