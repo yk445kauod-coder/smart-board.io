@@ -4,7 +4,7 @@ import { AuthProvider } from './auth';
 import { AppLayout, RequireAuth } from './components/Shell';
 import { WorkspaceProvider } from './workspace';
 import { LandingPage } from './pages/Landing';
-import { LoginPage, SignupPage } from './pages/Auth';
+import { LoginPage, SignupPage, VerifyEmailPage } from './pages/Auth';
 import { ProjectsPage } from './pages/Projects';
 import { ProjectPage } from './pages/Project';
 import { LibraryPage } from './pages/Library';
@@ -50,6 +50,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/verify" element={<VerifyEmailPage />} />
         <Route path="/board" element={<GuestBoardPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/legacy" element={<LegacyRedirect />} />
