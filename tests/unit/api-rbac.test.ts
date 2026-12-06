@@ -11,7 +11,11 @@ vi.mock('../../api/auth', () => ({
 
 vi.mock('../../db/repo', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../db/repo')>();
-  return { ...actual, getMembership: async () => 'student' as const };
+  return {
+    ...actual,
+    getMembership: async () => 'student' as const,
+    getBoard: async () => ({ id: 'board-1', createdBy: 'user-test' }),
+  };
 });
 
 import app from '../../api/index';

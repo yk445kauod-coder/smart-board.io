@@ -1,5 +1,5 @@
-const CACHE = 'smartboard-shell-v6';
-const APP_SHELL = ['/', '/index.html', '/smartboard-logo.png', '/world-countries-110m.json', '/atlas-hero.png'];
+const CACHE = 'smartboard-shell-v7';
+const APP_SHELL = ['/', '/index.html', '/smartboard-logo.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -9,7 +9,10 @@ self.addEventListener('install', event => {
     const html = await index.text();
     const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]);
     await cache.put('/index.html', copy);
-    await cache.addAll([...new Set([...APP_SHELL, ...assets])]);
+    // Add each asset independently: one flaky request must not abort the whole install.
+    for (const url of new Set([...APP_SHELL, ...assets])) {
+      await cache.add(url).catch(() => undefined);
+    }
     await self.skipWaiting();
   })());
 });

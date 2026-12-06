@@ -90,6 +90,13 @@ const TOOLS: Array<{ tool: Tool; icon: IconName; label: string }> = [
   { tool: 'pan', icon: 'pan', label: 'تحريك' },
 ];
 
+function clampStagePos(pos: { x: number; y: number }, nextScale: number, size: { width: number; height: number }) {
+  return {
+    x: clamp(pos.x, -BOARD_WIDTH * nextScale + size.width * 0.25, size.width * 0.75),
+    y: clamp(pos.y, -BOARD_HEIGHT * nextScale + size.height * 0.25, size.height * 0.75),
+  };
+}
+
 const MOBILE_PRIMARY_TOOLS = TOOLS.filter((item) => ['select', 'pen', 'highlighter', 'eraser', 'text', 'sticky'].includes(item.tool));
 const MOBILE_SHAPE_TOOLS = TOOLS.filter((item) => ['rect', 'ellipse', 'triangle', 'line', 'arrow'].includes(item.tool));
 type MobilePanel = 'actions' | 'shapes' | 'style' | null;
@@ -197,7 +204,9 @@ export function BoardEditor({
   const editorInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [scale, setScale] = useState(1);
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
-  const [size, setSize] = useState({ width: 800, height: 600 });
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const sizeRef = useRef(size);
+  useEffect(() => { sizeRef.current = size; }, [size]);
   const [fitRequest, setFitRequest] = useState(0);
   const agentFocusRef = useRef<Bounds | null>(null);
   const pendingFocusRef = useRef<Bounds | null>(null);
@@ -239,6 +248,10 @@ export function BoardEditor({
         y: (a.clientY + b.clientY) / 2 - rect.top,
       };
       const currentScale = stage.scaleX();
+      // A second finger must cancel the in-progress stroke before it becomes ink.
+      draftRef.current = null;
+      eraseRef.current.clear();
+      setDraft(null);
       pinchRef.current = {
         distance: distance(event.touches),
         scale: currentScale,
@@ -257,9 +270,9 @@ export function BoardEditor({
         x: (a.clientX + b.clientX) / 2 - rect.left,
         y: (a.clientY + b.clientY) / 2 - rect.top,
       };
-      const nextScale = clamp(pinch.scale * (distance(event.touches) / Math.max(pinch.distance, 1)), 0.2, 3);
+      const nextScale = clamp(pinch.scale * (distance(event.touches) / Math.max(pinch.distance, 1)), 0.15, 3);
       setScale(nextScale);
-      setStagePos({ x: center.x - pinch.boardPoint.x * nextScale, y: center.y - pinch.boardPoint.y * nextScale });
+      setStagePos(clampStagePos({ x: center.x - pinch.boardPoint.x * nextScale, y: center.y - pinch.boardPoint.y * nextScale }, nextScale, sizeRef.current));
     };
     const end = (event: TouchEvent) => {
       if (event.touches.length < 2) pinchRef.current = null;
@@ -481,6 +494,7 @@ export function BoardEditor({
 
   const handlePointerDown = (event: KonvaEventObject<PointerEvent>) => {
     if (readOnly) return;
+    if (pinchRef.current || (event.evt.pointerType === 'touch' && event.evt.isPrimary === false)) return;
     const stage = event.target.getStage();
     if (!stage) return;
     if (editorRef.current) commitEditor();
@@ -525,6 +539,7 @@ export function BoardEditor({
 
   const handlePointerMove = (event: KonvaEventObject<PointerEvent>) => {
     if (readOnly) return;
+    if (pinchRef.current || (event.evt.pointerType === 'touch' && event.evt.isPrimary === false)) return;
     const stage = event.target.getStage();
     if (!stage) return;
     const point = toBoard(stage);
@@ -550,7 +565,7 @@ export function BoardEditor({
   };
 
   const handlePointerUp = () => {
-    if (readOnly) return;
+    if (readOnly || pinchRef.current) return;
     if (tool === 'eraser') {
       const ids = Array.from(eraseRef.current);
       eraseRef.current = new Set();
@@ -620,7 +635,7 @@ export function BoardEditor({
     const nextScale = clamp(event.evt.deltaY > 0 ? oldScale / 1.1 : oldScale * 1.1, 0.2, 3);
     const boardPoint = { x: (pointer.x - stagePos.x) / oldScale, y: (pointer.y - stagePos.y) / oldScale };
     setScale(nextScale);
-    setStagePos({ x: pointer.x - boardPoint.x * nextScale, y: pointer.y - boardPoint.y * nextScale });
+    setStagePos(clampStagePos({ x: pointer.x - boardPoint.x * nextScale, y: pointer.y - boardPoint.y * nextScale }, nextScale, size));
   };
 
   const zoomBy = (factor: number) => {
@@ -628,17 +643,18 @@ export function BoardEditor({
     const center = { x: size.width / 2, y: size.height / 2 };
     const boardPoint = { x: (center.x - stagePos.x) / scale, y: (center.y - stagePos.y) / scale };
     setScale(nextScale);
-    setStagePos({ x: center.x - boardPoint.x * nextScale, y: center.y - boardPoint.y * nextScale });
+    setStagePos(clampStagePos({ x: center.x - boardPoint.x * nextScale, y: center.y - boardPoint.y * nextScale }, nextScale, size));
   };
 
-  const fitBounds = (box: Bounds) => {
+  const fitBounds = (box: Bounds, bottomInset = 0) => {
     const pad = 28;
-    const nextScale = clamp(Math.min((size.width - pad * 2) / Math.max(box.w, 1), (size.height - pad * 2) / Math.max(box.h, 1)), 0.2, 0.6);
+    const availableHeight = Math.max(120, size.height - bottomInset);
+    const nextScale = clamp(Math.min((size.width - pad * 2) / Math.max(box.w, 1), (availableHeight - pad * 2) / Math.max(box.h, 1)), 0.2, 0.6);
     setScale(nextScale);
-    setStagePos({
+    setStagePos(clampStagePos({
       x: (size.width - box.w * nextScale) / 2 - box.x * nextScale,
-      y: (size.height - box.h * nextScale) / 2 - box.y * nextScale,
-    });
+      y: (availableHeight - box.h * nextScale) / 2 - box.y * nextScale,
+    }, nextScale, size));
   };
 
   const fitBoard = () => {
@@ -669,20 +685,49 @@ export function BoardEditor({
     setStagePos({ x: (size.width - (maxX - minX) * nextScale) / 2 - minX * nextScale, y: (size.height - (maxY - minY) * nextScale) / 2 - minY * nextScale });
   };
 
-  // A phone should always show the whole page first; fitting only the content
-  // zooms sparse lessons until the board is cropped and feels broken.
+  // Phones read a lesson by width, not by shrinking a 16:9 page to 4px text.
   const fitInitial = () => {
-    if (size.width < 640) fitBoard();
-    else fitToContent();
+    if (size.width >= 640) {
+      fitToContent();
+      return;
+    }
+    if (doc.elements.length === 0) {
+      fitBoard();
+      return;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const element of doc.elements) {
+      const box = elementBounds(element);
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.w);
+      maxY = Math.max(maxY, box.y + box.h);
+    }
+    const nextScale = clamp((size.width - 24) / Math.max(maxX - minX, 1), 0.45, 1.2);
+    setScale(nextScale);
+    setStagePos(clampStagePos({ x: (size.width - (maxX - minX) * nextScale) / 2 - minX * nextScale, y: 20 - minY * nextScale }, nextScale, size));
   };
 
-  const hasContent = doc.elements.length > 0;
+  const prevSizeRef = useRef({ width: 0, height: 0 });
+  const fittedRef = useRef(false);
   useEffect(() => {
     if (size.width <= 0 || size.height <= 0) return;
-    const frame = requestAnimationFrame(() => fitInitial());
-    return () => cancelAnimationFrame(frame);
+    const previous = prevSizeRef.current;
+    prevSizeRef.current = size;
+    if (!fittedRef.current) {
+      fittedRef.current = true;
+      const frame = requestAnimationFrame(() => fitInitial());
+      return () => cancelAnimationFrame(frame);
+    }
+    if (previous.width > 0 && (previous.width !== size.width || previous.height !== size.height)) {
+      // Keep the board point at the viewport centre instead of re-fitting on rotation/keyboard.
+      setStagePos((pos) => ({ x: pos.x + (size.width - previous.width) / 2, y: pos.y + (size.height - previous.height) / 2 }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size.width, size.height, hasContent]);
+  }, [size.width, size.height]);
 
   const lastFocusStep = useRef<number | null>(null);
   useEffect(() => {
@@ -706,10 +751,11 @@ export function BoardEditor({
       maxX = Math.max(maxX, box.x + box.w);
       maxY = Math.max(maxY, box.y + box.h);
     }
-    const frame = requestAnimationFrame(() => fitBounds({ x: minX, y: minY, w: maxX - minX, h: maxY - minY }));
+    const bottomInset = agentOpen && size.width < 640 ? Math.min(size.height * 0.62, 480) : 0;
+    const frame = requestAnimationFrame(() => fitBounds({ x: minX, y: minY, w: maxX - minX, h: maxY - minY }, bottomInset));
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusStep, doc.elements, size.width, size.height]);
+  }, [focusStep, doc.elements, size.width, size.height, agentOpen]);
 
   useEffect(() => {
     if (!agentOpen && fitRequest === 0) return;
@@ -1075,7 +1121,7 @@ export function BoardEditor({
           x={stagePos.x}
           y={stagePos.y}
           draggable={readOnly || tool === 'pan'}
-          onDragEnd={(e) => setStagePos({ x: e.target.x(), y: e.target.y() })}
+          onDragEnd={(e) => setStagePos(clampStagePos({ x: e.target.x(), y: e.target.y() }, scale, size))}
           onPointerDown={readOnly ? undefined : handlePointerDown}
           onPointerMove={readOnly ? undefined : handlePointerMove}
           onPointerUp={readOnly ? undefined : handlePointerUp}
@@ -1139,10 +1185,10 @@ export function BoardEditor({
             style={{
               left: editorScreen.left,
               top: editorScreen.top,
-              width: Math.max(editorScreen.width, 120),
-              height: Math.max(editorScreen.height, 44),
+              width: Math.min(Math.max(editorScreen.width, 160), 360),
+              height: Math.max(editorScreen.height, 96),
               background: editor.kind === 'sticky' ? stickyColor : 'rgba(255,255,255,.97)',
-              fontSize: editor.fontSize * scale,
+              fontSize: Math.max(14, Math.min(editor.fontSize * scale, 20)),
             }}
             value={editor.value}
             onChange={(e) => setEditor((current) => (current ? { ...current, value: e.target.value } : current))}
@@ -1163,7 +1209,7 @@ export function BoardEditor({
       </div>
 
       {!readOnly && <div className="hidden border-t border-slate-800 bg-[#080d1e] px-2 py-2 sm:block">
-        <div className="scroll-thin board-toolbar flex items-center gap-1 overflow-x-auto pb-1">
+        <div className="board-toolbar flex flex-wrap items-center gap-1 pb-1">
           {TOOLS.map((item) => (
             <button
               key={item.tool}
@@ -1233,8 +1279,8 @@ export function BoardEditor({
       </div>}
 
       {!readOnly && (
-        <div className="border-t border-slate-800 bg-[#080d1e] pb-[max(0.4rem,env(safe-area-inset-bottom))] sm:hidden">
-          <div className="scroll-thin flex items-center gap-0.5 overflow-x-auto px-1 py-1.5">
+        <div className="mobile-toolbar border-t border-slate-800 bg-[#080d1e] pb-[max(0.4rem,env(safe-area-inset-bottom))] sm:hidden">
+          <div className="grid grid-cols-5 gap-1 px-1 py-1.5">
             {MOBILE_PRIMARY_TOOLS.map((item) => (
               <button
                 key={item.tool}
@@ -1265,6 +1311,9 @@ export function BoardEditor({
                 <Icon name="sparkles" className="h-5 w-5" />
               </button>
             )}
+            <span role="status" aria-label="نسبة التكبير (هاتف)" className="grid place-items-center text-[10px] text-slate-300">
+              {Math.round(scale * 100)}%
+            </span>
             <button
               type="button"
               className="tool-btn shrink-0"

@@ -357,9 +357,18 @@ export async function addMember(
   pool: Pool,
   ctx: OrgContext,
   input: { userId: string; email: string; role: Role },
+  maxSeats?: number,
 ) {
   try {
     return await withOrg(pool, ctx, async (db) => {
+      if (maxSeats !== undefined) {
+        await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`smartboard:seats:${ctx.orgId}`}))`);
+        const [{ value } = { value: 0 }] = await db
+          .select({ value: count() })
+          .from(memberships)
+          .where(eq(memberships.orgId, ctx.orgId));
+        if (Number(value) >= maxSeats) throw new RepoError(409, 'seat_limit', 'seat limit reached');
+      }
       const [row] = await db
         .insert(memberships)
         .values({ orgId: ctx.orgId, userId: input.userId, email: input.email, role: input.role })

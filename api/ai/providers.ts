@@ -175,12 +175,29 @@ function providerFailure(id: string, status: number, payload: Record<string, unk
   return new ProviderError(`${id} HTTP ${status}: ${message}`, { status, code, retryable });
 }
 
+const PROVIDER_TIMEOUT_MS = 20_000;
+
 async function providerFetch(id: string, input: RequestInfo | URL, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  const external = init.signal;
+  const forwardAbort = () => controller.abort();
+  if (external?.aborted) controller.abort();
+  else external?.addEventListener('abort', forwardAbort, { once: true });
   try {
-    return await fetch(input, init);
+    return await fetch(input, { ...init, signal: controller.signal });
   } catch (error) {
+    if (external?.aborted) {
+      throw new ProviderError(`${id} aborted`, { code: 'aborted', retryable: false });
+    }
+    if (controller.signal.aborted) {
+      throw new ProviderError(`${id} timed out after ${PROVIDER_TIMEOUT_MS}ms`, { code: 'timeout', retryable: true });
+    }
     const message = error instanceof Error ? error.message : String(error);
     throw new ProviderError(`${id} network error: ${message}`, { code: 'network_error', retryable: true });
+  } finally {
+    clearTimeout(timer);
+    external?.removeEventListener('abort', forwardAbort);
   }
 }
 
@@ -471,6 +488,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       model: env.OVH_AI_MODEL ?? 'Mistral-Small-3.2-24B-Instruct-2506',
       baseUrl: env.OVH_AI_BASE_URL ?? 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       tasks: ['draw', 'explain', 'vision'],
+      contextPolicy: 'prompt-only',
       enabled: env.OVH_AI_ENABLED === '1',
     }),
     spec('blockrun', {
@@ -478,7 +496,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       model: env.BLOCKRUN_MODEL ?? 'nvidia/nemotron-3-ultra-550b',
       baseUrl: env.BLOCKRUN_BASE_URL ?? 'https://blockrun.ai/api/v1',
       tasks: ['draw', 'explain', 'vision'],
-      contextPolicy: 'full',
+      contextPolicy: 'prompt-only',
       enabled: env.BLOCKRUN_ENABLED === '1',
     }),
     spec('freeai', {
@@ -487,7 +505,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       baseUrl: env.FREEAI_BASE_URL ?? 'https://api.free.ai/v1',
       apiKey: env.FREEAI_API_KEY,
       tasks: ['draw', 'explain', 'vision'],
-      contextPolicy: 'full',
+      contextPolicy: 'prompt-only',
       enabled: env.FREEAI_ENABLED === '1' || Boolean(env.FREEAI_API_KEY),
       keyPresent: Boolean(env.FREEAI_API_KEY),
     }),
@@ -496,7 +514,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       model: env.KILO_MODEL ?? 'nvidia/nemotron-3-ultra-550b-a55b:free',
       baseUrl: env.KILO_BASE_URL ?? 'https://api.kilo.ai/api/gateway',
       tasks: ['draw', 'explain', 'vision'],
-      contextPolicy: 'full',
+      contextPolicy: 'prompt-only',
       enabled: env.KILO_ENABLED === '1',
     }),
     spec('gemini', {
@@ -525,6 +543,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       label: () => 'OpenRouter (free models)',
       model: 'openrouter/free',
       baseUrl: 'https://openrouter.ai/api/v1',
+      contextPolicy: 'prompt-only',
       apiKey: env.OPENROUTER_API_KEY,
       extraHeaders: { 'HTTP-Referer': env.APP_ORIGIN ?? 'https://smartboard.local', 'X-Title': 'SmartBoard AI' },
       enabled: Boolean(env.OPENROUTER_API_KEY),
@@ -535,6 +554,7 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       label: () => 'Pollinations',
       model: 'openai-fast',
       baseUrl: 'https://text.pollinations.ai/openai',
+      contextPolicy: 'prompt-only',
       apiKey: env.POLLINATIONS_API_KEY,
       enabled: Boolean(env.POLLINATIONS_API_KEY),
       requiresKey: true,

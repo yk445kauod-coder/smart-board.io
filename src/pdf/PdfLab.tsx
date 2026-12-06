@@ -121,20 +121,29 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
   };
 
   const runOcr = async () => {
-    const canvas = canvasRef.current;
-    if (!pdf || !canvas || ocrBusy) return;
+    if (!pdf || ocrBusy) return;
     setOcrBusy(true);
     setOcrProgress(0);
     setError(null);
     let worker: Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>> | null = null;
     try {
+      const pageObject = await pdf.getPage(page);
+      const base = pageObject.getViewport({ scale: 1 });
+      const scale = Math.max(2, 1600 / Math.max(base.width, 1));
+      const viewport = pageObject.getViewport({ scale });
+      const source = document.createElement('canvas');
+      source.width = Math.ceil(viewport.width);
+      source.height = Math.ceil(viewport.height);
+      const context = source.getContext('2d');
+      if (!context) throw new Error('canvas unavailable');
+      await pageObject.render({ canvasContext: context, viewport }).promise;
       const { createWorker } = await import('tesseract.js');
       worker = await createWorker(ocrLang, 1, {
         logger: (message) => {
           if (message.status === 'recognizing text') setOcrProgress(Math.round(message.progress * 100));
         },
       });
-      const result = await worker.recognize(canvas);
+      const result = await worker.recognize(source);
       const text = result.data.text.trim();
       if (!text) {
         setError('لم يتعرف OCR على نص في هذه الصفحة. جرّب تكبير الصفحة أو لغة أخرى.');
