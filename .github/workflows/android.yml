@@ -28,7 +28,7 @@ jobs:
           java-version: 21
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
       - name: Install Android SDK/NDK
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -42,9 +42,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Generate Android project
         run: pnpm android:init
-      - name: Build signed universal APK (arm64 + armv7 + x86 + x86_64)
+      - name: Build signed APK (arm64 + armv7)
         env:
-          ANDROID_TARGETS: aarch64 armv7 i686 x86_64
+          ANDROID_TARGETS: aarch64 armv7
           SMARTBOARD_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SMARTBOARD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SMARTBOARD_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

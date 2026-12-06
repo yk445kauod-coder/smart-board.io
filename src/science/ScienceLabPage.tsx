@@ -134,7 +134,7 @@ export function ScienceLabPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.35fr_.65fr]">
-        <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3">
+        <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3" dir="ltr">
           <div className="grid min-w-[720px] grid-cols-[repeat(18,minmax(0,1fr))] grid-rows-[repeat(10,minmax(0,1fr))] gap-1" aria-label="الجدول الدوري">
             {ELEMENTS.map((element) => (
               <button
@@ -153,7 +153,7 @@ export function ScienceLabPage() {
               </button>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-500">
+          <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-slate-500" dir="rtl">
             {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
               <span key={key} className={`rounded-full px-2 py-0.5 ${CATEGORY_COLOR[key as keyof typeof CATEGORY_COLOR] ?? 'bg-slate-100'}`}>{label}</span>
             ))}

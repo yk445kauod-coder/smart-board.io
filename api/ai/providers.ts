@@ -411,15 +411,16 @@ interface ProviderSpec {
 }
 
 const DEFAULT_PRIORITY: Record<string, number> = {
-  ovhcloud: 10,
-  blockrun: 20,
-  freeai: 30,
-  kilo: 40,
-  'workers-ai': 50,
-  gemini: 55,
-  openrouter: 60,
-  pollinations: 70,
-  codecraft: 80,
+  'workers-ai': 10,
+  openrouter: 20,
+  pollinations: 30,
+  ovhcloud: 40,
+  blockrun: 50,
+  freeai: 60,
+  kilo: 70,
+  freellmapi: 75,
+  gemini: 80,
+  codecraft: 90,
 };
 
 function clean(value: string | null | undefined): string | undefined {
@@ -516,6 +517,19 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       tasks: ['draw', 'explain', 'vision'],
       contextPolicy: 'prompt-only',
       enabled: env.KILO_ENABLED === '1',
+    }),
+    spec('freellmapi', {
+      label: (model) => `FreeLLMAPI / OmniRoute (development only, ${model})`,
+      model: env.FREELLMAPI_MODEL ?? env.OMNIROUTE_MODEL ?? 'auto',
+      baseUrl: env.FREELLMAPI_BASE_URL ?? env.OMNIROUTE_BASE_URL ?? '',
+      apiKey: env.FREELLMAPI_API_KEY ?? env.OMNIROUTE_API_KEY,
+      tasks: ['draw', 'explain', 'vision'],
+      contextPolicy: 'prompt-only',
+      enabled: Boolean(env.FREELLMAPI_BASE_URL ?? env.OMNIROUTE_BASE_URL),
+      available: env.ENVIRONMENT !== 'production' && Boolean(env.FREELLMAPI_BASE_URL ?? env.OMNIROUTE_BASE_URL),
+      reason: env.ENVIRONMENT === 'production' ? 'development_only' : null,
+      requiresKey: false,
+      keyPresent: Boolean(env.FREELLMAPI_API_KEY ?? env.OMNIROUTE_API_KEY),
     }),
     spec('gemini', {
       label: (model) => `Google Gemini (${model})`,
