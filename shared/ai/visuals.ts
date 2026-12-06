@@ -62,7 +62,8 @@ const fractions: VisualTemplate = {
       write('1', 720, 710, { fontSize: 24, w: 80 }),
     ]),
     step('مثال من الحياة', 'لو قسمنا بيتزا إلى أربعة أجزاء وأخذنا جزءاً واحداً، تكون النسبة ربع البيتزا.', [
-      circle(900, 180, 240, 240, '#fde68a'),
+      box(900, 180, 240, 240, '#fef3c7', '#92400e'),
+      box(900, 180, 120, 120, '#fbbf24', '#92400e'),
       { op: 'line', x1: 1020, y1: 180, x2: 1020, y2: 420, color: '#92400e', width: 4 },
       { op: 'line', x1: 900, y1: 300, x2: 1140, y2: 300, color: '#92400e', width: 4 },
       write('ربع البيتزا', 1180, 230, { fontSize: 28, bold: true, color: '#92400e', w: 300 }),
@@ -73,7 +74,7 @@ const fractions: VisualTemplate = {
       box(880, 560, 620, 260, '#ecfdf5', '#059669'),
       write('تمرين: ثلاثة أجزاء من خمسة', 920, 600, { fontSize: 28, bold: true, color: '#065f46', w: 520 }),
       write('اكتب الكسر بنفسك', 920, 680, { fontSize: 24, w: 300 }),
-      write('3/5', 1320, 680, { fontSize: 52, bold: true, color: '#059669', w: 160 }),
+      write('؟', 1320, 680, { fontSize: 52, bold: true, color: '#059669', w: 160 }),
       write('الإجابة في الشرح الصوتي', 920, 770, { fontSize: 20, w: 320 }),
     ]),
   ],
