@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authConfigured, useAuth } from '../auth';
 import { Brand, ErrorNote } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
@@ -49,7 +49,11 @@ export function LoginPage() {
     setError(null);
     setBusy(true);
     try {
-      await signIn(email.trim(), password);
+      const result = await signIn(email.trim(), password);
+      if (result.needsVerification) {
+        navigate(`/verify?email=${encodeURIComponent(email.trim())}`, { replace: true });
+        return;
+      }
       navigate(next, { replace: true });
     } catch (err) {
       setError(messageFromError(err, 'تعذّر الدخول'));
@@ -99,6 +103,10 @@ export function LoginPage() {
         ليس لديك حساب؟{' '}
         <Link className="font-semibold text-emerald-700" to="/signup">أنشئ حساباً</Link>
       </p>
+      <p className="mt-2 text-center text-xs text-slate-400">
+        لم يصلك رمز التحقق؟{' '}
+        <Link className="font-semibold text-emerald-700" to={`/verify${email ? `?email=${encodeURIComponent(email)}` : ''}`}>أعد إرساله</Link>
+      </p>
       <p className="mt-3 text-center text-xs text-slate-400">
         <Link className="hover:underline" to="/privacy">الخصوصية</Link>
         {' · '}
@@ -108,8 +116,87 @@ export function LoginPage() {
   );
 }
 
+export function VerifyEmailPage() {
+  const { verifyEmail, sendVerificationEmail } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState(params.get('email') ?? '');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    setMessage(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError('أدخل البريد الإلكتروني الذي سجّلت به.');
+      return;
+    }
+    if (!/^\d{4,8}$/.test(code.trim())) {
+      setError('أدخل رمز التحقق المكوّن من أرقام كما وصل في البريد.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await verifyEmail(email.trim(), code);
+      navigate('/app/projects', { replace: true });
+    } catch (err) {
+      setError(messageFromError(err, 'تعذّر التحقق من البريد'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    setError(null);
+    setMessage(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError('أدخل بريدك أولاً.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await sendVerificationEmail(email.trim());
+      setMessage('أرسلنا رمزاً جديداً. راجع صندوق الوارد والبريد المزعج.');
+    } catch (err) {
+      setError(messageFromError(err, 'تعذّر إرسال الرمز'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthShell title="تحقق من بريدك" subtitle="أرسلنا رمز تحقق إلى بريدك. أدخله لتفعيل الحساب.">
+      <ConfigNotice />
+      <form className="flex flex-col gap-4" onSubmit={submit}>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        {message && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</div>}
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          البريد الإلكتروني
+          <input className={inputClass} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          رمز التحقق
+          <input className={inputClass} inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="123456" />
+        </label>
+        <button className="mt-2 rounded-xl bg-emerald-600 px-4 py-3 font-semibold text-white disabled:opacity-60" type="submit" disabled={busy}>
+          {busy ? 'جارٍ التحقق…' : 'تفعيل الحساب'}
+        </button>
+        <button className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 disabled:opacity-60" type="button" onClick={resend} disabled={busy}>
+          إعادة إرسال الرمز
+        </button>
+      </form>
+      <p className="mt-5 text-center text-sm text-slate-500">
+        لديك حساب مفعّل؟ <Link className="font-semibold text-emerald-700" to="/login">دخول</Link>
+      </p>
+    </AuthShell>
+  );
+}
+
 export function SignupPage() {
-  const { signUp } = useAuth();
+  const { signUp, sendVerificationEmail } = useAuth();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -143,11 +230,16 @@ export function SignupPage() {
     setBusy(true);
     try {
       const display = name.trim() || email.split('@')[0] || 'مدرّس';
-      await signUp(email.trim(), password, display, {
+      const result = await signUp(email.trim(), password, display, {
         ageBand: adult ? 'adult' : 'minor',
         guardianConsent,
         guardianEmail: adult ? undefined : guardianEmail.trim(),
       });
+      if (result.needsVerification) {
+        await sendVerificationEmail(email.trim()).catch(() => undefined);
+        navigate(`/verify?email=${encodeURIComponent(email.trim())}`, { replace: true });
+        return;
+      }
       navigate('/app/projects', { replace: true });
     } catch (err) {
       setError(messageFromError(err, 'تعذّر إنشاء الحساب'));

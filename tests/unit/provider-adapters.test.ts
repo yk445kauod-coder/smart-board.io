@@ -55,7 +55,9 @@ describe('OpenAI-compatible provider adapters', () => {
     await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'اختبار' }] });
 
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('https://codecraftapi.com/v1/chat/completions');
+    expect(url).toBe('https://codecraftapi.com/v1/messages');
+    expect((init?.headers as Record<string, string>)['x-api-key']).toBe('codecraft-test');
+    expect((init?.headers as Record<string, string>)['anthropic-version']).toBe('2023-06-01');
     const body = JSON.parse(String(init?.body)) as { model: string };
     expect(body.model).toBe('deepseek-v4-flash-0731');
   });

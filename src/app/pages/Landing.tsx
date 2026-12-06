@@ -1,181 +1,301 @@
 import { Link } from 'react-router-dom';
-import { Brand } from '../components/Shell';
 import { PUBLIC_PLANS, egp } from '../../../shared/billing/public-plans';
 
-const features = [
-  { title: 'سبورة كل أدواتها', body: 'قلم وهايلايتر وممحاة وأشكال ونصوص وملاحظات لاصقة، مع تراجع وإعادة وحفظ تلقائي.' },
-  { title: 'وكيل يرسم ويشرح', body: 'مساعد مدرّس يخطّط الدرس ويرسم على السبورة، ويشرح بصوت المتصفح عند توفر صوت عربي، ويعدّل ما رسمه.' },
-  { title: 'عربي أولاً', body: 'واجهة RTL كاملة، وخطوط عربية، وأوامر سبورة تفهم العربية والإنجليزية.' },
-  { title: 'حسابات ومؤسسات', body: 'مالك منصة، مدرسة أو سنتر، مدرّس مستقل، حساب مشترك، وطالب — مع عزل بيانات صارم.' },
-  { title: 'مشاريع ومكتبة', body: 'نظّم الدروس في مشاريع وسبورات متعددة، واحفظ القوالب في مكتبة مشتركة.' },
-  { title: 'يعمل بدون نت', body: 'السبورة السريعة ترسم وتحفظ محلياً دون اتصال، وتُزامَن سبورات الحساب عند عودة الشبكة.' },
+const productLinks = [
+  { href: '#product', label: 'المنتج' },
+  { href: '#workflow', label: 'كيف يعمل' },
+  { href: '#roles', label: 'لمن' },
+  { href: '#pricing', label: 'الأسعار' },
 ];
+
+const capabilities = [
+  {
+    title: 'سبورة تفهم الدرس',
+    body: 'قلم وكتابة وأشكال وملاحظات لاصقة، مع تراجع وإعادة وحفظ تلقائي. كل تغيير يمر عبر أمر واحد، فيبقى التراجع والحفظ والمزامنة متسقين.',
+    points: ['قلم وهايلايتر وممحاة', 'أشكال ونصوص وملاحظات', 'تراجع وإعادة وحفظ تلقائي'],
+  },
+  {
+    title: 'وكيل يرتّب الفكرة',
+    body: 'اكتب الموضوع والمدة والصف، فيبني الوكيل خطوات الدرس ويرسم على اللوحة. يمكنك مقاطعته، تعديل ما رسمه، أو البدء من سبورة موجودة.',
+    points: ['خطوات مرتّبة على 1600×900', 'رسم وأسهم وتسميات', 'تعديل وإكمال من حالة السبورة'],
+  },
+  {
+    title: 'مساحة عمل لا سبورة فقط',
+    body: 'مشاريع، مكتبة قوالب، ملفات PDF، وقاعدة معرفة. حسابك يعرف مؤسستك ودورك، والبيانات معزولة بين المؤسسات.',
+    points: ['مشاريع وسبورات متعددة', 'مكتبة وملفات ومعرفة', 'أدوار وعزل للمؤسسات'],
+  },
+];
+
+const roles = [
+  { title: 'مدرّس', body: 'حضّر سبورة الدرس قبل الحصة، أو ارسم مباشرة أمام الطلاب.' },
+  { title: 'سنتر أو مدرسة', body: 'مساحة مشتركة للمدرسين، مع فصل بيانات كل مؤسسة.' },
+  { title: 'طالب', body: 'راجع سبورة الدرس والملاحظات من أي جهاز، بنفس الترتيب.' },
+];
+
+const workflow = [
+  { step: '01', title: 'اكتب الموضوع', body: 'موضوع الدرس، الصف، والمدة. أو ارفع ملف PDF وابدأ منه.' },
+  { step: '02', title: 'راجع الخطة', body: 'الوكيل يقترح خطوات ورسماً لكل خطوة. أوقفه أو عدّل قبل العرض.' },
+  { step: '03', title: 'اشرح على السبورة', body: 'شغّل الشرح خطوة بخطوة، واكتب فوقه أو عدّل ما رسمه الوكيل.' },
+];
+
+const faqs = [
+  { q: 'هل أحتاج بطاقة بنكية؟', a: 'لا. الخطة المجانية لا تطلب بطاقة. الميزات التي تعتمد على مزود خارجي قد تتوقف عند نفاد الحصة المجانية، لكن السبورة والحفظ يبقيان يعملان.' },
+  { q: 'هل يعمل بدون إنترنت؟', a: 'السبورة السريعة والحفظ المحلي يعملان دون اتصال. المزامنة والوكيل والبحث يحتاجان اتصالاً.' },
+  { q: 'هل بيانات المدرسة معزولة؟', a: 'نعم. كل استعلام يمر بطبقة تفرض معرّف المؤسسة، مع سياسات عزل في قاعدة البيانات واختبارات عزل.' },
+  { q: 'ما مصادر الشرح؟', a: 'الوكيل يستخدم مزودي استدلال مجانيين، والبحث يعرض مصادره عند توفره. راجع المحتوى قبل عرضه على الطلاب؛ مخرجات النماذج قد تخطئ.' },
+];
+
+function Arrow() {
+  return <span aria-hidden="true" className="text-lg leading-none">←</span>;
+}
+
+function BoardMockup() {
+  return (
+    <div className="relative mx-auto w-full max-w-[560px]">
+      <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-cyan-400/10 blur-2xl" />
+      <div className="overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0a1428] shadow-2xl shadow-black/40">
+        <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+          <span className="mr-auto text-[11px] text-slate-400">دورة الماء · الصف الخامس</span>
+          <span className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2 py-0.5 text-[10px] text-cyan-200">Agent</span>
+        </div>
+        <div className="relative aspect-[16/9] bg-[#fbfaf6] p-4 text-slate-800">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(15,23,42,.10)_1px,transparent_1.2px)] [background-size:20px_20px]" />
+          <div className="relative flex h-full flex-col">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-[#0b2a4a]">دورة الماء في الطبيعة</h3>
+              <span className="rounded-md bg-[#0b2a4a] px-2 py-1 text-[9px] font-bold text-white">الخطوة 2 / 5</span>
+            </div>
+            <div className="mt-3 grid flex-1 grid-cols-[1.2fr_.8fr] gap-3">
+              <div className="relative rounded-xl border border-slate-200 bg-white/70">
+                <svg viewBox="0 0 260 150" className="h-full w-full" aria-hidden="true">
+                  <circle cx="45" cy="34" r="16" fill="#f6c453" />
+                  <path d="M18 116 Q65 96 112 116 T206 112 L206 138 L18 138 Z" fill="#bfe4f4" />
+                  <path d="M58 86 Q64 58 92 60 Q98 38 124 44 Q150 36 154 60 Q178 60 174 84 Z" fill="#dbeafe" stroke="#93c5fd" />
+                  <path d="M88 88 L82 106" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M108 88 L102 106" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M128 88 L122 106" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M148 80 Q170 54 194 62" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" markerEnd="url(#arrow)" />
+                  <defs>
+                    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                      <path d="M0 0 L6 3 L0 6 Z" fill="#059669" />
+                    </marker>
+                  </defs>
+                  <text x="24" y="34" fontSize="10" fill="#64748b">التبخر</text>
+                  <text x="94" y="32" fontSize="10" fill="#64748b">التكاثف</text>
+                  <text x="168" y="54" fontSize="10" fill="#64748b">الهطول</text>
+                </svg>
+              </div>
+              <div className="flex flex-col gap-2">
+                <div className="rounded-lg bg-amber-100 p-2 text-[10px] leading-5 text-amber-900">الشمس تسخّن الماء ← بخار</div>
+                <div className="rounded-lg bg-emerald-50 p-2 text-[10px] leading-5 text-emerald-900">البخار يبرد ← قطرات</div>
+                <div className="rounded-lg bg-cyan-50 p-2 text-[10px] leading-5 text-cyan-900">القطرات تسقط ← مطر</div>
+              </div>
+            </div>
+            <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+              <span className="h-4 w-4 rounded-full bg-emerald-500" />
+              <span className="text-[10px] text-slate-500">يشرح: «البخار يتصاعد، ثم يبرد ويصبح سحباً…»</span>
+              <span className="mr-auto text-[9px] text-slate-400">00:42</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="absolute -bottom-5 right-4 rounded-xl border border-white/15 bg-[#0d1b33] px-3 py-2 text-[11px] text-slate-300 shadow-xl">
+        <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" /> حفظ تلقائي · محلي
+      </div>
+    </div>
+  );
+}
 
 export function LandingPage() {
   return (
-    <div className="min-h-dvh bg-[#070d1c] text-slate-100">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <Brand />
-        <nav className="flex items-center gap-2">
-          <Link to="/pricing" className="rounded-xl px-4 py-2 text-sm text-slate-300 hover:bg-white/10">
-            الأسعار
+    <div className="min-h-dvh bg-[#080d1e] text-slate-100">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#080d1e]/85 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3">
+          <Link to="/" className="flex items-center gap-2.5" aria-label="SmartBoard AI">
+            <img src="/smartboard-logo.png" alt="" className="h-9 w-9 rounded-xl object-cover" />
+            <span className="leading-tight">
+              <span className="block text-sm font-black tracking-tight text-white">SmartBoard <span className="text-cyan-300">AI</span></span>
+              <span className="block text-[10px] text-slate-400">سبورة الفصل الذكية</span>
+            </span>
           </Link>
-          <Link to="/login" className="rounded-xl px-4 py-2 text-sm text-slate-300 hover:bg-white/10">
-            دخول
-          </Link>
-          <Link to="/signup" className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#04121f] hover:bg-emerald-400">
-            ابدأ مجاناً
-          </Link>
-        </nav>
+          <nav className="mr-auto hidden items-center gap-6 text-sm text-slate-300 md:flex" aria-label="التنقل">
+            {productLinks.map((item) => (
+              <a key={item.href} href={item.href} className="transition hover:text-white">{item.label}</a>
+            ))}
+          </nav>
+          <div className="mr-auto flex items-center gap-2 md:mr-0">
+            <Link to="/login" className="rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-white/10 hover:text-white">دخول</Link>
+            <Link to="/signup" className="rounded-lg bg-cyan-300 px-3.5 py-2 text-sm font-bold text-[#061224] transition hover:bg-cyan-200">ابدأ مجاناً</Link>
+          </div>
+        </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 pb-20">
-        <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#0b1a33] via-[#081326] to-[#06101f] p-8 md:p-14">
-          <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-200">
-            <span className="h-2 w-2 rounded-full bg-cyan-300" /> النسخة التجريبية — السبورة والمدرس الذكي
-          </p>
-          <h1 className="max-w-3xl text-4xl font-black leading-[1.15] md:text-6xl">
-            سبورة فصل ذكية
-            <span className="block bg-gradient-to-l from-cyan-300 to-emerald-300 bg-clip-text text-transparent">
-              ترسم وتشرح معك
-            </span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-8 text-slate-300 md:text-lg">
-            SmartBoard AI مساحة تعليمية عربية أولاً: سبورة رقمية كاملة الأدوات، ووكيل ذكاء اصطناعي
-            يحضّر الدرس ويرسم الخطوات ويشرح بصوت المتصفح عند توفره. حسابات مؤسسية معزولة، مشاريع ومكتبة، وعمل
-            مستمر عند انقطاع الشبكة.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/signup" className="rounded-xl bg-emerald-500 px-6 py-3 font-semibold text-[#04121f] shadow-lg shadow-emerald-500/20 hover:bg-emerald-400">
-              أنشئ حساباً مجانياً
-            </Link>
-            <Link to="/board" className="rounded-xl border border-white/20 px-6 py-3 font-semibold text-slate-100 hover:bg-white/10">
-              جرّب السبورة الآن
-            </Link>
+      <main>
+        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 md:grid-cols-[1.05fr_.95fr] md:pb-24 md:pt-20">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/[0.07] px-3 py-1 text-[11px] font-medium text-cyan-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
+              عربي أولاً · RTL · سبورة 1600×900
+            </p>
+            <h1 className="mt-5 text-4xl font-black leading-[1.2] tracking-tight text-white sm:text-5xl lg:text-[3.4rem]">
+              درسك يبدأ
+              <span className="block text-cyan-300">بسبورة واضحة.</span>
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-8 text-slate-300 sm:text-lg">
+              سبورة رقمية للفصل، ووكيل يرتّب الدرس ويرسمه خطوة بخطوة.
+              ابدأ من سبورة فارغة، أو من ملف PDF، أو من درس محفوظ.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link to="/board" className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-[#061224] transition hover:bg-cyan-200">
+                جرّب السبورة <Arrow />
+              </Link>
+              <Link to="/signup" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10">
+                أنشئ مساحة عمل
+              </Link>
+            </div>
+            <dl className="mt-9 grid max-w-lg grid-cols-3 gap-3 border-t border-white/10 pt-5 text-xs text-slate-400">
+              <div><dt className="font-bold text-slate-200">1600×900</dt><dd className="mt-1">لوحة درس قياسية</dd></div>
+              <div><dt className="font-bold text-slate-200">RTL</dt><dd className="mt-1">عربي وإنجليزي</dd></div>
+              <div><dt className="font-bold text-slate-200">محلي</dt><dd className="mt-1">حفظ دون اتصال</dd></div>
+            </dl>
           </div>
-          <dl className="mt-10 grid gap-4 sm:grid-cols-3">
-            {[
-              ['1600×900', 'لوحة درس قياسية'],
-              ['عربي/إنجليزي', 'RTL أولاً'],
-              ['0 ج.م', 'خطة مجانية دائمة بدون بطاقة'],
-            ].map(([value, label]) => (
-              <div key={label} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <dt className="font-display text-xl font-bold text-cyan-200">{value}</dt>
-                <dd className="mt-1 text-sm text-slate-300">{label}</dd>
-              </div>
-            ))}
-          </dl>
+          <BoardMockup />
         </section>
 
-        <section className="mt-14">
-          <h2 className="text-2xl font-bold">كل ما تحتاجه السبورة، في مكان واحد</h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((f) => (
-              <article key={f.title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 transition hover:border-cyan-300/30 hover:bg-white/[0.07]">
-                <h3 className="font-semibold text-cyan-100">{f.title}</h3>
-                <p className="mt-2 text-sm leading-7 text-slate-300">{f.body}</p>
+        <section className="border-y border-white/10 bg-white/[0.02] py-5">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-2 px-5 text-[11px] uppercase tracking-[0.18em] text-slate-500">
+            <span>Cloudflare Pages</span><span>Workers</span><span>Neon Postgres</span><span>Neon Auth</span><span>Workers AI</span>
+          </div>
+        </section>
+
+        <section id="product" className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold tracking-[0.2em] text-cyan-300">المنتج</p>
+            <h2 className="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl">أدوات السبورة، ووكيل يفهم سياق الدرس.</h2>
+            <p className="mt-4 text-sm leading-8 text-slate-400">لا نضيف زراً ذكياً فوق سبورة قديمة. كل أداة تكتب في نفس نموذج البيانات، والوكيل يستخدم نفس الأدوات التي تستخدمها أنت.</p>
+          </div>
+          <div className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 md:grid-cols-3">
+            {capabilities.map((item) => (
+              <article key={item.title} className="bg-[#0a1226] p-6">
+                <h3 className="text-lg font-bold text-white">{item.title}</h3>
+                <p className="mt-3 text-sm leading-7 text-slate-400">{item.body}</p>
+                <ul className="mt-5 space-y-2 border-t border-white/10 pt-4 text-xs text-slate-300">
+                  {item.points.map((point) => (
+                    <li key={point} className="flex items-center gap-2"><span className="h-1 w-1 rounded-full bg-cyan-300" />{point}</li>
+                  ))}
+                </ul>
               </article>
             ))}
           </div>
         </section>
 
-        <section className="mt-14 grid gap-6 rounded-[2rem] border border-white/10 bg-white/[0.03] p-8 md:grid-cols-2 md:p-10">
-          <div>
-            <h2 className="text-2xl font-bold">كيف تبدأ؟</h2>
-            <ol className="mt-4 space-y-4 text-sm text-slate-300">
-              {[
-                'أنشئ حسابك بإيميل وكلمة مرور — تُنشأ مساحتك تلقائياً.',
-                'أنشئ مشروعاً، ثم سبورة داخل المشروع أو سبورة سريعة.',
-                'ارسم بالقلم أو أضف أشكالاً ونصوصاً وملاحظات لاصقة.',
-                'يُحفظ عملك تلقائياً ويُستعاد بعد التحديث، حتى بدون شبكة.',
-              ].map((step, index) => (
-                <li key={step} className="flex gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-200">
-                    {index + 1}
-                  </span>
-                  <span className="leading-7">{step}</span>
+        <section id="workflow" className="border-y border-white/10 bg-[#060b18] py-16 md:py-24">
+          <div className="mx-auto max-w-6xl px-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <p className="text-xs font-bold tracking-[0.2em] text-cyan-300">كيف يعمل</p>
+                <h2 className="mt-3 text-3xl font-black text-white sm:text-4xl">ثلاث خطوات، ثم السبورة أمامك.</h2>
+              </div>
+              <p className="max-w-sm text-sm leading-7 text-slate-400">يمكنك تخطي الوكيل والرسم يدوياً. الوكيل اختياري، وليس بوابة إجبارية.</p>
+            </div>
+            <ol className="mt-10 grid gap-6 md:grid-cols-3">
+              {workflow.map((item) => (
+                <li key={item.step} className="relative rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+                  <span className="font-display text-3xl font-black text-cyan-300/40">{item.step}</span>
+                  <h3 className="mt-3 text-lg font-bold text-white">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-7 text-slate-400">{item.body}</p>
                 </li>
               ))}
             </ol>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-[#0a1528] p-5">
-            <div className="mb-3 flex items-center gap-2 text-xs text-slate-400">
-              <span className="h-2 w-2 rounded-full bg-rose-400" />
-              <span className="h-2 w-2 rounded-full bg-amber-300" />
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="mr-auto">سبورة تجريبية</span>
+        </section>
+
+        <section id="roles" className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+          <div className="grid gap-10 md:grid-cols-[.8fr_1.2fr]">
+            <div>
+              <p className="text-xs font-bold tracking-[0.2em] text-cyan-300">لمن</p>
+              <h2 className="mt-3 text-3xl font-black text-white sm:text-4xl">مساحة واحدة، وأدوار واضحة.</h2>
+              <p className="mt-4 text-sm leading-8 text-slate-400">المدرّس يملك السبورة. السنتر يملك المساحة. الطالب يرى ما شاركته معه. لا تختلط البيانات بين مؤسسة وأخرى.</p>
+              <Link to="/pricing" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300 hover:text-cyan-200">الخطط والحدود <Arrow /></Link>
             </div>
-            <div className="relative h-56 overflow-hidden rounded-xl bg-white">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(148,163,184,.35)_1px,transparent_1.4px)] [background-size:22px_22px]" />
-              <div className="absolute right-6 top-8 rounded-lg bg-amber-200 px-4 py-3 text-sm text-slate-800 shadow-md">
-                الكسور المتكافئة
-              </div>
-              <svg className="absolute inset-0 h-full w-full" viewBox="0 0 400 220" aria-hidden="true">
-                <path d="M40 160 Q120 40 200 120 T360 90" fill="none" stroke="#059669" strokeWidth="5" strokeLinecap="round" />
-                <rect x="70" y="150" width="80" height="44" rx="8" fill="none" stroke="#2563eb" strokeWidth="3" />
-                <text x="86" y="180" fill="#2563eb" fontSize="20">1/2</text>
-              </svg>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {roles.map((role) => (
+                <div key={role.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+                  <h3 className="font-bold text-white">{role.title}</h3>
+                  <p className="mt-2 text-xs leading-6 text-slate-400">{role.body}</p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        <section className="mt-14">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-bold">أسعار واضحة بالجنيه المصري</h2>
-              <p className="mt-2 text-sm text-slate-400">ابدأ مجاناً. ترقَّ عندما تحتاج إلى دروس أكثر ووكيل أقوى.</p>
+        <section id="pricing" className="border-y border-white/10 bg-white/[0.02] py-16 md:py-24">
+          <div className="mx-auto max-w-6xl px-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold tracking-[0.2em] text-cyan-300">الأسعار</p>
+                <h2 className="mt-3 text-3xl font-black text-white sm:text-4xl">ابدأ مجاناً. ادفع عند الحاجة.</h2>
+              </div>
+              <Link to="/pricing" className="text-sm font-semibold text-cyan-300 hover:text-cyan-200">التفاصيل الكاملة <Arrow /></Link>
             </div>
-            <Link to="/pricing" className="rounded-xl border border-white/20 px-4 py-2 text-sm text-slate-200 hover:bg-white/10">
-              كل الخطط والأسعار
-            </Link>
+            <div className="mt-8 grid gap-4 md:grid-cols-3">
+              {PUBLIC_PLANS.filter((plan) => plan.id !== 'enterprise').map((plan) => (
+                <Link key={plan.id} to="/pricing" className={`rounded-2xl border p-6 transition hover:-translate-y-0.5 hover:bg-white/[0.05] ${plan.highlight ? 'border-cyan-300/40 bg-cyan-300/[0.06]' : 'border-white/10 bg-[#0a1226]'}`}>
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-bold text-white">{plan.name}</p>
+                    {plan.highlight && <span className="rounded-full bg-cyan-300 px-2 py-0.5 text-[10px] font-bold text-[#061224]">مقترح</span>}
+                  </div>
+                  <p className="mt-4 text-3xl font-black text-white">{plan.priceEgp === 0 ? '0' : plan.priceEgp === null ? '—' : egp(plan.priceEgp)} <span className="text-xs font-medium text-slate-400">{plan.priceEgp ? 'ج.م / شهر' : 'ج.م'}</span></p>
+                  <p className="mt-3 min-h-10 text-xs leading-6 text-slate-400">{plan.tagline}</p>
+                  <p className="mt-4 border-t border-white/10 pt-3 text-[11px] font-medium text-slate-300">{plan.seats}</p>
+                </Link>
+              ))}
+            </div>
           </div>
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {PUBLIC_PLANS.filter((plan) => plan.id !== 'enterprise').map((plan) => (
-              <Link
-                key={plan.id}
-                to="/pricing"
-                className={`rounded-2xl border p-5 transition hover:bg-white/[0.06] ${
-                  plan.highlight ? 'border-emerald-300/50 bg-emerald-300/[0.06]' : 'border-white/10 bg-white/[0.04]'
-                }`}
-              >
-                <p className="text-sm font-semibold text-cyan-100">{plan.name}</p>
-                <p className="mt-2 text-2xl font-black text-white">
-                  {plan.priceEgp === 0 ? '0 ج.م' : plan.priceEgp === null ? 'حسب الطلب' : `${egp(plan.priceEgp)} / شهر`}
-                </p>
-                <p className="mt-2 text-xs leading-6 text-slate-400">{plan.tagline}</p>
-                <p className="mt-4 text-xs font-medium text-emerald-200">{plan.seats}</p>
-              </Link>
+        </section>
+
+        <section className="mx-auto max-w-4xl px-5 py-16 md:py-24">
+          <h2 className="text-3xl font-black text-white">أسئلة قبل أن تبدأ</h2>
+          <div className="mt-6 divide-y divide-white/10 border-y border-white/10">
+            {faqs.map((item) => (
+              <details key={item.q} className="group py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-100">
+                  {item.q}<span className="text-cyan-300 transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-400">{item.a}</p>
+              </details>
             ))}
           </div>
         </section>
 
-        <section className="mt-14 text-center">
-          <h2 className="text-2xl font-bold">جاهز للدرس الأول؟</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-400">
-            السبورة كاملة الأدوات، الحسابات والمؤسسات وعزل البيانات، والمشاريع والمكتبة متاحة الآن.
-            المدرس الذكي متاح تجريبياً، ومعامل العلوم في المرحلة التالية.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link to="/signup" className="rounded-xl bg-emerald-500 px-6 py-3 font-semibold text-[#04121f] hover:bg-emerald-400">
-              ابدأ الآن
-            </Link>
-            <Link to="/legacy" className="rounded-xl border border-white/20 px-6 py-3 text-slate-200 hover:bg-white/10">
-              النسخة التجريبية القديمة
-            </Link>
+        <section className="mx-auto max-w-6xl px-5 pb-20">
+          <div className="overflow-hidden rounded-3xl border border-cyan-300/20 bg-cyan-300/[0.06] px-6 py-10 text-center md:px-12">
+            <h2 className="text-2xl font-black text-white sm:text-3xl">جرّب درساً واحداً على السبورة.</h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-300">لا تحتاج بطاقة، ولا إعداداً معقداً. افتح سبورة، واكتب الموضوع، وشاهد الخطوات تتكوّن.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link to="/board" className="rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-[#061224] hover:bg-cyan-200">افتح سبورة</Link>
+              <Link to="/signup" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10">أنشئ حساباً</Link>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-white/10 py-6 text-center text-xs text-slate-500">
-        <div className="mb-2 flex flex-wrap justify-center gap-4">
-          <Link className="hover:text-slate-300" to="/pricing">الأسعار</Link>
-          <Link className="hover:text-slate-300" to="/privacy">الخصوصية</Link>
-          <Link className="hover:text-slate-300" to="/terms">الشروط</Link>
-          <Link className="hover:text-slate-300" to="/guardian-consent">موافقة ولي الأمر</Link>
+      <footer className="border-t border-white/10 py-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <img src="/smartboard-logo.png" alt="" className="h-6 w-6 rounded-md object-cover" />
+            <span>SmartBoard AI — سبورة تعليمية عربية</span>
+          </div>
+          <nav className="flex flex-wrap gap-4" aria-label="روابط قانونية">
+            <Link className="hover:text-slate-300" to="/pricing">الأسعار</Link>
+            <Link className="hover:text-slate-300" to="/privacy">الخصوصية</Link>
+            <Link className="hover:text-slate-300" to="/terms">الشروط</Link>
+            <Link className="hover:text-slate-300" to="/guardian-consent">موافقة ولي الأمر</Link>
+          </nav>
         </div>
-        SmartBoard AI — عربي أولاً · مبنية على Neon و Cloudflare
       </footer>
     </div>
   );

@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-test('privacy, terms and guardian pages expose the draft status and cross-links', async ({ page }) => {
+test('privacy, terms and guardian pages expose the operational notice and cross-links', async ({ page }) => {
   await page.goto('/privacy');
   await expect(page.getByRole('heading', { name: /سياسة الخصوصية/ })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('مسودة — تحتاج مراجعة قانونية بشرية');
+  await expect(page.getByRole('note')).toContainText('ملاحظة تشغيلية');
+  await expect(page.getByRole('note')).toContainText('قبل الإطلاق التجاري');
   await page.getByRole('link', { name: 'الشروط' }).click();
   await expect(page.getByRole('heading', { name: /شروط الاستخدام/ })).toBeVisible();
   await page.getByRole('link', { name: 'موافقة ولي الأمر' }).click();
   await expect(page.getByRole('heading', { name: /موافقة ولي الأمر/ })).toBeVisible();
-  await expect(page.getByText(/إقرار ذاتي مؤقت وليس تحققاً/)).toBeVisible();
+  await expect(page.getByText(/يجب اعتماد صيغة الموافقة/)).toBeVisible();
 });
 
 test('signup requires an age answer and legal consent', async ({ page }) => {

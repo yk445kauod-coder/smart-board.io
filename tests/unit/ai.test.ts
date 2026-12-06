@@ -515,7 +515,7 @@ describe('AI router', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions');
       expect(new Headers(init?.headers).has('authorization')).toBe(false);
-      expect(JSON.parse(String(init?.body)).model).toBe('Mistral-Small-3.2-24B-Instruct-2506');
+      expect(JSON.parse(String(init?.body)).model).toBe('Qwen3.5-9B');
       return new Response(JSON.stringify({
         choices: [{ message: { content: '{"title":"درس","steps":[]}' } }],
         model: 'Qwen3.5-397B-A17B',
@@ -650,8 +650,9 @@ describe('AI router', () => {
     } as never);
     expect(providers.map((item) => item.id)).toEqual(['blockrun', 'ovhcloud', 'freeai', 'kilo']);
     expect(providers.every((item) => item.contextPolicy === 'prompt-only')).toBe(true);
-    expect(providers.every((item) => item.maxTransportAttempts === 1)).toBe(true);
-    expect(providers.every((item) => item.timeoutMs === 45_000)).toBe(true);
+    expect(providers.find((item) => item.id === 'freeai')?.maxTransportAttempts).toBe(2);
+    expect(providers.filter((item) => item.id !== 'freeai').every((item) => item.maxTransportAttempts === 1)).toBe(true);
+    expect(providers.every((item) => item.timeoutMs === 90_000)).toBe(true);
     expect(providers[0]?.label).toContain('nemotron-3.5-bolt');
   });
 
