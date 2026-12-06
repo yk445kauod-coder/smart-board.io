@@ -83,6 +83,20 @@
 - [x] **P2-VIS-07** الوكيل يرى العنصر المحدد على السبورة (id، النوع، الموضع، النص) ويستطيع تعديله بـ`erase` ثم إعادة الرسم. — دليل: `onSelectionChange` في `BoardEditor`، `selection` في `AgentPanel`، وقاعدة `العنصر المحدد` في `shared/ai/prompt.ts`؛ اختبارات `tests/unit/board-summary.test.ts` + typecheck/lint.
   - القبول: تحديد نص/شكل ثم فتح الوكيل يعرض شريط «المحدد» ويمرّر معرّفه في `boardSummary`.
 - [x] **P2-VIS-08** إصلاح دقة قالب الكسور: ربع واحد فقط ملوّن في البيتزا، والإجابة لا تُرسم على السبورة. — دليل: `shared/ai/visuals.ts` + اختبار «keeps exercise answers off the board and shades exactly one pizza quarter».
+
+### المدرس الكامل وقاعدة معرفة المؤسسة (RAG)
+
+- [x] **P2-TCH-01** أوضاع المدرس: `lesson` و`continue` و`exam` و`questions` و`homework` تمر في عقد واحد وتغيّر تعليمات النظام. — دليل: `LessonMode` في `shared/ai/prompt.ts`، enum في `api/index.ts`، `TEACHER_MODES` في `AgentPanel.tsx`، واختبارات `tests/unit/ai.test.ts`.
+- [x] **P2-TCH-02** الدرس من PDF: النص يُستخرج في المتصفح، يُقصّ بحد 16,000 حرف، ويُوسم كل مقطع برقم الصفحة. — دليل: `src/pdf/text.ts`، `src/pdf/PdfLab.tsx`، واختبارات PDF.
+- [x] **P2-TCH-03** وضع `continue` يكمل من حالة السبورة بدل إعادة الرسم من الصفر. — دليل: `boardSummary` + `mode:'continue'` في `AgentPanel` و`buildLessonMessages`.
+- [x] **P2-TCH-04** أوضاع الامتحان/الأسئلة/الواجب تنتج مخرجات قابلة للتحقق، ولا ترسم الإجابات على السبورة. — دليل: قواعد `mode` في `shared/ai/prompt.ts` + اختبارات «exam/questions/homework».
+- [x] **P2-RAG-01** كل مؤسسة ترفع PDF/DOCX/TXT/MD؛ الاستخراج في المتصفح (pdf.js/mammoth) ولا يُرفع الملف الخام. — دليل: `src/knowledge/extract.ts`، `src/app/pages/Knowledge.tsx`، وE2E `knowledge.spec.ts` (يتخطى بلا حساب).
+- [x] **P2-RAG-02** التقطيع والتضمين: 1200 حرفاً/مقطع، تراكب 150، حد 120 مقطعاً، BGE-M3 بأبعاد 1024. — دليل: `shared/knowledge/chunk.ts`، `api/ai/embeddings.ts`، واختبارات `tests/unit/knowledge.test.ts`.
+- [x] **P2-RAG-03** تخزين org-scoped في Postgres مع pgvector وHNSW وRLS؛ لا وصول بين المؤسسات. — دليل: migration `0011_pink_mephisto.sql`، `db/knowledge.ts`، واختبارات عزل «org B cannot retrieve/delete org A».
+- [x] **P2-RAG-04** استرجاع تلقائي في دروس المؤسسة عند تفعيل «استخدم قاعدة معرفة المؤسسة»، مع تجاهل الفشل وعدم إفشال الدرس. — دليل: `retrieveKnowledge` في `api/index.ts`، `rag` في `buildLessonMessages`، واختبار حقن المصادر.
+- [x] **P2-RAG-05** حدود: 5 رفع/دقيقة لكل مستخدم، 200 مستند/مؤسسة، 120 مقطعاً/مستند، ورفض النص الأطول بدل اقتطاعه بصمت. — دليل: `limit('knowledge-upload')`، `listKnowledgeDocuments().length >= 200`، و`document_too_large`.
+- [ ] **P2-RAG-06** فهرسة كتب كاملة أكبر من ~144 ألف حرف عبر Neon Functions/queue. — مؤجلة؛ الحد الحالي موثق ويُرفض ما يتجاوزه.
+- [ ] **P2-RAG-07** إعادة الفهرسة عند تغيير موديل التضمين (حالياً لا يوجد ترحيل تلقائي بين الأبعاد). — مؤجلة للمرحلة 3.
   - القبول: البيتزا تحتوي مربعاً واحداً ملوّناً فقط، وسؤال التمرين لا يعرض `3/5` قبل الشرح الصوتي.
 
 ## إصلاحات مراجعة 2026-12-05

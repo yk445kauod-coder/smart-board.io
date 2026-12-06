@@ -11,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from 'drizzle-orm/pg-core';
 import type { BoardDoc } from '../shared/board/model';
 
@@ -444,6 +445,52 @@ export const platformAudit = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('platform_audit_created_idx').on(t.createdAt)],
+);
+
+/** Organisation-owned source documents for retrieval-augmented lessons.
+ * Text is extracted in the browser (PDF/DOCX/TXT); the server only chunks and
+ * embeds it, so no raw file needs to be stored in Postgres. */
+export const knowledgeDocuments = pgTable(
+  'knowledge_documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    kind: text('kind').notNull(),
+    sourceName: text('source_name').notNull().default(''),
+    pages: integer('pages'),
+    text: text('text').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('knowledge_documents_kind_check', sql`${t.kind} in ('pdf','docx','txt','text')`),
+    index('knowledge_documents_org_idx').on(t.orgId, t.createdAt),
+  ],
+);
+
+export const knowledgeChunks = pgTable(
+  'knowledge_chunks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => knowledgeDocuments.id, { onDelete: 'cascade' }),
+    chunkIndex: integer('chunk_index').notNull(),
+    text: text('text').notNull(),
+    embedding: vector('embedding', { dimensions: 1024 }).notNull(),
+    model: text('model').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('knowledge_chunks_doc_index_uq').on(t.documentId, t.chunkIndex),
+    index('knowledge_chunks_org_idx').on(t.orgId),
+  ],
 );
 
 export const auditLog = pgTable(

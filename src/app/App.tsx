@@ -9,6 +9,7 @@ import { ProjectsPage } from './pages/Projects';
 import { ProjectPage } from './pages/Project';
 import { LibraryPage } from './pages/Library';
 import { FilesPage } from './pages/Files';
+import { KnowledgePage } from './pages/Knowledge';
 import { SettingsPage } from './pages/Settings';
 import { AdminProvidersPage } from './pages/AdminProviders';
 import { AdminBillingPage } from './pages/AdminBilling';
@@ -71,6 +72,7 @@ export default function App() {
           <Route path="boards/:boardId" element={<BoardPage />} />
           <Route path="library" element={<LibraryPage />} />
           <Route path="files" element={<FilesPage />} />
+          <Route path="knowledge" element={<KnowledgePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="admin" element={<AdminConsolePage />} />
           <Route path="admin/providers" element={<AdminProvidersPage />} />

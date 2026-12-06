@@ -759,3 +759,22 @@ drop policy if exists user_consents_self on user_consents;
 create policy user_consents_self on user_consents
   using (user_id = nullif(current_setting('app.current_user_id', true), ''))
   with check (user_id = nullif(current_setting('app.current_user_id', true), ''));
+
+
+-- Organisation knowledge base (RAG). Documents and chunks are org-scoped by
+-- RLS; retrieval also filters by org_id inside the scoped transaction.
+grant select, insert, delete on knowledge_documents to app_user;
+alter table knowledge_documents enable row level security;
+alter table knowledge_documents force row level security;
+drop policy if exists knowledge_documents_org on knowledge_documents;
+create policy knowledge_documents_org on knowledge_documents
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+grant select, insert, delete on knowledge_chunks to app_user;
+alter table knowledge_chunks enable row level security;
+alter table knowledge_chunks force row level security;
+drop policy if exists knowledge_chunks_org on knowledge_chunks;
+create policy knowledge_chunks_org on knowledge_chunks
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);

@@ -43,8 +43,21 @@ interface Source {
   extract: string;
 }
 
+type TeacherMode = 'lesson' | 'exam' | 'questions' | 'homework';
+type GenerateMode = TeacherMode | 'continue';
+
+const TEACHER_MODES: Array<{ id: TeacherMode; label: string; action: string; placeholder: string }> = [
+  { id: 'lesson', label: 'درس كامل', action: 'حضّر الدرس', placeholder: 'مثال: اشرح دورة الماء لطلاب الصف الخامس في 10 دقائق' },
+  { id: 'exam', label: 'امتحان', action: 'أنشئ الامتحان', placeholder: 'مثال: امتحان على الكسور للصف الخامس، 20 درجة' },
+  { id: 'questions', label: 'أسئلة', action: 'ولّد الأسئلة', placeholder: 'مثال: 12 سؤالاً متدرجاً على دورة الماء' },
+  { id: 'homework', label: 'واجب', action: 'حضّر الواجب', placeholder: 'مثال: واجب منزلي على جمع الكسور مع معايير التصحيح' },
+];
+const MODE_META = Object.fromEntries(TEACHER_MODES.map((mode) => [mode.id, mode])) as Record<TeacherMode, (typeof TEACHER_MODES)[number]>;
+
 export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClearPdf, onApply, onFocusStep, onUndoAgent, onClose }: AgentPanelProps) {
   const [prompt, setPrompt] = useState('');
+  const [mode, setMode] = useState<TeacherMode>('lesson');
+  const [grade, setGrade] = useState('');
   const [duration, setDuration] = useState(10);
   const [audience, setAudience] = useState<'class' | 'student'>('class');
   const [clock, setClock] = useState<LessonClock | null>(null);
@@ -62,6 +75,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   const [interim, setInterim] = useState('');
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [agentControl, setAgentControl] = useState(true);
+  const [useKnowledge, setUseKnowledge] = useState(true);
   const [agentLog, setAgentLog] = useState<AgentLogEntry[]>([]);
   const [diagramOpen, setDiagramOpen] = useState(false);
   const [logNotice, setLogNotice] = useState<string | null>(null);
@@ -72,7 +86,15 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
   const timerStartedAtRef = useRef<number | null>(null);
   const timerElapsedRef = useRef(0);
-  const effectivePrompt = prompt.trim() || (pdfContext ? `اشرح محتوى ملف ${pdfContext.title}` : '');
+  const effectivePrompt = prompt.trim() || (pdfContext
+    ? mode === 'exam'
+      ? `ابنِ امتحاناً كاملاً من محتوى ملف ${pdfContext.title}`
+      : mode === 'questions'
+        ? `ولّد أسئلة من محتوى ملف ${pdfContext.title}`
+        : mode === 'homework'
+          ? `حضّر واجباً من محتوى ملف ${pdfContext.title}`
+          : `اشرح محتوى ملف ${pdfContext.title}`
+    : '');
 
   useEffect(() => {
     configureTtsProxy(orgId && token ? { url: `/api/orgs/${orgId}/tts`, token } : null);
@@ -220,10 +242,10 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     setDiagramOpen(false);
   };
 
-  const generate = async (mode: 'lesson' | 'continue' = 'lesson') => {
+  const generate = async (requested: GenerateMode = mode) => {
     if (!effectivePrompt || !token || busy) return;
     let replaceAll = false;
-    if (mode === 'lesson' && getDoc().elements.length > 0) {
+    if (requested === 'lesson' && getDoc().elements.length > 0) {
       replaceAll = window.confirm('السبورة فيها عناصر. اضغط «موافق» لمسح كل عناصر السبورة وبناء الدرس الجديد، أو «إلغاء» لإضافة الدرس فوقها.');
       if (replaceAll) onApply([{ type: 'board.clear' }]);
     }
@@ -236,7 +258,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     setError(null);
     setMeta(null);
     setLogNotice(null);
-    if (mode === 'lesson') {
+    if (requested !== 'continue') {
       setScript(null);
       setAgentLog([]);
     }
@@ -250,7 +272,9 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           durationMinutes: duration,
           audience,
           language: 'ar',
-          mode,
+          mode: requested,
+          grade: grade.trim() || undefined,
+          useKnowledge,
           boardSummary: boardSummary(base, selection),
           doc: base,
           pdfText: pdfContext?.text,
@@ -305,7 +329,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-semibold text-slate-900">المدرس الذكي</h2>
-          <p className="text-xs text-slate-500">ارسم درساً كاملاً على السبورة واشرحه بصوتك.</p>
+          <p className="text-xs text-slate-500">درس، امتحان، أسئلة، أو واجب — من فكرة أو PDF.</p>
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setDiagramOpen((open) => !open)} className="rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] font-medium text-violet-700 hover:bg-violet-100">مخطط</button>
@@ -314,6 +338,26 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
       </div>
 
       {diagramOpen && <DiagramLab onAdd={addDiagram} onClose={() => setDiagramOpen(false)} />}
+
+      <div role="group" aria-label="نوع المخرجات" className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+        {TEACHER_MODES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            disabled={busy}
+            aria-pressed={mode === item.id}
+            onClick={() => {
+              setMode(item.id);
+              setScript(null);
+              setAgentLog([]);
+              setStopped(false);
+            }}
+            className={`rounded-lg px-1 py-1.5 text-[11px] font-semibold transition ${mode === item.id ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'} disabled:opacity-50`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
@@ -331,9 +375,21 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           <span className="min-w-0 flex-1">
             PDF: <strong>{pdfContext.title}</strong> · {pdfContext.pages} صفحة · {pdfContext.text.length} حرف
           </span>
-          {onClearPdf && (
-            <button type="button" onClick={onClearPdf} aria-label="إزالة PDF" className="rounded px-1 text-sky-600 hover:bg-sky-100">×</button>
-          )}
+          <span className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('lesson');
+                setPrompt(`ابنِ درساً كاملاً من محتوى ملف ${pdfContext.title}`);
+              }}
+              className="rounded-md bg-sky-600 px-1.5 py-1 text-[10px] font-semibold text-white"
+            >
+              درس من PDF
+            </button>
+            {onClearPdf && (
+              <button type="button" onClick={onClearPdf} aria-label="إزالة PDF" className="rounded px-1 text-sky-600 hover:bg-sky-100">×</button>
+            )}
+          </span>
         </div>
       )}
 
@@ -342,7 +398,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
         onChange={(event) => setPrompt(event.target.value)}
         rows={3}
         maxLength={2000}
-        placeholder={pdfContext ? 'اكتب طلباً، أو اتركه فارغاً لشرح محتوى PDF' : 'مثال: اشرح دورة الماء لطلاب الصف الخامس في 10 دقائق'}
+        placeholder={pdfContext ? 'اكتب طلباً، أو اتركه فارغاً لاستخدام محتوى PDF' : MODE_META[mode].placeholder}
         className="min-h-20 resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm"
         aria-label="طلب الدرس"
       />
@@ -405,6 +461,18 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
       </div>
 
       <label className="flex items-center justify-between gap-2 text-xs text-slate-500">
+        الصف
+        <input
+          value={grade}
+          onChange={(event) => setGrade(event.target.value)}
+          maxLength={60}
+          placeholder="مثال: الخامس"
+          className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-sm text-slate-800"
+          aria-label="الصف الدراسي"
+        />
+      </label>
+
+      <label className="flex items-center justify-between gap-2 text-xs text-slate-500">
         الجمهور
         <select
           value={audience}
@@ -420,7 +488,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5" aria-label="مؤقت الدرس">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-700">
-            درس {audience === 'student' ? 'لطالب واحد' : 'لفصل'}
+            {MODE_META[mode].label} {audience === 'student' ? 'لطالب واحد' : 'لفصل'}
           </span>
           <span className="font-mono text-lg font-bold tabular-nums text-slate-900" role="timer" aria-live="polite" dir="ltr">
             {formatLessonClock(clock?.remainingSeconds ?? duration * 60)}
@@ -477,6 +545,18 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
         </span>
       </label>
 
+      <label className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-2 text-xs text-sky-900">
+        <input
+          type="checkbox"
+          checked={useKnowledge}
+          onChange={(event) => setUseKnowledge(event.target.checked)}
+          aria-label="استخدام قاعدة معرفة المؤسسة"
+          className="h-4 w-4 accent-sky-600"
+        />
+        <span className="font-semibold">استخدم قاعدة معرفة المؤسسة</span>
+        <span className="text-sky-600">RAG</span>
+      </label>
+
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -484,7 +564,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           disabled={!effectivePrompt}
           className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {busy ? 'إيقاف الرسم' : 'حضّر السبورة'}
+          {busy ? 'إيقاف' : MODE_META[mode].action}
         </button>
         {script && !busy && (
           <>
@@ -516,7 +596,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           كتم
         </button>
       </div>
-      {busy && <p className="text-[11px] text-emerald-700">جارٍ رسم الخطوات… {script?.steps.length ?? 0} خطوة حتى الآن. يمكنك الإيقاف ثم «أكمل».</p>}
+      {busy && <p className="text-[11px] text-emerald-700">جارٍ إعداد {MODE_META[mode].label}… {script?.steps.length ?? 0} خطوة حتى الآن. يمكنك الإيقاف ثم «أكمل».</p>}
       {stopped && !busy && <p className="text-[11px] text-amber-700">تم الإيقاف. «أكمل» يبني على حالة السبورة الحالية.</p>}
 
       {meta && <p className="text-[11px] text-slate-400">تم التوليد في {(meta.latencyMs / 1000).toFixed(1)} ثانية</p>}

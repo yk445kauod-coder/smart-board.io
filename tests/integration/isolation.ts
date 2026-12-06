@@ -38,6 +38,7 @@ import {
   type UserIdentity,
 } from '../../db/repo';
 import { hashActivationCode } from '../../shared/admin/code';
+import { createKnowledgeDocument, deleteKnowledgeDocument, listKnowledgeDocuments, searchKnowledge } from '../../db/knowledge';
 import { withOrg, withUser } from '../../db/scoped';
 import { sql } from 'drizzle-orm';
 
@@ -282,6 +283,28 @@ try {
     actorMismatch = true;
   }
   check('provider config rejects a mismatched actor', actorMismatch);
+
+  const vector = Array.from({ length: 1024 }, (_, index) => index === 0 ? 1 : 0);
+  const knowledgeDoc = await createKnowledgeDocument(pool, ctxA, {
+    title: 'كتاب العلوم',
+    kind: 'pdf',
+    sourceName: 'science.pdf',
+    pages: 12,
+    text: 'الماء يتبخر ثم يتكاثف ثم يهطل.',
+    chunks: ['الماء يتبخر ثم يتكاثف ثم يهطل.'],
+    vectors: [vector],
+    model: '@cf/baai/bge-m3',
+  });
+  check('knowledge document stores chunks with vectors', knowledgeDoc.chunks === 1);
+  const ownDocs = await listKnowledgeDocuments(pool, ctxA);
+  check('org A lists its own knowledge document', ownDocs.some((doc) => doc.id === knowledgeDoc.id));
+  const otherDocs = await listKnowledgeDocuments(pool, ctxB);
+  check('org B cannot list org A knowledge documents', otherDocs.every((doc) => doc.id !== knowledgeDoc.id));
+  const ownHits = await searchKnowledge(pool, ctxA, vector, 3);
+  check('org A retrieves its own knowledge chunk', ownHits.some((hit) => hit.title === 'كتاب العلوم'));
+  const otherHits = await searchKnowledge(pool, ctxB, vector, 3);
+  check('org B cannot retrieve org A knowledge chunks', otherHits.length === 0);
+  check('org B cannot delete org A knowledge document', !(await deleteKnowledgeDocument(pool, ctxB, knowledgeDoc.id)));
 } catch (error) {
   console.error('ERROR', error);
   failures += 1;
