@@ -6,6 +6,9 @@ compatibility_flags = ["nodejs_compat"]
 [observability]
 enabled = true
 
+[ai]
+binding = "AI"
+
 [vars]
 APP_ORIGIN = "https://smartboard-eg.pages.dev,https://smartboardai.pages.dev,http://localhost:3000,http://127.0.0.1:3000,tauri://localhost,http://tauri.localhost"
 ENVIRONMENT = "production"
@@ -21,6 +24,9 @@ AI_DAILY_USER_LIMIT = "60"
 
 [env.staging]
 name = "smartboard-ai-api-staging"
+
+[env.staging.ai]
+binding = "AI"
 
 [env.staging.vars]
 APP_ORIGIN = "https://smartboard-ai-staging.pages.dev,https://staging.smartboard-eg.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173"

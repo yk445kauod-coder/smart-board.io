@@ -34,6 +34,36 @@ node scripts/check-secrets.mjs       → pass
 **Still not production-ready:** legal review/guardian identity verification, impersonation, server STT, real-device APK/Atlas/3Dmol verification, rebuilt APK, and an SLA for the unofficial TTS upstream. See the professional-pass document for the full list.
 
 
+## 3.2m المدرس الكامل + قاعدة معرفة المؤسسة (RAG) (2026-11-27)
+
+**الطلب:** اجعل الوكيل مدرساً كاملاً (درس/إكمال/امتحان/أسئلة/واجب، ومن PDF أو بحث)، وكل مؤسسة تستطيع تزويد وكيلها بمستنداتها مع حدود استخدام.
+
+**ما تغيّر:**
+1. **أوضاع المدرس:** `lesson | continue | exam | questions | homework` في عقد الطلب، ولكل وضع تعليمات نظام مختلفة؛ `continue` يبني على `boardSummary` بدل البدء من الصفر.
+2. **PDF كسياق:** النص يُستخرج في المتصفح، ويُقصّ عند 16,000 حرف، ويُوسم كل جزء برقم الصفحة `[صفحة N]`.
+3. **قاعدة معرفة المؤسسة:** صفحة `/app/knowledge` ترفع PDF/DOCX/TXT/MD. المتصفح يستخرج النص (pdf.js/mammoth) ولا يرفع الملف الخام. الخادم يقطّع (1200 حرفاً، تراكب 150، 120 مقطعاً كحد أقصى)، ثم يضمّن بـ`@cf/baai/bge-m3` (1024 بعداً) ويخزّن في `knowledge_documents`/`knowledge_chunks`.
+4. **الاسترجاع:** `retrieveKnowledge` يضمّن سؤال الدرس، يسترجع أفضل 6 مقاطع عبر pgvector/HNSW، ويحقنها في رسالة المستخدم كبيانات غير موثوقة. فشل التضمين/الاسترجاع لا يفشل الدرس؛ ولو لا توجد مستندات لا يُستدعى الموديل.
+5. **العزل والحدود:** كل استعلام عبر `withOrg` وRLS مفروضة، واختبارات عزل تثبت أن مؤسسة B لا تقرأ/تحذف مستندات A. 5 رفع/دقيقة، 200 مستند/مؤسسة، 120 مقطعاً/مستند، ورفض النص الأطول من 144,000 حرف بدل اقتطاعه.
+6. **الواجهة:** مفتاح «استخدم قاعدة معرفة المؤسسة» في لوحة الوكيل، ورابط «قاعدة المعرفة» في التنقل.
+
+**التحقق:**
+```text
+pnpm verify (with DATABASE_URL)       → exit 0
+  secret check                        → 420 tracked files, no keys
+  unit tests                          → 27 files, 175/175 pass
+  isolation                           → ISOLATION PASS (incl. RAG org isolation)
+  build                               → pass (mammoth chunk 305 kB lazy-loaded)
+  E2E                                 → 18 passed, 9 skipped, 0 failed
+drizzle-kit migrate + db/extra.ts     → migration 0011 applied; extra SQL applied
+Workers AI probe @cf/baai/bge-m3      → success true, 1 vector, 1024 dims
+```
+
+**غير مختبر / حدود:**
+- E2E المصادق لقاعدة المعرفة أُضيف لكنه متخطى بلا `E2E_EMAIL`/`E2E_PASSWORD`؛ لم يُرفع ملف حقيقي من متصفح مصادق في هذه الجلسة.
+- لم يُختبر درس حقيقي يستخدم RAG ضد موديل حي (يتطلب حساباً + حصة Workers AI).
+- الكتب الأكبر من ~144 ألف حرف مرفوضة؛ الفهرسة الكاملة عبر Neon Functions مؤجلة (`P2-RAG-06`).
+- لا إعادة فهرسة تلقائية عند تغيير موديل التضمين (`P2-RAG-07`).
+
 ## 3.2l سياق العنصر المحدد للوكيل ودقة قالب الكسور (2026-11-27)
 
 **الطلب:** التأكد أن السبورة والوكيل في مستوى منتج ينافس، ثم دمج تحسين ملموس.

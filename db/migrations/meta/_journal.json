@@ -78,6 +78,13 @@
       "when": 1796555585497,
       "tag": "0010_wild_oracle",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796558979813,
+      "tag": "0011_pink_mephisto",
+      "breakpoints": true
     }
   ]
 }
