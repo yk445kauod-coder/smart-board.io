@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, isNull, sql } from 'drizzle-orm';
 import type { Pool } from '@neondatabase/serverless';
 import { randomUUID } from 'node:crypto';
 import type { BoardDoc } from '../shared/board/model';
@@ -25,6 +25,7 @@ import {
 import {
   aiUsage,
   auditLog,
+  boardShares,
   boards,
   libraryItems,
   memberships,
@@ -33,6 +34,7 @@ import {
   projects,
   storageBudget,
   storageUsage,
+  userConsents,
 } from './schema';
 import { withOrg, withUser, type OrgContext } from './scoped';
 import { isTransientDatabaseError } from '../shared/errors';
@@ -281,6 +283,62 @@ export async function listOrgs(pool: Pool, userId: string): Promise<OrgSummary[]
       .where(eq(memberships.userId, userId))
       .orderBy(asc(organizations.createdAt));
     return rows.map((r) => ({ ...r, kind: r.kind as OrgKind, role: r.role as Role }));
+  });
+}
+
+export interface UserConsent {
+  userId: string;
+  ageBand: 'adult' | 'minor';
+  guardianConsent: boolean;
+  guardianEmail: string | null;
+  legalVersion: string;
+  updatedAt: string;
+}
+
+export async function getConsent(pool: Pool, userId: string): Promise<UserConsent | null> {
+  return withUser(pool, userId, async (db) => {
+    const [row] = await db.select().from(userConsents).where(eq(userConsents.userId, userId)).limit(1);
+    if (!row) return null;
+    return {
+      userId: row.userId,
+      ageBand: row.ageBand as 'adult' | 'minor',
+      guardianConsent: row.guardianConsent,
+      guardianEmail: row.guardianEmail,
+      legalVersion: row.legalVersion,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  });
+}
+
+export async function saveConsent(
+  pool: Pool,
+  userId: string,
+  input: { ageBand: 'adult' | 'minor'; guardianConsent: boolean; guardianEmail?: string | null },
+): Promise<UserConsent> {
+  return withUser(pool, userId, async (db) => {
+    const [row] = await db.insert(userConsents).values({
+      userId,
+      ageBand: input.ageBand,
+      guardianConsent: input.guardianConsent,
+      guardianEmail: input.guardianEmail ?? null,
+    }).onConflictDoUpdate({
+      target: userConsents.userId,
+      set: {
+        ageBand: input.ageBand,
+        guardianConsent: input.guardianConsent,
+        guardianEmail: input.guardianEmail ?? null,
+        updatedAt: new Date(),
+      },
+    }).returning();
+    if (!row) throw new RepoError(500, 'consent_write_failed', 'consent could not be saved');
+    return {
+      userId: row.userId,
+      ageBand: row.ageBand as 'adult' | 'minor',
+      guardianConsent: row.guardianConsent,
+      guardianEmail: row.guardianEmail,
+      legalVersion: row.legalVersion,
+      updatedAt: row.updatedAt.toISOString(),
+    };
   });
 }
 
@@ -536,6 +594,63 @@ export async function createBoard(
   });
 }
 
+async function hashBoardShare(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function createBoardShare(
+  pool: Pool,
+  ctx: OrgContext,
+  boardId: string,
+  days = 7,
+): Promise<{ token: string; expiresAt: string }> {
+  const token = `${randomUUID().replace(/-/g, '')}${randomUUID().replace(/-/g, '')}`;
+  const tokenHash = await hashBoardShare(token);
+  const expiresAt = new Date(Date.now() + Math.max(1, Math.min(days, 30)) * 24 * 60 * 60 * 1000);
+  await withOrg(pool, ctx, async (db) => {
+    await db.update(boardShares)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(boardShares.orgId, ctx.orgId), eq(boardShares.boardId, boardId), isNull(boardShares.revokedAt)));
+    await db.insert(boardShares).values({
+      orgId: ctx.orgId,
+      boardId,
+      tokenHash,
+      createdBy: ctx.userId,
+      expiresAt,
+    });
+  });
+  return { token, expiresAt: expiresAt.toISOString() };
+}
+
+export async function hasBoardShare(
+  pool: Pool,
+  ctx: OrgContext,
+  boardId: string,
+  token: string,
+): Promise<boolean> {
+  if (!token) return false;
+  const tokenHash = await hashBoardShare(token);
+  return withOrg(pool, ctx, async (db) => {
+    const rows = await db.select({ id: boardShares.id }).from(boardShares).where(and(
+      eq(boardShares.orgId, ctx.orgId),
+      eq(boardShares.boardId, boardId),
+      eq(boardShares.tokenHash, tokenHash),
+      isNull(boardShares.revokedAt),
+      gt(boardShares.expiresAt, new Date()),
+    )).limit(1);
+    return rows.length > 0;
+  });
+}
+
+export async function revokeBoardShares(pool: Pool, ctx: OrgContext, boardId: string): Promise<void> {
+  await withOrg(pool, ctx, async (db) => {
+    await db.update(boardShares)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(boardShares.orgId, ctx.orgId), eq(boardShares.boardId, boardId), isNull(boardShares.revokedAt)));
+  });
+}
+
 export async function getBoard(pool: Pool, ctx: OrgContext, id: string) {
   return withOrg(pool, ctx, async (db) => {
     const [row] = await db.select().from(boards).where(and(eq(boards.id, id), eq(boards.orgId, ctx.orgId)));
@@ -636,6 +751,7 @@ export interface AccountDeletionResult {
  * anonymise the departing user's creator/audit references.
  */
 export async function deleteAccountData(pool: Pool, userId: string): Promise<AccountDeletionResult> {
+  await withUser(pool, userId, (db) => db.delete(userConsents).where(eq(userConsents.userId, userId)));
   const orgs = await listOrgs(pool, userId);
   let orgsDeleted = 0;
   let orgsLeft = 0;

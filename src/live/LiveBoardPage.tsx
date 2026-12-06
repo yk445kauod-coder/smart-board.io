@@ -11,9 +11,9 @@ const STATUS_LABEL: Record<LiveStatus, string> = {
   closed: 'انتهى البث',
 };
 
-export function LiveBoardPage({ orgId, boardId, token }: { orgId: string; boardId: string; token: string | null }) {
+export function LiveBoardPage({ orgId, boardId, token, share }: { orgId: string; boardId: string; token: string | null; share: string }) {
   const navigate = useNavigate();
-  const { doc, title, status, error, updatedAt } = useLiveBoard(orgId, boardId, token);
+  const { doc, title, status, error, updatedAt } = useLiveBoard(orgId, boardId, token, share);
 
   if (!doc) {
     if (status === 'error') {

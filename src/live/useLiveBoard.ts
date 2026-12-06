@@ -56,7 +56,7 @@ function realtimeUrl(): string {
   return ((import.meta.env.VITE_NEON_REALTIME_URL as string | undefined) ?? '').trim();
 }
 
-export function useLiveBoard(orgId: string, boardId: string, token: string | null): LiveBoardState {
+export function useLiveBoard(orgId: string, boardId: string, token: string | null, share = ''): LiveBoardState {
   const [state, setState] = useState<LiveBoardState>({
     doc: null,
     title: 'سبورة مباشرة',
@@ -105,7 +105,8 @@ export function useLiveBoard(orgId: string, boardId: string, token: string | nul
 
     const start = async (): Promise<void> => {
       try {
-        const result = await apiFetch<{ sealed: unknown }>(`/api/orgs/${orgId}/boards/${boardId}/live`, {
+        const query = share ? `?share=${encodeURIComponent(share)}` : '';
+        const result = await apiFetch<{ sealed: unknown }>(`/api/orgs/${orgId}/boards/${boardId}/live${query}`, {
           method: 'POST',
           token,
         });
@@ -151,7 +152,7 @@ export function useLiveBoard(orgId: string, boardId: string, token: string | nul
       if (retryTimer !== null) clearTimeout(retryTimer);
       cleanupConnection();
     };
-  }, [orgId, boardId, token]);
+  }, [orgId, boardId, token, share]);
 
   return state;
 }

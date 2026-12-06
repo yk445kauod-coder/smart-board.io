@@ -47,7 +47,7 @@ export function BoardPage() {
   if (search.get('live') === '1') {
     return (
       <Suspense fallback={<Splash label="جارٍ فتح العرض المباشر…" />}>
-        <LiveBoardPage orgId={orgId} boardId={boardId} token={token} />
+        <LiveBoardPage orgId={orgId} boardId={boardId} token={token} share={search.get('share') ?? ''} />
       </Suspense>
     );
   }
@@ -309,7 +309,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
       )}
       {liveOpen && !guest && (
         <Suspense fallback={null}>
-          <LivePanel boardId={boardId} onClose={() => setLiveOpen(false)} />
+          <LivePanel orgId={orgId} boardId={boardId} token={token} onClose={() => setLiveOpen(false)} />
         </Suspense>
       )}
       {pdfOpen && !guest && (

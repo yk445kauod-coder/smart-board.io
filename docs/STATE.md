@@ -16,22 +16,48 @@
 7. **PWA precache** dropped 6.5 MB of unused promo assets; per-asset install; cache `v7`.
 8. **AI hardening:** 20 s provider timeout; failed generations release quota and refund the credit; client sources moved out of the system prompt and restricted to http(s); keyless/free providers are `prompt-only`; automatic Wikipedia lookup when no sources are supplied.
 9. **PDF OCR** renders at `max(2, 1600/width)` before Tesseract.
-10. **Security:** `email_verified:false` is rejected (except `/api/me`); students cannot PATCH other students' boards and can read only their own or a non-student's board; seat count is locked atomically; provider `baseUrl` rejects private/localhost URLs; AI rate limits key on user id.
+10. **Security:** `email_verified:false` is rejected (except `/api/me`); students cannot PATCH other students' boards; a student can read a teacher board only with a valid, unexpired, unrevoked share token; seat count is locked atomically; provider `baseUrl` rejects private/localhost URLs; AI rate limits key on user id.
 
 **Verification:**
 ```text
 npx eslint .                         → 0 errors
 npx tsc -p tsconfig.app/api/legacy/worker → pass
-npx vitest run                       → 156/156
+npx vitest run                       → 25 files, 161/161 tests pass
 npx vite build                       → pass
-npx playwright test                  → 17 passed, 8 skipped, 0 failed
+npx playwright test                  → 18 passed, 8 skipped, 0 failed
+pnpm test:isolation (real DATABASE_URL) → ISOLATION PASS
 node scripts/check-secrets.mjs       → pass
 ```
 
 **Correction to earlier claims:** §3.2g said mobile E2E was 8/8; the suite actually had 7 tests and used viewport-blind assertions. It now has 10 real assertions and passes. The Science table was previously marked verified while rendering in atomic-number order; that is fixed.
 
-**Still not production-ready:** under-18/parental consent, impersonation, real RLS isolation run (needs `DATABASE_URL`), TTS proxy/SLA, server STT, real-device APK/Atlas/3Dmol verification, and a rebuilt APK. See the professional-pass document for the full list.
+**Still not production-ready:** legal review/guardian identity verification, impersonation, server STT, real-device APK/Atlas/3Dmol verification, rebuilt APK, and an SLA for the unofficial TTS upstream. See the professional-pass document for the full list.
 
+
+## 3.2j Share-only teacher boards, server TTS proxy, and persisted consent (2026-11-27)
+
+**Trigger:** the owner asked for sharing, and approved merging. This closes three blockers from §3.2i without weakening the student isolation rule.
+
+**What changed:**
+1. **Teacher boards are share-only for students.** `assertBoardRead` no longer lets a student read any teacher board in the org. It requires a `board_shares` token: 32 random bytes, stored only as SHA-256, scoped to the org/board, expiring after 7 days, and revocable. The live panel creates one on open and shows a copyable link.
+2. **TTS goes through the Worker.** `POST /api/orgs/:orgId/tts` requires a session, `board.read`, a 20/min bucket, and `text` ≤800 chars. It calls the upstream server-side and returns `audio/mpeg`; the browser no longer needs to know the provider. Signed-in clients use the proxy; guests and proxy failures fall back to browser TTS.
+3. **Consent is persisted and enforced.** New `user_consents` table (age band, guardian consent, guardian email, legal version). `GET/POST /api/consent`; `/api/me` returns `consentRequired` whenever no consent record exists; `ConsentGate` blocks the app until the adult/minor declaration is saved. Signup writes the consent immediately after the Neon Auth session exists.
+4. **Migrations applied** to the production Neon branch: `board_shares`, `user_consents`, grants and self-only RLS policy.
+
+**Verification:**
+```text
+pnpm verify                         → exit 0 (lint, 4 typechecks, 161 unit tests, build, 18 E2E passed / 8 skipped); isolation skips without DATABASE_URL
+DATABASE_URL=.env.local pnpm test:isolation → ISOLATION PASS (includes share revoke + consent RLS checks)
+POST /api/orgs/:orgId/tts (unit)    → 200 audio/mpeg
+texttospeechh.com (live probe)      → 200, COMPLETED, audio/mpeg data URI
+pnpm db:migrate                     → migrations applied successfully; extra SQL applied
+```
+
+**Limits / not tested:**
+- The TTS upstream is an unofficial keyless service with no SLA; the proxy hides it but does not make it contractual. A paid/contracted voice is still a launch decision.
+- Share links are Live-only. There is no read-only snapshot share, no per-viewer identity, and the teacher's `LivePanel` revokes previous links when it creates a new one.
+- Guardian consent is a self-declaration plus an email address; there is no verification email or identity check. Legal review remains a launch blocker (G-09).
+- The authenticated E2E share flow was not run because `E2E_EMAIL`/`E2E_PASSWORD` are absent; the RBAC/unit and real-DB isolation paths are covered.
 
 ## 3.2h إصدار Android APK عالمي (2026-12-06)
 
@@ -438,23 +464,23 @@ pnpm dev                       # واجهة على 3000 مع proxy إلى 8787
 | AI usage ledger + RLS | ✅ | migration `0002_ai_usage`؛ سجل تفصيلي لكل محاولة؛ `ISOLATION PASS`؛ صف `mock/success` في DB |
 | حصة AI ذرية + سقف منصة + إيقاف عام | ✅ | `ai_quota_reservations` + `ai_platform_settings` + دوال security definer وقفل استشاري؛ 3000/300/60 UTC؛ زر في `/app/settings`؛ 10 حجوزات متوازية → 5، وتعطيل/تشغيل في `ISOLATION PASS` |
 | Agent panel (توليد درس وتطبيقه على السبورة) | ✅ | auth E2E: POST `/ai/lesson` 200 + زيادة `data-element-count` + PATCH 200 |
-| Browser TTS | ✅ | `src/ai/speech.ts`؛ لا Piper |
+| TTS | ✅ | وكيل Worker `POST /api/orgs/:orgId/tts` + Web Speech كبديل؛ لا Piper |
 | AI feature flag + production provider approval gate | ✅ | `FEATURE_AI_AGENT` + `AI_APPROVED_PROVIDERS` |
 | SSE رسم تدريجي + إيقاف + أكمل | ✅ | `/ai/lesson/stream` + `LessonStepScanner` + E2E يعيد الطلب الثاني 200 |
 | إدخال صوتي (Web Speech) | [~] | `src/ai/recognition.ts` + 3 اختبارات + زر «استمع»؛ غير مختبر بميكروفون حقيقي |
 | PDF Lab | ✅ | `src/pdf/PdfLab.tsx` + `src/pdf/text.ts`؛ عرض/تنقل/تكبير/نص/إرسال للوكيل؛ E2E على PDF حقيقي |
 | OCR داخل المتصفح | ✅ | Tesseract.js 7 + اختيار لغة + زر OCR؛ E2E على PDF ممسوح إنجليزي (Water cycle OCR test) |
 | Lesson mode | ✅ | مؤقت مدة/تقدم + جمهور طالب/فصل + `audience` في الطلب؛ 3 اختبارات وحدة + E2E |
-| Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر نسخ الرابط؛ E2E بصفحتين |
+| Live mode | ✅ | مشاهد read-only عبر Neon Realtime sealed query؛ زر «إنشاء رابط مشاركة» بتوكن منتهٍ/قابل للإلغاء؛ E2E بصفحتين |
 | Agent control | ✅ | مفتاح تعديل/معاينة، سجل خطوات، وتراجع لآخر خطوة كمعاملة واحدة؛ E2E |
-| API permission gate | ✅ | 57 مساراً بلا توكن → 401، 19 محظوراً لدور student → 403، و`permit` على كل مسار حساس؛ 6 اختبارات |
+| API permission gate | ✅ | 56 مساراً بلا توكن → 401، 25 مساراً حساساً بـ`permit`؛ اختبارات الصلاحيات والمشاركة |
 | Secret scan | ✅ | `pnpm check:secrets` داخل `verify`؛ لا `.env`/`.dev.vars` متعقّبة؛ قائمة Cloudflare secrets نفسها غير متحققة |
 | Responsive layout | ✅ | E2E phone/tablet/desktop بلا overflow + رسم + لمس مُحاكى؛ جهاز/قلم فعلي غير مختبر |
 | Offline shell | ✅ | Service Worker v6 + precache للأصول + كاش جلسة/مؤسسات + إعادة تحميل offline ومزامنة عند العودة؛ 2 E2E |
 | Wikipedia search بمصادر | ✅ | `/ai/search` + E2E يحقق 200 وظهور المصادر؛ 3 نتائج عربية في الاختبار اليدوي |
 | صفحات قانونية | [~] | `/privacy` و`/terms` و`/guardian-consent` مسودات واضحة؛ تحتاج مراجعة قانونية بشرية |
 | حذف الحساب والبيانات | ✅ | `DELETE /api/me` + `delete_auth_user`؛ E2E بحساب جديد: 200، تحويل ملكية/تجهيل، ثم فشل الدخول 401 |
-| موافقة ولي الأمر | [~] | اختيار العمر + إقرار موافقة إلزامي في التسجيل؛ إقرار ذاتي بلا تحقق من هوية الولي |
+| موافقة ولي الأمر | [~] | محفوظة في `user_consents` وبوابة `ConsentGate` تمنع المتابعة؛ إقرار ذاتي بلا تحقق من هوية الولي |
 | Staging منفصل | ✅ | قاعدة `smartboard_staging` + Worker `smartboard-ai-api-staging` + Pages `smartboard-ai-staging`؛ `/health` 200 `db:true`، وتسجيل/`/api/me` 200 من أصل staging |
 | Backup/restore مجرّب | ✅ | 576 صفاً من 13 جدولاً → قاعدة `smartboard_restore_test` بعد migrations → 0 اختلاف → حذف قاعدة الاختبار |
 | إغلاق المسارات القديمة | ✅ | `/api/chat` و`/api/tts` يرجعان 410؛ حُذف `GEMINI_API_KEY` من Worker وPages |

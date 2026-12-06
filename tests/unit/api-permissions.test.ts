@@ -18,6 +18,8 @@ const env = {
 /** Every API route that is not explicitly public must reject a missing session. */
 const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'GET', path: '/api/me' },
+  { method: 'GET', path: '/api/consent' },
+  { method: 'POST', path: '/api/consent' },
   { method: 'GET', path: '/api/features' },
   { method: 'GET', path: '/api/admin/users' },
   { method: 'PATCH', path: '/api/admin/users/:userId/role' },
@@ -60,6 +62,9 @@ const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'PATCH', path: '/api/orgs/:orgId/boards/:boardId' },
   { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId' },
   { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/live' },
+  { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/share' },
+  { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId/share' },
+  { method: 'POST', path: '/api/orgs/:orgId/tts' },
   { method: 'GET', path: '/api/orgs/:orgId/library' },
   { method: 'POST', path: '/api/orgs/:orgId/library' },
   { method: 'DELETE', path: '/api/orgs/:orgId/library/:itemId' },
@@ -89,6 +94,9 @@ const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
   { method: 'PATCH', path: '/api/orgs/:orgId/boards/:boardId', action: 'board.write' },
   { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId', action: 'board.delete' },
   { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/live', action: 'board.read' },
+  { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/share', action: 'board.write' },
+  { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId/share', action: 'board.write' },
+  { method: 'POST', path: '/api/orgs/:orgId/tts', action: 'board.read' },
   { method: 'POST', path: '/api/orgs/:orgId/library', action: 'library.write' },
   { method: 'DELETE', path: '/api/orgs/:orgId/library/:itemId', action: 'library.write' },
   { method: 'POST', path: '/api/orgs/:orgId/uploads', action: 'storage.write' },
