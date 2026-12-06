@@ -34,6 +34,10 @@ node scripts/check-secrets.mjs       → pass
 **Still not production-ready:** legal review/guardian identity verification, impersonation, server STT, real-device APK/Atlas/3Dmol verification, rebuilt APK, and an SLA for the unofficial TTS upstream. See the professional-pass document for the full list.
 
 
+## 3.2k تعطيل Gemini في إعداد النشر (2026-11-27)
+
+`wrangler-api.toml` كان يضع `gemini` في `AI_APPROVED_PROVIDERS` مع `GEMINI_ENABLED=1` رغم منع قواعد المشروع الحالية. أُزيل من قائمة production وstaging وضُبط `GEMINI_ENABLED=0`؛ المحول يبقى في الكود للتاريخ فقط. راجع ADR-070.
+
 ## 3.2j Share-only teacher boards, server TTS proxy, and persisted consent (2026-11-27)
 
 **Trigger:** the owner asked for sharing, and approved merging. This closes three blockers from §3.2i without weakening the student isolation rule.
