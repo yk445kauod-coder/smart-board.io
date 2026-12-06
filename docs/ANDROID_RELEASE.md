@@ -7,7 +7,10 @@
   (Samsung M11 وغيره).
 - `smartboard-ai-1.0.2-armeabi-v7a.apk` — للأجهزة 32-bit فقط.
 - ملف `.sha256` بجوار كل APK يحتوي الهاش فقط.
-- الأحجام والهاشات النهائية تُسجَّل في صفحة GitHub Release بعد بناء CI.
+- arm64: 22,141,192 بايت (21.1 MiB)، SHA-256
+  `1f7a1ca3e384cbabdc7dc4ac5a6032426f61074fe0f1cc67b6dff9e551d23913`.
+- armv7: 20,732,170 بايت (19.8 MiB)، SHA-256
+  `c21f53ca38e8fff12dfc057ebc18a73dffbb1e13236e38c80e2ace2548f43a7d`.
 
 > لا تثبّت نسختي arm64 وarmv7 فوق بعضهما: لكل منهما نفس `applicationId`
 > ونفس `versionCode`. اختر ملفاً واحداً يناسب معمارية الجهاز.
@@ -60,8 +63,11 @@ https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.2
 - `pnpm lint` ✅
 - `pnpm test` ✅
 - `pnpm build` ✅
-- CI: يُسجَّل رابط التشغيل في صفحة PR/Release بعد البناء.
-- `aapt2 dump badging` و`zipalign -c -P 16` و`apksigner verify` تُنفَّذ داخل CI.
+- CI: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/47707365101 ✅
+- `aapt2 dump badging` للـAPK المنشور: `versionCode=1000002`، `versionName=1.0.2`،
+  `minSdk=24`، `targetSdk=37`.
+- `assets/tauri.conf.json` داخل APK: `"url":"https://smartboard-eg.pages.dev/"`.
+- `zipalign -c -P 16` و`apksigner verify` ناجحان داخل CI.
 - **غير مختبر على جهاز Android فعلي في هذه الجلسة**؛ يلزم تثبيت الـAPK على
   Samsung M11 للتأكيد النهائي.
 

@@ -384,9 +384,13 @@
     لا يكسر `P1-AUTH-10` عند تعطيل التحقق. دليل: STATE §10.
   - **SMTP:** `email_provider=shared` و`sendVerificationEmailOnSignUp=true`؛ وصل الرمز إلى
     صندوق mail.tm حقيقي، و`verify-email` أعاد `200` و`emailVerified:true`.
-- [~] **P1-APK-03** تحديث محتوى APK من الويب بدل حرق الـsource في الحزمة.
+- [x] **P1-APK-03** تحديث محتوى APK من الويب بدل حرق الـsource في الحزمة.
   - القبول: `tauri.android.conf.json` يحمّل `https://smartboard-eg.pages.dev`؛ APK جديد يفتح
-    النسخة الحالية من الموقع. **غير مختبر**: لم يُبنَ APK جديد ولم يُثبّت على جهاز.
+    النسخة الحالية من الموقع.
+  - دليل: Release `android-v1.0.2` (CI 47707365101)؛ `versionCode=1000002`،
+    `versionName=1.0.2`، و`assets/tauri.conf.json` داخل APK يحمل
+    `https://smartboard-eg.pages.dev/`؛ arm64 22,141,192 B، armv7 20,732,170 B.
+    **التثبيت على جهاز فعلي غير مختبر.**
 - [ ] **P1-PROV-03** إعادة قياس المزودين بعد compact mode/90s (درس عربي كامل من Worker منشور).
   - القبول: سجل زمن/خطوات/JSON لكل مزود، وتحديث ADR-079 إن تغير الترتيب.
 - [ ] **P1-SEO-01** صور OG وميتا للصفحة الرئيسية (تحتاج صورة 1200×630).
