@@ -25,7 +25,7 @@
 ```text
 corepack pnpm typecheck → exit 0
 corepack pnpm lint      → exit 0
-corepack pnpm test      → 27 files, 175/175 tests pass
+corepack pnpm test      → 27 files, 176/176 tests pass
 corepack pnpm build     → built in 29.13s
 pnpm test:isolation     → ISOLATION PASS (real Neon DATABASE_URL)
 account-deletion.spec   → 1 passed (5.7s)
@@ -35,11 +35,19 @@ POST /ai/lesson (ar, 1 min) → provider=workers-ai, 8 steps, 13,348 ms model / 
 POST /ai/lesson + RAG  → knowledge=[{title:"مذكرة الكسور للصف الرابع", score:0.534}], 24,092 ms
 GET /ai/usage          → limits {platform:3000, org:50, user:50} for free plan
 ```
-The Android build is run by `.github/workflows/android.yml`; its output is recorded after pushing the branch.
+**Android build (CI run 47669712015):** `apk` job passed in 9m35s. Artifacts:
+`smartboard-ai-1.0.1-arm64-v8a.apk` (22,133,000 B, native-code `arm64-v8a`) and
+`smartboard-ai-1.0.1-armeabi-v7a.apk` (20,723,978 B, native-code `armeabi-v7a`).
+Both `aapt2` versionCode `1000001`, targetSdk 37, `zipalign -c -P 16` OK, `apksigner`
+v2/v3 OK. Published at
+https://github.com/yk445kauod-coder/smart-board.io/releases/tag/android-v1.0.1.
+**Not tested:** installing either APK on a physical Samsung M11; that is the remaining
+acceptance item.
 
 **Known limits / pending:**
 - Plan rows still advertise 50–10,000 AI requests/day while the measured free ceiling is ~25 full lessons/day. `docs/CAPACITY.md` contains the measured numbers and a conservative proposal; **the owner must approve changing plan rows**.
-- The APK is rebuilt only by `.github/workflows/android.yml`; the keystore must be the same as the previously installed APK or Android reports “app not installed” on update. Required secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- The APK is rebuilt only by `.github/workflows/android.yml`; the keystore must be the same as the previously installed APK or Android reports “app not installed” on update. Required secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Without them CI generates an ephemeral key, so the 1.0.1 APKs are installable but future updates will require uninstalling first.
+- The 1.0.1 release is split per ABI (22.1 MB arm64 / 20.7 MB armv7); there is no universal APK in that release. `docs/ANDROID_RELEASE.md` explains which file to install.
 - Email verification and password reset are still not delivered by Neon Auth. The API gate is off (`REQUIRE_VERIFIED_EMAIL=0`) so signup works; enabling it without an email flow would block every new account.
 - Server TTS still points at the unofficial `texttospeechh.com`; this is not an approved production provider and remains a Phase 2 blocker.
 
