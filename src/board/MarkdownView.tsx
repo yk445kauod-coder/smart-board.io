@@ -31,6 +31,30 @@ function useTypewriter(text: string, enabled: boolean): string {
   return !enabled || reduced ? text : text.slice(0, shown);
 }
 
+function mindmapNode(code: string): HTMLElement {
+  const all = code.split(/\r?\n/);
+  const start = all.findIndex((line) => /^\s*mindmap\b/i.test(line));
+  const lines = all.slice(start + 1).map((line) => line.trim()).filter(Boolean);
+  const rootLine = lines.shift() ?? 'الموضوع';
+  const root = rootLine.match(/^(.+?)\(\((.*)\)\)$/) ?? rootLine.match(/^\(\((.*)\)\)$/);
+  const label = (root?.[2] ?? root?.[1] ?? rootLine).replace(/[()]/g, '').trim() || 'الموضوع';
+  const wrap = document.createElement('div');
+  wrap.className = 'md-mindmap';
+  const center = document.createElement('div');
+  center.className = 'md-mindmap-root';
+  center.textContent = label;
+  const branches = document.createElement('div');
+  branches.className = 'md-mindmap-branches';
+  for (const line of lines) {
+    const branch = document.createElement('span');
+    branch.className = 'md-mindmap-branch';
+    branch.textContent = line.replace(/^[-*]\s*/, '');
+    branches.appendChild(branch);
+  }
+  wrap.append(center, branches);
+  return wrap;
+}
+
 export function MarkdownView({ markdown, timeline = false, live = false }: { markdown: string; timeline?: boolean; live?: boolean }) {
   const visible = useTypewriter(markdown, live);
   const html = useMemo(() => renderMarkdown(visible), [visible]);
@@ -44,6 +68,10 @@ export function MarkdownView({ markdown, timeline = false, live = false }: { mar
     void (async () => {
       for (const block of blocks) {
         const code = block.textContent ?? '';
+        if (/^\s*mindmap\b/i.test(code)) {
+          block.parentElement?.replaceWith(mindmapNode(code));
+          continue;
+        }
         try {
           const rendered = await renderDiagram('mermaid', code);
           if (!active) return;
