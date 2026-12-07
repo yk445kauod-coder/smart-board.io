@@ -189,6 +189,7 @@ export function LiveInteractions({
               {(interim || listening) && <p className="mt-1 text-[10px] text-sky-700">{listening ? 'جارٍ الاستماع…' : ''} {interim}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" onClick={startVoice} className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${listening ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-sky-200 bg-sky-50 text-sky-800'}`}>{listening ? 'أوقف الصوت' : 'سؤال صوتي'}</button>
+                <button type="button" onClick={() => void send('question', text)} disabled={busy || !text.trim()} className="rounded-xl border border-sky-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-sky-800 disabled:opacity-50">أرسل كسؤال صوتي</button>
                 <button type="button" onClick={() => void send('hand')} disabled={busy || raised} className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${raised ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-amber-300 bg-white text-amber-800'}`}>{raised ? 'يدك مرفوعة' : 'ارفع يدك'}</button>
               </div>
               <p className="mt-2 text-[9px] leading-4 text-slate-400">الصوت يتحول إلى نص داخل متصفحك فقط. لا تشارك بيانات شخصية في السؤال.</p>

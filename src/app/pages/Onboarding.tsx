@@ -60,7 +60,7 @@ export function OnboardingPage() {
   };
 
   const createWorkspace = async () => {
-    if (!orgId || !token || !canCreate) {
+    if (!orgId || !token || !canCreate || role === 'student') {
       finish();
       setStep(3);
       return;
