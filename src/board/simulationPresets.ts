@@ -345,6 +345,233 @@ new p5(function(p){
 });`,
 });
 
+const projectile = simulationHtml({
+  title: 'حركة المقذوفات',
+  subtitle: 'غيّر الزاوية والسرعة ثم أطلق؛ راقب المسار والمدى وأقصى ارتفاع.',
+  accent: '#dc2626',
+  body: `<div class="stage" id="stage"></div>
+<div class="controls">
+  <label>الزاوية <input id="angle" type="range" min="10" max="80" step="1" value="45"></label>
+  <label>السرعة <input id="speed" type="range" min="8" max="30" step="1" value="18"></label>
+  <button id="launch">أطلق</button><button id="reset" class="ghost">إعادة</button>
+</div>
+<p class="hint">المقاومة مهملة. كل الحسابات داخل المتصفح، والمسار يُرسم نقطة بنقطة.</p>`,
+  script: `
+new p5(function(p){
+  var angle=45, speed=18, flying=false, t=0, trail=[], maxH=0, range=0;
+  var x0=80, ground=470, g=9.8*14;
+  function reset(){flying=false;t=0;trail=[];maxH=0;range=0;}
+  p.setup=function(){
+    p.createCanvas(900,520).parent('stage'); p.textFont('Tahoma'); p.pixelDensity(1);
+    document.getElementById('angle').oninput=function(){angle=+this.value};
+    document.getElementById('speed').oninput=function(){speed=+this.value};
+    document.getElementById('launch').onclick=function(){reset();flying=true};
+    document.getElementById('reset').onclick=reset;
+  };
+  p.draw=function(){
+    p.background('#fef2f2');
+    for(var y=80;y<ground;y+=40){p.stroke(254,202,202,100);p.line(0,y,900,y)}
+    p.noStroke(); p.fill('#7f1d1d'); p.rect(0,ground,900,50);
+    p.fill('#991b1b'); p.textAlign(p.RIGHT,p.TOP); p.textSize(14);
+    p.text('الزاوية: '+angle+'°   السرعة: '+speed+' m/s',30,26);
+    if(flying){
+      t+=.016; var rad=angle*Math.PI/180;
+      var x=x0+speed*Math.cos(rad)*t*16;
+      var y=ground-(speed*Math.sin(rad)*t*16-.5*g*t*t);
+      trail.push({x:x,y:y}); maxH=Math.max(maxH,ground-y); range=x-x0;
+      if(y>=ground||x>900)flying=false;
+    }
+    p.noFill(); p.stroke('#dc2626'); p.strokeWeight(3); p.beginShape();
+    for(var i=0;i<trail.length;i++)p.vertex(trail[i].x,trail[i].y); p.endShape();
+    var rad2=angle*Math.PI/180;
+    p.stroke('#991b1b'); p.strokeWeight(4); p.line(x0,ground,x0+Math.cos(rad2)*54,ground-Math.sin(rad2)*54);
+    p.noStroke(); p.fill('#dc2626'); p.circle(x0,ground,16);
+    p.fill('#7f1d1d'); p.textAlign(p.RIGHT,p.TOP); p.textSize(13);
+    p.text('المدى: '+range.toFixed(0)+' px   أقصى ارتفاع: '+maxH.toFixed(0)+' px',30,50);
+    p.textAlign(p.CENTER,p.BOTTOM); p.fill('#475569'); p.textSize(12); p.text('المسافة ←',450,510);
+  };
+});`,
+});
+
+const circuit = simulationHtml({
+  title: 'الدائرة الكهربائية',
+  subtitle: 'غيّر الجهد والمقاومة وراقب شدة التيار وسطوع المصباح.',
+  accent: '#ca8a04',
+  body: `<div class="stage" id="stage"></div>
+<div class="controls">
+  <label>الجهد <input id="volt" type="range" min="1" max="12" step="0.5" value="6"></label>
+  <label>المقاومة <input id="res" type="range" min="1" max="20" step="0.5" value="6"></label>
+</div>
+<p class="hint">قانون أوم: التيار = الجهد ÷ المقاومة. سطوع المصباح يتناسب مع القدرة.</p>`,
+  script: `
+new p5(function(p){
+  var volt=6, res=6, t=0;
+  p.setup=function(){p.createCanvas(900,460).parent('stage');p.textFont('Tahoma');p.pixelDensity(1);
+    document.getElementById('volt').oninput=function(){volt=+this.value};
+    document.getElementById('res').oninput=function(){res=+this.value};
+  };
+  p.draw=function(){
+    p.background('#fefce8'); t+=.04;
+    var current=volt/res, power=volt*current, bright=p.constrain(power/36,0.05,1);
+    p.stroke('#a16207'); p.strokeWeight(8); p.noFill(); p.rect(150,90,600,280,18);
+    p.noStroke(); p.fill('#eab308'); p.rect(145,185,22,90,6);
+    p.fill('#713f12'); p.textAlign(p.CENTER,p.CENTER); p.textSize(13); p.text('بطارية '+volt.toFixed(1)+'V',156,315);
+    p.stroke('#a16207'); p.strokeWeight(6); p.line(420,90,520,90); p.noStroke(); p.fill('#f59e0b'); p.rect(420,70,100,40,8);
+    p.fill('#713f12'); p.textSize(11); p.text('مقاومة '+res.toFixed(1)+'Ω',470,90);
+    p.noStroke(); p.fill(250,204,21,80+bright*175); p.circle(700,230,70+bright*50);
+    p.fill(254,240,138); p.circle(700,230,50); p.fill(250,204,21,180*bright); p.circle(700,230,32);
+    for(var i=0;i<10;i++){var a=t+i*.63; var x=150+((a*40)%600); p.fill('#854d0e'); p.circle(x,90,7)}
+    p.fill('#713f12'); p.textAlign(p.RIGHT,p.TOP); p.textSize(15);
+    p.text('التيار: '+current.toFixed(2)+' A',30,26); p.text('القدرة: '+power.toFixed(1)+' W',30,50);
+    p.text('سطوع المصباح: '+Math.round(bright*100)+'%',30,74);
+  };
+});`,
+});
+
+const photosynthesis = simulationHtml({
+  title: 'البناء الضوئي',
+  subtitle: 'غيّر الضوء وثاني أكسيد الكربون وراقب معدل الأكسجين.',
+  accent: '#15803d',
+  body: `<div class="stage" id="stage"></div>
+<div class="controls">
+  <label>الضوء <input id="light" type="range" min="0" max="100" step="1" value="70"></label>
+  <label>CO₂ <input id="co2" type="range" min="0" max="100" step="1" value="60"></label>
+</div>
+<p class="hint">المعدل يزداد مع الضوء وCO₂ حتى حد التشبع. الفقاعات تمثل الأكسجين.</p>`,
+  script: `
+new p5(function(p){
+  var light=70, co2=60, bubbles=[], oxygen=0, t=0;
+  p.setup=function(){p.createCanvas(900,500).parent('stage');p.textFont('Tahoma');p.pixelDensity(1);
+    document.getElementById('light').oninput=function(){light=+this.value};
+    document.getElementById('co2').oninput=function(){co2=+this.value};
+  };
+  p.draw=function(){
+    p.background('#f0fdf4'); t+=.02;
+    var rate=Math.min(1,(light/100)*(co2/100)*1.8);
+    p.noStroke(); p.fill('#dcfce7'); p.rect(0,370,900,130);
+    p.fill('#166534'); p.rect(440,240,20,150,8);
+    p.fill('#22c55e'); p.ellipse(400,250,150,80); p.ellipse(510,210,140,75); p.ellipse(450,180,100,60);
+    p.fill('#facc15'); p.circle(760,90,72);
+    for(var i=0;i<5;i++){var a=t+i*1.2; p.stroke(250,204,21,120); p.strokeWeight(3); p.line(760,90,760+Math.cos(a)*110,90+Math.sin(a)*110)}
+    if(Math.random()<rate*.35)bubbles.push({x:380+Math.random()*170,y:330,r:3+Math.random()*5,vy:1+Math.random()*2});
+    for(var b=bubbles.length-1;b>=0;b--){var d=bubbles[b]; d.y-=d.vy; if(d.y<60)bubbles.splice(b,1)}
+    p.noStroke(); for(var k=0;k<bubbles.length;k++){p.fill(14,165,233,150);p.circle(bubbles[k].x,bubbles[k].y,bubbles[k].r*2)}
+    oxygen+=rate*.12;
+    p.fill('#14532d'); p.textAlign(p.RIGHT,p.TOP); p.textSize(15);
+    p.text('الضوء: '+light+'%   CO₂: '+co2+'%',30,26);
+    p.text('معدل البناء الضوئي: '+Math.round(rate*100)+'%',30,50);
+    p.text('أكسجين متراكم: '+oxygen.toFixed(0)+' وحدة',30,74);
+    p.textAlign(p.CENTER,p.BOTTOM); p.fill('#166534'); p.textSize(12); p.text('نبات أخضر + ضوء + CO₂ → سكر + O₂',450,480);
+  };
+});`,
+});
+
+const fractions = simulationHtml({
+  title: 'مقارنة الكسور',
+  subtitle: 'غيّر البسط والمقام لكسرين، وشاهد الأشرطة والمقارنة.',
+  accent: '#7c3aed',
+  body: `<div class="stage" id="stage"></div>
+<div class="controls">
+  <label>الكسر 1 <input id="n1" type="range" min="1" max="10" step="1" value="2"> / <input id="d1" type="range" min="2" max="12" step="1" value="4"></label>
+  <label>الكسر 2 <input id="n2" type="range" min="1" max="10" step="1" value="3"> / <input id="d2" type="range" min="2" max="12" step="1" value="5"></label>
+</div>
+<p class="hint">كل شريط مقسوم إلى أجزاء متساوية. الجزء الملوّن هو البسط.</p>`,
+  script: `
+new p5(function(p){
+  var n1=2,d1=4,n2=3,d2=5;
+  function bind(id,set){var el=document.getElementById(id); el.oninput=function(){set(+this.value)}}
+  p.setup=function(){p.createCanvas(900,460).parent('stage');p.textFont('Tahoma');p.pixelDensity(1);
+    bind('n1',function(v){n1=v});bind('d1',function(v){d1=v});bind('n2',function(v){n2=v});bind('d2',function(v){d2=v});
+  };
+  function bar(y,n,d,color){
+    var w=700,x=100,h=52;
+    p.stroke('#cbd5e1'); p.strokeWeight(2); p.fill('#fff'); p.rect(x,y,w,h,10);
+    for(var i=0;i<d;i++){var sw=w/d; if(i<n){p.noStroke();p.fill(color);p.rect(x+i*sw+1,y+1,sw-2,h-2,6)}}
+    p.noStroke(); p.fill('#0f172a'); p.textAlign(p.CENTER,p.CENTER); p.textSize(16); p.text(n+' / '+d,x+w/2,y+h+26);
+  }
+  p.draw=function(){
+    p.background('#faf5ff');
+    p.noStroke(); p.fill('#5b21b6'); p.textAlign(p.RIGHT,p.TOP); p.textSize(20); p.text('أي الكسرين أكبر؟',30,24);
+    bar(110,n1,d1,'#8b5cf6'); bar(260,n2,d2,'#22c55e');
+    var a=n1/d1,b=n2/d2;
+    p.textAlign(p.CENTER,p.CENTER); p.textSize(22); p.fill('#4c1d95');
+    p.text(a>b?'الكسر 1 أكبر':a<b?'الكسر 2 أكبر':'الكسران متساويان',450,410);
+    p.textSize(12); p.fill('#6b7280'); p.text(a.toFixed(2)+'   مقابل   '+b.toFixed(2),450,440);
+  };
+});`,
+});
+
+const tectonics = simulationHtml({
+  title: 'حركة الصفائح',
+  subtitle: 'حرّك الزمن وشاهد الصفيحتين والزلازل والبركان عند الحدود.',
+  accent: '#b45309',
+  body: `<div class="stage" id="stage"></div>
+<div class="controls">
+  <label>الزمن <input id="time" type="range" min="0" max="100" step="1" value="0"></label>
+  <button id="quake">زلزال</button>
+</div>
+<p class="hint">الحدود المتقاربة ترفع الجبال؛ التباعد يصنع شقوقاً. النقاط الحمراء زلازل.</p>`,
+  script: `
+new p5(function(p){
+  var time=0, quakes=[];
+  p.setup=function(){p.createCanvas(900,480).parent('stage');p.textFont('Tahoma');p.pixelDensity(1);
+    document.getElementById('time').oninput=function(){time=+this.value};
+    document.getElementById('quake').onclick=function(){quakes.push({x:380+Math.random()*140,y:250+Math.random()*80,a:1})};
+  };
+  p.draw=function(){
+    p.background('#fffbeb');
+    var shift=time*1.4;
+    p.noStroke(); p.fill('#d97706'); p.rect(0,260,450-shift*.15,220);
+    p.fill('#92400e'); p.rect(450+shift*.15,260,450,220);
+    p.fill('#f59e0b'); p.beginShape(); p.vertex(280,260); p.vertex(360,120); p.vertex(440,260); p.endShape();
+    p.fill('#78350f'); p.beginShape(); p.vertex(460,260); p.vertex(540,160); p.vertex(620,260); p.endShape();
+    p.stroke('#fbbf24'); p.strokeWeight(3);
+    for(var i=0;i<8;i++){var y=300+i*18; p.line(300+Math.sin(time*.05+i)*20,y,600+Math.cos(time*.05+i)*20,y+8)}
+    for(var q=quakes.length-1;q>=0;q--){var d=quakes[q]; p.noStroke();p.fill(239,68,68,d.a*255);p.circle(d.x,d.y,18);d.a-=.01;if(d.a<=0)quakes.splice(q,1)}
+    p.noStroke(); p.fill('#78350f'); p.textAlign(p.RIGHT,p.TOP); p.textSize(15);
+    p.text('الزمن: '+time+' مليون سنة',30,26); p.text('زلازل مسجلة: '+quakes.length,30,50);
+    p.textAlign(p.CENTER,p.BOTTOM); p.fill('#92400e'); p.textSize(12); p.text('حد الصفيحتين',450,465);
+  };
+});`,
+});
+
+const reaction = simulationHtml({
+  title: 'سرعة التفاعل',
+  subtitle: 'غيّر درجة الحرارة والتركيز وراقب تصادم الجزيئات وسرعة التفاعل.',
+  accent: '#be123c',
+  body: `<div class="stage" id="stage"></div>
+<div class="controls">
+  <label>الحرارة <input id="temp" type="range" min="0" max="100" step="1" value="45"></label>
+  <label>التركيز <input id="conc" type="range" min="10" max="100" step="1" value="60"></label>
+</div>
+<p class="hint">زيادة الحرارة والتركيز تزيد التصادمات الفعالة. الناتج يظهر أسفل المشهد.</p>`,
+  script: `
+new p5(function(p){
+  var temp=45, conc=60, particles=[], product=0, t=0;
+  function reset(){particles=[];for(var i=0;i<40;i++)particles.push({x:Math.random()*800+50,y:Math.random()*300+80,vx:(Math.random()-.5)*2,vy:(Math.random()-.5)*2,r:4+Math.random()*4})}
+  p.setup=function(){p.createCanvas(900,480).parent('stage');p.textFont('Tahoma');p.pixelDensity(1);reset();
+    document.getElementById('temp').oninput=function(){temp=+this.value};
+    document.getElementById('conc').oninput=function(){conc=+this.value};
+  };
+  p.draw=function(){
+    p.background('#fff1f2'); t+=.02;
+    var energy=temp/100, rate=energy*(conc/100);
+    for(var i=0;i<particles.length;i++){
+      var q=particles[i]; q.x+=q.vx*(.5+energy*2); q.y+=q.vy*(.5+energy*2);
+      if(q.x<40||q.x>860)q.vx*=-1; if(q.y<60||q.y>390)q.vy*=-1;
+      p.noStroke(); p.fill(190,18,60,90); p.circle(q.x,q.y,q.r*2);
+      if(Math.random()<rate*.002){q.r=Math.max(2,q.r-.05);product+=.01}
+    }
+    p.noStroke(); p.fill('#881337'); p.textAlign(p.RIGHT,p.TOP); p.textSize(15);
+    p.text('الحرارة: '+temp+'   التركيز: '+conc,30,24);
+    p.text('سرعة التفاعل: '+Math.round(rate*100)+'%',30,48);
+    p.text('الناتج: '+product.toFixed(1),30,72);
+    p.fill(244,63,94,Math.min(255,product*8)); p.rect(0,400,900,80);
+    p.fill('#fff'); p.textAlign(p.CENTER,p.CENTER); p.textSize(13); p.text('المنتج',450,440);
+  };
+});`,
+});
+
 export const SIMULATION_PRESETS: SimulationPreset[] = [
   { id: 'water-cycle', title: 'دورة الماء', description: 'تبخر، تكاثف، هطول وتجمع مع تحكم في الحرارة والسرعة.', subject: 'علوم', html: waterCycle },
   { id: 'pendulum', title: 'البندول والطاقة', description: 'بندول Matter.js قابل للسحب مع تحكم في الطول والجاذبية.', subject: 'فيزياء', html: pendulum },
@@ -352,4 +579,10 @@ export const SIMULATION_PRESETS: SimulationPreset[] = [
   { id: 'genetics', title: 'علم الوراثة', description: 'مربع بونت وتوزيع الطرز الجينية مع عينة عشوائية.', subject: 'أحياء', html: genetics },
   { id: 'periodic-table', title: 'الجدول الدوري', description: '118 عنصراً تفاعلياً مع الأسماء العربية والفئات.', subject: 'كيمياء', html: periodicTable },
   { id: 'matter-playground', title: 'مختبر التصادم', description: 'كرات وقيود وجاذبية وارتداد باستخدام Matter.js.', subject: 'فيزياء', html: matterPlayground },
+  { id: 'projectile', title: 'حركة المقذوفات', description: 'زاوية وسرعة ومسار ومقذوف مع مدى وأقصى ارتفاع.', subject: 'فيزياء', html: projectile },
+  { id: 'circuit', title: 'الدائرة الكهربائية', description: 'جهد ومقاومة وتيار وسطوع مصباح وفق قانون أوم.', subject: 'فيزياء', html: circuit },
+  { id: 'photosynthesis', title: 'البناء الضوئي', description: 'ضوء وCO₂ ومعدل أكسجين مع نبات وفقاعات.', subject: 'أحياء', html: photosynthesis },
+  { id: 'fractions', title: 'مقارنة الكسور', description: 'كسران وأشرطة ملونة ومقارنة بصرية وعددية.', subject: 'رياضيات', html: fractions },
+  { id: 'tectonics', title: 'حركة الصفائح', description: 'صفيحتان وزمن وزلازل وبركان عند الحدود.', subject: 'جغرافيا', html: tectonics },
+  { id: 'reaction', title: 'سرعة التفاعل', description: 'حرارة وتركيز وتصادم جزيئات وناتج متفاعل.', subject: 'كيمياء', html: reaction },
 ];

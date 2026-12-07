@@ -363,3 +363,96 @@
 @media (prefers-reduced-motion: reduce) {
   .demo-scene, .float-slow, .pulse-ring { animation: none; }
 }
+
+
+.slide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 0.6rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #334155;
+  font-size: 18px;
+  font-weight: 800;
+}
+.slide-btn:disabled { opacity: 0.35; }
+.slide-btn-wide {
+  height: 32px;
+  border-radius: 0.6rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  padding: 0 0.6rem;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+}
+.slide-btn-wide:disabled { opacity: 0.35; }
+.markdown-visuals .markdown-body,
+.markdown-visuals { display: grid; gap: 0.9rem; }
+.markdown-visuals h1,
+.markdown-visuals h2 {
+  border: 1px solid #d1fae5;
+  border-radius: 1rem;
+  background: #f0fdf4;
+  padding: 0.9rem 1rem;
+}
+.markdown-visuals ul,
+.markdown-visuals ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.markdown-visuals li {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.8rem;
+  background: #fff;
+  padding: 0.7rem 0.85rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.simulation-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+.simulation-frame {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid #059669;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+  pointer-events: auto;
+}
+.simulation-frame-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 28px;
+  background: #064e3b;
+  color: #ecfdf5;
+  padding: 0.2rem 0.45rem;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: grab;
+  touch-action: none;
+}
+.simulation-frame-btn {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 0.35rem;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 12px;
+}
+.simulation-frame-body { min-height: 0; flex: 1; background: #f8fafc; }

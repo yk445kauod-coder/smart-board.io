@@ -8,6 +8,7 @@ import {
   type BoardCommand,
   type BoardDoc,
   type BoardElement,
+  type BoardMode,
 } from '../../shared/board/model';
 import {
   canRedo,
@@ -23,9 +24,21 @@ import { elementBounds, findFreeSpot, hitTest, normalizeBox } from '../../shared
 import { Icon, type IconName } from './icons';
 import { interactiveDocument, type InteractiveRuntime } from '../../shared/board/interactive';
 import { SimulationGallery } from './SimulationGallery';
+import { SlideBar } from './SlideBar';
+import { SimulationLayer } from './SimulationLayer';
+import { exportSlides } from './exportSlides';
 import type { SimulationPreset } from './simulationPresets';
 
 export type SaveState = 'saved' | 'saving' | 'dirty' | 'offline' | 'error';
+
+const MODE_LABELS: Record<BoardMode, string> = {
+  canvas: 'عادية',
+  infinite: 'لانهائية',
+  slides: 'سلايدات',
+  document: 'مستند',
+  timeline: 'خط زمني',
+  visuals: 'بطاقات',
+};
 
 function BoardImage({ element }: { element: Extract<BoardElement, { kind: 'image' }> }) {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
@@ -148,7 +161,8 @@ const TOOLS: Array<{ tool: Tool; icon: IconName; label: string }> = [
   { tool: 'pan', icon: 'pan', label: 'تحريك' },
 ];
 
-function clampStagePos(pos: { x: number; y: number }, nextScale: number, size: { width: number; height: number }) {
+function clampStagePos(pos: { x: number; y: number }, nextScale: number, size: { width: number; height: number }, infinite = false) {
+  if (infinite) return pos;
   return {
     x: clamp(pos.x, -BOARD_WIDTH * nextScale + size.width * 0.25, size.width * 0.75),
     y: clamp(pos.y, -BOARD_HEIGHT * nextScale + size.height * 0.25, size.height * 0.75),
@@ -254,6 +268,8 @@ export function BoardEditor({
 }: BoardEditorProps) {
   const [history, setHistory] = useState<History>(() => createHistory(initialDoc));
   const doc = history.present;
+  const clampPos = (pos: { x: number; y: number }, nextScale: number, nextSize: { width: number; height: number }) =>
+    clampStagePos(pos, nextScale, nextSize, doc.mode === 'infinite');
   const [tool, setTool] = useState<Tool>('pen');
   const [color, setColor] = useState('#0f172a');
   const [stickyColor, setStickyColor] = useState(STICKY_COLORS[0] ?? '#fef08a');
@@ -275,6 +291,8 @@ export function BoardEditor({
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
   const [interactive, setInteractive] = useState<Extract<BoardElement, { kind: 'interactive' }> | null>(null);
   const [simulationOpen, setSimulationOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
@@ -334,7 +352,7 @@ export function BoardEditor({
       };
       const nextScale = clamp(pinch.scale * (distance(event.touches) / Math.max(pinch.distance, 1)), 0.15, 3);
       setScale(nextScale);
-      setStagePos(clampStagePos({ x: center.x - pinch.boardPoint.x * nextScale, y: center.y - pinch.boardPoint.y * nextScale }, nextScale, sizeRef.current));
+      setStagePos(clampPos({ x: center.x - pinch.boardPoint.x * nextScale, y: center.y - pinch.boardPoint.y * nextScale }, nextScale, sizeRef.current));
     };
     const end = (event: TouchEvent) => {
       if (event.touches.length < 2) pinchRef.current = null;
@@ -349,7 +367,7 @@ export function BoardEditor({
       container.removeEventListener('touchend', end);
       container.removeEventListener('touchcancel', end);
     };
-  }, []);
+  }, [doc.mode]);
 
   useEffect(() => {
     editorRef.current = editor;
@@ -398,7 +416,6 @@ export function BoardEditor({
     };
     run({ type: 'element.add', element });
     setSimulationOpen(false);
-    setInteractive(element);
   }, [doc, run]);
 
 
@@ -720,7 +737,7 @@ export function BoardEditor({
     const nextScale = clamp(event.evt.deltaY > 0 ? oldScale / 1.1 : oldScale * 1.1, 0.2, 3);
     const boardPoint = { x: (pointer.x - stagePos.x) / oldScale, y: (pointer.y - stagePos.y) / oldScale };
     setScale(nextScale);
-    setStagePos(clampStagePos({ x: pointer.x - boardPoint.x * nextScale, y: pointer.y - boardPoint.y * nextScale }, nextScale, size));
+    setStagePos(clampPos({ x: pointer.x - boardPoint.x * nextScale, y: pointer.y - boardPoint.y * nextScale }, nextScale, size));
   };
 
   const zoomBy = (factor: number) => {
@@ -728,7 +745,7 @@ export function BoardEditor({
     const center = { x: size.width / 2, y: size.height / 2 };
     const boardPoint = { x: (center.x - stagePos.x) / scale, y: (center.y - stagePos.y) / scale };
     setScale(nextScale);
-    setStagePos(clampStagePos({ x: center.x - boardPoint.x * nextScale, y: center.y - boardPoint.y * nextScale }, nextScale, size));
+    setStagePos(clampPos({ x: center.x - boardPoint.x * nextScale, y: center.y - boardPoint.y * nextScale }, nextScale, size));
   };
 
   const fitBounds = (box: Bounds, bottomInset = 0) => {
@@ -736,7 +753,7 @@ export function BoardEditor({
     const availableHeight = Math.max(120, size.height - bottomInset);
     const nextScale = clamp(Math.min((size.width - pad * 2) / Math.max(box.w, 1), (availableHeight - pad * 2) / Math.max(box.h, 1)), 0.2, 0.6);
     setScale(nextScale);
-    setStagePos(clampStagePos({
+    setStagePos(clampPos({
       x: (size.width - box.w * nextScale) / 2 - box.x * nextScale,
       y: (availableHeight - box.h * nextScale) / 2 - box.y * nextScale,
     }, nextScale, size));
@@ -793,7 +810,7 @@ export function BoardEditor({
     }
     const nextScale = clamp((size.width - 24) / Math.max(maxX - minX, 1), 0.45, 1.2);
     setScale(nextScale);
-    setStagePos(clampStagePos({ x: (size.width - (maxX - minX) * nextScale) / 2 - minX * nextScale, y: 20 - minY * nextScale }, nextScale, size));
+    setStagePos(clampPos({ x: (size.width - (maxX - minX) * nextScale) / 2 - minX * nextScale, y: 20 - minY * nextScale }, nextScale, size));
   };
 
   const prevSizeRef = useRef({ width: 0, height: 0 });
@@ -900,6 +917,15 @@ export function BoardEditor({
         setMobilePanel(null);
         return;
       }
+      if (doc.mode === 'slides' && !mod && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        const direction = event.key === 'ArrowLeft' ? 1 : -1;
+        const next = Math.min(Math.max(doc.activeSlide + direction, 0), Math.max(doc.slides.length - 1, 0));
+        if (next !== doc.activeSlide) {
+          event.preventDefault();
+          run({ type: 'board.slide.select', index: next });
+        }
+        return;
+      }
       const shortcuts: Record<string, Tool> = {
         v: 'select', p: 'pen', h: 'highlighter', e: 'eraser', t: 'text', s: 'sticky',
         r: 'rect', o: 'ellipse', g: 'triangle', l: 'line', a: 'arrow',
@@ -910,6 +936,19 @@ export function BoardEditor({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  const exportDeck = useCallback(async (format: 'png' | 'pdf') => {
+    setExporting(true);
+    setExportNotice(null);
+    try {
+      await exportSlides(doc, format, { onProgress: (done, total) => setExportNotice(`جارٍ تجهيز ${done} / ${total}…`) });
+      setExportNotice(format === 'pdf' ? 'تم تنزيل ملف PDF' : 'تم تنزيل الصور');
+    } catch (error) {
+      setExportNotice(error instanceof Error ? error.message : 'تعذّر التصدير');
+    } finally {
+      setExporting(false);
+    }
+  }, [doc]);
 
   const download = useCallback(() => {
     const stage = stageRef.current;
@@ -1113,7 +1152,7 @@ export function BoardEditor({
   );
 
   return (
-    <div className="board-shell bg-slate-100" data-element-count={doc.elements.length} data-scale={scale.toFixed(2)}>
+    <div className="board-shell bg-slate-100" data-element-count={doc.elements.length} data-scale={scale.toFixed(2)} data-mode={doc.mode} data-slide-count={doc.slides.length}>
       <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-2 py-1.5 sm:hidden">
         {onBack && (
           <button type="button" onClick={onBack} className="tool-btn shrink-0 !text-slate-700 hover:!bg-slate-100" aria-label="رجوع">
@@ -1138,9 +1177,19 @@ export function BoardEditor({
           />
         )}
         {!readOnly && (
-          <button type="button" className="tool-btn shrink-0 !text-slate-700 hover:!bg-slate-100" onClick={() => setMobilePanel('actions')} aria-label="خيارات السبورة">
-            <Icon name="more" className="h-5 w-5" />
-          </button>
+          <>
+            <select
+              aria-label="وضع السبورة"
+              className="h-8 max-w-[5.5rem] rounded-lg border border-slate-200 bg-white px-1 text-[10px] font-semibold text-slate-700"
+              value={doc.mode}
+              onChange={(event) => run({ type: 'board.mode', mode: event.target.value as BoardMode })}
+            >
+              {(Object.keys(MODE_LABELS) as BoardMode[]).map((mode) => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
+            </select>
+            <button type="button" className="tool-btn shrink-0 !text-slate-700 hover:!bg-slate-100" onClick={() => setMobilePanel('actions')} aria-label="خيارات السبورة">
+              <Icon name="more" className="h-5 w-5" />
+            </button>
+          </>
         )}
       </div>
 
@@ -1164,6 +1213,16 @@ export function BoardEditor({
           <span className={`rounded-full px-2.5 py-1 text-xs ${saveState === 'error' ? 'bg-rose-100 text-rose-700' : saveState === 'offline' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
             {SAVE_LABEL[saveState]}
           </span>
+        )}
+        {!readOnly && (
+          <select
+            aria-label="وضع السبورة"
+            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700"
+            value={doc.mode}
+            onChange={(event) => run({ type: 'board.mode', mode: event.target.value as BoardMode })}
+          >
+            {(Object.keys(MODE_LABELS) as BoardMode[]).map((mode) => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
+          </select>
         )}
         <div className="flex items-center gap-1">
           {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={() => setHistory((h) => undo(h))} disabled={!canUndo(history)} aria-label="تراجع">
@@ -1219,7 +1278,7 @@ export function BoardEditor({
           x={stagePos.x}
           y={stagePos.y}
           draggable={readOnly || tool === 'pan'}
-          onDragEnd={(e) => setStagePos(clampStagePos({ x: e.target.x(), y: e.target.y() }, scale, size))}
+          onDragEnd={(e) => setStagePos(clampPos({ x: e.target.x(), y: e.target.y() }, scale, size))}
           onPointerDown={readOnly ? undefined : handlePointerDown}
           onPointerMove={readOnly ? undefined : handlePointerMove}
           onPointerUp={readOnly ? undefined : handlePointerUp}
@@ -1228,7 +1287,9 @@ export function BoardEditor({
           style={{ cursor: readOnly || tool === 'pan' ? 'grab' : tool === 'select' ? 'default' : 'crosshair' }}
         >
           <Layer listening={false}>
-            <Rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={doc.background} shadowColor="#0f172a" shadowOpacity={0.12} shadowBlur={24} />
+            {doc.mode !== 'infinite' && (
+              <Rect width={BOARD_WIDTH} height={BOARD_HEIGHT} fill={doc.background} shadowColor="#0f172a" shadowOpacity={0.12} shadowBlur={24} />
+            )}
           </Layer>
           <Layer listening={!readOnly}>
             {doc.elements.map(renderElement)}
@@ -1253,6 +1314,16 @@ export function BoardEditor({
             })()}
           </Layer>
         </Stage>
+
+        <SimulationLayer
+          elements={doc.elements.filter((element): element is Extract<BoardElement, { kind: 'interactive' }> => element.kind === 'interactive')}
+          stagePos={stagePos}
+          scale={scale}
+          viewport={size}
+          readOnly={readOnly}
+          onCommand={run}
+          onOpen={setInteractive}
+        />
 
         {!readOnly && onAgentOpen && !agentOpen && (
           <button
@@ -1305,6 +1376,22 @@ export function BoardEditor({
           />
         )}
       </div>
+
+      {(doc.mode === 'slides' || doc.slides.length > 1) && (
+        <SlideBar
+          doc={doc}
+          onCommand={run}
+          readOnly={readOnly}
+          exporting={exporting}
+          onExportPdf={() => void exportDeck('pdf')}
+          onExportImages={() => void exportDeck('png')}
+        />
+      )}
+      {exportNotice && (
+        <div className="pointer-events-none absolute left-1/2 top-16 z-40 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs text-white shadow-elev-3" role="status">
+          {exportNotice}
+        </div>
+      )}
 
       {!readOnly && <div className="hidden border-t border-slate-800 bg-[#080d1e] px-2 py-2 sm:block">
         <div className="board-toolbar flex flex-wrap items-center gap-1 pb-1">
