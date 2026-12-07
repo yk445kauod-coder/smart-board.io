@@ -270,7 +270,7 @@
   - القبول: HTML خارجي/شبكة/parent/localStorage يُرفض؛ الـiframe بلا `allow-same-origin`؛ زر إيقاف يزيل الـiframe.
 
 - [x] **P2-DOC-01** وضع «درس مستند»: `BoardDoc.mode` (`canvas|document|timeline|infinite`) و`document`، وأمر `board.document` عبر Zod/Reducer. — دليل: `shared/board/model.ts`, `shared/board/reducer.ts`, `tests/unit/document.test.ts`.
-- [x] **P2-DOC-02** عرض Markdown حقيقي بلا كود: `marked` + GFM + KaTeX + DOMPurify + mermaid، مع كتابة لحظية وزر إيقاف/تشغيل، ووضع خط زمني. — دليل: `src/board/MarkdownView.tsx`, `src/board/DocumentBoard.tsx`, CSS.
+- [x] **P2-DOC-02** عرض Markdown حقيقي بلا كود: `marked` + GFM + KaTeX + DOMPurify، وmindmap كبطاقات أصلية، مع كتابة لحظية وزر إيقاف/تشغيل، ووضع خط زمني. — دليل: `src/board/MarkdownView.tsx`, `src/board/DocumentBoard.tsx`, CSS.
 - [x] **P2-DOC-03** الوكيل يكتب الدرس المستند: `markdown` op ووضع `document` في AgentPanel/API/prompt. — دليل: `shared/ai/protocol.ts`, `shared/ai/prompt.ts`, `src/ai/AgentPanel.tsx`.
 - [x] **P2-DOC-04** تبويبات سبورات المشروع: قائمة سبورات نفس المشروع + إنشاء سبورة جديدة من نفس الصفحة. — دليل: `BoardPage` `siblings` + `POST /api/orgs/:orgId/boards`.
 - [ ] **P2-DOC-05** السبورة اللانهائية الحقيقية: canvas بلا حدود ثابتة مع حفظ viewport. (مؤجل)

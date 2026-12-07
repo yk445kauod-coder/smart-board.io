@@ -1624,5 +1624,5 @@ CSP يسمح لـPages/API/Neon. سطح المكتب يبقى على الحزم�
 **الأمان:** DOMPurify يسمح HTML/SVG بعد التنقية؛ لا HTML خام من الموديل يُنفّذ ككود.
 mermaid يُرسم إلى data URI. لا شبكة من Markdown.
 
-**الحدود:** `infinite` و`board.new` غير منفذين بعد؛ التبويبات تنقل بين سبورات المشروع
-(route) وليس عدة canvases في DOM واحد. Typewriter يعيد الرسم من البداية عند تغيير النص.
+**الحدود:** `infinite` غير منفذ بعد؛ `board.new` منفذ عبر `newBoard` op؛ التبويبات تنقل بين سبورات المشروع
+(route) وليس عدة canvases في DOM واحد. Typewriter يعيد الرسم من البداية عند تغيير النص. mindmap يُحوَّل إلى بطاقات أصلية لأن Mermaid 12.4.1 رفض صيغة `mindmap` العربية.
