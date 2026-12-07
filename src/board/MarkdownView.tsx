@@ -6,11 +6,16 @@ import { renderDiagram } from './diagrams';
 
 marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
 
+function prepareMarkdown(markdown: string): string {
+  return markdown.replace(/```mermaid\s*\n(mindmap[\s\S]*?)```/gi, (_match, code: string) =>
+    `<div data-mindmap="${encodeURIComponent(code)}"></div>`);
+}
+
 function renderMarkdown(markdown: string): string {
-  const raw = marked.parse(markdown, { gfm: true, breaks: true }) as string;
+  const raw = marked.parse(prepareMarkdown(markdown), { gfm: true, breaks: true }) as string;
   return DOMPurify.sanitize(raw, {
     USE_PROFILES: { html: true, svg: true },
-    ADD_ATTR: ['style', 'class', 'aria-hidden'],
+    ADD_ATTR: ['style', 'class', 'aria-hidden', 'data-mindmap'],
   });
 }
 
@@ -64,6 +69,10 @@ export function MarkdownView({ markdown, timeline = false, live = false }: { mar
     const root = containerRef.current;
     if (!root) return;
     let active = true;
+    for (const node of root.querySelectorAll('[data-mindmap]')) {
+      const code = decodeURIComponent(node.getAttribute('data-mindmap') ?? '');
+      node.replaceWith(mindmapNode(code));
+    }
     const blocks = [...root.querySelectorAll('pre > code.language-mermaid')];
     void (async () => {
       for (const block of blocks) {
