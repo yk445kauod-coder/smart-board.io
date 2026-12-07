@@ -266,6 +266,8 @@
   - القبول: http أو رابط غير صالح يُرفض، والدرس لا يفشل كله بسبب صورة واحدة.
 - [x] **P2-VIS-10** `svg` op ثابت: SVG بلا script/event handlers/foreignObject، يُحوَّل إلى data URI ويُعرض كصورة. — دليل: نفس الاختبار + اختبار «rejects unsafe SVG».
   - القبول: SVG تفاعلي حقيقي غير مدعوم بعد؛ التجارب التفاعلية عبر `tool:science` أو عنصر simulation لاحقاً.
+- [x] **P2-SIM-00** `interactive` op: الوكيل يكتب HTML/CSS/JS مضمّناً، ويُعرض داخل iframe sandbox بلا شبكة، والمعلم يشغّله/يوقفه/يعيده من نافذة السبورة. — دليل: `shared/ai/protocol.ts` + `shared/board/interactive.ts` + `BoardEditor` + `tests/unit/interactive.test.ts`.
+  - القبول: HTML خارجي/شبكة/parent/localStorage يُرفض؛ الـiframe بلا `allow-same-origin`؛ زر إيقاف يزيل الـiframe.
 - [ ] **P2-SIM-01** عنصر `simulation` آمن (p5.js + Matter.js + Mafs) داخل iframe sandbox، والوكيل يختار قالباً ومعاملات لا كود JS خام.
   - القبول: قالب دورة ماء تفاعلي يعمل على 390px، بلا شبكة داخل الـiframe، ويُحفظ كـspec لا كصورة.
   - المرجع: `docs/SIMULATION_LIBRARIES.md`.

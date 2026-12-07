@@ -28,6 +28,7 @@ const OPS = `العمليات المسموحة (ops) — استخدم أسماء
 - {"op":"tool","tool":"atlas","title":"خريطة مصر","region":"egypt","x":900,"y":120}
 - {"op":"tool","tool":"science","title":"ذرة الأكسجين","element":8,"x":900,"y":120}
 - {"op":"image","src":"https://upload.wikimedia.org/wikipedia/commons/...","alt":"صورة توضيحية","x":900,"y":120,"w":420,"h":260}
+- {"op":"interactive","title":"دورة الماء — جرّب بنفسك","html":"<div style="font-family:system-ui;direction:rtl"><canvas id="c" width="720" height="380"></canvas><button id="b">تشغيل</button><script>const c=document.getElementById('c'),x=c.getContext('2d');let t=0,run=false;function d(){x.clearRect(0,0,720,380);x.fillStyle='#e0f2fe';x.fillRect(0,280,720,100);x.fillStyle='#0ea5e9';for(let i=0;i<5;i++){x.beginPath();x.arc(120+i*120,120+Math.sin(t+i)*20,24,0,7);x.fill()}if(run)t+=.03;requestAnimationFrame(d)}document.getElementById('b').onclick=()=>run=!run;d()</script></div>","x":700,"y":180,"w":760,"h":460}
 - {"op":"svg","svg":"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><circle cx="60" cy="60" r="40" fill="#bae6fd"/><text x="110" y="65">H2O</text></svg>","alt":"رسم SVG","x":900,"y":120,"w":420,"h":260}
 - {"op":"mermaid","code":"flowchart TD\\n  A[الماء] --> B[بخار]","x":900,"y":240,"w":680,"h":420}
 - {"op":"mermaid","code":"mindmap\\n  root((دورة الماء))\\n    التبخر\\n    التكاثف\\n    الهطول","x":900,"y":240,"w":680,"h":420}
@@ -53,6 +54,10 @@ const OPS = `العمليات المسموحة (ops) — استخدم أسماء
 - لا تكتب إحداثيات سالبة أو أكبر من 1600/900.
 - لا تستخدم Markdown داخل JSON.
 - استخدم op "tool" فقط عندما يطلب الدرس خريطة أو علماً أو جدولاً دورياً؛ لا تخترعه من النص.
+- استخدم "interactive" عندما يطلب المدرس اختباراً أو محاكاة تفاعلية، أو عندما يحتاج الدرس تجربة
+  (دورة ماء، كسور، بندول، دائرة كهربية). اكتب HTML/CSS/JS مضمّناً في حقل html، بلا أي شبكة أو
+  روابط خارجية أو iframe أو forms أو localStorage؛ استخدم canvas/SVG وأزرار تشغيل/إيقاف/إعادة.
+  الـinteractive يعمل داخل iframe معزول، والمعلم يستطيع تشغيله وإيقافه. لا تضع أكثر من واحد في الخطوة.
 - استخدم "image" فقط مع رابط https حقيقي من Wikimedia Commons أو مصدر موثوق؛ لا تخترع روابط.
   استخدم "svg" للرسم البياني أو الشكل الهندسي الدقيق؛ يجب أن يكون SVG ثابتاً بلا script أو event handlers
   أو foreignObject. الـ SVG يُعرض كصورة، وليس أداة تفاعلية؛ للتجارب التفاعلية استخدم tool science.

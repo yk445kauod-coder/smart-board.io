@@ -1,5 +1,34 @@
 # STATE — SmartBoard AI
 
+
+## 3.7 AI-generated interactive experiments on the board (2026-12-07)
+
+**Trigger:** owner wants the agent to be free like Claude artifacts: generate interactive
+graphical tests/simulations itself, and the teacher can run/stop them.
+
+**Implemented:**
+1. `interactive` BoardElement (`title`, `html`, 120k cap) + `interactive` AI op.
+2. `isSafeInteractiveHtml` rejects external scripts, iframes/objects/embeds/forms,
+   `fetch`/XHR/WebSocket/EventSource/import, parent/top access, cookies and storage.
+3. `interactiveDocument` wraps the fragment in a no-network CSP.
+4. `BoardEditor` shows an interactive placeholder; double-click opens a modal with
+   `iframe sandbox="allow-scripts"` (no same-origin), plus **إيقاف / تشغيل / إعادة / إغلاق**.
+   Stop unmounts the iframe, so timers and animation stop.
+5. Prompt asks the model to write a self-contained canvas/SVG experiment with inline
+   controls when the teacher asks for a test/simulation.
+
+**Evidence:**
+- `tests/unit/interactive.test.ts`: 3 tests pass (element creation, unsafe HTML rejection,
+  CSP wrapping).
+- `pnpm typecheck`, `pnpm lint`, `pnpm build` pass locally.
+- **Not yet tested with a real model output** in production; next step is a live
+  `ai/lesson` request asking for a water-cycle interactive test.
+
+**Limits:**
+- The iframe can still spin CPU; the teacher must stop it. No execution timeout yet.
+- No physical-device test; modal layout is responsive but not screenshot-proven.
+- Model may return HTML over 120k; that request is rejected, not silently truncated.
+
 ## 3.6 Lesson media, mind maps, and the compact-protocol root cause (2026-12-07)
 
 **Trigger:** owner reported that the default AI teacher cannot draw or add content,
