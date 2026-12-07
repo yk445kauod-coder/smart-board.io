@@ -1,5 +1,24 @@
 # PLAN — TAB
 
+## Original engine restoration (2026-12-07)
+
+- [x] **ENGINE-LEGACY-01** جعل المحرك الأصلي (`App.tsx` + `components/` + `services/` + React Flow)
+  هو مدخل `/`، مع إبقاء التطبيق الحديث على `/modern.html#/` كأرشيف مؤقت.
+  - دليل: `index.html` يشير إلى `/index-legacy.tsx`؛ `modern.html` يشير إلى `/modern.tsx`؛
+    `tests/e2e/legacy-primary.spec.ts`.
+  - القبول: `/` يعرض «Enter Workspace» ثم خطوات الإعداد ثم سبورة React Flow؛
+    `/modern.html#/login` يظل يعمل.
+- [x] **ENGINE-ICONS-01** تحميل خط Material Symbols Rounded في الصفحات الثلاث، لأن أيقونات
+  المحرك الأصلي كانت تظهر كنص.
+  - دليل: `<link ...Material+Symbols+Rounded...>` في `index.html` و`legacy.html` و`modern.html`.
+- [ ] **ENGINE-DELETE-01** الحذف الفعلي للمحرك الحديث والوكيل (`src/board`, `src/ai`, ومسارات
+  الحسابات الحديثة) **مؤجل**. السبب: هذه الملفات ما زالت تملك الحسابات و`/admin`؛ الحذف الآن
+  يكسر وظائف شغالة. يحتاج قرار المالك بعد نقل الحسابات إلى المحرك الأصلي.
+- [ ] **ENGINE-DATA-01** ربط سبورة المحرك الأصلي بـ Neon (حفظ/فتح/تعدد سبورات) بدلاً من
+  `localStorage` فقط. **غير مختبر**.
+- [x] **ENGINE-E2E-01** تشغيل `pnpm e2e` بعد إعادة توجيه الاختبارات إلى `/modern.html#/...`.
+  - دليل: 33 passed / 10 skipped، ومنها `legacy-primary.spec.ts` و`offline-shell.spec.ts`.
+
 ## OTP verification UX, login guard, TTS retirement, and agent ID collision (2026-12-07)
 
 - [x] **AUTH-OTP-02** ترقية صفحة `/verify` إلى تجربة OTP مقسّمة إلى 6 خانات مع لصق،

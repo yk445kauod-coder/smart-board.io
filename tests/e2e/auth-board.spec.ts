@@ -21,7 +21,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   const libraryTitle = `عنصر E2E ${Date.now()}`;
   page.on('dialog', (dialog) => void dialog.accept(libraryTitle));
 
-  await page.goto('/login');
+  await page.goto('/modern.html#/login');
   await page.locator('input[type=email]').fill(email!);
   await page.locator('input[type=password]').fill(password!);
   await page.getByRole('button', { name: 'دخول' }).click();
@@ -31,7 +31,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await page.waitForURL('**/app/settings');
   await expect(page.getByRole('heading', { name: 'المؤسسة' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
-  await page.goto('/app/projects');
+  await page.goto('/modern.html#/app/projects');
   await page.waitForURL('**/app/projects');
 
   await page.getByRole('button', { name: 'مشروع جديد' }).click();
@@ -164,7 +164,7 @@ test('sign in, create a project and board, autosave, and save to the library', a
   await page.getByRole('button', { name: 'حفظ في المكتبة' }).click();
   await library;
 
-  await page.goto('/app/library');
+  await page.goto('/modern.html#/app/library');
   await expect(page.getByRole('heading', { name: 'المكتبة' })).toBeVisible();
   await expect(page.getByText(libraryTitle)).toBeVisible();
 });

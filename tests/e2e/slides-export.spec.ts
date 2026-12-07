@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('slides export as a multi-page PDF', async ({ page }) => {
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   await expect(page.locator('.konvajs-content canvas').first()).toBeVisible();
   await page.getByLabel('وضع السبورة').last().selectOption('slides');
   await page.getByRole('button', { name: 'صفحة جديدة' }).click();

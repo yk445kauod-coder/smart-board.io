@@ -1,5 +1,41 @@
 # STATE — TAB
 
+## 3.11 Original engine restored as the primary entry (2026-12-07)
+
+**Implemented:**
+1. `/` now loads the original engine (`index-legacy.tsx` → `App.tsx` + `components/` +
+   `services/`, React Flow). The modern app is archived at `/modern.html#/` and is no longer
+   the default entry.
+2. `modern.tsx` uses `HashRouter` so the archived app keeps working on a static host without
+   server rewrites. `/login`, `/app`, and `/admin` remain available there.
+3. Material Symbols Rounded is loaded explicitly in all three HTML entries; the original
+   engine's icon font was previously missing.
+4. E2E tests now target the archived modern app explicitly (`/modern.html#/...`), and a new
+   `legacy-primary.spec.ts` proves `/` renders the original engine and that `/modern.html#/login`
+   remains reachable.
+
+**Evidence (local, 2026-12-07):**
+- `pnpm verify` → exit 0 (secret scan, lint, typecheck, 212 unit tests, isolation, build, E2E).
+- `pnpm typecheck` → exit 0.
+- `pnpm lint` → exit 0 (one pre-existing `BoardEditor` exhaustive-deps warning).
+- `pnpm test` → **212 passed / 37 files**.
+- `pnpm build` → exit 0; `dist/index.html` loads `index-legacy`, `dist/modern.html` loads
+  `modern`, and both are emitted.
+- Playwright: `/` showed “Enter Workspace”; the 6-step setup opened the React Flow board with
+  its toolbar and minimap. `/modern.html` showed the modern landing page with hash links.
+
+**Limits / pending:**
+- The modern engine and agent are **not physically deleted**. They remain at
+  `/modern.html#/` because they still own accounts and `/admin`; deleting them now would
+  remove working auth/admin UI. Final deletion needs an explicit owner decision after those
+  services are moved onto the original engine.
+- The original engine still persists its board to `localStorage`; it is not yet connected to
+  the Neon board API, so authenticated cloud save/multi-board sync is **untested** on `/`.
+- The original engine's AI services still exist and are reachable from its UI; they were not
+  deleted or rewired in this step.
+- `pnpm e2e` → exit 0: **33 passed / 10 skipped**. Includes `legacy-primary.spec.ts`
+  (`/` legacy entry + `/modern.html#/login`) and the offline shell test for both entries.
+
 
 
 ## 3.10 TAB board modes, inline simulations, deck export, and auth fix (2026-12-07)

@@ -15,7 +15,7 @@ async function zoomLabel(page: Page): Promise<string> {
 }
 
 test('phone toolbar keeps every board tool reachable through bottom sheets', async ({ page }) => {
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
 
   await expect(page.getByRole('button', { name: 'قلم', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'ملاحظة', exact: true })).toBeVisible();
@@ -65,7 +65,7 @@ test('phone toolbar keeps every board tool reachable through bottom sheets', asy
 
 
 test('first pinch zooms instead of painting ink', async ({ page }) => {
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   const before = await zoomLabel(page);
   const client = await page.context().newCDPSession(page);
   await client.send('Input.synthesizePinchGesture', { x: 195, y: 420, scaleFactor: 1.8, relativeSpeed: 800 });
@@ -78,7 +78,7 @@ test('first pinch zooms instead of painting ink', async ({ page }) => {
 });
 
 test('sticky editor stays readable on a phone', async ({ page }) => {
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   await page.getByRole('button', { name: 'ملاحظة', exact: true }).tap();
   const canvas = page.locator('.konvajs-content canvas').first();
   const box = await canvas.boundingBox();
@@ -93,7 +93,7 @@ test('sticky editor stays readable on a phone', async ({ page }) => {
 test.describe('landscape phone', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   test('desktop toolbar wraps instead of hiding zoom and fit', async ({ page }) => {
-    await page.goto('/board');
+    await page.goto('/modern.html#/board');
     const buttons = page.locator('.board-toolbar button');
     for (let index = 0; index < await buttons.count(); index += 1) {
       await expectInsideViewport(page, buttons.nth(index), `landscape toolbar ${index}`);

@@ -18,8 +18,9 @@
 
 ### بنية الريبو الحالية (للملاحظة السريعة)
 
-- `index.tsx` + `src/app/` — التطبيق الإنتاجي الجديد (React Router + Konva + Neon Auth). هو مدخل `/`.
-- `legacy.html` + `index-legacy.tsx` + `App.tsx`/`components/`/`services/` — العرض التجريبي القديم (React Flow، localStorage). **لا يُحذف**؛ يُقدَّم على `/legacy.html` و`/legacy` يعيد التوجيه إليه.
+- `index.html` + `index-legacy.tsx` + `App.tsx`/`components/`/`services/` — **المحرك الأصلي، وهو مدخل `/` الآن** (قرار المالك 2026-12-07). React Flow + localStorage.
+- `modern.html` + `modern.tsx` + `src/app/` — التطبيق الحديث **المؤرشف مؤقتاً** على `/modern.html#/` (React Router + Konva + Neon Auth). يظل المصدر الحالي للحسابات و`/admin`، ولا يُحذف قبل نقل هذه الوظائف إلى المحرك الأصلي.
+- `legacy.html` — نسخة توافق تعرض نفس المحرك الأصلي.
 - `worker/` — Worker قديم على **D1** (auth/billing/admin/orgs/push). **لا يُحذف**، وغير منشور كمسار إنتاج بعد قرار Neon. التفاصيل في `docs/MIGRATION_D1_TO_NEON.md`.
 - `api/` — Worker API الإنتاجي (Hono + Neon Postgres + Neon Auth + Realtime + S3 storage).
 - `shared/` — عقود Zod المشتركة بين الواجهة والـ API والاختبارات.
@@ -28,6 +29,14 @@
 - `db/` — مخطط Drizzle وmigrations وRLS وطبقة `withOrg`/`withUser`.
 - `tests/unit/` — Vitest؛ `tests/integration/isolation.ts` — عزل RLS حقيقي؛ `tests/e2e/` — Playwright.
 - `docs/` — PLAN / STATE / DECISIONS / MIGRATION_D1_TO_NEON / RLS / API / ADMIN.
+
+### قرار المحرك (2026-12-07)
+
+- المحرك الأصلي (`App.tsx` + `components/` + `services/` + React Flow) هو **الأساسي** على `/`.
+- المحرك الحديث (`src/app` + `src/board` + `src/ai`) **ليس المسار الأساسي**، ومعزول على
+  `/modern.html#/` كأرشيف مؤقت. لا تحذفه أو تحذف الحسابات/`/admin` قبل نقلها؛ الحذف النهائي
+  يحتاج قراراً صريحاً من المالك.
+- أي تطوير جديد للسبورة يبدأ من المحرك الأصلي، وليس من `src/board`.
 
 ### أوامر
 

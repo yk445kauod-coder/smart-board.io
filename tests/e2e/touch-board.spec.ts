@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 test('a finger drag draws on the guest board', async ({ page }) => {
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   const canvas = page.locator('.konvajs-content canvas').first();
   await expect(canvas).toBeVisible();
   await page.getByRole('button', { name: 'قلم', exact: true }).tap();

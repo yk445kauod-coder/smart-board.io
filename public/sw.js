@@ -1,14 +1,17 @@
-const CACHE = 'smartboard-shell-v7';
-const APP_SHELL = ['/', '/index.html', '/smartboard-logo.png'];
+const CACHE = 'smartboard-shell-v8';
+const APP_SHELL = ['/', '/index.html', '/modern.html', '/legacy.html', '/smartboard-logo.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    const index = await fetch('/index.html');
-    const copy = index.clone();
-    const html = await index.text();
-    const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]);
-    await cache.put('/index.html', copy);
+    const assets = new Set();
+    for (const page of ['/index.html', '/modern.html']) {
+      const response = await fetch(page);
+      const copy = response.clone();
+      const html = await response.text();
+      for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assets.add(match[1]);
+      await cache.put(page, copy);
+    }
     // Add each asset independently: one flaky request must not abort the whole install.
     for (const url of new Set([...APP_SHELL, ...assets])) {
       await cache.add(url).catch(() => undefined);
@@ -36,10 +39,16 @@ self.addEventListener('fetch', event => {
       fetch(event.request)
         .then(response => {
           const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put('/index.html', copy));
+          const key = url.pathname === '/modern.html' ? '/modern.html' : '/index.html';
+          caches.open(CACHE).then(cache => cache.put(key, copy));
           return response;
         })
-        .catch(() => caches.match('/index.html', { ignoreVary: true }))
+        .catch(async () => {
+          const shell = url.pathname === '/modern.html' ? '/modern.html'
+            : url.pathname === '/legacy.html' ? '/legacy.html' : '/index.html';
+          return (await caches.match(shell, { ignoreVary: true }))
+            ?? caches.match('/index.html', { ignoreVary: true });
+        })
     );
     return;
   }

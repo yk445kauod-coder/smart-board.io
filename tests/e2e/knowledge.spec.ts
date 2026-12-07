@@ -7,7 +7,7 @@ test.skip(!email || !password, 'set E2E_EMAIL and E2E_PASSWORD to run authentica
 
 test('an organisation uploads a text source and sees it in its knowledge base', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto('/login');
+  await page.goto('/modern.html#/login');
   await page.locator('input[type=email]').fill(email!);
   await page.locator('input[type=password]').fill(password!);
   await page.getByRole('button', { name: 'دخول' }).click();

@@ -6,7 +6,7 @@ const password = process.env.E2E_PASSWORD;
 test('phone app shell has five reachable tabs and a working more sheet', async ({ page }) => {
   test.skip(!email || !password, 'set E2E_EMAIL and E2E_PASSWORD to run authenticated E2E');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/login');
+  await page.goto('/modern.html#/login');
   await page.locator('input[type=email]').fill(email!);
   await page.locator('input[type=password]').fill(password!);
   await page.getByRole('button', { name: 'دخول' }).click();
@@ -37,7 +37,7 @@ const VIEWPORTS = [
 
 test('login card fits a 390px phone without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/login');
+  await page.goto('/modern.html#/login');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, 'login horizontal overflow').toBeLessThanOrEqual(1);
@@ -49,7 +49,7 @@ test('login card fits a 390px phone without horizontal overflow', async ({ page 
 
 test('short desktop keeps every tool reachable in the toolbar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 993 });
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   const sticky = page.getByRole('button', { name: 'ملاحظة', exact: true });
   await expect(sticky).toBeVisible();
   const toolbar = await page.locator('.board-toolbar').boundingBox();
@@ -61,7 +61,7 @@ test('short desktop keeps every tool reachable in the toolbar', async ({ page })
 for (const viewport of VIEWPORTS) {
   test(`${viewport.name} keeps the board usable without horizontal overflow`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto('/board');
+    await page.goto('/modern.html#/board');
     const canvas = page.locator('.konvajs-content canvas').first();
     await expect(canvas).toBeVisible();
     await expect(page.getByRole('button', { name: 'قلم', exact: true })).toBeVisible();
