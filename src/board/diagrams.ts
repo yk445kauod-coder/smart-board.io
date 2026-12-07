@@ -29,10 +29,22 @@ async function getMermaid() {
   return mermaidReady;
 }
 
+function normalizeMindmap(code: string): string {
+  if (!/^\s*mindmap\b/i.test(code)) return code;
+  const lines = code.split(/\r?\n/).slice(1).map((line) => line.trim()).filter(Boolean);
+  const rootLine = lines.shift() ?? '';
+  const root = rootLine.match(/^\((.*)\)$|^\(\((.*)\)\)$|^(.+?)\(\((.*)\)\)$/);
+  const label = (root?.[1] ?? root?.[2] ?? root?.[4] ?? root?.[3] ?? rootLine).replace(/[()]/g, '').trim() || 'الموضوع';
+  const safe = (value: string) => value.replace(/"/g, '"');
+  const nodes = lines.map((line, index) => `  n${index + 1}["${safe(line.replace(/^[-*]\s*/, ''))}"]`).join('\n');
+  const edges = lines.map((_, index) => `  root --> n${index + 1}`).join('\n');
+  return `flowchart TD\n  root["${safe(label)}"]\n${nodes}\n${edges}`;
+}
+
 async function renderMermaid(code: string): Promise<RenderedDiagram> {
   const mermaid = await getMermaid();
   const id = `smartboard-mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const { svg } = await mermaid.render(id, code);
+  const { svg } = await mermaid.render(id, normalizeMindmap(code));
   if (/syntax error/i.test(svg)) throw new Error('mermaid syntax error');
   return {
     src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
