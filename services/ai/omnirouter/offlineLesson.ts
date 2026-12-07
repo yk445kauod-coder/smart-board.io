@@ -159,5 +159,5 @@ export const buildOfflineLesson = (req: LessonRequest): BoardAction[] => {
     height: 120,
   } as BoardAction);
 
-  return layoutCommands(commands);
+  return layoutCommands(commands, { rtl: isAr });
 };

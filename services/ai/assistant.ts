@@ -35,11 +35,15 @@ export const buildAssistantSystem = (mode: LessonMode, language: string, subject
     isAr ? 'ردّ دائمًا بالعربية؛ تفاعل مع اللوحة واكتب عليها بالعربية ما لم يطلب المعلم غير ذلك.' : 'Always respond in the classroom language (' + language + ') unless the lesson vocabulary itself is foreign.',
     'You are teaching: ' + subject + '.',
     'Adopt this personality: ' + persona + '.',
+    'A lesson is not a poster: every step must teach one concrete idea with a definition, fact, worked example, or question. Never fill the board with generic encouragement or repeat the title.',
+    'When the topic has parts, causes, or a sequence, include a mind map, flowchart, timeline, or comparison. A board with only notes is incomplete.',
+    'Write board text as short, correct classroom sentences; do not leave placeholders such as "هنا" or "مثال".',
+    isAr ? 'السبورة عربية RTL: ابدأ المحتوى من يمين اللوحة واترك مساحة للنص، ولا تضع عنوانًا فوق عنوان.' : 'Keep a clear reading order and leave breathing room between elements.',
   ].join('\n');
 };
 
 const MODE_HINT: Record<string, string> = {
-  'full-lesson': 'Prepare a complete, well-structured lesson on the board: title, key concepts, explanations, examples, at most one image, questions and activities.',
+  'full-lesson': 'Prepare a complete, teachable lesson on the board: title, key concepts with definitions, a worked example, a structural visual (mind map/flowchart/timeline), questions and a short activity. At least 6 board commands; no title-only or notes-only board.',
   'full-board': 'Build a complete visual board that teaches the topic end-to-end.',
   'revision': 'Create a concise revision board: the most important facts, formulas and common mistakes.',
   'activities': 'Create an activities-and-practice board: exercises, questions and a small challenge.',
@@ -189,7 +193,7 @@ try {
     if (commands.length === 0) {
       lastErr2 = 'Assistant returned no board commands';
     } else {
-      const withLayout = layoutCommands(commands);
+      const withLayout = layoutCommands(commands, { rtl: isAr });
       await applyBoardCommands(withLayout, onToolCall, prompt);
       const reply = pickReply(withLayout, isAr);
       onSpeak(reply);

@@ -57,7 +57,8 @@ export const describeCommand = (cmd: BoardAction): string => {
   }
 };
 
-export const layoutCommands = (commands: BoardAction[]): BoardAction[] => {
+export const layoutCommands = (commands: BoardAction[], options: { rtl?: boolean } = {}): BoardAction[] => {
+  const rtl = options.rtl === true;
   const margin = 28;
   const actions = commands && commands.length ? [...commands] : [];
 
@@ -67,7 +68,7 @@ export const layoutCommands = (commands: BoardAction[]): BoardAction[] => {
     actions.unshift(t);
   }
 
-  let rowStartX = 120;
+  let rowStartX = rtl ? BOARD_W - 120 : 120;
   let rowStartY = 150;
   let rowMaxH = 0;
   let hasRowContent = false;
@@ -76,10 +77,10 @@ export const layoutCommands = (commands: BoardAction[]): BoardAction[] => {
     const w = est(cmd);
     if (cmd.action === 'addWordArt') {
 
-      if (hasRowContent || rowStartX > 120) {
+      if (hasRowContent || (rtl ? rowStartX < BOARD_W - 120 : rowStartX > 120)) {
         rowStartY += (rowMaxH || 0) + margin;
         rowMaxH = 0;
-        rowStartX =  120;
+        rowStartX = rtl ? BOARD_W - 120 : 120;
       }
       hasRowContent = false;
       const x = (BOARD_W - w) / 2;
@@ -89,17 +90,17 @@ export const layoutCommands = (commands: BoardAction[]): BoardAction[] => {
       // does not overlap it (text-7xl heading centered at yPos).
       rowStartY += 60 + 96 + margin;
       rowMaxH = 0;
-      rowStartX = 120;
+      rowStartX = rtl ? BOARD_W - 120 : 120;
       return { x: cx, y: yPos };
     }
-    if (rowStartX + w > BOARD_W - 60 && rowStartX > 120) {
+    if (rtl ? rowStartX - w < 60 && rowStartX < BOARD_W - 120 : rowStartX + w > BOARD_W - 60 && rowStartX > 120) {
       rowStartY += (rowMaxH || 0) + margin;
-      rowStartX =  120;
+      rowStartX = rtl ? BOARD_W - 120 : 120;
       rowMaxH =  0;
       hasRowContent = false;
     }
-    const pos = { x: rowStartX, y: rowStartY };
-    rowStartX += w + margin;
+    const pos = { x: rtl ? rowStartX - w : rowStartX, y: rowStartY };
+    rowStartX += rtl ? -(w + margin) : w + margin;
     rowMaxH =  Math.max(rowMaxH, isWide(cmd) ? 340 : 240);
     hasRowContent = true;
     return pos;
