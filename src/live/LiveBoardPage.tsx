@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { BoardEditor } from '../board/BoardEditor';
 import { ErrorNote, Splash } from '../app/components/Shell';
 import { useLiveBoard, type LiveStatus } from './useLiveBoard';
+import { LiveInteractions } from './LiveInteractions';
 
 const STATUS_LABEL: Record<LiveStatus, string> = {
   connecting: 'جارٍ الاتصال…',
@@ -38,6 +39,7 @@ export function LiveBoardPage({ orgId, boardId, token, share }: { orgId: string;
         {updatedAt && <span className="hidden text-[10px] text-slate-400 sm:inline">آخر تحديث {new Date(updatedAt).toLocaleTimeString('ar-EG')}</span>}
       </div>
       {error && <div className="absolute left-1/2 top-28 z-40 w-[min(32rem,calc(100%-2rem))] -translate-x-1/2"><ErrorNote>{error}</ErrorNote></div>}
+      <LiveInteractions orgId={orgId} boardId={boardId} token={token} share={share} mode="student" />
       <BoardEditor
         initialDoc={doc}
         title={title}

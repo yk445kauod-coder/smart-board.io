@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardCommand, BoardDoc, BoardElement } from '../../shared/board/model';
-import { opsToCommands, type LessonScript } from '../../shared/ai/protocol';
+import { opsToCommands, type LessonScript, type LessonStep } from '../../shared/ai/protocol';
 import { findFreeSpot } from '../../shared/board/geometry';
 import { diagramCommands, type DiagramKind, type RenderedDiagram } from '../board/diagrams';
 import { DiagramLab } from './DiagramLab';
@@ -22,6 +22,7 @@ interface AgentPanelProps {
   selection?: BoardElement | null;
   pdfContext?: PdfSelection | null;
   onClearPdf?: () => void;
+  onPdfRequest?: () => void;
   onApply: (commands: BoardCommand[], focusKey?: number) => void;
   onFocusStep?: (stepIndex: number) => void;
   onUndoAgent?: () => void;
@@ -55,11 +56,14 @@ const TEACHER_MODES: Array<{ id: TeacherMode; label: string; action: string; pla
 ];
 const MODE_META = Object.fromEntries(TEACHER_MODES.map((mode) => [mode.id, mode])) as Record<TeacherMode, (typeof TEACHER_MODES)[number]>;
 
-export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClearPdf, onApply, onFocusStep, onUndoAgent, onClose }: AgentPanelProps) {
+export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClearPdf, onPdfRequest, onApply, onFocusStep, onUndoAgent, onClose }: AgentPanelProps) {
   const [prompt, setPrompt] = useState('');
   const [mode, setMode] = useState<TeacherMode>('lesson');
   const [grade, setGrade] = useState('');
   const [duration, setDuration] = useState(10);
+  const [headerTitle, setHeaderTitle] = useState('');
+  const [headerDate, setHeaderDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [showHeader, setShowHeader] = useState(true);
   const [audience, setAudience] = useState<'class' | 'student'>('class');
   const [clock, setClock] = useState<LessonClock | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -71,6 +75,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   const [sources, setSources] = useState<Source[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
   const [stopped, setStopped] = useState(false);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
@@ -188,6 +193,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
         { token },
       );
       setSources(result.sources);
+      setSearchNotice(result.sources.length === 0 ? 'لم أجد مصادر كافية في ويكيبيديا. ارفع كتاب PDF أو أضف ملاحظاتك، وسأبني الدرس منها.' : null);
     } catch (err) {
       setSearchError(err instanceof ApiError ? errorMessage(err.code, err.detail, 'تعذّر البحث') : 'تعذّر البحث');
     } finally {
@@ -215,6 +221,20 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   };
 
   const emptyBase = () => ({ ...getDoc(), elements: [] });
+
+  const headerCommands = (base: BoardDoc): BoardCommand[] => {
+    if (!showHeader) return [];
+    const ops: LessonStep['ops'] = [];
+    if (headerTitle.trim()) ops.push({ op: 'title', title: headerTitle.trim().slice(0, 200) });
+    const meta: string[] = [];
+    if (headerDate) {
+      const date = new Date(`${headerDate}T12:00:00`);
+      meta.push(Number.isNaN(date.getTime()) ? headerDate : date.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }));
+    }
+    meta.push(`${duration} دقيقة`);
+    if (meta.length > 0) ops.push({ op: 'write', text: meta.join(' · '), x: 1110, y: 40, fontSize: 18, color: '#64748b' });
+    return ops.length > 0 ? opsToCommands({ steps: [{ title: 'ترويسة السبورة', say: '', ops }] }, base) : [];
+  };
 
   const redraw = async () => {
     if (!script) return;
@@ -251,9 +271,23 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
       if (replaceAll) onApply([{ type: 'board.clear' }]);
     }
     const base = replaceAll ? emptyBase() : getDoc();
+    const header = headerCommands(base);
+    if (header.length > 0) onApply(header);
     const controller = new AbortController();
     controllerRef.current = controller;
     setBusy(true);
+    if (!pdfContext && sources.length === 0) {
+      try {
+        const found = await apiFetch<{ sources: Source[] }>(
+          `/api/orgs/${orgId}/ai/search?q=${encodeURIComponent(effectivePrompt)}&lang=ar`,
+          { token },
+        );
+        setSources(found.sources);
+        setSearchNotice(found.sources.length === 0 ? 'لم أجد مصادر كافية في ويكيبيديا. ارفع كتاب PDF أو أضف ملاحظاتك، وسأبني الدرس منها.' : null);
+      } catch {
+        // Search is best-effort; the lesson still generates from the prompt.
+      }
+    }
     setStopped(false);
     stoppedRef.current = false;
     setError(null);
@@ -429,8 +463,15 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           {searching ? 'جارٍ البحث…' : 'ابحث في ويكيبيديا'}
         </button>
         {sources.length > 0 && <span className="text-[11px] text-emerald-700">{sources.length} مصادر</span>}
+        {onPdfRequest && <button type="button" onClick={onPdfRequest} className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800">عندي PDF</button>}
       </div>
       {searchError && <ErrorNote>{searchError}</ErrorNote>}
+      {searchNotice && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] leading-5 text-amber-900">
+          {searchNotice}
+          {onPdfRequest && <button type="button" onClick={onPdfRequest} className="mt-1 block rounded-lg bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white">ارفع كتاب PDF</button>}
+        </div>
+      )}
       {sources.length > 0 && (
         <ul className="max-h-32 space-y-1 overflow-auto text-[11px]">
           {sources.map((source) => (
@@ -443,6 +484,30 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           ))}
         </ul>
       )}
+
+      <details className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2" open={showHeader}>
+        <summary className="cursor-pointer text-xs font-semibold text-slate-700">ترويسة السبورة: عنوان وتاريخ ومدة</summary>
+        <div className="mt-3 grid gap-2">
+          <label className="flex flex-col gap-1 text-[11px] text-slate-500">
+            عنوان الدرس على السبورة
+            <input value={headerTitle} onChange={(event) => setHeaderTitle(event.target.value)} maxLength={200} placeholder="مثال: دورة الماء في الطبيعة" className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-800" />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1 text-[11px] text-slate-500">
+              التاريخ
+              <input type="date" value={headerDate} onChange={(event) => setHeaderDate(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-800" />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] text-slate-500">
+              المدة
+              <span className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-800">{duration} دقيقة</span>
+            </label>
+          </div>
+          <label className="flex items-center gap-2 text-[11px] text-slate-600">
+            <input type="checkbox" checked={showHeader} onChange={(event) => setShowHeader(event.target.checked)} />
+            أضف الترويسة تلقائياً عند توليد الدرس
+          </label>
+        </div>
+      </details>
 
       <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
         <span>المدة بالدقائق</span>

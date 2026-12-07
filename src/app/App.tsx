@@ -11,6 +11,8 @@ import { LibraryPage } from './pages/Library';
 import { FilesPage } from './pages/Files';
 import { KnowledgePage } from './pages/Knowledge';
 import { SettingsPage } from './pages/Settings';
+import { OnboardingPage } from './pages/Onboarding';
+import { StudyPage } from './pages/Study';
 import { AdminProvidersPage } from './pages/AdminProviders';
 import { AdminBillingPage } from './pages/AdminBilling';
 import { AdminConsolePage } from './pages/AdminConsole';
@@ -52,6 +54,7 @@ export default function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/verify" element={<VerifyEmailPage />} />
         <Route path="/board" element={<GuestBoardPage />} />
+        <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/legacy" element={<LegacyRedirect />} />
         <Route path="/privacy" element={<PrivacyPage />} />
@@ -75,6 +78,8 @@ export default function App() {
           <Route path="files" element={<FilesPage />} />
           <Route path="knowledge" element={<KnowledgePage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="onboarding" element={<OnboardingPage />} />
+          <Route path="study" element={<StudyPage />} />
           <Route path="admin" element={<AdminConsolePage />} />
           <Route path="admin/providers" element={<AdminProvidersPage />} />
           <Route path="admin/billing" element={<AdminBillingPage />} />

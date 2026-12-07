@@ -1,4 +1,35 @@
-# PLAN — SmartBoard AI
+# PLAN — TAB
+
+## TAB board modes, inline simulations, export, and auth (2026-12-07)
+
+- [x] **TAB-BRAND-01** الاسم الظاهر للمنتج TAB مع الحفاظ على الوصف العربي.
+  - دليل: `tests/unit/brand.test.ts`، `index.html`، `manifest.webmanifest`، E2E guest/landing.
+  - القبول: لا يظهر «SmartBoard AI» في واجهات المستخدم الأساسية.
+- [x] **TAB-SLIDE-01** سبورة متعددة السلايدات: إضافة/نسخ/حذف/تنقل، مع توافق خلفي.
+  - دليل: `board.slide.*` في reducer، `SlideBar`، `tests/unit/board-slides.test.ts`،
+    `tests/e2e/slides.spec.ts` (إنشاء صفحة، رجوع، إعادة تحميل).
+  - القبول: `slides.length` و`activeSlide` يُحفظان ويعودان بعد reload.
+- [x] **TAB-MODE-01** أوضاع `canvas | infinite | slides | document | timeline | visuals`.
+  - دليل: `tests/unit/board-modes.test.ts`، `DocumentBoard`، `MarkdownView`، `BoardEditor`.
+  - القبول: تبديل الوضع لا يفقد عناصر الصفحة النشطة، و`infinite` يزيل قيد المسرح.
+- [x] **TAB-SIM-01** المحاكاة تعمل inline على السبورة بدل مودال منفصل.
+  - دليل: `SimulationLayer.tsx`، `tests/e2e/inline-simulation.spec.ts` (iframe داخل
+    `.board-canvas-wrap`، لا `[role=dialog]`).
+  - القبول: الإدراج لا يفتح مودال، والإطار قابل للسحب وإعادة التشغيل.
+- [x] **TAB-SIM-02** 12 محاكاة offline على الأقل تغطي فيزياء/كيمياء/أحياء/رياضيات/جغرافيا.
+  - دليل: `tests/unit/simulation-presets.test.ts` (12+، IDs فريدة، فحص syntax للسكربتات).
+  - القبول: كل محاكاة p5/Matter محلية بلا شبكة.
+- [x] **TAB-EXP-01** تصدير كل السلايدات PDF أو صوراً من المتصفح.
+  - دليل: `exportSlides.ts`، `tests/unit/slide-export.test.ts`،
+    `tests/e2e/slides-export.spec.ts` (تنزيل PDF فعلي).
+  - القبول: PDF متعدد الصفحات من دون زيارة كل صفحة يدوياً.
+- [x] **TAB-AUTH-01** إصلاح الإيميل القديم في صفحة التحقق والدخول بعد رمز OTP.
+  - دليل: `useEffect` لمزامنة `email` من URL، مسح الجلسة القديمة قبل تبديل الحساب،
+    و`tests/e2e/auth-verify-email.spec.ts`.
+  - القبول: `/verify` يعرض الإيميل الجديد، ولا يعود للقديم بعد التحقق.
+- [~] **TAB-REL-01** بوابة الإطلاق: `pnpm verify` ناجح محلياً.
+  - دليل: 205 unit + ISOLATION PASS + 24 E2E + build، 2026-12-07.
+  - غير مختبر: جهاز لوحي/قلم حقيقي، حساب Neon حقيقي في E2E، تصدير PNG متعدد التنزيلات.
 
 ## Professional pass (2026-11-27)
 
@@ -426,3 +457,28 @@
 - [ ] **P1-PROV-03** إعادة قياس المزودين بعد compact mode/90s (درس عربي كامل من Worker منشور).
   - القبول: سجل زمن/خطوات/JSON لكل مزود، وتحديث ADR-079 إن تغير الترتيب.
 - [ ] **P1-SEO-01** صور OG وميتا للصفحة الرئيسية (تحتاج صورة 1200×630).
+
+## Journey polish — 2026-12-07
+
+- [x] **J-01** Landing demo theater: 4 scenes from real product screenshots, auto-play, controls, **no narration**.
+  - القبول: مشاهد قابلة للتنقل، زر تشغيل/إيقاف، صور حقيقية، بلا `speechSynthesis`/صوت،
+    `prefers-reduced-motion`؛ E2E `landing-demo.spec.ts` يمر.
+- [x] **J-02** Onboarding guide for teacher/center/student: role, subject/grades/goal, first project/board, 3-step guide.
+  - القبول: `/app/onboarding` يعمل بلا أخطاء، ينشئ مشروعاً وسبورة للدور المصرح، ويحفظ الإكمال محلياً؛
+    بطاقة البدء تظهر في المشاريع الفارغة. دليل: `onboarding-desktop.png`.
+- [x] **J-03** Student study board with agent + PDF fallback.
+  - القبول: `/app/study` يفتح BoardEditor محلياً، AgentPanel، وPDF Lab؛ «عندي PDF» يفتح الرفع.
+- [x] **J-04** Live interactions: hand raise, chat, voice question, teacher inbox/resolve.
+  - القبول: طالب يرسل سؤالاً، المدرس يراه ويعلّمه «تم»؛ API 201/200 وRLS org-scoped؛
+    العرض read-only. دليل: STATE §11.
+- [x] **J-05** Lesson header options (title/date/duration) applied as board commands.
+  - القبول: تفعيل الخيار يضيف `board.title` و`write` قبل الدرس، بلا تكرار عنوان داخل الرسم.
+- [x] **J-06** PDF page rasterized to board image for pen annotation.
+  - القبول: زر يضيف الصفحة الحالية كصورة قابلة للرسم فوقها؛ لا يرفع PDF للخادم.
+- [x] **J-07** Founder `/admin` alias + platform-admin redirect when no projects.
+  - القبول: دخول المؤسس ينتهي `/app/admin`، و`/admin` يعيد هناك.
+- [ ] **J-08** Server-side Arabic TTS voiceover for landing/demo (needs provider/quota decision).
+- [ ] **J-09** Persist onboarding profile/org kind/name in DB and create class/subject records.
+- [ ] **J-10** Live presence, teacher reply, and anonymous student join with a short-lived guest token.
+- [ ] **J-11** Broader web search with citations (needs provider approval).
+- [ ] **J-12** Native PDF annotation layer (no rasterization) + page persistence in object storage.

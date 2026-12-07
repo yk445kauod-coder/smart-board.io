@@ -54,6 +54,8 @@ export function DocumentBoard({ doc, saveState, agentOpen, readOnly = false, onB
             <>
               <button type="button" className={`doc-mode ${doc.mode === 'document' ? 'active' : ''}`} onClick={() => onCommand({ type: 'board.mode', mode: 'document' })}>مستند</button>
               <button type="button" className={`doc-mode ${doc.mode === 'timeline' ? 'active' : ''}`} onClick={() => onCommand({ type: 'board.mode', mode: 'timeline' })}>خط زمني</button>
+              <button type="button" className={`doc-mode ${doc.mode === 'visuals' ? 'active' : ''}`} onClick={() => onCommand({ type: 'board.mode', mode: 'visuals' })}>بطاقات</button>
+              <button type="button" className="doc-mode" onClick={() => onCommand({ type: 'board.mode', mode: 'slides' })}>سلايدات</button>
               <button type="button" className={`doc-mode ${editing ? 'active' : ''}`} onClick={() => { setEditing((value) => !value); setTyping(false); }}>
                 {editing ? 'معاينة' : 'تحرير'}
               </button>
@@ -61,6 +63,7 @@ export function DocumentBoard({ doc, saveState, agentOpen, readOnly = false, onB
                 {typing ? 'إيقاف الكتابة' : 'تشغيل الكتابة'}
               </button>
               <button type="button" className="doc-mode" onClick={() => onCommand({ type: 'board.mode', mode: 'canvas' })}>سبورة عادية</button>
+              <button type="button" className="doc-mode" onClick={() => onCommand({ type: 'board.mode', mode: 'infinite' })}>لانهائية</button>
             </>
           )}
           {onAgentOpen && (
@@ -83,7 +86,7 @@ export function DocumentBoard({ doc, saveState, agentOpen, readOnly = false, onB
         </div>
       ) : markdown.trim() ? (
         <main className="document-page">
-          <MarkdownView markdown={markdown} timeline={doc.mode === 'timeline'} live={typing} />
+          <MarkdownView markdown={markdown} timeline={doc.mode === 'timeline'} visual={doc.mode === 'visuals'} live={typing} />
         </main>
       ) : (
         <main className="document-empty">
