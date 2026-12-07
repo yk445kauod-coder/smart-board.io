@@ -268,6 +268,14 @@
   - القبول: SVG تفاعلي حقيقي غير مدعوم بعد؛ التجارب التفاعلية عبر `tool:science` أو عنصر simulation لاحقاً.
 - [x] **P2-SIM-00** `interactive` op: الوكيل يكتب HTML/CSS/JS مضمّناً، ويُعرض داخل iframe sandbox بلا شبكة، والمعلم يشغّله/يوقفه/يعيده من نافذة السبورة. — دليل: `shared/ai/protocol.ts` + `shared/board/interactive.ts` + `BoardEditor` + `tests/unit/interactive.test.ts`.
   - القبول: HTML خارجي/شبكة/parent/localStorage يُرفض؛ الـiframe بلا `allow-same-origin`؛ زر إيقاف يزيل الـiframe.
+
+- [x] **P2-DOC-01** وضع «درس مستند»: `BoardDoc.mode` (`canvas|document|timeline|infinite`) و`document`، وأمر `board.document` عبر Zod/Reducer. — دليل: `shared/board/model.ts`, `shared/board/reducer.ts`, `tests/unit/document.test.ts`.
+- [x] **P2-DOC-02** عرض Markdown حقيقي بلا كود: `marked` + GFM + KaTeX + DOMPurify + mermaid، مع كتابة لحظية وزر إيقاف/تشغيل، ووضع خط زمني. — دليل: `src/board/MarkdownView.tsx`, `src/board/DocumentBoard.tsx`, CSS.
+- [x] **P2-DOC-03** الوكيل يكتب الدرس المستند: `markdown` op ووضع `document` في AgentPanel/API/prompt. — دليل: `shared/ai/protocol.ts`, `shared/ai/prompt.ts`, `src/ai/AgentPanel.tsx`.
+- [x] **P2-DOC-04** تبويبات سبورات المشروع: قائمة سبورات نفس المشروع + إنشاء سبورة جديدة من نفس الصفحة. — دليل: `BoardPage` `siblings` + `POST /api/orgs/:orgId/boards`.
+- [ ] **P2-DOC-05** السبورة اللانهائية الحقيقية: canvas بلا حدود ثابتة مع حفظ viewport. (مؤجل)
+- [ ] **P2-DOC-06** الوكيل ينشئ سبورة جديدة تلقائياً بدل مسح الحالية (يحتاج أمر `board.new` + API callback).
+
 - [ ] **P2-SIM-01** عنصر `simulation` آمن (p5.js + Matter.js + Mafs) داخل iframe sandbox، والوكيل يختار قالباً ومعاملات لا كود JS خام.
   - القبول: قالب دورة ماء تفاعلي يعمل على 390px، بلا شبكة داخل الـiframe، ويُحفظ كـspec لا كصورة.
   - المرجع: `docs/SIMULATION_LIBRARIES.md`.

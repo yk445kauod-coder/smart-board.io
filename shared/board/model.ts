@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const BOARD_VERSION = 1 as const;
+export const BOARD_MODES = ['canvas', 'document', 'timeline', 'infinite'] as const;
+export type BoardMode = (typeof BOARD_MODES)[number];
 export const BOARD_WIDTH = 1600;
 export const BOARD_HEIGHT = 900;
 
@@ -123,6 +125,8 @@ export const BoardDoc = z.object({
   title: z.string().max(200),
   background: BoardColor,
   elements: z.array(BoardElement).max(2000),
+  mode: z.enum(BOARD_MODES).default('canvas'),
+  document: z.string().max(200_000).default(''),
 });
 
 export type BoardDoc = z.infer<typeof BoardDoc>;
@@ -154,6 +158,12 @@ export const BoardCommand = z.discriminatedUnion('type', [
   z.object({ type: z.literal('board.clear') }),
   z.object({ type: z.literal('board.background'), color: BoardColor }),
   z.object({ type: z.literal('board.title'), title: z.string().max(200) }),
+  z.object({ type: z.literal('board.mode'), mode: z.enum(BOARD_MODES) }),
+  z.object({
+    type: z.literal('board.document'),
+    markdown: z.string().max(200_000),
+    mode: z.enum(BOARD_MODES).optional(),
+  }),
 ]);
 
 export type BoardCommand = z.infer<typeof BoardCommand>;
@@ -163,6 +173,8 @@ export const DEFAULT_DOC: BoardDoc = {
   title: 'سبورة جديدة',
   background: '#ffffff',
   elements: [],
+  mode: 'canvas',
+  document: '',
 };
 
 export const STICKY_COLORS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fecdd3', '#e9d5ff'] as const;
