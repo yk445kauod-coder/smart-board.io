@@ -237,7 +237,7 @@ const AiLessonRequest = z.object({
   doc: BoardDoc.optional(),
   pdfText: z.string().max(20000).optional(),
   pdfPages: z.number().int().min(1).max(500).optional(),
-  mode: z.enum(['lesson', 'continue', 'exam', 'questions', 'homework']).default('lesson'),
+  mode: z.enum(['lesson', 'continue', 'exam', 'questions', 'homework', 'document']).default('lesson'),
   audience: z.enum(['student', 'class']).default('class'),
   useKnowledge: z.boolean().default(true),
   sources: z.array(z.object({

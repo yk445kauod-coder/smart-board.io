@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BoardDoc, emptyDoc, type BoardElement } from '../../../shared/board/model';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BoardDoc, emptyDoc, type BoardCommand, type BoardElement } from '../../../shared/board/model';
+import { applyCommand } from '../../../shared/board/reducer';
+import { DocumentBoard } from '../../board/DocumentBoard';
 import { BoardEditor, type AgentBatch, type SaveState } from '../../board/BoardEditor';
 import { AgentPanel } from '../../ai/AgentPanel';
 import type { PdfSelection } from '../../pdf/PdfLab';
@@ -8,7 +10,7 @@ import { apiFetch, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import { cacheGet, cacheSet } from '../idb';
-import type { BoardRecord } from '../types';
+import type { BoardRecord, BoardSummary } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 import { saveRetryDelay, shouldRetrySave } from '../savePolicy';
@@ -73,6 +75,8 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   const [agentUndoSeq, setAgentUndoSeq] = useState(0);
   const [focusStep, setFocusStep] = useState<number | null>(null);
   const [selectedElement, setSelectedElement] = useState<BoardElement | null>(null);
+  const [projectId, setProjectId] = useState('');
+  const [siblings, setSiblings] = useState<BoardSummary[]>([]);
   const docRef = useRef<BoardDoc | null>(null);
   const titleRef = useRef(title);
   useEffect(() => {
@@ -108,6 +112,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         setDoc(result.board.doc);
         docRef.current = result.board.doc;
         setTitle(result.board.title);
+        setProjectId(result.board.projectId);
         await cacheSet(cacheKey, result.board.doc);
         await cacheSet(cacheTitleKey, result.board.title);
       } catch (err) {
@@ -134,6 +139,29 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     // Token rotation must not reload an open board; authKey only changes on login/logout.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest, orgId, boardId, authKey, cacheKey, cacheTitleKey]);
+
+  useEffect(() => {
+    if (guest || !orgId || !projectId || !token) return;
+    let cancelled = false;
+    apiFetch<{ boards: BoardSummary[] }>(`/api/orgs/${orgId}/projects/${projectId}/boards`, { token })
+      .then((result) => { if (!cancelled) setSiblings(result.boards); })
+      .catch(() => { if (!cancelled) setSiblings([]); });
+    return () => { cancelled = true; };
+  }, [guest, orgId, projectId, token]);
+
+  const createSiblingBoard = async () => {
+    if (guest || !orgId || !projectId || !token) return;
+    try {
+      const result = await apiFetch<{ board: BoardSummary }>(`/api/orgs/${orgId}/boards`, {
+        method: 'POST',
+        token,
+        body: { projectId, title: `سبورة ${siblings.length + 1}`, doc: emptyDoc() },
+      });
+      navigate(`/app/boards/${result.board.id}`);
+    } catch (err) {
+      setError(messageFromError(err, 'تعذّر إنشاء سبورة جديدة'));
+    }
+  };
 
   const cacheWrite = useCallback((key: string, value: unknown) => {
     cacheChain.current = cacheChain.current.then(() => cacheSet(key, value)).catch(() => undefined);
@@ -185,6 +213,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
 
   const onDocChange = useCallback((nextDoc: BoardDoc) => {
     docRef.current = nextDoc;
+    setDoc(nextDoc);
     editSeq.current += 1;
     setSaveState('dirty');
     setRetrySeq(0);
@@ -194,6 +223,30 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
       void persist(nextDoc, titleRef.current);
     }, 1000);
   }, [cacheKey, cacheWrite, persist]);
+
+  const applyDocCommand = useCallback((command: BoardCommand) => {
+    const current = docRef.current;
+    if (!current) return;
+    try {
+      onDocChange(applyCommand(current, command));
+    } catch (err) {
+      setError(messageFromError(err, 'تعذّر تنفيذ الأمر'));
+    }
+  }, [onDocChange]);
+
+  const onAgentApply = useCallback((commands: BoardCommand[], focusKey?: number) => {
+    const current = docRef.current;
+    if (current && (current.mode === 'document' || current.mode === 'timeline')) {
+      try {
+        const next = commands.reduce((doc, command) => applyCommand(doc, command), current);
+        onDocChange(next);
+      } catch (err) {
+        setError(messageFromError(err, 'تعذّر تطبيق رد الوكيل'));
+      }
+      return;
+    }
+    setAgentBatches((previous) => [...previous, { seq: (previous.at(-1)?.seq ?? 0) + 1, commands, focusKey }]);
+  }, [onDocChange]);
 
   const onTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
@@ -276,26 +329,54 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           {notice}
         </div>
       )}
-      <BoardEditor
-        key={`${guest ? 'guest' : orgId}:${boardId}`}
-        initialDoc={doc}
-        title={title}
-        saveState={saveState}
-        onTitleChange={onTitleChange}
-        onDocChange={onDocChange}
-        onEditingChange={onEditingChange}
-        onSelectionChange={setSelectedElement}
-        onBack={() => navigate(guest ? '/' : '/app/projects')}
-        onSaveToLibrary={guest ? undefined : saveToLibrary}
-        onAgentOpen={guest ? undefined : () => { setFocusStep(null); setAgentOpen(true); }}
-        onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
-        onLiveOpen={guest ? undefined : () => setLiveOpen(true)}
-        onToolOpen={guest ? undefined : (tool, params) => navigate(`/app/${tool === 'atlas' ? 'atlas' : 'science'}${params ? `?${params}` : ''}`)}
-        agentBatches={agentBatches}
-        undoAgentSeq={agentUndoSeq}
-        agentOpen={agentOpen}
-        focusStep={focusStep}
-      />
+      {!guest && siblings.length > 0 && (
+        <nav className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 bg-white px-2 py-1.5" aria-label="سبورات المشروع">
+          {siblings.map((sibling) => (
+            <Link
+              key={sibling.id}
+              to={`/app/boards/${sibling.id}`}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${sibling.id === boardId ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500 hover:bg-slate-50'}`}
+            >
+              {sibling.title}
+            </Link>
+          ))}
+          <button type="button" onClick={() => void createSiblingBoard()} className="shrink-0 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs font-bold text-slate-500" aria-label="سبورة جديدة">＋</button>
+        </nav>
+      )}
+      {doc.mode === 'document' || doc.mode === 'timeline' ? (
+        <DocumentBoard
+          key={`${guest ? 'guest' : orgId}:${boardId}:document`}
+          doc={doc}
+          saveState={saveState}
+          agentOpen={agentOpen}
+          readOnly={guest}
+          onBack={() => navigate(guest ? '/' : '/app/projects')}
+          onTitleChange={onTitleChange}
+          onCommand={applyDocCommand}
+          onAgentOpen={guest ? undefined : () => { setFocusStep(null); setAgentOpen(true); }}
+        />
+      ) : (
+        <BoardEditor
+          key={`${guest ? 'guest' : orgId}:${boardId}`}
+          initialDoc={doc}
+          title={title}
+          saveState={saveState}
+          onTitleChange={onTitleChange}
+          onDocChange={onDocChange}
+          onEditingChange={onEditingChange}
+          onSelectionChange={setSelectedElement}
+          onBack={() => navigate(guest ? '/' : '/app/projects')}
+          onSaveToLibrary={guest ? undefined : saveToLibrary}
+          onAgentOpen={guest ? undefined : () => { setFocusStep(null); setAgentOpen(true); }}
+          onPdfOpen={guest ? undefined : () => setPdfOpen(true)}
+          onLiveOpen={guest ? undefined : () => setLiveOpen(true)}
+          onToolOpen={guest ? undefined : (tool, params) => navigate(`/app/${tool === 'atlas' ? 'atlas' : 'science'}${params ? `?${params}` : ''}`)}
+          agentBatches={agentBatches}
+          undoAgentSeq={agentUndoSeq}
+          agentOpen={agentOpen}
+          focusStep={focusStep}
+        />
+      )}
       {!guest && agentOpen && (
         <AgentPanel
           orgId={orgId}
@@ -304,7 +385,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           selection={selectedElement}
           pdfContext={pdfContext}
           onClearPdf={() => setPdfContext(null)}
-          onApply={(commands, focusKey) => setAgentBatches((previous) => [...previous, { seq: (previous.at(-1)?.seq ?? 0) + 1, commands, focusKey }])}
+          onApply={onAgentApply}
           onFocusStep={(stepIndex) => setFocusStep(stepIndex)}
           onUndoAgent={() => setAgentUndoSeq((value) => value + 1)}
           onClose={() => { setAgentOpen(false); setFocusStep(null); }}

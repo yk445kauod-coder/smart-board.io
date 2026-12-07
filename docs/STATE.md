@@ -1,6 +1,30 @@
 # STATE — SmartBoard AI
 
 
+
+## 3.8 Document-like Lesson and project board tabs (2026-12-07)
+
+**Implemented:**
+1. `BoardDoc.mode` (`canvas|document|timeline|infinite`) + `document` Markdown field.
+   `board.mode` and `board.document` are Zod commands handled by the reducer.
+2. `DocumentBoard`: rendered article with `marked` GFM, KaTeX, DOMPurify, Mermaid,
+   typewriter (stop/start), edit/preview, document/timeline switch, back to canvas.
+3. AI `markdown` op and AgentPanel `درس مستند` mode; API accepts `mode: 'document'`.
+4. Project board tabs in `BoardPage`: sibling boards + “＋” creates a new board via
+   `POST /api/orgs/:orgId/boards` and navigates to it.
+
+**Evidence:**
+- `tests/unit/document.test.ts`: 2 tests pass (old boards default to canvas; markdown op
+  becomes a single `board.document` command).
+- Full suite 191 tests, lint, typecheck, build pass locally.
+- **Not yet tested with a real model** in production; next is a live document-mode request.
+
+**Not implemented / limits:**
+- True infinite canvas (P2-DOC-05) and agent-created `board.new` (P2-DOC-06) are pending.
+- Tabs navigate routes; they do not keep several canvases mounted at once.
+- Markdown HTML is sanitized but not reviewed visually on a real phone.
+- Bundle grew by Markdown/KaTeX extension; build still passes with existing chunk warnings.
+
 ## 3.7 AI-generated interactive experiments on the board (2026-12-07)
 
 **Trigger:** owner wants the agent to be free like Claude artifacts: generate interactive

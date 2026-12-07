@@ -1611,3 +1611,18 @@ CSP يسمح لـPages/API/Neon. سطح المكتب يبقى على الحزم�
 **البدائل المرفوضة:** `dangerouslySetInnerHTML`؛ iframe بـ`allow-same-origin`؛ تشغيل HTML المولّد داخل React.
 
 **الحدود:** لا يمنع CSP كل سلوك (مثلاً حلقات لا نهائية تستهلك CPU)؛ المدرس يوقف/يغلق. لا يوجد حد لحجم DOM أو وقت التنفيذ داخل الـiframe بعد. لم يُختبر على جهاز حقيقي. الموديل قد ينتج HTML أكبر من 120k فيُرفض الطلب.
+
+
+## ADR-088 — Document-like Lesson: Markdown يُرندر في المتصفح (2026-12-07)
+
+**القرار:** `BoardDoc.mode` يضيف `document` و`timeline`، و`BoardDoc.document` يحمل Markdown.
+الوكيل يخرج `{"op":"markdown","markdown":"...","mode":"document"}`؛ `opsToCommands` يحوّله
+إلى `board.document` (Zod) وReducer واحد. العرض في `MarkdownView` عبر `marked` + GFM +
+`marked-katex-extension` + DOMPurify + mermaid، مع typewriter و`prefers-reduced-motion`.
+الوضع «خط زمني» نفس المحتوى بترتيب بصري، وليس محرك رسم منفصل.
+
+**الأمان:** DOMPurify يسمح HTML/SVG بعد التنقية؛ لا HTML خام من الموديل يُنفّذ ككود.
+mermaid يُرسم إلى data URI. لا شبكة من Markdown.
+
+**الحدود:** `infinite` و`board.new` غير منفذين بعد؛ التبويبات تنقل بين سبورات المشروع
+(route) وليس عدة canvases في DOM واحد. Typewriter يعيد الرسم من البداية عند تغيير النص.

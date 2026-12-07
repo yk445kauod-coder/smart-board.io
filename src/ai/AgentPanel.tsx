@@ -43,11 +43,12 @@ interface Source {
   extract: string;
 }
 
-type TeacherMode = 'lesson' | 'exam' | 'questions' | 'homework';
+type TeacherMode = 'lesson' | 'document' | 'exam' | 'questions' | 'homework';
 type GenerateMode = TeacherMode | 'continue';
 
 const TEACHER_MODES: Array<{ id: TeacherMode; label: string; action: string; placeholder: string }> = [
   { id: 'lesson', label: 'درس كامل', action: 'حضّر الدرس', placeholder: 'مثال: اشرح دورة الماء لطلاب الصف الخامس في 10 دقائق' },
+  { id: 'document', label: 'درس مستند', action: 'اكتب الدرس', placeholder: 'مثال: اكتب درساً مستنداً عن دورة الماء بجداول ومعادلات' },
   { id: 'exam', label: 'امتحان', action: 'أنشئ الامتحان', placeholder: 'مثال: امتحان على الكسور للصف الخامس، 20 درجة' },
   { id: 'questions', label: 'أسئلة', action: 'ولّد الأسئلة', placeholder: 'مثال: 12 سؤالاً متدرجاً على دورة الماء' },
   { id: 'homework', label: 'واجب', action: 'حضّر الواجب', placeholder: 'مثال: واجب منزلي على جمع الكسور مع معايير التصحيح' },

@@ -103,6 +103,12 @@ export function isSafeInteractiveHtml(html: string): boolean {
   return html.length > 0 && html.length <= 120_000 && !BLOCKED_INTERACTIVE.some((pattern) => pattern.test(html));
 }
 
+const MarkdownOp = z.object({
+  op: z.literal('markdown'),
+  markdown: z.string().min(1).max(200_000),
+  mode: z.enum(['document', 'timeline']).default('document'),
+});
+
 const InteractiveOp = z.object({
   op: z.literal('interactive'),
   title: z.string().min(1).max(160),
@@ -166,6 +172,7 @@ export const AiOp = z.discriminatedUnion('op', [
   ToolOp,
   ImageOp,
   SvgOp,
+  MarkdownOp,
   InteractiveOp,
   MermaidOp,
   LatexOp,
@@ -248,7 +255,7 @@ export function parseLessonScript(input: unknown, options: ParseLessonOptions = 
     throw new AiProtocolError('lesson response failed validation', issues);
   }
   if (options.requireVisual) {
-    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex', 'image', 'svg', 'interactive']);
+    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex', 'image', 'svg', 'interactive', 'markdown']);
     const hasVisual = parsed.data.steps.some((step) => step.ops.some((op) => visual.has(op.op)));
     if (!hasVisual) throw new AiProtocolError('lesson has no visual ops', ['steps: add at least one drawing op']);
   }
@@ -410,6 +417,12 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
             textColor: '#0f172a',
             fontSize: 22,
           });
+          break;
+        }
+        case 'markdown': {
+          const command: BoardCommand = { type: 'board.document', markdown: op.markdown, mode: op.mode };
+          working = applyCommand(working, command);
+          commands.push(command);
           break;
         }
         case 'interactive': {
