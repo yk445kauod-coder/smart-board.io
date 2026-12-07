@@ -1306,7 +1306,7 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
 - Pages منشور: `https://36ae2bd4.smartboard-eg.pages.dev` و`https://smartboard-eg.pages.dev` (200) مع `/demo/lesson.png`؛ ومعاينة الفرع `https://journey-onboarding-live.smartboard-eg.pages.dev`.
 - **ملاحظة CI:** فحص GitHub المسمى `Cloudflare Pages: smartboard-eg` أبلغ `failure` رغم أن لوحة Cloudflare تسجل النشر `success` (deployment `1b236663`)، و`wrangler pages deploy --branch main` نجح يدوياً. تحقق `verify` على GitHub نجح. هذه إشارة تكامل GitHub/Cloudflare تحتاج متابعة، وليست فشل بناء.
 - `pnpm test:isolation` ناجح: `ISOLATION PASS` (RLS على الجداول الجديدة/القديمة).
-- `pnpm check:secrets` ناجح: 465 ملفاً، لا مفاتيح ولا env متعقّب.
+- `pnpm check:secrets` ناجح: 484 ملفاً، لا مفاتيح ولا env متعقّب.
 
 ### حدود معروفة
 - **الصوت في الـdemo** يستخدم أصوات المتصفح فقط؛ لا TTS خادم للـdemo، وقد لا يتوفر صوت
