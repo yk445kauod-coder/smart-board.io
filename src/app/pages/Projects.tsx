@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
@@ -10,7 +10,8 @@ import { messageFromError } from '../../../shared/errors';
 
 export function ProjectsPage() {
   const { token } = useAuth();
-  const { orgId, org } = useWorkspace();
+  const navigate = useNavigate();
+  const { orgId, org, platformAdmin } = useWorkspace();
   const canCreate = org ? can(org.role, 'project.write') : false;
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,6 +56,11 @@ export function ProjectsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (loading || !orgId || projects.length > 0 || !platformAdmin) return;
+    navigate('/app/admin', { replace: true });
+  }, [loading, orgId, projects.length, navigate, platformAdmin]);
+
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!title.trim()) return;
@@ -98,6 +104,16 @@ export function ProjectsPage() {
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
+
+      {!loading && orgId && canCreate && !localStorage.getItem(`smartboard:onboarding:${orgId}`) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-200 bg-gradient-to-l from-cyan-50 to-white p-4">
+          <div>
+            <p className="font-semibold text-slate-900">مرشدك جاهز في ٣ دقائق</p>
+            <p className="mt-1 text-xs leading-6 text-slate-500">اختر دورك، مادتك وصفوفك، وسنجهّز أول مشروع وسبورة باسمك.</p>
+          </div>
+          <Link to="/app/onboarding" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">ابدأ المرشد</Link>
+        </div>
+      )}
 
       {projects.length > 0 && (
         <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3">

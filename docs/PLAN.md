@@ -426,3 +426,28 @@
 - [ ] **P1-PROV-03** إعادة قياس المزودين بعد compact mode/90s (درس عربي كامل من Worker منشور).
   - القبول: سجل زمن/خطوات/JSON لكل مزود، وتحديث ADR-079 إن تغير الترتيب.
 - [ ] **P1-SEO-01** صور OG وميتا للصفحة الرئيسية (تحتاج صورة 1200×630).
+
+## Journey polish — 2026-12-07
+
+- [x] **J-01** Landing demo theater: 4 scenes from real product screenshots, auto-play, voice, controls.
+  - القبول: مشاهد قابلة للتنقل، زر تشغيل/إيقاف، صور حقيقية، `prefers-reduced-motion`؛
+    E2E `landing-demo.spec.ts` يمر.
+- [x] **J-02** Onboarding guide for teacher/center/student: role, subject/grades/goal, first project/board, 3-step guide.
+  - القبول: `/app/onboarding` يعمل بلا أخطاء، ينشئ مشروعاً وسبورة للدور المصرح، ويحفظ الإكمال محلياً؛
+    بطاقة البدء تظهر في المشاريع الفارغة. دليل: `onboarding-desktop.png`.
+- [x] **J-03** Student study board with agent + PDF fallback.
+  - القبول: `/app/study` يفتح BoardEditor محلياً، AgentPanel، وPDF Lab؛ «عندي PDF» يفتح الرفع.
+- [x] **J-04** Live interactions: hand raise, chat, voice question, teacher inbox/resolve.
+  - القبول: طالب يرسل سؤالاً، المدرس يراه ويعلّمه «تم»؛ API 201/200 وRLS org-scoped؛
+    العرض read-only. دليل: STATE §11.
+- [x] **J-05** Lesson header options (title/date/duration) applied as board commands.
+  - القبول: تفعيل الخيار يضيف `board.title` و`write` قبل الدرس، بلا تكرار عنوان داخل الرسم.
+- [x] **J-06** PDF page rasterized to board image for pen annotation.
+  - القبول: زر يضيف الصفحة الحالية كصورة قابلة للرسم فوقها؛ لا يرفع PDF للخادم.
+- [x] **J-07** Founder `/admin` alias + platform-admin redirect when no projects.
+  - القبول: دخول المؤسس ينتهي `/app/admin`، و`/admin` يعيد هناك.
+- [ ] **J-08** Server-side Arabic TTS voiceover for landing/demo (needs provider/quota decision).
+- [ ] **J-09** Persist onboarding profile/org kind/name in DB and create class/subject records.
+- [ ] **J-10** Live presence, teacher reply, and anonymous student join with a short-lived guest token.
+- [ ] **J-11** Broader web search with citations (needs provider approval).
+- [ ] **J-12** Native PDF annotation layer (no rasterization) + page persistence in object storage.

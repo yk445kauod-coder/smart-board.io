@@ -351,3 +351,20 @@ Set up this app on Neon.
   على نفس المفتاح. `ProviderError.retryable=false` لـ401/402/403/404.
 - **التالي:** `P2-GATE-01` (بوابة الإطلاق) بعد دمج P2-ERR-01. لا تبدأ بنداً جديداً
   قبل تحديث STATE/PLAN/PR.
+
+---
+
+## 12. رحلة المنتج (2026-12-07)
+
+- `/` — Landing مع `DemoTheater` (4 مشاهد حقيقية، تشغيل/صوت متصفح).
+- `/app/onboarding` — المرشد: دور + مادة/صفوف + مشروع/سبورة + دليل. يخزّن محلياً.
+- `/app/study` — سبورة طالب محلية مع AgentPanel وPDF Lab؛ ليست مزامنة سحابية.
+- `/app/boards/:id?live=1&share=...` — عرض مباشر read-only + `LiveInteractions`.
+- `live_events` — إشارات الفصل (hand/chat/question) عبر
+  `GET/POST /api/orgs/:orgId/boards/:boardId/live/events` و`PATCH .../:eventId`.
+- `/admin` — alias إلى `/app/admin`؛ `platformAdmin` بلا مشاريع يُحوَّل إلى `/app/admin`.
+- **لا تضع منطق Live في localStorage**: الأحداث تمر عبر API/Postgres وRLS.
+- **PDF Lab** يضيف الصفحة كصورة `image`؛ لا ترفع PDF للخادم في هذا المسار.
+- **المرشد** لا يغيّر دور العضوية؛ دور الطالب الحقيقي يأتي من دعوة المدرس.
+- قبل أي تغيير: `corepack pnpm typecheck && corepack pnpm lint && corepack pnpm test && corepack pnpm build`.
+  `pnpm` غير موجود مباشرة في هذه البيئة؛ استخدم `corepack pnpm`.

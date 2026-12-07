@@ -15,6 +15,9 @@ import {
   addMember,
   createBoard,
   createBoardShare,
+  createLiveEvent,
+  listLiveEvents,
+  resolveLiveEvent,
   hasBoardShare,
   revokeBoardShares,
   createLibraryItem,
@@ -1158,6 +1161,48 @@ app.post('/api/orgs/:orgId/library', permit('library.write'), async (c) => {
 app.delete('/api/orgs/:orgId/library/:itemId', permit('library.write'), async (c) =>
   c.json(await deleteLibraryItem(pool(c), c.get('org'), c.req.param('itemId'))),
 );
+
+const LiveEventInput = z.object({
+  kind: z.enum(['hand', 'chat', 'question']),
+  text: z.string().trim().max(1000).default(''),
+}).refine((value) => value.kind === 'hand' || value.text.length > 0, { message: 'text_required' });
+
+app.get('/api/orgs/:orgId/boards/:boardId/live/events', async (c) => {
+  const org = c.get('org');
+  const board = await getBoard(pool(c), org, c.req.param('boardId'));
+  if (!board) throw new HTTPException(404, { message: 'board not found' });
+  await assertBoardRead(c, board);
+  const user = c.get('user');
+  return c.json({ events: await listLiveEvents(pool(c), org, board.id, org.role === 'student' ? user.id : undefined) });
+});
+
+app.post('/api/orgs/:orgId/boards/:boardId/live/events', async (c) => {
+  limit(c, 'live-event', 30, 60_000, c.get('org').userId);
+  const org = c.get('org');
+  const board = await getBoard(pool(c), org, c.req.param('boardId'));
+  if (!board) throw new HTTPException(404, { message: 'board not found' });
+  await assertBoardRead(c, board);
+  const body = await jsonBody(c, LiveEventInput);
+  const user = c.get('user');
+  const event = await createLiveEvent(pool(c), org, board.id, {
+    authorName: user.name || 'طالب',
+    kind: body.kind,
+    text: body.kind === 'hand' ? '' : body.text,
+  });
+  return c.json({ event }, 201);
+});
+
+app.patch('/api/orgs/:orgId/boards/:boardId/live/events/:eventId', permit('board.write'), async (c) => {
+  const org = c.get('org');
+  if (org.role === 'student') throw new HTTPException(403, { message: 'teacher_only' });
+  const board = await getBoard(pool(c), org, c.req.param('boardId'));
+  if (!board) throw new HTTPException(404, { message: 'board not found' });
+  await assertBoardRead(c, board);
+  const body = await jsonBody(c, z.object({ status: z.enum(['open', 'resolved']) }));
+  const ok = await resolveLiveEvent(pool(c), org, board.id, c.req.param('eventId'), body.status);
+  if (!ok) throw new HTTPException(404, { message: 'event_not_found' });
+  return c.json({ ok: true });
+});
 
 app.post('/api/orgs/:orgId/boards/:boardId/live', permit('board.read'), async (c) => {
   const org = c.get('org');

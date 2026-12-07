@@ -69,6 +69,8 @@ interface MobileLink {
 
 const MOBILE_MORE: MobileLink[] = [
   { to: '/app/settings', label: 'المؤسسة' },
+  { to: '/app/onboarding', label: 'المرشد' },
+  { to: '/app/study', label: 'سبورتي' },
   { to: '/app/atlas', label: 'Atlas', feature: 'atlas' },
   { to: '/app/science', label: 'Science Lab', feature: 'science_lab' },
   { to: '/pricing', label: 'الأسعار' },
@@ -113,6 +115,8 @@ export function AppLayout() {
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
             <NavLink to="/app/knowledge" className={navLink}>قاعدة المعرفة</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
+            <NavLink to="/app/onboarding" className={navLink}>المرشد</NavLink>
+            <NavLink to="/app/study" className={navLink}>سبورتي</NavLink>
             {features.atlas !== false && <NavLink to="/app/atlas" className={navLink}>Atlas</NavLink>}
             {features.science_lab !== false && <NavLink to="/app/science" className={navLink}>Science Lab</NavLink>}
             {platformAdmin && <NavLink to="/app/admin" className={navLink}>إدارة المنصة</NavLink>}

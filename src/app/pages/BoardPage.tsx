@@ -2,9 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BoardDoc, emptyDoc, type BoardCommand, type BoardElement } from '../../../shared/board/model';
 import { applyCommand } from '../../../shared/board/reducer';
+import { findFreeSpot } from '../../../shared/board/geometry';
 import { DocumentBoard } from '../../board/DocumentBoard';
 import { BoardEditor, type AgentBatch, type SaveState } from '../../board/BoardEditor';
 import { AgentPanel } from '../../ai/AgentPanel';
+import { LiveInteractions } from '../../live/LiveInteractions';
 import type { PdfSelection } from '../../pdf/PdfLab';
 import { apiFetch, ApiError } from '../api';
 import { useAuth } from '../auth';
@@ -382,6 +384,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           focusStep={focusStep}
         />
       )}
+      {!guest && !liveOpen && <LiveInteractions orgId={orgId} boardId={boardId} token={token} mode="teacher" />}
       {!guest && agentOpen && (
         <AgentPanel
           orgId={orgId}
@@ -390,6 +393,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           selection={selectedElement}
           pdfContext={pdfContext}
           onClearPdf={() => setPdfContext(null)}
+          onPdfRequest={() => setPdfOpen(true)}
           onApply={onAgentApply}
           onFocusStep={(stepIndex) => setFocusStep(stepIndex)}
           onUndoAgent={() => setAgentUndoSeq((value) => value + 1)}
@@ -405,6 +409,12 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
         <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 text-sm text-white">جارٍ تحميل PDF Lab…</div>}>
           <PdfLab
             onClose={() => setPdfOpen(false)}
+            onAddPage={(page) => {
+              const current = docRef.current;
+              if (!current) return;
+              const spot = findFreeSpot(current, 760, 520, { x: 70, y: 120 });
+              applyDocCommand({ type: 'element.add', element: { id: `pdf-${Date.now()}`, kind: 'image', ...spot, w: 760, h: 520, src: page.src, alt: page.title } });
+            }}
             onSend={(selection) => {
               setPdfContext(selection);
               setPdfOpen(false);

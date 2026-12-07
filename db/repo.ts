@@ -28,6 +28,7 @@ import {
   boardShares,
   boards,
   libraryItems,
+  liveEvents,
   memberships,
   orgBilling,
   organizations,
@@ -674,6 +675,69 @@ export async function revokeBoardShares(pool: Pool, ctx: OrgContext, boardId: st
     await db.update(boardShares)
       .set({ revokedAt: new Date() })
       .where(and(eq(boardShares.orgId, ctx.orgId), eq(boardShares.boardId, boardId), isNull(boardShares.revokedAt)));
+  });
+}
+
+export interface LiveEvent {
+  id: string;
+  authorName: string;
+  kind: 'hand' | 'chat' | 'question';
+  text: string;
+  status: 'open' | 'resolved';
+  createdAt: string;
+}
+
+export async function createLiveEvent(
+  pool: Pool,
+  ctx: OrgContext,
+  boardId: string,
+  input: { authorName: string; kind: 'hand' | 'chat' | 'question'; text: string },
+): Promise<LiveEvent> {
+  return withOrg(pool, ctx, async (db) => {
+    const [row] = await db.insert(liveEvents).values({
+      orgId: ctx.orgId,
+      boardId,
+      authorId: ctx.userId,
+      authorName: input.authorName,
+      kind: input.kind,
+      text: input.text,
+    }).returning();
+    if (!row) throw new RepoError(500, 'live_event_failed', 'could not create live event');
+    return { id: row.id, authorName: row.authorName, kind: row.kind as LiveEvent['kind'], text: row.text, status: row.status as LiveEvent['status'], createdAt: row.createdAt.toISOString() };
+  });
+}
+
+export async function listLiveEvents(pool: Pool, ctx: OrgContext, boardId: string, authorId?: string): Promise<LiveEvent[]> {
+  return withOrg(pool, ctx, async (db) => {
+    const rows = await db.select().from(liveEvents)
+      .where(and(eq(liveEvents.orgId, ctx.orgId), eq(liveEvents.boardId, boardId), authorId ? eq(liveEvents.authorId, authorId) : undefined))
+      .orderBy(desc(liveEvents.createdAt))
+      .limit(100);
+    return rows.reverse().map((row) => ({
+      id: row.id,
+      authorName: row.authorName,
+      kind: row.kind as LiveEvent['kind'],
+      text: row.text,
+      status: row.status as LiveEvent['status'],
+      createdAt: row.createdAt.toISOString(),
+    }));
+  });
+}
+
+export async function resolveLiveEvent(
+  pool: Pool,
+  ctx: OrgContext,
+  boardId: string,
+  eventId: string,
+  status: 'open' | 'resolved',
+): Promise<boolean> {
+  return withOrg(pool, ctx, async (db) => {
+    const rows = await db.update(liveEvents).set({ status }).where(and(
+      eq(liveEvents.orgId, ctx.orgId),
+      eq(liveEvents.boardId, boardId),
+      eq(liveEvents.id, eventId),
+    )).returning({ id: liveEvents.id });
+    return rows.length > 0;
   });
 }
 

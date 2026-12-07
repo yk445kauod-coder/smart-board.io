@@ -1268,3 +1268,55 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
 - APK: بناء/تثبيت/فتح على Samsung M11 غير مختبر (P1-APK-02).
 - الشعار 1.9 MB؛ يحتاج ضغطاً قبل الإنتاج.
 - المراجعة القانونية للسياسات وموافقة ولي الأمر ما زالت بند G-09 مفتوحاً.
+
+## 11. جلسة 2026-12-07 — رحلة المنتج: العرض، المرشد، الطالب، والفصل المباشر
+
+### ما تغير
+- **Landing (`src/app/pages/Landing.tsx`)**: أُضيف `DemoTheater` بأربعة مشاهد من لقطات
+  المنتج الحقيقية (`public/demo/*.png`)، تشغيل تلقائي كل 8 ثوانٍ، تنقّل، وكتم/تشغيل
+  سرد عربي عبر `speechSynthesis` في المتصفح. أُضيفت حركات `demo-scene`/`float-slow`/
+  `pulse-ring` مع احترام `prefers-reduced-motion`.
+- **المرشد (`src/app/pages/Onboarding.tsx` + `/app/onboarding`)**: ثلاثة أدوار
+  (مدرّس/سنتر/طالب)، مادة وصفوف وهدف، إنشاء مشروع وسبورة ترحيب للمدرّس/السنتر،
+  دليل من ثلاث خطوات، وتخزين محلي لإكمال المرشد. بطاقة «ابدأ المرشد» على المشاريع.
+- **سبورة الطالب (`src/app/pages/Study.tsx` + `/app/study`)**: سبورة محلية للطالب مع
+  الوكيل وPDF Lab؛ تسمح بطلب «ذاكر لي درس…» أو رفع PDF وإضافة صفحة للسبورة والكتابة فوقها.
+- **الفصل المباشر**: `live_events` (migration `0012`) + API:
+  `GET/POST /api/orgs/:orgId/boards/:boardId/live/events` و`PATCH .../:eventId`.
+  واجهة `LiveInteractions`: رفع يد، سؤال كتابي، سؤال صوتي (Web Speech)، وصندوق إشارات
+  للمدرس مع «تم/إعادة فتح». العرض المباشر read-only، والإشارات تُخزَّن في Postgres.
+- **ترويسة الدرس**: خيارات في AgentPanel لعنوان الدرس والتاريخ والمدة؛ تُطبق كأوامر
+  `board.title` + `write` قبل توليد الدرس.
+- **PDF Lab**: زر «أضف الصفحة للسبورة واكتب فوقها» يحوّل الصفحة الحالية إلى PNG ويضيفها
+  كعنصر صورة، فيكتب المدرس فوقها بالقلم. التنقل بين الصفحات يظل في PDF Lab.
+- **المؤسس**: `/admin` يعيد إلى `/app/admin`، ومنصة `platformAdmin` بلا مشاريع تُحوَّل
+  تلقائياً إلى `/app/admin` بعد الدخول. جلسة المؤسس اختُبرت: `after-login /app/admin`.
+
+### الأدلة
+- `corepack pnpm typecheck` ناجح، `corepack pnpm lint` ناجح، `corepack pnpm test` **194/194**.
+- `corepack pnpm build` ناجح؛ E2E: **20 passed / 10 skipped**، ومنها
+  `tests/e2e/landing-demo.spec.ts` (1/1).
+- اختبار API فعلي على Worker المنشور:
+  `project=201 board=201 share=201 event=201 eventKind=question list=200 listCount=1 resolve=200`.
+- اختبار واجهة Live: الطالب أرسل «ممكن توضيح مرحلة التكاثف؟» → ظهر في صندوق المدرس.
+- `readOnly` في Live: `undoButtons=0`, `toolbar=0`, `saveText=0`.
+- صور: `docs/evidence/journey-2026-12-07/` (onboarding, landing hero/demo/mobile,
+  live student/teacher inbox, founder admin).
+- Worker منشور: `smartboard-ai-api` version `447cbf3e-29b0-46bb-8d07-8425e58fceda` (النشر الأول `45ea4c28-c623-4806-adc9-c556b7ae0535`).
+- Pages منشور: `https://441d5f14.smartboard-eg.pages.dev` و`https://smartboard-eg.pages.dev` (200) مع `/demo/lesson.png`.
+- `pnpm test:isolation` ناجح: `ISOLATION PASS` (RLS على الجداول الجديدة/القديمة).
+- `pnpm check:secrets` ناجح: 465 ملفاً، لا مفاتيح ولا env متعقّب.
+
+### حدود معروفة
+- **الصوت في الـdemo** يستخدم أصوات المتصفح فقط؛ لا TTS خادم للـdemo، وقد لا يتوفر صوت
+  عربي على كل جهاز. السرد يبدأ بضغطة مستخدم بسبب سياسات autoplay.
+- **Live** polling كل 4 ثوانٍ، وليس WebSocket؛ لا presence/مؤشرات/زوار مجهولون. الطالب
+  يحتاج حساباً مسجلاً ورابط مشاركة صالحاً. لا رد من المدرس داخل الواجهة، فقط «تم».
+- **المرشد** يخزّن الملف الشخصي في localStorage فقط، ولا يحدّث اسم/نوع المؤسسة في DB.
+- **سبورة الطالب** محلية في localStorage ولا تُزامن سحابياً؛ الوكيل يعمل لكن الحفظ
+  السحابي للطالب يحتاج مشروعاً/سبورة من المدرس أو تصميم مساحة طالب في DB.
+- **PDF**: تحويل الصفحة إلى PNG يضخّم حجم `BoardDoc` ويستهلك حصة التخزين المحلي؛
+  لا تعليقات PDF كطبقة أصلية ولا OCR تلقائي لكل الصفحات.
+- **البحث** ما زال Wikipedia API فقط؛ البحث الأوسع يحتاج موافقة/مزوداً.
+- **الدور في التسجيل**: التسجيل ينشئ مالكاً افتراضياً؛ اختيار «طالب» في المرشد لا
+  يغيّر دور العضوية في الخادم. دعوة الطالب من المدرس هي المسار الآمن حالياً.
