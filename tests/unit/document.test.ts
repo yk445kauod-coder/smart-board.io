@@ -33,4 +33,20 @@ describe('document-like lesson', () => {
     const commands = opsToCommands(script, emptyDoc());
     expect(commands).toEqual([{ type: 'board.document', markdown, mode: 'document' }]);
   });
+
+  it('keeps header IDs separate from lesson IDs when both start at 1-1', () => {
+    const script = parseLessonScript({
+      steps: [{ title: 'درس', say: 'نبدأ', ops: [{ op: 'write', text: 'محتوى الدرس' }] }],
+    }, { requireVisual: false });
+    const base = emptyDoc();
+    const header = opsToCommands(script, base, { idPrefix: 'header' });
+    const lesson = opsToCommands(script, base);
+    const ids = [...header, ...lesson].flatMap((command) => command.type === 'element.add' ? [command.element.id] : []);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+
+    let next = base;
+    for (const command of [...header, ...lesson]) next = applyCommand(next, command);
+    expect(next.elements).toHaveLength(2);
+  });
 });

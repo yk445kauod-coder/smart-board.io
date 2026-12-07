@@ -9,7 +9,6 @@ import { boardSummary, KIND_LABEL, selectionDetail } from '../../shared/ai/board
 import { errorMessage } from '../../shared/errors';
 import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
-import { configureTtsProxy } from './tts';
 import { streamLesson } from './stream';
 import { appendTranscript, createSpeechRecognizer, type SpeechRecognizer } from './recognition';
 import { createLessonClock, formatLessonClock, type LessonClock } from './lessonClock';
@@ -101,11 +100,6 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           ? `حضّر واجباً من محتوى ملف ${pdfContext.title}`
           : `اشرح محتوى ملف ${pdfContext.title}`
     : '');
-
-  useEffect(() => {
-    configureTtsProxy(orgId && token ? { url: `/api/orgs/${orgId}/tts`, token } : null);
-    return () => configureTtsProxy(null);
-  }, [orgId, token]);
 
   useEffect(() => {
     recognizerRef.current = createSpeechRecognizer({
@@ -233,7 +227,9 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     }
     meta.push(`${duration} دقيقة`);
     if (meta.length > 0) ops.push({ op: 'write', text: meta.join(' · '), x: 1110, y: 40, fontSize: 18, color: '#64748b' });
-    return ops.length > 0 ? opsToCommands({ steps: [{ title: 'ترويسة السبورة', say: '', ops }] }, base) : [];
+    return ops.length > 0
+      ? opsToCommands({ steps: [{ title: 'ترويسة السبورة', say: '', ops }] }, base, { idPrefix: 'header' })
+      : [];
   };
 
   const redraw = async () => {

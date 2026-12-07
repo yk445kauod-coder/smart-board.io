@@ -101,18 +101,12 @@ describe('RBAC guard on org routes', () => {
     expect(allowed.status).toBe(200);
   });
 
-  it('proxies TTS through the Worker and returns audio', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ audioDataUri: 'data:audio/mpeg;base64,SUQz' }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    }));
-    vi.stubGlobal('fetch', fetchMock);
+  it('retires remote TTS and points clients to browser speech', async () => {
     const response = await app.request('/api/orgs/org-1/tts', {
       method: 'POST',
       headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
       body: JSON.stringify({ text: 'مرحباً', lang: 'ar' }),
     }, env);
-    expect(response.status).toBe(200);
-    expect(response.headers.get('content-type')).toContain('audio/mpeg');
-    vi.unstubAllGlobals();
+    expect(response.status).toBe(410);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: 'tts_disabled' } });
   });
