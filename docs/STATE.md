@@ -33,6 +33,10 @@
 - `pnpm build` succeeds; `simulationRuntime` stays a lazy 1,142.91 kB chunk
   (278.35 kB gzip); main bundle 855.48 kB (248.21 kB gzip).
 - `slides-export.spec.ts` captures a real browser download ending in `.pdf`.
+- Cloudflare Pages checks for `smartboard-eg` and `smartboardai` completed successfully on
+  commit `3450c5f`. GitHub Actions run `47900315243` ended in `startup_failure` with no jobs
+  assigned; this is an infrastructure/startup issue, not a test failure, and must be rerun
+  before the CI gate is considered green.
 
 **Limits / untested:**
 - Inline simulation frames were tested on the guest board, not with an authenticated
