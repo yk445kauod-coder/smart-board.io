@@ -46,8 +46,11 @@ desktop 1440×900 and mobile 390×844: 0 page errors
 **Known limits / open risks:**
 - Shared SMTP is Neon's development provider; production needs custom SMTP with a
   verified domain. No SMTP credentials were available.
-- `requireEmailVerification` remains `false`; the 22 existing unverified test accounts
-  would otherwise be locked out. The app still routes unverified sign-ins to `/verify`.
+- `REQUIRE_VERIFIED_EMAIL=1` in production and staging (2026-12-06). All old unverified
+  test accounts are locked: they can reach `/verify`, `/api/me`, and `/api/consent` only;
+  every organisation data endpoint returns `403 email_not_verified`.
+- The client now gates `/app` on `user.emailVerified` too, so an old cached session is
+  redirected to `/verify` without waiting for the first API 403.
 - Password reset delivery was not tested in this session.
 - Without Android signing secrets, CI uses an ephemeral key; updating an installed
   1.0.1 APK requires uninstalling first.

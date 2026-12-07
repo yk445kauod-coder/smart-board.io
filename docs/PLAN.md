@@ -384,6 +384,12 @@
     لا يكسر `P1-AUTH-10` عند تعطيل التحقق. دليل: STATE §10.
   - **SMTP:** `email_provider=shared` و`sendVerificationEmailOnSignUp=true`؛ وصل الرمز إلى
     صندوق mail.tm حقيقي، و`verify-email` أعاد `200` و`emailVerified:true`.
+- [x] **P1-AUTH-12** قفل الحسابات القديمة غير الموثقة.
+  - القبول: `REQUIRE_VERIFIED_EMAIL=1` في production وstaging؛ `/app` يحوّل أي مستخدم
+    `emailVerified=false` إلى `/verify`؛ وكل مسارات بيانات المؤسسة ترجع
+    `403 email_not_verified` لغير الموثق. الاستثناء `/api/me` و`/api/consent` فقط.
+  - دليل: تغيير `wrangler-api.toml` + `RequireAuth` + `SessionUser.emailVerified`؛
+    اختبار إنتاج بحساب غير موثق بعد النشر (في STATE §3.5).
 - [x] **P1-APK-03** تحديث محتوى APK من الويب بدل حرق الـsource في الحزمة.
   - القبول: `tauri.android.conf.json` يحمّل `https://smartboard-eg.pages.dev`؛ APK جديد يفتح
     النسخة الحالية من الموقع.

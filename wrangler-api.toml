@@ -12,8 +12,8 @@ binding = "AI"
 [vars]
 APP_ORIGIN = "https://smartboard-eg.pages.dev,https://smartboardai.pages.dev,http://localhost:3000,http://127.0.0.1:3000,tauri://localhost,http://tauri.localhost"
 ENVIRONMENT = "production"
-# Neon Auth has no verification-email delivery configured yet; enabling this blocks signups.
-REQUIRE_VERIFIED_EMAIL = "0"
+# Unverified accounts may sign in to reach /verify, but every data endpoint returns 403.
+REQUIRE_VERIFIED_EMAIL = "1"
 AI_APPROVED_PROVIDERS = "blockrun,ovhcloud,freeai,kilo,workers-ai,openrouter,pollinations"
 BLOCKRUN_ENABLED = "1"
 BLOCKRUN_MODEL = "nvidia/nemotron-3.5-bolt"
@@ -38,7 +38,7 @@ binding = "AI"
 [env.staging.vars]
 APP_ORIGIN = "https://smartboard-ai-staging.pages.dev,https://staging.smartboard-eg.pages.dev,http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173"
 ENVIRONMENT = "staging"
-REQUIRE_VERIFIED_EMAIL = "0"
+REQUIRE_VERIFIED_EMAIL = "1"
 AI_APPROVED_PROVIDERS = "blockrun,ovhcloud,freeai,kilo,workers-ai,openrouter,pollinations"
 BLOCKRUN_ENABLED = "1"
 BLOCKRUN_MODEL = "nvidia/nemotron-3.5-bolt"

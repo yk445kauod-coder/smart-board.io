@@ -42,6 +42,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (loading) return <Splash />;
   if (!user) return <Navigate to="/login" replace state={{ next: location.pathname }} />;
+  if (!user.emailVerified) {
+    return <Navigate to={`/verify?email=${encodeURIComponent(user.email)}`} replace />;
+  }
   return <>{children}</>;
 }
 

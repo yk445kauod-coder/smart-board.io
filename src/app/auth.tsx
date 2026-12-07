@@ -16,6 +16,7 @@ export interface SessionUser {
   id: string;
   email: string;
   name: string;
+  emailVerified: boolean;
 }
 
 interface AuthClientLike {
@@ -49,6 +50,7 @@ function extractUser(result: unknown): SessionUser | null {
     id: u.id,
     email: typeof u.email === 'string' ? u.email : '',
     name: typeof u.name === 'string' ? u.name : '',
+    emailVerified: u.emailVerified !== false,
   };
 }
 
@@ -147,6 +149,7 @@ function readCachedUser(): SessionUser | null {
       id: value.id,
       email: typeof value.email === 'string' ? value.email : '',
       name: typeof value.name === 'string' ? value.name : '',
+      emailVerified: value.emailVerified !== false,
     };
   } catch {
     return null;
