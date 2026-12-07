@@ -72,8 +72,8 @@ async function browserSpeak(text: string, options: SpeakOptions): Promise<void> 
   await new Promise<void>((resolve) => {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = options.lang ?? 'ar-EG';
-    utterance.rate = options.rate ?? 0.9;
-    utterance.pitch = 1.12;
+    utterance.rate = options.rate ?? 0.92;
+    utterance.pitch = 0.96;
     utterance.volume = 1;
     const voice = pickArabicVoice(voices);
     if (voice) utterance.voice = voice;

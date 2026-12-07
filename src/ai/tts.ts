@@ -109,8 +109,8 @@ export const keylessTts: TtsProvider = {
       body: JSON.stringify({
         text: clean,
         voice: ttsVoice(lang),
-        rate: '-5%',
-        pitch: '+5Hz',
+        rate: '-8%',
+        pitch: '0Hz',
         style: 'neutral',
       }),
       signal,

@@ -85,40 +85,43 @@ export function ProjectPage() {
   if (loading && !project) return <Splash label="جارٍ تحميل المشروع…" />;
 
   return (
-    <div className="flex flex-col gap-6">
-      <nav className="flex items-center gap-2 text-sm text-slate-500">
-        <Link to="/app/projects" className="hover:text-emerald-700">المشاريع</Link>
-        <span>/</span>
-        <span className="text-slate-700">{project?.title ?? '…'}</span>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <nav className="flex min-w-0 items-center gap-2 text-xs text-slate-500 sm:text-sm" aria-label="مسار المشروع">
+        <Link to="/app/projects" className="shrink-0 hover:text-emerald-700">المشاريع</Link>
+        <span className="shrink-0">/</span>
+        <span className="truncate text-slate-700">{project?.title ?? '…'}</span>
       </nav>
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{project?.title ?? 'مشروع'}</h1>
-          <p className="mt-1 text-sm text-slate-500">{project?.description || 'بدون وصف'}</p>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{project?.title ?? 'مشروع'}</h1>
+            <p className="mt-1 text-sm leading-6 text-slate-500">{project?.description || 'بدون وصف'}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+            {canDelete && (
+              <button type="button" onClick={deleteProject} className="rounded-xl border border-rose-200 px-3 py-2.5 text-sm text-rose-600 hover:bg-rose-50">
+                حذف المشروع
+              </button>
+            )}
+            {canWrite && (
+              <button type="button" onClick={createBoard} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
+                {busy ? 'جارٍ الإنشاء…' : 'سبورة جديدة'}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex gap-2">
-          {canDelete && (
-            <button type="button" onClick={deleteProject} className="rounded-xl border border-rose-200 px-3 py-2 text-sm text-rose-600 hover:bg-rose-50">
-              حذف المشروع
-            </button>
-          )}
-          {canWrite && (
-            <button type="button" onClick={createBoard} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
-              {busy ? 'جارٍ الإنشاء…' : 'سبورة جديدة'}
-            </button>
-          )}
-        </div>
-      </div>
+      </section>
 
       {boards.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center sm:p-10">
+          <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-2xl" aria-hidden="true">✦</div>
           <p className="font-semibold text-slate-700">لا سبورات في هذا المشروع</p>
-          <p className="mt-1 text-sm text-slate-500">{canWrite ? 'أضف سبورة وابدأ الرسم.' : 'لا توجد سبورات متاحة بعد.'}</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-slate-500">{canWrite ? 'أنشئ سبورة فارغة وابدأ الرسم أو اكتب الدرس، ثم احفظه داخل المشروع.' : 'لا توجد سبورات متاحة بعد.'}</p>
           {canWrite && (
-            <button type="button" onClick={createBoard} className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">
+            <button type="button" onClick={createBoard} className="mt-4 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white sm:w-auto">
               سبورة جديدة
             </button>
           )}

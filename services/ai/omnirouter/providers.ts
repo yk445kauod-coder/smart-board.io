@@ -250,7 +250,7 @@ export const PROVIDERS: TextProvider[] = [
 export const normalizeBoardCommand = (raw: unknown): BoardAction | null => {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  let type = String(r.action ?? r.type ?? r.command ?? r.name ?? '').trim();
+  let type = String(r.action ?? r.type ?? r.command ?? r.name ?? r.op ?? '').trim();
   if (!type) return null;
   const aliases: Record<string, string> = {
     create_text: 'addNote',
@@ -262,7 +262,30 @@ export const normalizeBoardCommand = (raw: unknown): BoardAction | null => {
     text: 'addNote',
     writeText: 'addText',
     write_text: 'addText',
+    // Compact lesson prompt uses short protocol names.
+    title: 'addWordArt',
+    write: 'addText',
+    note: 'addNote',
+    sticky: 'addSticky',
+    list: 'addList',
+    table: 'addTable',
+    comparison: 'addComparison',
+    mindmap: 'addMindMap',
+    flowchart: 'addFlowchart',
+    timeline: 'addTimeline',
+    diagram: 'addDiagram',
+    image: 'addImage',
+    equation: 'addEquation',
+    shape: 'addShape',
+    rect: 'addShape',
+    rectangle: 'addShape',
+    ellipse: 'addShape',
+    circle: 'addShape',
+    line: 'addLine',
+    path: 'addLine',
+    arrow: 'addArrow',
   };
+  const compactType = type;
   const canonical = aliases[type] || type;
   type = canonical;
   const nested = (r.arguments && typeof r.arguments === 'object') ? r.arguments as Record<string, unknown> : {};
@@ -272,6 +295,23 @@ export const normalizeBoardCommand = (raw: unknown): BoardAction | null => {
   delete out.command;
   delete out.name;
   delete out.arguments;
+  if (type === 'addWordArt' && out.text === undefined) out.text = out.title ?? out.content;
+  if (type === 'addShape') {
+    if (out.shapeType === undefined) out.shapeType = compactType === 'ellipse' || compactType === 'circle' ? 'circle' : 'rectangle';
+    if (out.width === undefined && out.w !== undefined) out.width = out.w;
+    if (out.height === undefined && out.h !== undefined) out.height = out.h;
+    delete out.w;
+    delete out.h;
+  }
+  if (type === 'addLine' && out.x1 === undefined && Array.isArray(out.points) && out.points.length >= 2) {
+    const first = out.points[0] as Record<string, unknown>;
+    const last = out.points[out.points.length - 1] as Record<string, unknown>;
+    out.x1 = first.x;
+    out.y1 = first.y;
+    out.x2 = last.x;
+    out.y2 = last.y;
+    delete out.points;
+  }
   if (type === 'addNote' && out.content === undefined && out.text !== undefined) out.content = out.text;
   if (type === 'addNote' && out.content === undefined && out.markdown !== undefined) out.content = out.markdown;
   if (type === 'addWordArt' && out.text === undefined && out.content !== undefined) out.text = out.content;
