@@ -99,7 +99,7 @@ export function OnboardingPage() {
       <header className="overflow-hidden rounded-3xl border border-emerald-200 bg-gradient-to-l from-emerald-600 via-teal-700 to-slate-900 p-6 text-white shadow-elev-3 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold tracking-[0.2em] text-emerald-200">مرشد SmartBoard AI</p>
+            <p className="text-xs font-bold tracking-[0.2em] text-emerald-200">مرشد TAB</p>
             <h1 className="mt-2 text-2xl font-black sm:text-3xl">أهلاً بك في {org.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-emerald-50/90">ثلاث دقائق ترتّب مساحتك: الدور، المادة والصفوف، ثم أول سبورة. يمكنك تخطي أي خطوة.</p>
           </div>

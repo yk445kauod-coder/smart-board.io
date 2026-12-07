@@ -74,7 +74,7 @@ export function PricingPage() {
     <div className="min-h-dvh bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link to="/" aria-label="SmartBoard AI">
+          <Link to="/" aria-label="TAB">
             <Brand />
           </Link>
           <nav className="flex items-center gap-2 text-sm">
@@ -192,7 +192,7 @@ export function PricingPage() {
           <Link className="hover:text-slate-700" to="/privacy">الخصوصية</Link>
           <Link className="hover:text-slate-700" to="/terms">الشروط</Link>
         </div>
-        SmartBoard AI — أسعار بالجنيه المصري
+        TAB — أسعار بالجنيه المصري
       </footer>
     </div>
   );
