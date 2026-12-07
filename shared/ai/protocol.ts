@@ -78,6 +78,29 @@ const ToolOp = z.object({
   w: z.number().min(180).max(900).optional(),
   h: z.number().min(110).max(600).optional(),
 });
+const ImageOp = z.object({
+  op: z.literal('image'),
+  src: z.string().url().max(2000).refine((value) => value.startsWith('https://'), 'image must use https'),
+  alt: z.string().max(300).optional(),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(80).max(1200).optional(),
+  h: z.number().min(60).max(900).optional(),
+});
+
+const SvgOp = z.object({
+  op: z.literal('svg'),
+  svg: z.string().min(20).max(20_000).refine((value) => {
+    const lower = value.toLowerCase();
+    return lower.includes('<svg') && !lower.includes('<script') && !lower.includes('foreignobject') && !/\son[a-z]+\s*=/.test(lower) && !lower.includes('javascript:');
+  }, 'svg must be static and safe'),
+  alt: z.string().max(300).optional(),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(80).max(1200).optional(),
+  h: z.number().min(60).max(900).optional(),
+});
+
 const MermaidOp = z.object({
   op: z.literal('mermaid'),
   code: z.string().min(1).max(6000),
@@ -106,6 +129,8 @@ export const AiOp = z.discriminatedUnion('op', [
   PathOp,
   StickyOp,
   ToolOp,
+  ImageOp,
+  SvgOp,
   MermaidOp,
   LatexOp,
   ClearOp,
@@ -187,7 +212,7 @@ export function parseLessonScript(input: unknown, options: ParseLessonOptions = 
     throw new AiProtocolError('lesson response failed validation', issues);
   }
   if (options.requireVisual) {
-    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex']);
+    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex', 'image', 'svg']);
     const hasVisual = parsed.data.steps.some((step) => step.ops.some((op) => visual.has(op.op)));
     if (!hasVisual) throw new AiProtocolError('lesson has no visual ops', ['steps: add at least one drawing op']);
   }
@@ -348,6 +373,36 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
             color: op.color ?? '#fef08a',
             textColor: '#0f172a',
             fontSize: 22,
+          });
+          break;
+        }
+        case 'image': {
+          const w = op.w ?? 420;
+          const h = op.h ?? 260;
+          const spot = findFreeSpot(working, w, h, { x: op.x ?? 900, y: op.y ?? 160 });
+          add({
+            id: idFor(`${prefix}-image`, base, used),
+            kind: 'image',
+            ...spot,
+            w,
+            h,
+            src: op.src,
+            alt: op.alt ?? 'صورة توضيحية',
+          });
+          break;
+        }
+        case 'svg': {
+          const w = op.w ?? 420;
+          const h = op.h ?? 260;
+          const spot = findFreeSpot(working, w, h, { x: op.x ?? 900, y: op.y ?? 160 });
+          add({
+            id: idFor(`${prefix}-svg`, base, used),
+            kind: 'image',
+            ...spot,
+            w,
+            h,
+            src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(op.svg)}`,
+            alt: op.alt ?? 'رسم SVG',
           });
           break;
         }

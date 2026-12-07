@@ -110,6 +110,39 @@ describe('AI lesson protocol', () => {
     expect({ x: boxes[0]?.x, y: boxes[0]?.y }).not.toEqual({ x: boxes[1]?.x, y: boxes[1]?.y });
   });
 
+  it('renders a safe https image and a static SVG', () => {
+    const script = parseLessonScript({
+      steps: [{
+        title: 'وسائط',
+        say: 'صورة ورسم',
+        ops: [
+          { op: 'image', src: 'https://upload.wikimedia.org/wikipedia/commons/example.png', alt: 'مثال', w: 420, h: 260 },
+          { op: 'svg', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>', w: 200, h: 200 },
+        ],
+      }],
+    }, { requireVisual: true });
+    const elements = opsToCommands(script, emptyDoc())
+      .flatMap((command) => (command.type === 'element.add' ? [command.element] : []));
+    expect(elements.map((element) => element.kind)).toEqual(['image', 'image']);
+    expect(elements[1]?.kind === 'image' && elements[1].src.startsWith('data:image/svg+xml')).toBe(true);
+  });
+
+  it('rejects unsafe SVG and non-https images', () => {
+    expect(() => parseLessonScript({
+      steps: [{ title: 'خطر', say: 'خطر', ops: [{ op: 'svg', svg: '<svg><script>alert(1)</script></svg>' }] }],
+    })).toThrow(AiProtocolError);
+    expect(() => parseLessonScript({
+      steps: [{ title: 'خطر', say: 'خطر', ops: [{ op: 'image', src: 'http://example.com/a.png' }] }],
+    })).toThrow(AiProtocolError);
+  });
+
+  it('asks the model for a Mermaid mind map', () => {
+    const messages = buildLessonMessages({ prompt: 'دورة الماء', language: 'ar' });
+    expect(messages[0]?.content).toContain('mindmap');
+    expect(messages[0]?.content).toContain('"op":"image"');
+    expect(messages[0]?.content).toContain('"op":"svg"');
+  });
+
   it('rejects a malformed op instead of returning an empty board', () => {
     expect(() => parseLessonScript({ steps: [{ title: 'a', say: 'a', ops: [{ op: 'write' }] }] })).toThrow(AiProtocolError);
     expect(() => parseLessonScript('not json')).toThrow(AiProtocolError);
