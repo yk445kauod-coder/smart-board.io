@@ -92,6 +92,8 @@ export function applyCommand(doc: BoardDoc, command: BoardCommand): BoardDoc {
       return { ...doc, mode: command.mode };
     case 'board.document':
       return { ...doc, document: command.markdown, ...(command.mode ? { mode: command.mode } : {}) };
+    case 'board.new':
+      return doc;
     default: {
       const exhaustive: never = command;
       throw new BoardError(`unsupported command: ${JSON.stringify(exhaustive)}`);

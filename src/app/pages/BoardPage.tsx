@@ -149,19 +149,19 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
     return () => { cancelled = true; };
   }, [guest, orgId, projectId, token]);
 
-  const createSiblingBoard = async () => {
+  const createSiblingBoard = useCallback(async (nextTitle?: string) => {
     if (guest || !orgId || !projectId || !token) return;
     try {
       const result = await apiFetch<{ board: BoardSummary }>(`/api/orgs/${orgId}/boards`, {
         method: 'POST',
         token,
-        body: { projectId, title: `سبورة ${siblings.length + 1}`, doc: emptyDoc() },
+        body: { projectId, title: nextTitle ?? `سبورة ${siblings.length + 1}`, doc: emptyDoc() },
       });
       navigate(`/app/boards/${result.board.id}`);
     } catch (err) {
       setError(messageFromError(err, 'تعذّر إنشاء سبورة جديدة'));
     }
-  };
+  }, [guest, orgId, projectId, token, siblings.length, navigate]);
 
   const cacheWrite = useCallback((key: string, value: unknown) => {
     cacheChain.current = cacheChain.current.then(() => cacheSet(key, value)).catch(() => undefined);
@@ -235,6 +235,11 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
   }, [onDocChange]);
 
   const onAgentApply = useCallback((commands: BoardCommand[], focusKey?: number) => {
+    const newBoard = commands.find((command) => command.type === 'board.new');
+    if (newBoard && !guest) {
+      void createSiblingBoard(newBoard.title);
+      return;
+    }
     const current = docRef.current;
     if (current && (current.mode === 'document' || current.mode === 'timeline')) {
       try {
@@ -246,7 +251,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
       return;
     }
     setAgentBatches((previous) => [...previous, { seq: (previous.at(-1)?.seq ?? 0) + 1, commands, focusKey }]);
-  }, [onDocChange]);
+  }, [onDocChange, guest, createSiblingBoard]);
 
   const onTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);

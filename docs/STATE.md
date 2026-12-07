@@ -17,10 +17,10 @@
 - `tests/unit/document.test.ts`: 2 tests pass (old boards default to canvas; markdown op
   becomes a single `board.document` command).
 - Full suite 191 tests, lint, typecheck, build pass locally.
-- **Not yet tested with a real model** in production; next is a live document-mode request.
+- **Production proof:** `POST /ai/lesson` mode=document returned 1 step with `markdown` (731 chars), provider `workers-ai`, 94.2s. Mobile screenshot at `docs/evidence/document-mode-mobile-2026-12-07.png`: 390px wide, no horizontal overflow, table rendered. Mermaid `mindmap` failed to render and is replaced by a fallback (not raw code).
 
 **Not implemented / limits:**
-- True infinite canvas (P2-DOC-05) and agent-created `board.new` (P2-DOC-06) are pending.
+- True infinite canvas (P2-DOC-05) is pending. Agent-created `board.new` is implemented (P2-DOC-06).
 - Tabs navigate routes; they do not keep several canvases mounted at once.
 - Markdown HTML is sanitized but not reviewed visually on a real phone.
 - Bundle grew by Markdown/KaTeX extension; build still passes with existing chunk warnings.

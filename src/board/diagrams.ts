@@ -33,6 +33,7 @@ async function renderMermaid(code: string): Promise<RenderedDiagram> {
   const mermaid = await getMermaid();
   const id = `smartboard-mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const { svg } = await mermaid.render(id, code);
+  if (/syntax error/i.test(svg)) throw new Error('mermaid syntax error');
   return {
     src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
     w: 680,
