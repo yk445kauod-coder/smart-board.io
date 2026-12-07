@@ -429,9 +429,9 @@
 
 ## Journey polish — 2026-12-07
 
-- [x] **J-01** Landing demo theater: 4 scenes from real product screenshots, auto-play, voice, controls.
-  - القبول: مشاهد قابلة للتنقل، زر تشغيل/إيقاف، صور حقيقية، `prefers-reduced-motion`؛
-    E2E `landing-demo.spec.ts` يمر.
+- [x] **J-01** Landing demo theater: 4 scenes from real product screenshots, auto-play, controls, **no narration**.
+  - القبول: مشاهد قابلة للتنقل، زر تشغيل/إيقاف، صور حقيقية، بلا `speechSynthesis`/صوت،
+    `prefers-reduced-motion`؛ E2E `landing-demo.spec.ts` يمر.
 - [x] **J-02** Onboarding guide for teacher/center/student: role, subject/grades/goal, first project/board, 3-step guide.
   - القبول: `/app/onboarding` يعمل بلا أخطاء، ينشئ مشروعاً وسبورة للدور المصرح، ويحفظ الإكمال محلياً؛
     بطاقة البدء تظهر في المشاريع الفارغة. دليل: `onboarding-desktop.png`.
