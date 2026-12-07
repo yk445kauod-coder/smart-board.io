@@ -1,5 +1,48 @@
-# STATE — SmartBoard AI
+# STATE — TAB
 
+
+
+## 3.10 TAB board modes, inline simulations, deck export, and auth fix (2026-12-07)
+
+**Implemented:**
+1. `BoardDoc` now carries a backward-compatible slide deck (`slides`, `activeSlide`).
+   `board.slide.add|duplicate|delete|select` are Zod commands in the single reducer;
+   legacy boards open as a one-slide deck. `SlideBar` supports add, duplicate, delete,
+   page chips, previous/next, and arrow-key navigation.
+2. `BoardDoc.mode` supports `canvas | infinite | slides | document | timeline | visuals`.
+   Infinite mode removes the 1600×900 stage clamp and hides the paper rectangle; visuals
+   mode renders Markdown as responsive cards using the same sanitized renderer.
+3. Simulations now run **inline** in `.board-canvas-wrap` as sandboxed iframes positioned
+   over their board element (drag via the frame bar, reset, fullscreen fallback). The old
+   modal is kept only as a fallback button; inserting a simulation no longer opens it.
+   Presets grew from 6 to 12 (physics, chemistry, biology, math, geography) and remain
+   fully offline p5.js/Matter.js with `sandbox="allow-scripts"` and no network CSP.
+4. `SlideBar` exports the whole deck client-side as a multi-page PDF (jsPDF) or PNGs.
+   Rendering uses an offscreen Konva stage, so slides do not need to be visited first.
+5. Auth bug fixed: `/verify` now follows the `email` query parameter even when the route
+   is reused, and sign-in/sign-up/verify clear a stale unverified session before switching
+   accounts. `verifyEmail` trusts the successful OTP response and stores the new user
+   before navigating to `/app/projects`.
+
+**Evidence (local, 2026-12-07):**
+- `pnpm verify` → exit 0: secret scan, lint, typecheck, **205 unit tests**, RLS
+  `ISOLATION PASS`, build, **24 E2E passed / 10 skipped** (authenticated suites skip
+  without credentials). Key new tests: `board-slides`, `board-modes`, `slide-export`,
+  `simulation-presets`, `slides.spec.ts`, `slides-export.spec.ts`,
+  `inline-simulation.spec.ts`, `auth-verify-email.spec.ts`.
+- `pnpm build` succeeds; `simulationRuntime` stays a lazy 1,142.91 kB chunk
+  (278.35 kB gzip); main bundle 855.48 kB (248.21 kB gzip).
+- `slides-export.spec.ts` captures a real browser download ending in `.pdf`.
+
+**Limits / untested:**
+- Inline simulation frames were tested on the guest board, not with an authenticated
+  account or a physical tablet/pen. Marked **untested** for those two environments.
+- PNG deck export triggers one download per slide; browsers may ask to allow multiple
+  downloads. PDF is the recommended export path.
+- Infinite mode is unbounded for pan/zoom, but deck export still renders the standard
+  1600×900 page; exporting the full content bounds of an infinite board is not implemented.
+- Slide thumbnails are numeric chips, not live previews.
+- Auth E2E with a real Neon account still skips without `E2E_EMAIL`/`E2E_PASSWORD`.
 
 
 ## 3.9 p5.js + Matter.js simulation runtime (2026-12-07)

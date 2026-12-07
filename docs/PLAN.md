@@ -1,4 +1,35 @@
-# PLAN — SmartBoard AI
+# PLAN — TAB
+
+## TAB board modes, inline simulations, export, and auth (2026-12-07)
+
+- [x] **TAB-BRAND-01** الاسم الظاهر للمنتج TAB مع الحفاظ على الوصف العربي.
+  - دليل: `tests/unit/brand.test.ts`، `index.html`، `manifest.webmanifest`، E2E guest/landing.
+  - القبول: لا يظهر «SmartBoard AI» في واجهات المستخدم الأساسية.
+- [x] **TAB-SLIDE-01** سبورة متعددة السلايدات: إضافة/نسخ/حذف/تنقل، مع توافق خلفي.
+  - دليل: `board.slide.*` في reducer، `SlideBar`، `tests/unit/board-slides.test.ts`،
+    `tests/e2e/slides.spec.ts` (إنشاء صفحة، رجوع، إعادة تحميل).
+  - القبول: `slides.length` و`activeSlide` يُحفظان ويعودان بعد reload.
+- [x] **TAB-MODE-01** أوضاع `canvas | infinite | slides | document | timeline | visuals`.
+  - دليل: `tests/unit/board-modes.test.ts`، `DocumentBoard`، `MarkdownView`، `BoardEditor`.
+  - القبول: تبديل الوضع لا يفقد عناصر الصفحة النشطة، و`infinite` يزيل قيد المسرح.
+- [x] **TAB-SIM-01** المحاكاة تعمل inline على السبورة بدل مودال منفصل.
+  - دليل: `SimulationLayer.tsx`، `tests/e2e/inline-simulation.spec.ts` (iframe داخل
+    `.board-canvas-wrap`، لا `[role=dialog]`).
+  - القبول: الإدراج لا يفتح مودال، والإطار قابل للسحب وإعادة التشغيل.
+- [x] **TAB-SIM-02** 12 محاكاة offline على الأقل تغطي فيزياء/كيمياء/أحياء/رياضيات/جغرافيا.
+  - دليل: `tests/unit/simulation-presets.test.ts` (12+، IDs فريدة، فحص syntax للسكربتات).
+  - القبول: كل محاكاة p5/Matter محلية بلا شبكة.
+- [x] **TAB-EXP-01** تصدير كل السلايدات PDF أو صوراً من المتصفح.
+  - دليل: `exportSlides.ts`، `tests/unit/slide-export.test.ts`،
+    `tests/e2e/slides-export.spec.ts` (تنزيل PDF فعلي).
+  - القبول: PDF متعدد الصفحات من دون زيارة كل صفحة يدوياً.
+- [x] **TAB-AUTH-01** إصلاح الإيميل القديم في صفحة التحقق والدخول بعد رمز OTP.
+  - دليل: `useEffect` لمزامنة `email` من URL، مسح الجلسة القديمة قبل تبديل الحساب،
+    و`tests/e2e/auth-verify-email.spec.ts`.
+  - القبول: `/verify` يعرض الإيميل الجديد، ولا يعود للقديم بعد التحقق.
+- [~] **TAB-REL-01** بوابة الإطلاق: `pnpm verify` ناجح محلياً.
+  - دليل: 205 unit + ISOLATION PASS + 24 E2E + build، 2026-12-07.
+  - غير مختبر: جهاز لوحي/قلم حقيقي، حساب Neon حقيقي في E2E، تصدير PNG متعدد التنزيلات.
 
 ## Professional pass (2026-11-27)
 
