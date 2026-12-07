@@ -51,6 +51,12 @@ desktop 1440×900 and mobile 390×844: 0 page errors
   every organisation data endpoint returns `403 email_not_verified`.
 - The client now gates `/app` on `user.emailVerified` too, so an old cached session is
   redirected to `/verify` without waiting for the first API 403.
+- **Production proof after Worker deploy `219aaf54-733a-471a-b35f-3d79576944b9`:**
+  a fresh unverified account got `200` from `/api/me` and `403 email_not_verified` from
+  `POST /api/orgs`; after `email-otp/verify-email` returned `200` with
+  `emailVerified:true`, the same route passed the verification gate and returned
+  `403 consent_required` (the next legitimate gate). The test account was deleted with
+  `DELETE /api/me` (`200`).
 - Password reset delivery was not tested in this session.
 - Without Android signing secrets, CI uses an ephemeral key; updating an installed
   1.0.1 APK requires uninstalling first.

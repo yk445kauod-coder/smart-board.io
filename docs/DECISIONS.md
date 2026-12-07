@@ -1530,6 +1530,9 @@ SMTP/مزود بريد. `requireAuth` كان يرفض كل طلب غير `/api/m
 
 **الأدلة (2026-12-06):** signup 200 `emailVerified:false`؛ send OTP 200؛ verify برمز خاطئ
 400 `INVALID_OTP`؛ Playwright سجّل حساباً ووصل إلى `/verify` وظهر حقل الرمز.
+بعد تفعيل البوابة: حساب غير موثق `/api/me` 200 و`POST /api/orgs` 403
+`email_not_verified`؛ بعد التحقق `verify-email` 200 ثم `POST /api/orgs` 403
+`consent_required` (تجاوز بوابة التحقق). Worker `219aaf54`.
 **SMTP مُثبت:** المزود المشترك `auth@mail.myneon.app` سلّم رسالة حقيقية إلى صندوق mail.tm
 بعنوان «Verify Your Email Address - Smai». بعد تفعيل `sendVerificationEmailOnSignUp=true`
 أرسل التسجيل الرمز تلقائياً، و`verify-email` أعاد `200` و`emailVerified:true`.
