@@ -164,6 +164,7 @@ export const BoardCommand = z.discriminatedUnion('type', [
     markdown: z.string().max(200_000),
     mode: z.enum(BOARD_MODES).optional(),
   }),
+  z.object({ type: z.literal('board.new'), title: z.string().min(1).max(200) }),
 ]);
 
 export type BoardCommand = z.infer<typeof BoardCommand>;

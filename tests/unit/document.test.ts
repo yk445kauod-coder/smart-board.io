@@ -16,6 +16,16 @@ describe('document-like lesson', () => {
     expect(applyCommand(next, { type: 'board.mode', mode: 'timeline' }).mode).toBe('timeline');
   });
 
+  it('emits a new-board command without mutating the current board', () => {
+    const base = emptyDoc();
+    const script = parseLessonScript({
+      steps: [{ title: 'سبورة جديدة', say: 'سأفتح سبورة جديدة', ops: [{ op: 'newBoard', title: 'الكسور' }] }],
+    }, { requireVisual: true });
+    const commands = opsToCommands(script, base);
+    expect(commands).toEqual([{ type: 'board.new', title: 'الكسور' }]);
+    expect(applyCommand(base, commands[0]!)).toEqual(base);
+  });
+
   it('turns a markdown AI op into a document command without canvas elements', () => {
     const script = parseLessonScript({
       steps: [{ title: 'درس مستند', say: 'نبدأ', ops: [{ op: 'markdown', markdown, mode: 'document' }] }],

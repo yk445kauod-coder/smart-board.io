@@ -53,7 +53,11 @@ export function MarkdownView({ markdown, timeline = false, live = false }: { mar
           image.className = 'md-mermaid';
           block.parentElement?.replaceWith(image);
         } catch {
-          // Keep the code block if Mermaid cannot render it.
+          if (!active) return;
+          const fallback = document.createElement('div');
+          fallback.className = 'md-diagram-fallback';
+          fallback.textContent = 'تعذّر رسم المخطط. جرّب إعادة توليده بصيغة flowchart.';
+          block.parentElement?.replaceWith(fallback);
         }
       }
     })();

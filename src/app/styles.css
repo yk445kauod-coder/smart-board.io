@@ -305,6 +305,7 @@
   border-radius: 0.75rem;
 }
 .markdown-body hr { margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0; }
+.markdown-body .md-diagram-fallback { margin: 1rem 0; border: 1px dashed #f59e0b; border-radius: 0.75rem; background: #fffbeb; padding: 0.9rem; color: #92400e; font-size: 0.8rem; text-align: center; }
 .markdown-body .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.4rem 0; }
 
 .markdown-timeline { position: relative; padding-inline-start: 1.5rem; }

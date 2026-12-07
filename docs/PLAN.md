@@ -274,7 +274,7 @@
 - [x] **P2-DOC-03** الوكيل يكتب الدرس المستند: `markdown` op ووضع `document` في AgentPanel/API/prompt. — دليل: `shared/ai/protocol.ts`, `shared/ai/prompt.ts`, `src/ai/AgentPanel.tsx`.
 - [x] **P2-DOC-04** تبويبات سبورات المشروع: قائمة سبورات نفس المشروع + إنشاء سبورة جديدة من نفس الصفحة. — دليل: `BoardPage` `siblings` + `POST /api/orgs/:orgId/boards`.
 - [ ] **P2-DOC-05** السبورة اللانهائية الحقيقية: canvas بلا حدود ثابتة مع حفظ viewport. (مؤجل)
-- [ ] **P2-DOC-06** الوكيل ينشئ سبورة جديدة تلقائياً بدل مسح الحالية (يحتاج أمر `board.new` + API callback).
+- [x] **P2-DOC-06** الوكيل ينشئ سبورة جديدة بدل مسح الحالية: `newBoard` op → `board.new` → `createSiblingBoard` (API) — دليل: `tests/unit/document.test.ts` + `BoardPage.onAgentApply`.
 
 - [ ] **P2-SIM-01** عنصر `simulation` آمن (p5.js + Matter.js + Mafs) داخل iframe sandbox، والوكيل يختار قالباً ومعاملات لا كود JS خام.
   - القبول: قالب دورة ماء تفاعلي يعمل على 390px، بلا شبكة داخل الـiframe، ويُحفظ كـspec لا كصورة.
