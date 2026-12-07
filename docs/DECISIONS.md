@@ -1597,3 +1597,17 @@ CSP يسمح لـPages/API/Neon. سطح المكتب يبقى على الحزم�
 **القرار:** المسار الأساسي p5.js (LGPL-2.1) + Matter.js (MIT) + Mafs (MIT) + D3 (ISC) + Anime.js (MIT)، مع Three.js (MIT) وRapier (Apache-2.0) كتحميل كسول للمشاهد ثلاثية الأبعاد. لا PhET ولا NetLogo في الإنتاج بلا ترخيص تجاري. التفاصيل في `docs/SIMULATION_LIBRARIES.md`.
 
 **الحدود:** p5 LGPL يتطلب إتاحة تعديلات p5 نفسها (وليس كود الدرس)؛ لا محاكاة تفاعلية منشورة بعد؛ P2-SIM-01 لم يبدأ.
+
+## ADR-087 — الوكيل يبني تجارب تفاعلية في sandbox، لا في أصل التطبيق (2026-12-07)
+
+**السياق:** المدرس طلب أن يكون الوكيل حراً مثل Claude artifacts: يكتب اختباراً/محاكاة تفاعلية بنفسه على السبورة، ويشغّلها ويوقفها.
+
+**القرار:**
+1. عنصر `interactive` جديد يحمل `title` و`html` (حد 120k) ويُعرض كعنصر سبورة.
+2. النقر المزدوج يفتح نافذة تشغيل؛ الـHTML يعمل داخل `iframe sandbox="allow-scripts"` فقط، بلا `allow-same-origin`، وبـCSP `default-src 'none'; connect-src 'none'`.
+3. الوكيل يكتب HTML/CSS/JS مضمّناً؛ `isSafeInteractiveHtml` يرفض `<script src>` و`iframe/object/embed/link/base/form` و`fetch/XHR/WebSocket/EventSource/import()` و`window.parent/top` و`document.cookie/localStorage/sessionStorage/indexedDB`.
+4. زر «إيقاف» يزيل الـiframe بالكامل؛ «إعادة» تعيد التحميل من الصفر. لا يُنفّذ أي كود في أصل التطبيق.
+
+**البدائل المرفوضة:** `dangerouslySetInnerHTML`؛ iframe بـ`allow-same-origin`؛ تشغيل HTML المولّد داخل React.
+
+**الحدود:** لا يمنع CSP كل سلوك (مثلاً حلقات لا نهائية تستهلك CPU)؛ المدرس يوقف/يغلق. لا يوجد حد لحجم DOM أو وقت التنفيذ داخل الـiframe بعد. لم يُختبر على جهاز حقيقي. الموديل قد ينتج HTML أكبر من 120k فيُرفض الطلب.

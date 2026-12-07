@@ -9,6 +9,7 @@ export const KIND_LABEL: Record<BoardElement['kind'], string> = {
   sticky: 'ملاحظة',
   tool: 'أداة',
   image: 'صورة',
+  interactive: 'تفاعلي',
 };
 
 export function selectionDetail(element: BoardElement): string {
@@ -26,6 +27,8 @@ export function selectionDetail(element: BoardElement): string {
       return `أداة ${element.tool}: ${element.title}`;
     case 'image':
       return `صورة: ${element.alt.slice(0, 120)}`;
+    case 'interactive':
+      return `تفاعلي: ${element.title}`;
   }
 }
 

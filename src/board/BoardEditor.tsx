@@ -21,6 +21,7 @@ import {
 } from '../../shared/board/reducer';
 import { elementBounds, findFreeSpot, hitTest, normalizeBox } from '../../shared/board/geometry';
 import { Icon, type IconName } from './icons';
+import { interactiveDocument } from '../../shared/board/interactive';
 
 export type SaveState = 'saved' | 'saving' | 'dirty' | 'offline' | 'error';
 
@@ -43,6 +44,46 @@ function BoardImage({ element }: { element: Extract<BoardElement, { kind: 'image
     );
   }
   return <KonvaImage image={image} width={element.w} height={element.h} alt={element.alt} />;
+}
+
+
+function InteractiveModal({ element, onClose }: { element: Extract<BoardElement, { kind: 'interactive' }>; onClose: () => void }) {
+  const [running, setRunning] = useState(true);
+  const [runKey, setRunKey] = useState(0);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 p-2 sm:p-6" dir="rtl" role="dialog" aria-modal="true" aria-label={element.title}>
+      <div className="flex h-full max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 sm:px-4">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold text-slate-900">{element.title}</p>
+            <p className="text-[11px] text-slate-500">تفاعلي مولّد — يعمل معزولاً بلا شبكة</p>
+          </div>
+          <button type="button" className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => { setRunning((value) => !value); setRunKey((value) => value + 1); }}>
+            {running ? 'إيقاف' : 'تشغيل'}
+          </button>
+          <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={() => setRunKey((value) => value + 1)}>إعادة</button>
+          <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={onClose}>إغلاق</button>
+        </div>
+        <div className="relative min-h-0 flex-1 bg-slate-50">
+          {running ? (
+            <iframe
+              key={runKey}
+              title={element.title}
+              srcDoc={interactiveDocument(element.html)}
+              sandbox="allow-scripts"
+              referrerPolicy="no-referrer"
+              className="h-full w-full border-0"
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-500">
+              <span className="text-4xl">⏸</span>
+              <p className="text-sm">التجربة متوقفة. اضغط «تشغيل» لإعادة تشغيلها من البداية.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 
@@ -215,6 +256,7 @@ export function BoardEditor({
   const stepFocusRef = useRef<{ key: number; box: Bounds } | null>(null);
   const focusTimerRef = useRef<number | null>(null);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
+  const [interactive, setInteractive] = useState<Extract<BoardElement, { kind: 'interactive' }> | null>(null);
   const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
@@ -849,11 +891,13 @@ export function BoardEditor({
       onClick: () => { if (!readOnly && tool === 'select') setSelectedId(element.id); },
       onTap: () => { if (!readOnly && tool === 'select') setSelectedId(element.id); },
       onDblClick: () => {
+        if (element.kind === 'interactive') { setInteractive(element); return; }
         if (readOnly) return;
         if (element.kind === 'tool') openTool(element);
         else openEditorFor(element);
       },
       onDblTap: () => {
+        if (element.kind === 'interactive') { setInteractive(element); return; }
         if (readOnly) return;
         if (element.kind === 'tool') openTool(element);
         else openEditorFor(element);
@@ -980,6 +1024,12 @@ export function BoardEditor({
           <>
             <Rect width={element.w} height={element.h} fill="#ecfeff" stroke="#0891b2" strokeWidth={2} cornerRadius={14} shadowColor="#0f172a" shadowOpacity={0.12} shadowBlur={12} shadowOffsetY={4} />
             <KonvaText x={18} y={18} width={element.w - 36} height={element.h - 36} text={`${element.title}\n\n${element.tool === 'atlas' ? '🗺️ Atlas — خريطة تفاعلية' : '🧪 Science Lab — جدول دوري وعارض جزيئات'}\n\nانقر مرتين للفتح`} fontSize={22} lineHeight={1.4} fontFamily="IBM Plex Sans Arabic, Cairo, sans-serif" fill="#0e7490" wrap="word" align="right" direction="rtl" verticalAlign="middle" />
+          </>
+        )}
+        {element.kind === 'interactive' && (
+          <>
+            <Rect width={element.w} height={element.h} fill="#ecfdf5" stroke="#059669" strokeWidth={2} cornerRadius={14} shadowColor="#0f172a" shadowOpacity={0.12} shadowBlur={12} shadowOffsetY={4} />
+            <KonvaText x={18} y={18} width={element.w - 36} height={element.h - 36} text={`${element.title}\n\n▶ تجربة تفاعلية\n\nانقر مرتين للتشغيل`} fontSize={24} lineHeight={1.45} fontFamily="IBM Plex Sans Arabic, Cairo, sans-serif" fill="#047857" wrap="word" align="right" direction="rtl" verticalAlign="middle" />
           </>
         )}
         {element.kind === 'text' && (
@@ -1445,6 +1495,7 @@ export function BoardEditor({
           </div>
         </div>
       )}
+      {interactive && <InteractiveModal element={interactive} onClose={() => setInteractive(null)} />}
     </div>
   );
 }

@@ -96,6 +96,14 @@ export const ImageElement = z.object({
   alt: z.string().max(300).default(''),
 });
 
+export const InteractiveElement = z.object({
+  ...base,
+  kind: z.literal('interactive'),
+  ...box,
+  title: z.string().min(1).max(160),
+  html: z.string().min(1).max(120_000),
+});
+
 export const BoardElement = z.discriminatedUnion('kind', [
   StrokeElement,
   TextElement,
@@ -104,6 +112,7 @@ export const BoardElement = z.discriminatedUnion('kind', [
   StickyElement,
   ToolElement,
   ImageElement,
+  InteractiveElement,
 ]);
 
 export type BoardElement = z.infer<typeof BoardElement>;

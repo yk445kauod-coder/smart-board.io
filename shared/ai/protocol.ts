@@ -78,6 +78,41 @@ const ToolOp = z.object({
   w: z.number().min(180).max(900).optional(),
   h: z.number().min(110).max(600).optional(),
 });
+const BLOCKED_INTERACTIVE = [
+  /<script[^>]+src\s*=/i,
+  /<iframe/i,
+  /<object/i,
+  /<embed/i,
+  /<link/i,
+  /<base/i,
+  /<form/i,
+  /fetch\s*\(/i,
+  /XMLHttpRequest/i,
+  /WebSocket/i,
+  /EventSource/i,
+  /import\s*\(/i,
+  /window\.parent/i,
+  /window\.top/i,
+  /document\.cookie/i,
+  /localStorage/i,
+  /sessionStorage/i,
+  /indexedDB/i,
+];
+
+export function isSafeInteractiveHtml(html: string): boolean {
+  return html.length > 0 && html.length <= 120_000 && !BLOCKED_INTERACTIVE.some((pattern) => pattern.test(html));
+}
+
+const InteractiveOp = z.object({
+  op: z.literal('interactive'),
+  title: z.string().min(1).max(160),
+  html: z.string().min(20).max(120_000).refine(isSafeInteractiveHtml, 'interactive html must be self-contained and offline'),
+  x: Finite.optional(),
+  y: Finite.optional(),
+  w: z.number().min(240).max(1200).optional(),
+  h: z.number().min(160).max(900).optional(),
+});
+
 const ImageOp = z.object({
   op: z.literal('image'),
   src: z.string().url().max(2000).refine((value) => value.startsWith('https://'), 'image must use https'),
@@ -131,6 +166,7 @@ export const AiOp = z.discriminatedUnion('op', [
   ToolOp,
   ImageOp,
   SvgOp,
+  InteractiveOp,
   MermaidOp,
   LatexOp,
   ClearOp,
@@ -212,7 +248,7 @@ export function parseLessonScript(input: unknown, options: ParseLessonOptions = 
     throw new AiProtocolError('lesson response failed validation', issues);
   }
   if (options.requireVisual) {
-    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex', 'image', 'svg']);
+    const visual = new Set(['line', 'rect', 'ellipse', 'path', 'tool', 'sticky', 'mermaid', 'latex', 'image', 'svg', 'interactive']);
     const hasVisual = parsed.data.steps.some((step) => step.ops.some((op) => visual.has(op.op)));
     if (!hasVisual) throw new AiProtocolError('lesson has no visual ops', ['steps: add at least one drawing op']);
   }
@@ -373,6 +409,21 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
             color: op.color ?? '#fef08a',
             textColor: '#0f172a',
             fontSize: 22,
+          });
+          break;
+        }
+        case 'interactive': {
+          const w = op.w ?? 760;
+          const h = op.h ?? 460;
+          const spot = findFreeSpot(working, w, h, { x: op.x ?? 760, y: op.y ?? 180 });
+          add({
+            id: idFor(`${prefix}-interactive`, base, used),
+            kind: 'interactive',
+            ...spot,
+            w,
+            h,
+            title: op.title,
+            html: op.html,
           });
           break;
         }
