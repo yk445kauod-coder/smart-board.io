@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authConfigured, useAuth } from '../auth';
 import { Brand, ErrorNote } from '../components/Shell';
@@ -120,11 +120,18 @@ export function VerifyEmailPage() {
   const { verifyEmail, sendVerificationEmail } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [email, setEmail] = useState(params.get('email') ?? '');
+  const queryEmail = params.get('email') ?? '';
+  const [email, setEmail] = useState(queryEmail);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // Keep the form in sync when the route changes email without remounting.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (queryEmail) setEmail(queryEmail);
+  }, [queryEmail]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
