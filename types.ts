@@ -32,6 +32,8 @@ export type BoardTheme = 'white' | 'chalk' | 'black' | 'cream';
 export type LessonDetail = 'brief' | 'detailed';
 export type ToolbarPosition = 'top' | 'left';
 export type LessonMode =
+  | 'continue'
+  | 'new-board'
   | 'full-lesson'
   | 'full-board'
   | 'revision'
@@ -204,11 +206,19 @@ export type BoardAction =
   | { action: 'addCode'; code: string; language?: string; x?: number; y?: number }
   | { action: 'connect'; from: string; to: string; label?: string }
   | { action: 'update'; id: string; text?: string; content?: string; title?: string; color?: string; items?: string[] }
-  | { action: 'remove'; id: string };
+  | { action: 'remove'; id: string }
+  | { action: 'newBoard'; title?: string }
+  | { action: 'setTheme'; theme: BoardTheme };
 
 export interface BoardCommand {
   action: string;
   [key: string]: unknown;
+}
+
+export interface SearchSource {
+  title: string;
+  url: string;
+  snippet?: string;
 }
 
 export interface LessonRequest {
@@ -217,6 +227,9 @@ export interface LessonRequest {
   language: string;
   subject: string;
   detail: LessonDetail;
+  durationMinutes?: number;
+  audience?: 'student' | 'class';
+  sources?: SearchSource[];
   context?: BoardContext;
 }
 

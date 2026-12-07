@@ -1,5 +1,42 @@
 # PLAN — TAB
 
+## Agent productization on the original engine (2026-12-27) — Phase 2 slice
+
+- [x] **AGENT-NATIVE-01** The original engine's AI sheet is a first-class product surface:
+  streaming, stop, continue, new board, duration, audience, source chips, and account entry.
+  - Evidence: `components/AISheet.tsx`, `App.tsx`, `tests/e2e/legacy-primary.spec.ts`.
+  - Acceptance: controls are reachable from the sheet; stop aborts the request and keeps the
+    board; new board clears the canvas; sources render as links.
+- [x] **AGENT-API-01** Restore a production AI endpoint on Pages Functions: `POST /api/chat`
+  and `POST /api/chat/stream` (SSE), with body caps and rate limiting.
+  - Evidence: `functions/api/chat.ts`, `functions/api/chat/stream.ts`, `api/ai/legacy.ts`,
+    `tests/unit/legacy-ai.test.ts`.
+  - Acceptance: malformed bodies fail; provider failure falls back to a deterministic lesson;
+    streaming emits deltas and ends with the same validated payload.
+- [x] **AGENT-CTX-01** Send selection, board summary, PDF text/pages, duration, audience and
+  search sources to the model; cite source titles/URLs in the prompt.
+  - Evidence: `services/ai/assistant.ts` (`buildUserPrompt`, `buildRoutingHint`), `services/search.ts`.
+  - Acceptance: `tests/ai-agent.test.ts` checks duration, audience, URL and control commands.
+- [x] **AGENT-TOOLS-01** Add `newBoard` and `setTheme` to the single validated board protocol
+  and handle them in `App.tsx`.
+  - Evidence: `types.ts`, `services/ai/omnirouter/{providers,boardSchema}.ts`, `App.tsx`.
+  - Acceptance: unknown/malformed ops are rejected; control ops are not given coordinates.
+- [x] **AGENT-VOICE-01** No Web Speech API. Gemini TTS only, through `/api/tts` with the key
+  in Cloudflare secrets; STT disabled until a Whisper adapter exists.
+  - Evidence: `functions/api/tts.ts`, `services/tts.ts`, `src/ai/speech.ts`,
+    `services/stt.ts`, `src/ai/recognition.ts`.
+  - Acceptance: no `speechSynthesis`/`SpeechRecognition` calls in production paths.
+- [x] **AGENT-PROVIDERS-01** Remove the direct Gemini LLM provider; production chain is
+  Workers AI → OpenRouter → Pollinations; CodeCraft remains development-only.
+  - Evidence: `api/ai/providers.ts`, `worker/src/{models,omni,providers}.ts`, `wrangler-api.toml`,
+    `tests/unit/provider-adapters.test.ts`.
+  - Acceptance: Gemini is never built even when `GEMINI_API_KEY` is set.
+- [~] **AGENT-LIVE-01** Live provider calls and Gemini TTS are **not tested** in this session:
+  the runtime has no `OPENROUTER_API_KEY`, `POLLINATIONS_API_KEY`, `GEMINI_API_KEY`, or
+  `CLOUDFLARE_API_TOKEN`. Offline fallback is tested.
+- [ ] **AGENT-ACCOUNT-SYNC-01** Cloud save/open of original-engine boards into Neon remains
+  pending; the account button links to the existing modern shell.
+
 ## Original engine restoration (2026-12-07)
 
 - [x] **ENGINE-LEGACY-01** جعل المحرك الأصلي (`App.tsx` + `components/` + `services/` + React Flow)

@@ -1,5 +1,41 @@
 # STATE — TAB
 
+## 3.12 Agent productization on the original engine (2026-12-27)
+
+**Implemented:**
+1. `/api/chat` is live again (it previously returned 410) and `/api/chat/stream` streams SSE.
+   Both share `api/ai/legacy.ts`, the existing ModelRouter, rate-limit buckets, a 64 KB body cap,
+   and a deterministic offline lesson fallback.
+2. The AI sheet now exposes streaming progress, stop, continue, new board, lesson duration,
+   audience (class/student), and clickable Wikipedia sources. The account button links to the
+   existing modern account shell.
+3. Lesson context is actually sent: selection, board summary, PDF text/pages, duration,
+   audience, and search sources. The prompt asks the model to cite source titles/URLs.
+4. The board protocol gained `newBoard { title? }` and `setTheme { theme }`; both are validated
+   and handled by `App.tsx`. Unknown actions remain rejected.
+5. Web Speech API is removed from production paths. Gemini TTS is proxied through
+   `POST /api/tts`; STT returns `supported: false` until a Whisper adapter exists.
+6. Direct Gemini LLM code was removed from `api/` and `worker/src/`; the approved production
+   chain is Workers AI → OpenRouter → Pollinations, with CodeCraft development-only.
+
+**Evidence (local, 2026-12-27):**
+- `pnpm verify` → **exit 0** (secret scan, lint, typecheck, 214 unit tests, isolation skip, build, 33 E2E passed / 10 skipped).
+- `pnpm typecheck` → exit 0 (app, api, legacy, worker).
+- `pnpm lint` → exit 0 (2 pre-existing warnings only).
+- `pnpm test` → **214 passed / 38 files**, including new `tests/unit/legacy-ai.test.ts`.
+- `pnpm run test:legacy:ai` → **52 passed / 0 failed**.
+- `pnpm build` → exit 0 (Vite production build).
+- `pnpm e2e` → **33 passed / 10 skipped** (authenticated suites skip without credentials).
+- `pnpm test:isolation` → `ISOLATION SKIP - DATABASE_URL is not set` (not a pass).
+
+**Limits / untested:**
+- Live AI and Gemini TTS calls are **untested**: no provider keys are present in this runtime.
+- Cloud save/open of the original board into Neon is not implemented; storage remains
+  `localStorage`. Account/admin live in `/modern.html#/`.
+- Streaming after a partial invalid response falls back to the offline lesson; the client only
+  applies the final payload, so no partial commands reach the board.
+- `pnpm test:isolation` needs `DATABASE_URL`; it skipped here.
+
 ## 3.11 Original engine restored as the primary entry (2026-12-07)
 
 **Implemented:**

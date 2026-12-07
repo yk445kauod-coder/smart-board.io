@@ -1759,7 +1759,7 @@ Worker، ويعمل مع حدود Workers الحالية. لا نضع بيانا
 **الحدود:** قراءة الحافظة التلقائية تعمل فقط إذا كان الإذن ممنوحاً مسبقاً؛ وإلا يظهر
 زر صريح. لا يوجد تكامل بريد لاستخراج الرمز من صندوق الوارد.
 
-## ADR-099 — Remote TTS provider retired; Web Speech only (2026-12-07)
+## ADR-099 — Remote TTS provider retired; Web Speech only (2026-12-07) — **SUPERSEDED by ADR-102**
 
 **القرار:** لا يستدعي الإنتاج `texttospeechh.com` أو أي TTS سحابي. `src/ai/speech.ts`
 يستخدم `SpeechSynthesis` في المتصفح، ويفضّل صوتاً عربياً غير ذكوري (rate 0.94،
@@ -1809,3 +1809,43 @@ pitch 1.02). المسار القديم `POST /api/orgs/:orgId/tts` يعيد **41
 الحديث يعمل على مسار ثابت بلا rewrites بفضل `HashRouter`. إعادة توجيه اختبارات E2E إلى
 `/modern.html#/...` تحافظ على تغطية التطبيق الحديث، مع اختبار smoke جديد للمحرك الأصلي.
 **الحالة:** مُنفّذ جزئياً — المدخل الأساسي تغيّر، والحذف الفعلي مؤجل بقرار المالك.
+
+
+## ADR-102 — No Web Speech API; Gemini TTS only (2026-12-27, owner decision)
+
+**Context:** The owner explicitly banned the Web Speech API in all forms (STT and TTS) and
+allowed Gemini TTS. The previous ADR-099 used `SpeechSynthesis` and the legacy STT service
+used `SpeechRecognition`.
+
+**Decision:**
+- `src/ai/speech.ts` and `services/tts.ts` call the same-origin `POST /api/tts` proxy, which
+  holds `GEMINI_API_KEY` in Cloudflare secrets and returns base64 PCM. No browser key.
+- `services/stt.ts` and the default `src/ai/recognition.ts` constructor are disabled
+  (`supported: false`). A future Whisper (Workers AI) adapter may re-enable STT.
+- Gemini remains banned as an LLM provider; only the TTS endpoint uses the key.
+
+**Alternatives rejected:** keeping Web Speech as a fallback (violates the owner rule);
+calling Gemini directly from the browser (leaks the key); third-party keyless TTS
+(unofficial terms).
+
+**Consequences/limits:** Voice quality depends on Gemini TTS and needs a live key to test;
+STT is unavailable until Whisper is implemented. TTS failures are silent and do not stop the
+lesson.
+
+## ADR-103 — The original engine's agent is the product agent (2026-12-27)
+
+**Context:** `/` runs the original React Flow engine. Its AI calls were dead (`/api/chat` 410,
+`/api/tts` down, no streaming, no context, no search).
+
+**Decision:** Keep the original agent UX and wire it to production endpoints:
+`functions/api/chat.ts`, `functions/api/chat/stream.ts`, `functions/api/tts.ts`, and the
+existing ModelRouter. The agent receives selection/board/PDF/search context, streams, can be
+stopped, continued, and can open a new board or change the theme. All board mutations still
+flow through `BoardAction` and `applyBoardCommands`.
+
+**Alternatives rejected:** porting the modern `src/ai/AgentPanel` into `/` (changes the
+owner-approved UX); replacing React Flow (stack/UX change); browser-side provider keys.
+
+**Consequences/limits:** The original board is still `localStorage`-only; cloud save/open is
+pending. Live provider/TTS calls are untested without secrets. The modern app remains the
+account/admin shell at `/modern.html#/`.

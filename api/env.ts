@@ -23,12 +23,12 @@ export interface Env {
   CLOUDFLARE_API_TOKEN?: string;
   OPENROUTER_API_KEY?: string;
   OPENROUTER_MODEL?: string;
-  GEMINI_API_KEY?: string;
-  GEMINI_MODEL?: string;
-  GEMINI_ENABLED?: string;
   POLLINATIONS_API_KEY?: string;
   CODECRAFT_API_KEY?: string;
   CODECRAFT_MODEL?: string;
+  /** Gemini TTS only; never used as an LLM provider. */
+  GEMINI_API_KEY?: string;
+  GEMINI_TTS_MODEL?: string;
   OVH_AI_ENABLED?: string;
   OVH_AI_MODEL?: string;
   OVH_AI_BASE_URL?: string;

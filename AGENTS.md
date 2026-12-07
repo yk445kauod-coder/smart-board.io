@@ -5,6 +5,18 @@
 
 ---
 
+## قرارات المالك — 2026-12-27 (تعلو أي ذكر سابق)
+
+- **الوكيل في المحرك الأصلي** (`App.tsx` + `services/ai` + `components/AISheet.tsx`) هو وكيل
+  المنتج. لا Web Speech API إطلاقاً (لا STT ولا TTS). Gemini TTS مسموح؛ Gemini LLM ممنوع.
+- Gemini API لا يُضاف كمزوّد LLM. Workers AI ثم OpenRouter ثم Pollinations هي سلسلة
+  production، وCodeCraft للتطوير فقط.
+- الحسابات و`/admin` ما زالت في `modern.html#/`؛ المحرك الأصلي يعرض زر «الحساب» للوصول إليها
+  حتى يكتمل نقلها. لا تحذف المحرك الحديث قبل النقل.
+- أي تعديل على السبورة يمر عبر `BoardCommand` (Zod)؛ والوكيل لا يستدعي إلا الأدوات المسجلة.
+
+---
+
 ## 0. قواعد التعامل مع هذا الريبو
 
 - اقرأ `AGENTS.md` و`docs/STATE.md` و`docs/PLAN.md` أول كل جلسة، واشتغل على بند واحد في المرة.
@@ -103,15 +115,15 @@ React + Vite + TypeScript strict و Tailwind و React Router. Cloudflare Pages �
 | الاحتياج | الحل المجاني |
 |---|---|
 | الذكاء الاصطناعي | Workers AI (10,000 Neurons يومياً، وبعدها تفشل الطلبات) |
-| تحويل الكلام لنص | Web Speech API، ثم Whisper على Workers AI |
-| نطق العربي | صوت المتصفح، وقيّم Piper داخل المتصفح (راجع رخصة الصوت) |
+| تحويل الكلام لنص | Whisper على Workers AI (مخطط)؛ Web Speech API ممنوع نهائياً |
+| نطق العربي | Gemini TTS عبر `/api/tts` (مسموح من المالك)؛ Web Speech API ممنوع |
 | PDF و OCR | pdf.js و Tesseract.js داخل المتصفح |
 | البحث | Wikipedia API أولاً، وأي بحث ويب أوسع يحتاج موافقتي |
 | الخرائط | MapLibre مع OpenFreeMap (بدون ضمان تشغيل، فاجعل المصدر قابلاً للتبديل) |
 | العلوم | محاكاة PhET (راجع رخصتها وشروط الاستخدام التجاري) و 3Dmol.js، وبيانات جدول دوري مفتوحة |
 | الملفات | Neon object storage خلف واجهة تخزين قابلة للتبديل، مع IndexedDB للعمل بدون نت |
 
-ممنوع: استخدام الحصة المجانية من Gemini API (شروطها تمنع التطبيقات التي يستخدمها من هم أقل من 18). ولا تستخدم ai-gateway.vivorax.online (متوقف).
+ممنوع: استخدام Gemini API كمزوّد LLM (شروطها تمنع التطبيقات التي يستخدمها من هم أقل من 18). Gemini TTS مسموح فقط للصوت. ولا تستخدم ai-gateway.vivorax.online (متوقف).
 
 حدود Workers المجاني: 10ms CPU للطلب و100 ألف طلب يومياً و50 subrequest. لذلك المعالجة الثقيلة في المتصفح، ورد الـ AI يمر streaming، ولا hashing لكلمات مرور داخل الـ Worker. راجع حدود Neon المجانية لكل خدمة ووثقها.
 
@@ -160,14 +172,14 @@ Set up this app on Neon.
 5. **Workers AI:** fallback أول عند فشل keyless؛ 10,000 Neurons/day.
 6. **OpenRouter** (موديلات :free): مفتاح OPENROUTER_API_KEY.
 7. **Pollinations:** مفتاح POLLINATIONS_API_KEY. تأكد من الحصة المجانية الفعلية للمفتاح.
-8. **Gemini:** أضافه المالك صراحةً في 2026-12-05، لكنه معطّل (`GEMINI_ENABLED=0`) وليس أساسياً.
+8. **Gemini:** محذوف كمزوّد LLM بقرار المالك 2026-12-27. لا يُستخدم إلا لـ Gemini TTS عبر `/api/tts`.
 9. **CodeCraft** (https://codecraftapi.com/v1): للتطوير ببيانات وهمية فقط، ومقفول في production.
 - `AI_APPROVED_PROVIDERS` في production = `blockrun,ovhcloud,freeai,kilo,workers-ai,openrouter,pollinations`.
 - كل keyless `prompt-only`؛ لا تُرسل أسماء طلاب/بريد/هاتف/PDF. مراجعة شروط BlockRun/Kilo التجارية وأقل من 18 ما زالت مفتوحة لكن المالك قبل المخاطرة لتوفير الحصة.
-- Workers AI و OpenRouter و Pollinations و Gemini لا تدخل production قبل مراجعة شروطها وتوثيقها.
-- **TTS:** مزوّد TextToSpeechH أُوقف نهائياً في 2026-12-07 بعد شكوى المالك من صوت
-  كرتوني/مخيف/عميق. الإنتاج يستخدم Web Speech API فقط (`src/ai/speech.ts`)، و
-  `POST /api/orgs/:orgId/tts` يعيد 410. لا تُعِد أي TTS سحابي بلا مراجعة شروط وأذن.
+- Workers AI و OpenRouter و Pollinations لا تدخل production قبل مراجعة شروطها وتوثيقها. Gemini API كمزوّد LLM ممنوع نهائياً.
+- **TTS:** Web Speech API ممنوع نهائياً بقرار المالك 2026-12-27. الصوت يمر عبر
+  Gemini TTS في `functions/api/tts.ts` (`/api/tts`)، والمفتاح في Cloudflare secrets فقط.
+  لا تُعِد أي مزوّد صوت آخر بلا مراجعة شروط وأذن.
   BelMasry من وزارة الاتصالات مجاني لكنه يتطلب حساب Keycloak وليس keyless؛ لم يُدمج.
 
 ### المفاتيح (أنا أضيف القيم)
@@ -177,7 +189,7 @@ Set up this app on Neon.
 | CLOUDFLARE_API_TOKEN | النشر (أقل صلاحيات: Pages و Workers AI) | OpenHands Secrets |
 | OPENROUTER_API_KEY | مزود احتياطي | Secrets + Cloudflare secrets |
 | POLLINATIONS_API_KEY | مزود احتياطي | Secrets + Cloudflare secrets |
-| GEMINI_API_KEY | Gemini (owner-approved 2026-12-05) | Secrets + Cloudflare secrets |
+| GEMINI_API_KEY | Gemini TTS فقط (ليس LLM) | Secrets + Cloudflare secrets |
 | CODECRAFT_API_KEY | CodeCraft: https://codecraftapi.com/v1 (متوافق مع OpenAI). الخطة المجانية: 500 ألف token شهرياً و100 طلب في الدقيقة. للتطوير فقط | OpenHands Secrets و .dev.vars فقط |
 | NEON_API_KEY | أوامر Neon بدون متصفح | OpenHands Secrets فقط |
 
@@ -244,7 +256,7 @@ Set up this app on Neon.
 
 ## Phase 2 — STT (2026-12-01)
 
-- `src/ai/recognition.ts` يغلّف Web Speech API خلف `SpeechRecognizer` (لا مفاتيح في المتصفح).
+- `src/ai/recognition.ts` لا يستخدم Web Speech API افتراضياً؛ STT معطّل حتى يُضاف Whisper (Workers AI).
 - زر «استمع» في `AgentPanel` يضيف النص النهائي للطلب؛ غير مختبر بميكروفون حقيقي.
 - Whisper على Workers AI لم يُنفّذ بعد.
 

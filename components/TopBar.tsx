@@ -7,6 +7,7 @@ interface TopBarProps {
   language: string;
   onExportPdf: () => void;
   onOpenBilling?: () => void;
+  onOpenAccount?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -16,6 +17,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   language,
   onExportPdf,
   onOpenBilling,
+  onOpenAccount,
 }) => {
   const isAr = language.toLowerCase().startsWith('ar');
 
@@ -132,6 +134,17 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Left side: Export PDF & Fullscreen */}
       <div className="flex items-center gap-2">
+        {onOpenAccount && (
+          <button
+            onClick={onOpenAccount}
+            aria-label={isAr ? 'الحساب والمؤسسة' : 'Account & organisation'}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-all border border-white/10 focus-visible:ring-2 focus-visible:ring-[#00E5FF]"
+            title={isAr ? 'الحساب والمؤسسة' : 'Account & organisation'}
+          >
+            <span className="material-symbols-rounded text-sm">account_circle</span>
+            <span className="hidden sm:inline">{isAr ? 'الحساب' : 'Account'}</span>
+          </button>
+        )}
         {onOpenBilling && (
           <button
             onClick={onOpenBilling}

@@ -12,7 +12,7 @@ import BottomToolbar from './components/BottomToolbar';
 import AISheet from './components/AISheet';
 import SlideRail from './components/SlideRail';
 import TopBar from './components/TopBar';
-import { TeacherPersona, ToolType, ElementData, LessonDetail, ToolbarPosition, ChatMessage, KnowledgeDoc, LessonMode, TeachingMode, BoardMode, BoardTheme, aiLangOf } from './types';
+import { TeacherPersona, ToolType, ElementData, LessonDetail, ToolbarPosition, ChatMessage, KnowledgeDoc, LessonMode, TeachingMode, BoardMode, BoardTheme, SearchSource, aiLangOf } from './types';
 import AtlasPanel from './components/AtlasPanel';
 import SmartLabPanel from './components/SmartLabPanel';
 import StudentPickerModal from './components/StudentPickerModal';
@@ -25,6 +25,7 @@ import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { generateImageWithPollinations } from './services/geminiService';
 import { generateLesson } from './services/ai/assistant';
+import { searchWikipedia } from './services/search';
 import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider } from 'reactflow';
 
 import type { Connection, Edge, Node } from 'reactflow';
@@ -74,6 +75,11 @@ const AppContent: React.FC = () => {
   // AI & Chat State
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [lessonMode, setLessonMode] = useState<LessonMode>('full-lesson');
+  const [durationMinutes, setDurationMinutes] = useState(10);
+  const [audience, setAudience] = useState<'student' | 'class'>('class');
+  const [aiSources, setAiSources] = useState<SearchSource[]>([]);
+  const [aiProgress, setAiProgress] = useState('');
+  const aiAbortRef = useRef<AbortController | null>(null);
   const [knowledgeDocs, setKnowledgeDocs] = useState<KnowledgeDoc[]>([]);
   useEffect(() => {
     try {
@@ -397,7 +403,7 @@ const AppContent: React.FC = () => {
   
   const handleToolCall = useCallback(async (name: string, args: any, originalMessage: string) => {
       const id = args.id;
-      if (!id && name !== 'connect') {
+      if (!id && name !== 'connect' && name !== 'newBoard' && name !== 'setTheme') {
         console.error("Tool call received without an ID:", name, args);
         return;
       }
@@ -406,6 +412,20 @@ const AppContent: React.FC = () => {
       let textToSpeak = "";
 
       switch (name) {
+        case 'newBoard':
+            textToSpeak = String(args.title || '');
+            setNodes([]);
+            setEdges([]);
+            setSlides([]);
+            setCurrentSlideIndex(0);
+            setBoardMode('infinite');
+            if (args.title) setSettings(prev => ({ ...prev, topic: String(args.title) }));
+            break;
+
+        case 'setTheme':
+            if (THEME_IDS.includes(String(args.theme) as BoardTheme)) setBoardTheme(String(args.theme) as BoardTheme);
+            break;
+
         case 'connect':
             setEdges(eds => addEdge({
                 id: `edge-${args.from}-${args.to}-${Math.random()}`,
@@ -663,9 +683,13 @@ const AppContent: React.FC = () => {
 const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) => {
     const nextMode = mode || lessonMode;
     cancelSpeech();
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
     const userMsg: ChatMessage = { role: 'user', text: prompt, timestamp: Date.now() };
     setChatMessages(prev => [...prev, userMsg]);
     setIsAiLoading(true);
+    setAiProgress('');
 
     try {
       const selected = nodes.filter((n: Node) => (n as any).selected).map((n: Node) => {
@@ -684,15 +708,19 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       const allNodes = nodes.map((n: Node) => {
         const d = (n.data as any) || {};
         let out = d.text || d.title || d.content || '';
-        if (d.type === 'atlas' && Array.isArray(d.sketches) && d.sketches.length > 0) {
+        if (d.type === 'atlas' && Array.isArray(d?.sketches) && d.sketches.length > 0) {
           out = `${out} (map has ${d.sketches.length} teacher annotation stroke(s) drawn on it — be aware when guiding)`;
         }
         return out;
       }).filter(Boolean);
-      const boardSummary = allNodes.length > 0 ? allNodes.slice(0, 6).join(' | ') : undefined;
+      const boardSummary = allNodes.length > 0 ? allNodes.slice(0, 8).join(' | ') : undefined;
 
       const pdfText = (window as any).__smartboardPdfText as string | undefined;
       const pdfPages = (window as any).__smartboardPdfPages as number[] | undefined;
+
+      const searchable = new Set<LessonMode>(['full-lesson', 'full-board', 'revision', 'activities', 'explain', 'simplify', 'expand', 'summarize', 'questions', 'solve']);
+      const sources = searchable.has(nextMode) ? await searchWikipedia(prompt, aiLang) : [];
+      setAiSources(sources);
 
       const responseText = await generateLesson({
         mode: nextMode,
@@ -704,7 +732,13 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         selectedElements: selected.length > 0 ? selected : undefined,
         pdfText,
         pdfPages,
-      }, handleToolCall, (speech: string) => speakText(speech, aiLang, isMuted));
+        durationMinutes,
+        audience,
+        sources,
+      }, handleToolCall, (speech: string) => speakText(speech, aiLang, isMuted), {
+        signal: controller.signal,
+        onProgress: (text) => setAiProgress(text),
+      });
 
       if (responseText) {
         const aiMsg: ChatMessage = { role: 'model', text: responseText, timestamp: Date.now() };
@@ -714,12 +748,46 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setChatMessages(prev => [...prev, aiMsg]);
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'تم إيقاف الوكيل. ما تم رسمه محفوظ.' : 'Agent stopped. Everything drawn so far is kept.', timestamp: Date.now() }]);
+        return;
+      }
       const errorMsg: ChatMessage = { role: 'model', text: `An error occurred: ${err.message || 'Please try again.'}`, timestamp: Date.now() };
       setChatMessages(prev => [...prev, errorMsg]);
     } finally {
-      setIsAiLoading(false);
+      if (aiAbortRef.current === controller) {
+        aiAbortRef.current = null;
+        setIsAiLoading(false);
+        setAiProgress('');
+      }
     }
-  }, [lessonMode, settings, aiLang, aiIsAr, lessonDetail, knowledgeDocs, nodes, handleToolCall]);
+  }, [lessonMode, settings, aiLang, aiIsAr, lessonDetail, knowledgeDocs, nodes, handleToolCall, durationMinutes, audience, isMuted]);
+
+  const handleStopAI = useCallback(() => {
+    aiAbortRef.current?.abort();
+    aiAbortRef.current = null;
+    cancelSpeech();
+    setIsAiLoading(false);
+    setAiProgress('');
+  }, []);
+
+  const handleNewBoard = useCallback(() => {
+    handleStopAI();
+    setNodes([]);
+    setEdges([]);
+    setSlides([]);
+    setCurrentSlideIndex(0);
+    setBoardMode('infinite');
+    setAiSources([]);
+    setChatMessages(prev => [...prev, { role: 'model', text: isAr ? 'فتحت سبورة جديدة جاهزة للدرس.' : 'A new board is ready for the lesson.', timestamp: Date.now() }]);
+  }, [handleStopAI, isAr, setNodes, setEdges]);
+
+  const handleContinue = useCallback(() => {
+    submitPromptToAI(
+      isAr ? 'أكمل الدرس من حالة السبورة الحالية، ولا تكرر ما هو موجود بالفعل.' : 'Continue the lesson from the current board state; do not repeat what is already there.',
+      'continue',
+    );
+  }, [submitPromptToAI, isAr]);
 
   const handlePdfAsk = useCallback((prompt: string, mode?: string) => {
     setIsPdfOpen(false);
@@ -730,6 +798,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     setLessonMode(mode);
     const isAr = settings.language.toLowerCase().startsWith('ar');
     const presets: Record<LessonMode, string> = isAr ? {
+      'continue': 'أكمل الدرس من حالة السبورة الحالية',
+      'new-board': 'افتح سبورة جديدة',
       'full-lesson': 'حضّر درسًا كاملًا عن:',
       'full-board': 'ابنِ لوحة كاملة حول:',
       'revision': 'راجع ولخّص:',
@@ -745,6 +815,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       'arrange': 'أعد ترتيب المحدد:',
       'pdf-to-board': 'انقل صفحة PDF إلى السبورة:',
     } : {
+      'continue': 'Continue the lesson from the current board state',
+      'new-board': 'Open a new board',
       'full-lesson': 'Prepare a complete lesson on:',
       'full-board': 'Build a full board about:',
       'revision': 'Revise and summarize:',
@@ -817,6 +889,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           language={settings.language}
           onExportPdf={() => setIsPdfOpen(true)}
           onOpenBilling={() => setIsBillingOpen(true)}
+          onOpenAccount={() => { window.location.href = '/modern.html#/app/projects'; }}
         />
       )}
 
@@ -958,6 +1031,15 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               isMuted={isMuted}
               docs={knowledgeDocs}
               onOpenPdf={() => setIsPdfOpen(true)}
+              onStop={handleStopAI}
+              onNewBoard={handleNewBoard}
+              onContinue={handleContinue}
+              sources={aiSources}
+              durationMinutes={durationMinutes}
+              onDurationChange={setDurationMinutes}
+              audience={audience}
+              onAudienceChange={setAudience}
+              progress={aiProgress}
             />
           </div>
         </div>

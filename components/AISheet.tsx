@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChatMessage, LessonMode, KnowledgeDoc } from '../types';
-import { createSTT } from '../services/stt';
+import { ChatMessage, LessonMode, KnowledgeDoc, SearchSource } from '../types';
 import { sanitizeHtml } from '../lib/sanitize';
 import { MButton, Spinner, IconBtn } from './ui';
 import { loadVectorMemories } from '../services/ai/vectorMemory';
@@ -17,9 +16,19 @@ interface AISheetProps {
   isMuted?: boolean;
   docs: KnowledgeDoc[];
   onOpenPdf?: () => void;
+  onStop?: () => void;
+  onNewBoard?: () => void;
+  onContinue?: () => void;
+  sources?: SearchSource[];
+  durationMinutes?: number;
+  onDurationChange?: (minutes: number) => void;
+  audience?: 'student' | 'class';
+  onAudienceChange?: (audience: 'student' | 'class') => void;
+  progress?: string;
 }
 
 const QUICK_MODES: Array<{ mode: LessonMode; icon: string }> = [
+  { mode: 'continue', icon: 'play_circle' },
   { mode: 'full-lesson', icon: 'menu_book' },
   { mode: 'explain', icon: 'lightbulb' },
   { mode: 'revision', icon: 'summarize' },
@@ -40,12 +49,19 @@ const AISheet: React.FC<AISheetProps> = ({
   isMuted = false,
   docs,
   onOpenPdf,
+  onStop,
+  onNewBoard,
+  onContinue,
+  sources = [],
+  durationMinutes = 10,
+  onDurationChange,
+  audience = 'class',
+  onAudienceChange,
+  progress = '',
 }) => {
   const isAr = language.toLowerCase().startsWith('ar');
   const [input, setInput] = useState('');
-  const [isListening, setIsListening] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const sttRef = useRef<ReturnType<typeof createSTT> | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -58,31 +74,11 @@ const AISheet: React.FC<AISheetProps> = ({
     }
   }, [prefill, onPrefillConsumed]);
 
-  useEffect(() => () => sttRef.current?.stop(), []);
-
   const handleSend = (m?: LessonMode) => {
     if (!input.trim() || isLoading) return;
     if (m && onModeSelect) onModeSelect(m);
     onSendMessage(input, m);
     setInput('');
-  };
-
-  const toggleMic = () => {
-    if (isListening) {
-      sttRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-    const stt = createSTT(language, isMuted);
-    sttRef.current = stt;
-    if (!stt.supported) return;
-    setIsListening(true);
-    stt.start((text) => {
-      setIsListening(false);
-      if (text) onSendMessage(text);
-    }, (interim) => {
-      if (interim) setInput(interim);
-    });
   };
 
   const formatMessage = (text: string) => {
@@ -96,6 +92,8 @@ const AISheet: React.FC<AISheetProps> = ({
   const subLabel = (m: LessonMode): string => {
     const map: Record<LessonMode, { ar: string; en: string }> = {
       'full-lesson': { ar: 'حضّر درسًا كاملًا عن:', en: 'Prepare a complete lesson on:' },
+      continue: { ar: 'أكمل الدرس من حالة السبورة:', en: 'Continue from the current board:' },
+      'new-board': { ar: 'افتح سبورة جديدة:', en: 'Open a new board:' },
       'full-board': { ar: 'ابنِ لوحة كاملة حول:', en: 'Build a full board about:' },
       revision: { ar: 'راجع ولخّص:', en: 'Revise and summarize:' },
       activities: { ar: 'أنشئ أنشطة وتمارين حول:', en: 'Create activities on:' },
@@ -160,11 +158,21 @@ const AISheet: React.FC<AISheetProps> = ({
             </div>
           </div>
         ))}
+        {sources.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" dir="auto">
+            <span className="material-symbols-rounded text-sm text-primary">travel_explore</span>
+            {sources.map((source) => (
+              <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="max-w-[220px] truncate rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] text-primary hover:bg-primary/10" title={source.snippet || source.title}>
+                {source.title}
+              </a>
+            ))}
+          </div>
+        )}
         {isLoading && (
           <div className="flex justify-start">
             <div className="bg-white border border-black/5 rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-2 text-sm text-on-surface/60">
               <Spinner size={16} className="text-primary" />
-              {isAr ? 'أجهّز اللوحة...' : 'Preparing the board...'}
+              {progress ? (isAr ? 'أرسم الدرس الآن...' : 'Drawing the lesson...') : (isAr ? 'أجهّز اللوحة...' : 'Preparing the board...')}
             </div>
           </div>
         )}
@@ -187,6 +195,39 @@ const AISheet: React.FC<AISheetProps> = ({
         ))}
       </div>
 
+      {/* Agent controls */}
+      <div className="px-4 pt-2 flex items-center gap-2 overflow-x-auto scroll-thin" dir={isAr ? 'rtl' : 'ltr'}>
+        {onNewBoard && (
+          <button onClick={onNewBoard} className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 whitespace-nowrap">
+            <span className="material-symbols-rounded text-sm">add_box</span>{isAr ? 'سبورة جديدة' : 'New board'}
+          </button>
+        )}
+        {onContinue && (
+          <button onClick={onContinue} disabled={isLoading} className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 disabled:opacity-40 whitespace-nowrap">
+            <span className="material-symbols-rounded text-sm">play_circle</span>{isAr ? 'أكمل' : 'Continue'}
+          </button>
+        )}
+        {isLoading && onStop && (
+          <button onClick={onStop} className="flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 whitespace-nowrap">
+            <span className="material-symbols-rounded text-sm">stop_circle</span>{isAr ? 'إيقاف' : 'Stop'}
+          </button>
+        )}
+        {onDurationChange && (
+          <label className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 whitespace-nowrap">
+            <span className="material-symbols-rounded text-sm">timer</span>
+            <select value={durationMinutes} onChange={(e) => onDurationChange(Number(e.target.value))} className="bg-transparent outline-none">
+              {[5, 10, 15, 20, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} {isAr ? 'د' : 'min'}</option>)}
+            </select>
+          </label>
+        )}
+        {onAudienceChange && (
+          <button onClick={() => onAudienceChange(audience === 'class' ? 'student' : 'class')} className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 whitespace-nowrap">
+            <span className="material-symbols-rounded text-sm">{audience === 'class' ? 'groups' : 'person'}</span>
+            {audience === 'class' ? (isAr ? 'فصل' : 'Class') : (isAr ? 'طالب' : 'Student')}
+          </button>
+        )}
+      </div>
+
       {/* Compose */}
       <div className="px-4 py-3 border-t border-black/5">
         <div className="flex items-end gap-2">
@@ -203,7 +244,6 @@ const AISheet: React.FC<AISheetProps> = ({
             rows={1}
             className="flex-1 px-4 py-3 rounded-2xl border border-black/10 bg-surface-variant/40 focus:bg-white focus:border-primary focus:outline-none text-sm resize-none max-h-32 scroll-thin"
           />
-          <IconBtn label="Mic" icon={isListening ? 'mic' : 'mic_none'} onClick={toggleMic} active={isListening} className={isListening ? '!text-red-500' : ''} />
           <button
             onClick={() => handleSend()}
             disabled={isLoading || !input.trim()}
