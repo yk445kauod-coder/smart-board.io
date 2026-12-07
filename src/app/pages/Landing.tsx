@@ -237,10 +237,10 @@ export function LandingPage() {
     <div className="min-h-dvh bg-[#080d1e] text-slate-100">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#080d1e]/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3">
-          <Link to="/" className="flex items-center gap-2.5" aria-label="SmartBoard AI">
+          <Link to="/" className="flex items-center gap-2.5" aria-label="TAB">
             <img src="/smartboard-logo.png" alt="" className="h-9 w-9 rounded-xl object-cover" />
             <span className="leading-tight">
-              <span className="block text-sm font-black tracking-tight text-white">SmartBoard <span className="text-cyan-300">AI</span></span>
+              <span className="block text-sm font-black tracking-tight text-white">TAB <span className="text-cyan-300">The AI Board</span></span>
               <span className="block text-[10px] text-slate-400">سبورة الفصل الذكية</span>
             </span>
           </Link>
@@ -415,7 +415,7 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <img src="/smartboard-logo.png" alt="" className="h-6 w-6 rounded-md object-cover" />
-            <span>SmartBoard AI — سبورة تعليمية عربية</span>
+            <span>TAB — The AI Board</span>
           </div>
           <nav className="flex flex-wrap gap-4" aria-label="روابط قانونية">
             <Link className="hover:text-slate-300" to="/pricing">الأسعار</Link>
