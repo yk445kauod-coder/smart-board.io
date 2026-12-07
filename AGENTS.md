@@ -156,9 +156,10 @@ Set up this app on Neon.
 - `AI_APPROVED_PROVIDERS` في production = `blockrun,ovhcloud,freeai,kilo,workers-ai,openrouter,pollinations`.
 - كل keyless `prompt-only`؛ لا تُرسل أسماء طلاب/بريد/هاتف/PDF. مراجعة شروط BlockRun/Kilo التجارية وأقل من 18 ما زالت مفتوحة لكن المالك قبل المخاطرة لتوفير الحصة.
 - Workers AI و OpenRouter و Pollinations و Gemini لا تدخل production قبل مراجعة شروطها وتوثيقها.
-- **TTS keyless:** TextToSpeechH (`/api/generate`) بلا مفتاح، صوت عربي MSA/إنجليزي، وشروطه تمنح
-  حقوقاً تجارية؛ endpoint غير رسمي بلا SLA، لذلك المتصفح يعود لصوت النظام عند أي فشل. BelMasry
-  من وزارة الاتصالات مجاني لكنه يتطلب حساب Keycloak وليس keyless؛ لم يُدمج.
+- **TTS:** مزوّد TextToSpeechH أُوقف نهائياً في 2026-12-07 بعد شكوى المالك من صوت
+  كرتوني/مخيف/عميق. الإنتاج يستخدم Web Speech API فقط (`src/ai/speech.ts`)، و
+  `POST /api/orgs/:orgId/tts` يعيد 410. لا تُعِد أي TTS سحابي بلا مراجعة شروط وأذن.
+  BelMasry من وزارة الاتصالات مجاني لكنه يتطلب حساب Keycloak وليس keyless؛ لم يُدمج.
 
 ### المفاتيح (أنا أضيف القيم)
 | الاسم | الاستخدام | مكانه |

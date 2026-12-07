@@ -1,5 +1,31 @@
 # PLAN — TAB
 
+## OTP verification UX, login guard, TTS retirement, and agent ID collision (2026-12-07)
+
+- [x] **AUTH-OTP-02** ترقية صفحة `/verify` إلى تجربة OTP مقسّمة إلى 6 خانات مع لصق،
+  انتقال تلقائي، عدّاد إعادة إرسال، وتعديل البريد قبل التحقق.
+  - دليل: `src/app/components/OtpInput.tsx`، `tests/unit/otp-input.test.ts`،
+    `tests/e2e/auth-verify.spec.ts` (6/6).
+  - القبول: اللصق يوزّع الأرقام، Backspace ينتقل للخانة السابقة، والخطأ يهزّ الخانات.
+- [x] **AUTH-OTP-03** استخراج OTP تلقائياً من رابط التحقق `?otp=` أو من الحافظة عند
+  وجود إذن، مع زر لصق صريح ومسح الرمز من تاريخ المتصفح.
+  - دليل: E2E «a code in the verification link…» و«clipboard button extracts…».
+  - القبول: الرمز من الرابط يُملأ ويُزال من URL؛ زر الحافظة يملأ 6 خانات دون إرسال تلقائي.
+- [x] **AUTH-LOGIN-01** تأكيد أن تسجيل الدخول لحساب غير مُتحقق ينتهي على `/verify`،
+  مع دعم `emailVerified` و`email_verified` وقراءة الجلسة كبديل.
+  - دليل: E2E «unverified login lands on the verification page» (محاكاة Neon Auth).
+  - القبول: لا يختفي التحقق عند تسجيل الدخول، ولا يُوجّه الحساب غير المُتحقق إلى `/app`.
+- [x] **TTS-02** تعطيل مزوّد `texttospeechh` نهائياً في الإنتاج والاكتفاء بصوت المتصفح،
+  مع اختيار صوت عربي غير ذكوري وتعديل النبرة.
+  - دليل: `src/ai/speech.ts` بلا مزود بعيد، `POST /api/orgs/:orgId/tts` → 410،
+    `tests/unit/speech.test.ts` و`tests/unit/api-rbac.test.ts`.
+  - القبول: لا طلب شبكة لـ TTS من المتصفح، والنطق يظل يعمل عبر Web Speech.
+- [x] **AGENT-ID-01** منع `duplicate element id: ai-1-1-text` عند تشغيل الوكيل مع ترويسة
+  السبورة/وضع المستند عبر بادئة ID مستقلة للترويسة.
+  - دليل: `shared/ai/protocol.ts` (`idPrefix`)، `src/ai/AgentPanel.tsx`،
+    `tests/unit/document.test.ts` (تطبيق الترويسة + الدرس على نفس الأساس).
+  - القبول: IDs الترويسة والدرس لا تتقاطع، وتطبيق الأمرين معاً ينتج عنصرين.
+
 ## TAB board modes, inline simulations, export, and auth (2026-12-07)
 
 - [x] **TAB-BRAND-01** الاسم الظاهر للمنتج TAB مع الحفاظ على الوصف العربي.
