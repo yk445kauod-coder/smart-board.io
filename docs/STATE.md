@@ -17,7 +17,7 @@
 - `tests/unit/document.test.ts`: 2 tests pass (old boards default to canvas; markdown op
   becomes a single `board.document` command).
 - Full suite 191 tests, lint, typecheck, build pass locally.
-- **Production proof:** `POST /ai/lesson` mode=document returned 1 step with `markdown` (731 chars), provider `workers-ai`, 94.2s. Mobile screenshot at `docs/evidence/document-mode-mobile-2026-12-07.png`: 390px wide, no horizontal overflow, table rendered. Mermaid `mindmap` failed to render and is replaced by a fallback (not raw code).
+- **Production proof (2026-12-07):** `POST /ai/lesson` mode=document returned 1 step with `markdown` (731 chars), provider `workers-ai`, 94.2s. Mobile screenshot `docs/evidence/document-mode-mobile-2026-12-07.png` at 390×844: no horizontal overflow, table and KaTeX rendered, native mind-map cards (التبخر/التكاثف/الهطول) rendered, no `Syntax error` text, and two project board tabs (`دورة الماء`, `سبورة 2`) visible.
 
 **Not implemented / limits:**
 - True infinite canvas (P2-DOC-05) is pending. Agent-created `board.new` is implemented (P2-DOC-06).
