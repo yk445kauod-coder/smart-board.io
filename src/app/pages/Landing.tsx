@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PUBLIC_PLANS, egp } from '../../../shared/billing/public-plans';
 
@@ -115,9 +115,8 @@ const DEMO_SCENES = [
     id: 'lesson',
     kicker: 'درس كامل',
     title: 'الوكيل يبني السبورة أمامك',
-    body: 'عنوان، أهداف، رسم للمفهوم، أمثلة، تدريب، وملخص. كل خطوة تُرسم على 1600×900 وتُشرح بصوت عربي.',
+    body: 'عنوان، أهداف، رسم للمفهوم، أمثلة، تدريب، وملخص. كل خطوة تُرسم على 1600×900 وتظهر أمام الطالب.',
     image: '/demo/lesson.png',
-    voice: 'الوكيل يبني الدرس خطوة بخطوة على السبورة: عنوان، أهداف، رسم للمفهوم، ثم مثال وتدريب وملخص. كل خطوة تظهر أمام الطالب مع شرح صوتي عربي.',
   },
   {
     id: 'agent',
@@ -125,7 +124,6 @@ const DEMO_SCENES = [
     title: 'عدّل، أكمل، أو اسأل',
     body: 'أوقف الوكيل في أي لحظة، اكتب فوق ما رسمه، أو اطلب تعديلاً. كل تغيير يمر بأمر واحد، فيبقى التراجع والحفظ متسقين.',
     image: '/demo/agent.png',
-    voice: 'يمكنك إيقاف الوكيل في أي لحظة، والكتابة فوق ما رسمه بالقلم، أو طلب تعديل أو إكمال. كل تغيير يمر بأمر واحد، فيبقى التراجع والحفظ والمزامنة متسقين.',
   },
   {
     id: 'visuals',
@@ -133,7 +131,6 @@ const DEMO_SCENES = [
     title: 'مخططات ومعادلات ومحاكاة',
     body: 'Mermaid وLaTeX وPDF ومحاكاة p5/Matter داخل السبورة. الوكيل يختار الوسيلة المناسبة للدرس، لا بطاقات نصية فقط.',
     image: '/demo/mermaid.png',
-    voice: 'لا نكتفي بالبطاقات النصية. الوكيل يستخدم المخططات الانسيابية، الخرائط الذهنية، معادلات LaTeX، ملفات PDF، ومحاكاة تفاعلية داخل السبورة.',
   },
   {
     id: 'live',
@@ -141,44 +138,17 @@ const DEMO_SCENES = [
     title: 'رابط مشاهدة، يد مرفوعة، وسؤال',
     body: 'شارك رابط الدرس للطلاب. العرض للقراءة فقط، والطالب يرفع يده أو يرسل سؤالاً كتابياً أو صوتياً للمدرس الحقيقي.',
     image: '/demo/simulation.png',
-    voice: 'شارك رابط الدرس مع الطلاب. العرض للقراءة فقط، والطالب يرفع يده أو يرسل سؤالاً كتابياً أو صوتياً للمدرس الحقيقي. الوكيل لا يرد مكان المدرس.',
   },
 ] as const;
 
 function DemoTheater() {
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(false);
   const [progress, setProgress] = useState(0);
-  const voiceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const current = DEMO_SCENES[scene]!;
 
-  const stopVoice = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    voiceRef.current = null;
-  };
-
-  const speak = (index: number) => {
-    if (muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    stopVoice();
-    const utterance = new SpeechSynthesisUtterance(DEMO_SCENES[index]!.voice);
-    utterance.lang = 'ar-EG';
-    utterance.rate = 0.94;
-    utterance.pitch = 0.95;
-    const voice = window.speechSynthesis.getVoices().find((item) => item.lang.startsWith('ar'));
-    if (voice) utterance.voice = voice;
-    voiceRef.current = utterance;
-    window.speechSynthesis.speak(utterance);
-  };
-
   useEffect(() => {
-    if (!playing) {
-      stopVoice();
-      return;
-    }
-    speak(scene);
+    if (!playing) return;
     const id = window.setInterval(() => {
       setProgress((value) => {
         if (value >= 100) {
@@ -189,16 +159,11 @@ function DemoTheater() {
       });
     }, 100);
     return () => window.clearInterval(id);
-    // Voice is restarted only when the scene or play state changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, scene]);
-
-  useEffect(() => () => stopVoice(), []);
 
   const go = (index: number) => {
     setScene(index);
     setProgress(0);
-    if (playing) speak(index);
   };
 
   return (
@@ -209,15 +174,12 @@ function DemoTheater() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
             <p className="text-xs font-bold tracking-[0.2em] text-cyan-300">شاهد المنتج</p>
-            <h2 className="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl">مشاهد حقيقية من السبورة، بصوت.</h2>
+            <h2 className="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl">مشاهد حقيقية من السبورة.</h2>
             <p className="mt-3 text-sm leading-8 text-slate-400">أربع لقطات من المنتج الفعلي: درس، وكيل، وسائل بصرية، وفصل مباشر. شغّل العرض أو تنقّل بين المشاهد.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setPlaying((value) => !value)} className="rounded-xl bg-cyan-300 px-5 py-2.5 text-sm font-bold text-[#061224] hover:bg-cyan-200">
-              {playing ? 'إيقاف العرض' : 'شغّل العرض بالصوت'}
-            </button>
-            <button type="button" onClick={() => { setMuted((value) => !value); if (!muted) stopVoice(); }} className="rounded-xl border border-white/20 px-4 py-2.5 text-sm text-slate-200 hover:bg-white/10">
-              {muted ? 'تشغيل الصوت' : 'كتم الصوت'}
+              {playing ? 'إيقاف العرض' : 'شغّل العرض'}
             </button>
           </div>
         </div>
@@ -244,7 +206,7 @@ function DemoTheater() {
               <span className="h-2 w-2 rounded-full bg-rose-400" />
               <span className="h-2 w-2 rounded-full bg-amber-300" />
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="mr-auto text-[10px] text-slate-400">SmartBoard AI · {current.kicker}</span>
+              <span className="mr-auto text-[10px] text-slate-400">TAB · {current.kicker}</span>
               <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2 py-0.5 text-[9px] text-emerald-200">LIVE DEMO</span>
             </div>
             <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-slate-900">
@@ -255,7 +217,7 @@ function DemoTheater() {
               </div>
               <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-slate-950/70 px-2.5 py-1 text-[10px] text-white backdrop-blur">
                 <span className={`h-1.5 w-1.5 rounded-full ${playing ? 'animate-pulse bg-emerald-400' : 'bg-slate-400'}`} />
-                {playing ? 'يشرح الآن' : 'جاهز'}
+                {playing ? 'يعرض الآن' : 'جاهز'}
               </div>
             </div>
             <div className="flex items-center justify-between gap-2 px-2 py-2 text-[10px] text-slate-500">

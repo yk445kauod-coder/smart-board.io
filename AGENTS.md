@@ -356,7 +356,7 @@ Set up this app on Neon.
 
 ## 12. رحلة المنتج (2026-12-07)
 
-- `/` — Landing مع `DemoTheater` (4 مشاهد حقيقية، تشغيل/صوت متصفح).
+- `/` — Landing مع `DemoTheater` (4 مشاهد حقيقية، تشغيل تلقائي بلا سرد صوتي).
 - `/app/onboarding` — المرشد: دور + مادة/صفوف + مشروع/سبورة + دليل. يخزّن محلياً.
 - `/app/study` — سبورة طالب محلية مع AgentPanel وPDF Lab؛ ليست مزامنة سحابية.
 - `/app/boards/:id?live=1&share=...` — عرض مباشر read-only + `LiveInteractions`.
