@@ -24,13 +24,21 @@
   `simulation-periodic-table-2026-12-07.png`, `simulation-pendulum-2026-12-07.png`,
   `simulation-matter-playground-2026-12-07.png`.
 - `pnpm build`: runtime chunk 1,142.91 kB (278.35 kB gzip), lazy; existing chunk warnings.
+- `pnpm verify`: exit 0 — lint, typecheck, 194 unit tests, isolation skip, build, 19 E2E passed / 10 skipped.
+- Production `https://smartboard-eg.pages.dev/board` (guest document with an interactive water-cycle):
+  iframe rendered, `p5=function`, `Matter=object`, `canvases=1`, `.vapor=34`; screenshot
+  `docs/evidence/simulation-production-modal-2026-12-07.png`.
+- CI `verify` and both Cloudflare Pages projects completed successfully (commit `30c234e`).
 
 **Limits:**
 - p5 is LGPL-2.1; keep it unmodified and preserve the license notice. Matter is MIT.
 - Presets are fixed HTML, not typed `SimulationSpec` templates; agent code is still raw
   JS inside the sandbox (P2-SIM-01 remains open).
 - Runtime chunk is large for slow networks; only loaded when a simulation is opened.
-- Not yet tested on a physical tablet/pen; production gallery flow is pending deployment.
+- Not yet tested on a physical tablet/pen.
+- The gallery button/insertion flow was not exercised with an authenticated account (guest boards
+  are read-only); the preset iframe/runtime path was tested in production via a guest board.
+  Marked untested, not claimed as verified.
 
 ## 3.8 Document-like Lesson and project board tabs (2026-12-07)
 
