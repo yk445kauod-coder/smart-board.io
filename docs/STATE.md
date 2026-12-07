@@ -1,5 +1,63 @@
 # STATE — SmartBoard AI
 
+## 3.6 Lesson media, mind maps, and the compact-protocol root cause (2026-12-07)
+
+**Trigger:** owner reported that the default AI teacher cannot draw or add content,
+that mobile UI is broken, and that the TTS voice sounds like a children's cartoon.
+The owner then asked for much stronger graphics/simulations, images, SVG, experiments,
+full LaTeX, and animation.
+
+**Root cause found and fixed:** the keyless compact prompt emits `{"op":"write",...}`,
+but `normalizeBoardCommand` read only `action/type/command/name`, so every compact
+command was rejected. `op` is now accepted, short names are aliased, and compact
+`w/h` map to `width/height` for shapes. This was the main reason lessons looked empty.
+
+**Changed:**
+1. `services/ai/omnirouter/providers.ts` — accept `op`, map compact aliases
+   (`write`, `title`, `sticky`, `rect`, `ellipse`, `line`, `path`, ...), and map
+   compact shape sizes. `services/ai/omnirouter/boardSchema.ts` lays Arabic boards
+   out from the right edge.
+2. `shared/ai/protocol.ts` — new `image` op (https only) and `svg` op (static SVG,
+   rejects script/foreignObject/on*/javascript:); both become `image` elements through
+   `BoardCommand`. `requireVisual` accepts them.
+3. `shared/ai/prompt.ts` — asks for a Mermaid mind map, images, static SVG, full LaTeX,
+   and annotation lines around formulas. Compact prompt also emits `mindmap`/`list`.
+4. `src/ai/speech.ts` / `src/ai/tts.ts` — rate 0.92 / pitch 0.96 for browser speech;
+   remote voice pitch lift removed.
+5. `src/app/pages/Project.tsx` / `src/app/components/Shell.tsx` — mobile-first header,
+   empty state, and logical spacing (`ms-auto`).
+6. `docs/SIMULATION_LIBRARIES.md` — research: p5.js + Matter.js + Mafs + D3 +
+   Anime.js; Three.js/Rapier lazy; PhET is CC BY-NC and **not allowed commercially**
+   without a license; NetLogo GPL is a poor fit.
+
+**Production evidence (Worker `ff20a1e5-2466-4b9c-a055-9e773e89278f`):**
+```text
+POST /api/orgs/:id/ai/lesson (Arabic water cycle, grade 5, 10 min)
+200 provider=blockrun model=nvidia/nemotron-3.5-bolt
+title=دورة الماء في الطبيعة steps=9
+step2 ops=[mermaid] code="mindmap\n  root((دورة الماء))\n    التبخر\n    التكاثف\n    الهطول"
+step3 ops=[mermaid] code="flowchart TD ..."
+cleanup DELETE /api/me → 200
+```
+This proves the model now returns a real 9-step lesson with a mind map, not an empty
+board. It does **not** prove the mobile rendering or the voice quality on a physical
+device.
+
+**Gemini TTS:** the owner asked for Gemini TTS. It remains disabled: the project rule
+and ADR-070/ADR-085 forbid Gemini API for apps aimed at under-18 users, and no
+production key is added. Current voice is browser speech + configured Edge proxy,
+with calmer prosody. Piper is the next candidate but needs a voice-license review.
+
+**Known limits / not tested:**
+- `image` URLs can break; no proxy/MIME validation yet.
+- `svg` is static, not interactive. Real interactive simulations need P2-SIM-01
+  (sandboxed iframe, p5/Matter/Mafs) and are **not implemented**.
+- Animation is step-by-step lesson playback only; no stroke-draw animation yet.
+- No physical-device voice test; no mobile screenshot after this deploy yet.
+- The owner's request for "much more than a normal teacher" is broader than this
+  increment; see P2-SIM-01/02/03 in `docs/PLAN.md`.
+
+
 ## 3.5 Production release 1.0.2 and SMTP proof (2026-12-06)
 
 **Trigger:** owner asked to enable SMTP and ship a new release with the new settings.

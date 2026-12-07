@@ -262,6 +262,18 @@
   - القبول: إصبعان يكبّران/يصغّران حول مركز اللمس؛ إصبع واحد يرسم كما هو.
 - [x] **P2-VIS-04** برومبت diagram-first يمنع بطاقات النص. — دليل: `shared/ai/prompt.ts`.
   - القبول: كل خطوة تطلب عملية رسم حقيقية، والمستطيل لا يُستخدم كخلفية نص.
+- [x] **P2-VIS-09** `image` op: رابط https فقط، يُتحقق في Zod ويُضاف كـ`ImageElement` عبر `BoardCommand`. — دليل: `shared/ai/protocol.ts` + اختبار «renders a safe https image and a static SVG».
+  - القبول: http أو رابط غير صالح يُرفض، والدرس لا يفشل كله بسبب صورة واحدة.
+- [x] **P2-VIS-10** `svg` op ثابت: SVG بلا script/event handlers/foreignObject، يُحوَّل إلى data URI ويُعرض كصورة. — دليل: نفس الاختبار + اختبار «rejects unsafe SVG».
+  - القبول: SVG تفاعلي حقيقي غير مدعوم بعد؛ التجارب التفاعلية عبر `tool:science` أو عنصر simulation لاحقاً.
+- [ ] **P2-SIM-01** عنصر `simulation` آمن (p5.js + Matter.js + Mafs) داخل iframe sandbox، والوكيل يختار قالباً ومعاملات لا كود JS خام.
+  - القبول: قالب دورة ماء تفاعلي يعمل على 390px، بلا شبكة داخل الـiframe، ويُحفظ كـspec لا كصورة.
+  - المرجع: `docs/SIMULATION_LIBRARIES.md`.
+- [ ] **P2-SIM-02** حركة الرسم: Anime.js لرسم الخطوط/الظهور المتدرج مع احترام `prefers-reduced-motion`.
+  - القبول: خطوة الدرس ترسم بسلاسة، ولا ترسم كل العناصر دفعة واحدة.
+- [ ] **P2-SIM-03** تقييم PhET/NetLogo: **ممنوع في الإنتاج التجاري** بلا ترخيص تجاري (CC BY-NC / GPL). بديل: SceneryStack MIT + قوالبنا.
+  - القبول: لا أصول PhET في الحزمة النهائية.
+
 - [ ] **P2-VIS-05** generic concept-map fallback للموضوعات غير المطابقة.
 - [ ] **P2-VIS-06** معرض قوالب في المكتبة (مدرس يختار قالباً ويعدّله).
 - [ ] **P2-LRN-01** دورة تشخيص → شرح → تمرين → تلخيص، وحفظ التقدم.
