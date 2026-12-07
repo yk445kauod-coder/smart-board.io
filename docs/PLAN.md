@@ -389,7 +389,9 @@
     `emailVerified=false` إلى `/verify`؛ وكل مسارات بيانات المؤسسة ترجع
     `403 email_not_verified` لغير الموثق. الاستثناء `/api/me` و`/api/consent` فقط.
   - دليل: تغيير `wrangler-api.toml` + `RequireAuth` + `SessionUser.emailVerified`؛
-    اختبار إنتاج بحساب غير موثق بعد النشر (في STATE §3.5).
+    Worker منشور `219aaf54-733a-471a-b35f-3d79576944b9`؛ حساب غير موثق: `/api/me` 200،
+    `POST /api/orgs` 403 `email_not_verified`؛ بعد التحقق: `verify-email` 200 و`POST /api/orgs`
+    تجاوز بوابة التحقق إلى `403 consent_required`. اختبار وحدة `auth-gate.test.ts` (4 حالات).
 - [x] **P1-APK-03** تحديث محتوى APK من الويب بدل حرق الـsource في الحزمة.
   - القبول: `tauri.android.conf.json` يحمّل `https://smartboard-eg.pages.dev`؛ APK جديد يفتح
     النسخة الحالية من الموقع.
