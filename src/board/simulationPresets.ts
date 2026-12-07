@@ -26,6 +26,7 @@ body{margin:0;background:#f8fafc}
 .controls button{border:0;border-radius:9px;padding:7px 12px;background:var(--accent);color:#fff;font-weight:700;font-family:inherit;cursor:pointer}
 .controls button.ghost{background:#f1f5f9;color:#334155}
 .hint{font-size:11px;color:var(--muted);margin:8px 2px 0}
+.vapor{position:absolute;border-radius:50%;background:rgba(2,132,199,.8);transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 `;
 
 function simulationHtml(input: { title: string; subtitle: string; accent?: string; body: string; script: string }): string {
@@ -39,7 +40,7 @@ const waterCycle = simulationHtml({
   title: 'دورة الماء',
   subtitle: 'اضغط «تشغيل» وراقب التبخر والتكاثف والهطول. حرّك الحرارة والسرعة.',
   accent: '#0284c7',
-  body: `<div class="stage" id="stage"></div>
+  body: `<div class="stage" id="stage" style="position:relative"><div id="vaporLayer" style="position:absolute;inset:0;pointer-events:none;z-index:2"></div></div>
 <div class="controls">
   <label>حرارة الشمس <input id="heat" type="range" min="0.4" max="2" step="0.1" value="1"></label>
   <label>سرعة الحركة <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1"></label>
@@ -48,16 +49,20 @@ const waterCycle = simulationHtml({
 <p class="hint">انقر داخل المشهد لإضافة بخار. لا شبكة: كل الجسيمات تُحسب داخل المتصفح.</p>`,
   script: `
 new p5(function(p){
-  var clouds=[], rain=[], vapor=[], t=0, paused=false, heat=1, speed=1;
-  var heatInput, speedInput, pauseBtn;
+  var clouds=[], rain=[], vapor=[], vaporEls=[], t=0, paused=false, heat=1, speed=1;
+  var heatInput, speedInput, pauseBtn, vaporLayer;
+  function makeVapor(x,y,r){
+    vapor.push({x:x,y:y,r:r,s:.5+Math.random()});
+    var el=document.createElement('div'); el.className='vapor'; vaporLayer.appendChild(el); vaporEls.push(el);
+  }
   function reset(){
     clouds=[]; rain=[]; vapor=[]; t=0;
     for(var i=0;i<5;i++) clouds.push({x:100+i*170,y:110+Math.sin(i)*28,w:130,water:55+i*5});
-    for(var j=0;j<34;j++) vapor.push({x:80+Math.random()*760,y:330+Math.random()*60,r:3+Math.random()*4,s:.5+Math.random()});
+    for(var j=0;j<34;j++) makeVapor(80+Math.random()*760,330+Math.random()*60,3+Math.random()*4);
   }
   p.setup=function(){
     p.createCanvas(900,520).parent('stage');
-    p.textFont('Tahoma'); p.pixelDensity(1); reset();
+    p.textFont('Tahoma'); p.pixelDensity(1); vaporLayer=document.getElementById('vaporLayer'); reset();
     heatInput=document.getElementById('heat'); speedInput=document.getElementById('speed'); pauseBtn=document.getElementById('pause');
     heatInput.oninput=function(){heat=+this.value};
     speedInput.oninput=function(){speed=+this.value};
@@ -88,13 +93,13 @@ new p5(function(p){
     for(i=0;i<vapor.length;i++){
       var v=vapor[i]; if(!paused){v.y-=.45*v.s*heat; v.x+=Math.sin(t+v.y*.03)*.5}
       if(v.y<150){v.y=360+Math.random()*30; v.x=80+Math.random()*760}
-      p.push(); p.noStroke(); p.fill(2,132,199,220); p.circle(v.x,v.y,v.r*2.3); p.pop();
+      var el=vaporEls[i]; if(el){el.style.left=(v.x/900*100)+'%'; el.style.top=(v.y/520*100)+'%'; el.style.width=(v.r*2.3/900*100)+'%'; el.style.height=(v.r*2.3/520*100)+'%'}
     }
     for(i=rain.length-1;i>=0;i--){var d=rain[i]; if(!paused)d.y+=d.vy*speed; p.stroke('#38bdf8'); p.strokeWeight(2); p.line(d.x,d.y,d.x-3,d.y+11); if(d.y>390)rain.splice(i,1)}
     p.noStroke(); p.fill('#0f172a'); p.textAlign(p.CENTER,p.TOP); p.textSize(12);
     p.text('حرارة: '+heat.toFixed(1)+'×   بخار: '+vapor.length+'   مطر: '+rain.length,450,500);
   };
-  p.mousePressed=function(){if(p.mouseX>0&&p.mouseX<900&&p.mouseY>0&&p.mouseY<520){vapor.push({x:p.mouseX,y:p.mouseY,r:4,s:1})}};
+  p.mousePressed=function(){if(p.mouseX>0&&p.mouseX<900&&p.mouseY>0&&p.mouseY<520){makeVapor(p.mouseX,p.mouseY,4)}};
 });`,
 });
 
@@ -102,7 +107,7 @@ const pendulum = simulationHtml({
   title: 'البندول — قانون الطاقة',
   subtitle: 'اسحب الكرة، غيّر الطول والجاذبية، وراقب تحول الطاقة.',
   accent: '#7c3aed',
-  body: `<div class="stage" id="stage"></div>
+  body: `<div class="stage" id="stage" style="position:relative"><div id="vaporLayer" style="position:absolute;inset:0;pointer-events:none;z-index:2"></div></div>
 <div class="controls">
   <label>الطول <input id="len" type="range" min="120" max="380" step="5" value="300"></label>
   <label>الجاذبية <input id="grav" type="range" min="0.2" max="2" step="0.1" value="1"></label>
@@ -151,7 +156,7 @@ const waves = simulationHtml({
   title: 'تداخل الموجات',
   subtitle: 'موجتان تنتشران من مصدرين؛ راقب البناء والهدام عند تغيير التردد والمسافة.',
   accent: '#0891b2',
-  body: `<div class="stage" id="stage"></div>
+  body: `<div class="stage" id="stage" style="position:relative"><div id="vaporLayer" style="position:absolute;inset:0;pointer-events:none;z-index:2"></div></div>
 <div class="controls">
   <label>تردد 1 <input id="f1" type="range" min="1" max="8" step="0.1" value="3"></label>
   <label>تردد 2 <input id="f2" type="range" min="1" max="8" step="0.1" value="3.6"></label>
@@ -193,7 +198,7 @@ const genetics = simulationHtml({
   title: 'علم الوراثة — مربع بونت',
   subtitle: 'اختر genotypes الآباء، شاهد الاحتمالات والنسب، ثم اسحب عينة عشوائية.',
   accent: '#16a34a',
-  body: `<div class="stage" id="stage"></div>
+  body: `<div class="stage" id="stage" style="position:relative"><div id="vaporLayer" style="position:absolute;inset:0;pointer-events:none;z-index:2"></div></div>
 <div class="controls">
   <label>الأب 1 <select id="p1"><option>AA</option><option selected>Aa</option><option>aa</option></select></label>
   <label>الأب 2 <select id="p2"><option>AA</option><option selected>Aa</option><option>aa</option></select></label>
@@ -296,7 +301,7 @@ const matterPlayground = simulationHtml({
   title: 'مختبر التصادم — Matter.js',
   subtitle: 'أضف كرات، غيّر الجاذبية والارتداد، وشاهد التصادمات والطاقة.',
   accent: '#ea580c',
-  body: `<div class="stage" id="stage"></div>
+  body: `<div class="stage" id="stage" style="position:relative"><div id="vaporLayer" style="position:absolute;inset:0;pointer-events:none;z-index:2"></div></div>
 <div class="controls">
   <label>الجاذبية <input id="grav" type="range" min="0" max="2" step="0.1" value="1"></label>
   <label>الارتداد <input id="bounce" type="range" min="0" max="1" step="0.05" value="0.72"></label>
