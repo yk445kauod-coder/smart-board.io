@@ -31,7 +31,9 @@ async function getMermaid() {
 
 function normalizeMindmap(code: string): string {
   if (!/^\s*mindmap\b/i.test(code)) return code;
-  const lines = code.split(/\r?\n/).slice(1).map((line) => line.trim()).filter(Boolean);
+  const all = code.split(/\r?\n/);
+  const start = all.findIndex((line) => /^\s*mindmap\b/i.test(line));
+  const lines = all.slice(start + 1).map((line) => line.trim()).filter(Boolean);
   const rootLine = lines.shift() ?? '';
   const root = rootLine.match(/^\((.*)\)$|^\(\((.*)\)\)$|^(.+?)\(\((.*)\)\)$/);
   const label = (root?.[1] ?? root?.[2] ?? root?.[4] ?? root?.[3] ?? rootLine).replace(/[()]/g, '').trim() || 'الموضوع';

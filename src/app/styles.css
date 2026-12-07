@@ -305,6 +305,10 @@
   border-radius: 0.75rem;
 }
 .markdown-body hr { margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0; }
+.markdown-body .md-mindmap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.9rem; margin: 1rem 0; padding: 1rem; border-radius: 1rem; background: #f0fdf4; border: 1px solid #bbf7d0; }
+.markdown-body .md-mindmap-root { flex: 0 0 auto; border-radius: 999px; background: #059669; padding: 0.7rem 1.1rem; color: #fff; font-weight: 800; font-size: 0.9rem; text-align: center; }
+.markdown-body .md-mindmap-branches { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.markdown-body .md-mindmap-branch { border: 1px solid #a7f3d0; border-radius: 999px; background: #fff; padding: 0.45rem 0.8rem; color: #065f46; font-size: 0.78rem; font-weight: 600; }
 .markdown-body .md-diagram-fallback { margin: 1rem 0; border: 1px dashed #f59e0b; border-radius: 0.75rem; background: #fffbeb; padding: 0.9rem; color: #92400e; font-size: 0.8rem; text-align: center; }
 .markdown-body .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.4rem 0; }
 
