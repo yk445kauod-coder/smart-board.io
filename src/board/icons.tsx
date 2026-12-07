@@ -5,7 +5,7 @@ export type IconName =
   | 'rect' | 'ellipse' | 'triangle' | 'line' | 'arrow' | 'pan'
   | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'fit' | 'trash'
   | 'copy' | 'save' | 'back' | 'download' | 'library' | 'check' | 'cloud-off' | 'sparkles' | 'pdf' | 'live'
-  | 'more' | 'palette' | 'shapes' | 'close';
+  | 'more' | 'palette' | 'shapes' | 'close' | 'atom';
 
 const paths: Record<IconName, ReactNode> = {
   select: <path d="M5 3l14 9-6 1.5L10 20 5 3z" />,
@@ -40,6 +40,7 @@ const paths: Record<IconName, ReactNode> = {
   palette: <><path d="M12 3a9 9 0 100 18h1.5a2.5 2.5 0 000-5H12a2 2 0 010-4h4.5A4.5 4.5 0 0021 7.5C21 5 17 3 12 3z" /><circle cx="7.5" cy="10" r="1" fill="currentColor" /><circle cx="9.5" cy="6.5" r="1" fill="currentColor" /><circle cx="14" cy="6.5" r="1" fill="currentColor" /></>,
   shapes: <><rect x="3" y="3" width="8" height="8" rx="1" /><circle cx="17" cy="17" r="4" /><path d="M3 21l4-8 4 8H3z" /></>,
   close: <><path d="M6 6l12 12M18 6L6 18" /></>,
+  atom: <><circle cx="12" cy="12" r="1.7" fill="currentColor" /><ellipse cx="12" cy="12" rx="9" ry="3.8" /><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(120 12 12)" /></>,
 };
 
 export function Icon({ name, ...props }: { name: IconName } & SVGProps<SVGSVGElement>) {

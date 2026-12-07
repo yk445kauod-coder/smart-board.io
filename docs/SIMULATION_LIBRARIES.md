@@ -99,3 +99,17 @@ type SimulationSpec = {
 - SceneryStack MIT libraries: https://github.com/scenerystack/community
 - PhET commercial licensing change: https://phetsims.substack.com/p/a-small-change-to-support-a-big-mission
 - NetLogo GPL-2.0: https://github.com/NetLogo/NetLogo
+
+
+## Implementation status (2026-12-07)
+
+- **Done:** p5.js 1.11.10 + Matter.js 0.20.0 are bundled as a lazy `simulationRuntime`
+  chunk and injected into the existing `sandbox="allow-scripts"` iframe. The CSP still
+  blocks network (`connect-src 'none'`). No CDN, no API key, no server.
+- **Presets:** water cycle, Matter pendulum, wave interference, genetics/Punnett,
+  118-element periodic table, Matter collision lab. They live in
+  `src/board/simulationPresets.ts` and open from **مختبر المحاكاة** in the board toolbar.
+- **Agent:** the prompt exposes `p5` and `Matter` globals and asks for self-contained
+  HTML with local controls.
+- **Still open:** a typed `SimulationSpec` (template + parameters) instead of raw JS;
+  Mafs/Three.js/Rapier; legal review of p5 LGPL distribution and third-party content.

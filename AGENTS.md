@@ -23,6 +23,8 @@
 - `worker/` — Worker قديم على **D1** (auth/billing/admin/orgs/push). **لا يُحذف**، وغير منشور كمسار إنتاج بعد قرار Neon. التفاصيل في `docs/MIGRATION_D1_TO_NEON.md`.
 - `api/` — Worker API الإنتاجي (Hono + Neon Postgres + Neon Auth + Realtime + S3 storage).
 - `shared/` — عقود Zod المشتركة بين الواجهة والـ API والاختبارات.
+- `src/board/simulationRuntime.ts` — p5.js + Matter.js خام، يُحمّل كسولاً ويُحقن داخل sandbox فقط.
+  لا تحمّلهما من CDN ولا تمنح الـiframe `allow-same-origin`.
 - `db/` — مخطط Drizzle وmigrations وRLS وطبقة `withOrg`/`withUser`.
 - `tests/unit/` — Vitest؛ `tests/integration/isolation.ts` — عزل RLS حقيقي؛ `tests/e2e/` — Playwright.
 - `docs/` — PLAN / STATE / DECISIONS / MIGRATION_D1_TO_NEON / RLS / API / ADMIN.

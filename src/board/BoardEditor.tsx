@@ -21,7 +21,9 @@ import {
 } from '../../shared/board/reducer';
 import { elementBounds, findFreeSpot, hitTest, normalizeBox } from '../../shared/board/geometry';
 import { Icon, type IconName } from './icons';
-import { interactiveDocument } from '../../shared/board/interactive';
+import { interactiveDocument, type InteractiveRuntime } from '../../shared/board/interactive';
+import { SimulationGallery } from './SimulationGallery';
+import type { SimulationPreset } from './simulationPresets';
 
 export type SaveState = 'saved' | 'saving' | 'dirty' | 'offline' | 'error';
 
@@ -50,13 +52,24 @@ function BoardImage({ element }: { element: Extract<BoardElement, { kind: 'image
 function InteractiveModal({ element, onClose }: { element: Extract<BoardElement, { kind: 'interactive' }>; onClose: () => void }) {
   const [running, setRunning] = useState(true);
   const [runKey, setRunKey] = useState(0);
+  const [runtime, setRuntime] = useState<InteractiveRuntime | null>(null);
+  const [runtimeError, setRuntimeError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void import('./simulationRuntime')
+      .then(({ SIMULATION_LIBRARIES }) => { if (active) setRuntime(SIMULATION_LIBRARIES); })
+      .catch((error: unknown) => {
+        if (active) setRuntimeError(error instanceof Error ? error.message : 'تعذّر تحميل محرك المحاكاة');
+      });
+    return () => { active = false; };
+  }, []);
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/75 p-2 sm:p-6" dir="rtl" role="dialog" aria-modal="true" aria-label={element.title}>
       <div className="flex h-full max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 sm:px-4">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-slate-900">{element.title}</p>
-            <p className="text-[11px] text-slate-500">تفاعلي مولّد — يعمل معزولاً بلا شبكة</p>
+            <p className="text-[11px] text-slate-500">تفاعلي مولّد — p5.js + Matter.js داخل sandbox بلا شبكة</p>
           </div>
           <button type="button" className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => { setRunning((value) => !value); setRunKey((value) => value + 1); }}>
             {running ? 'إيقاف' : 'تشغيل'}
@@ -65,11 +78,15 @@ function InteractiveModal({ element, onClose }: { element: Extract<BoardElement,
           <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700" onClick={onClose}>إغلاق</button>
         </div>
         <div className="relative min-h-0 flex-1 bg-slate-50">
-          {running ? (
+          {runtimeError ? (
+            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-rose-700">{runtimeError}</div>
+          ) : running && !runtime ? (
+            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-slate-500">جارٍ تحميل محرك المحاكاة…</div>
+          ) : running && runtime ? (
             <iframe
               key={runKey}
               title={element.title}
-              srcDoc={interactiveDocument(element.html)}
+              srcDoc={interactiveDocument(element.html, runtime)}
               sandbox="allow-scripts"
               referrerPolicy="no-referrer"
               className="h-full w-full border-0"
@@ -257,6 +274,7 @@ export function BoardEditor({
   const focusTimerRef = useRef<number | null>(null);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
   const [interactive, setInteractive] = useState<Extract<BoardElement, { kind: 'interactive' }> | null>(null);
+  const [simulationOpen, setSimulationOpen] = useState(false);
   const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
 
   const stageRef = useRef<Konva.Stage>(null);
@@ -364,6 +382,25 @@ export function BoardEditor({
       }
     });
   }, []);
+
+  const insertSimulation = useCallback((preset: SimulationPreset) => {
+    const w = 780;
+    const h = 460;
+    const spot = findFreeSpot(doc, w, h, { x: 700, y: 180 });
+    const element: BoardElement = {
+      id: `interactive-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      kind: 'interactive',
+      ...spot,
+      w,
+      h,
+      title: preset.title,
+      html: preset.html,
+    };
+    run({ type: 'element.add', element });
+    setSimulationOpen(false);
+    setInteractive(element);
+  }, [doc, run]);
+
 
   useEffect(() => {
     if (!readOnly || initialDoc === lastLiveDoc.current) return;
@@ -1154,6 +1191,11 @@ export function BoardEditor({
               <Icon name="pdf" className="h-5 w-5" />
             </button>
           )}
+          {!readOnly && (
+            <button type="button" className="tool-btn !text-cyan-700 hover:!bg-cyan-50" onClick={() => setSimulationOpen(true)} aria-label="مختبر المحاكاة" title="مختبر المحاكاة">
+              <Icon name="atom" className="h-5 w-5" />
+            </button>
+          )}
           {!readOnly && onAgentOpen && (
             <button type="button" className="tool-btn !text-emerald-700 hover:!bg-emerald-50" onClick={onAgentOpen} aria-label="المدرس الذكي" title="المدرس الذكي">
               <Icon name="sparkles" className="h-5 w-5" />
@@ -1479,6 +1521,7 @@ export function BoardEditor({
                 {mobileAction('نسخ', 'copy', duplicateSelected, !selectedId)}
                 {mobileAction('حذف', 'trash', deleteSelected, !selectedId)}
                 {mobileAction('أشكال', 'shapes', () => setMobilePanel('shapes'))}
+                {mobileAction('محاكاة', 'atom', () => setSimulationOpen(true))}
                 {onSaveToLibrary && mobileAction('المكتبة', 'library', () => onSaveToLibrary(doc))}
                 <button type="button" className="mobile-action" onClick={download} aria-label="تنزيل صورة">
                   <Icon name="download" className="h-5 w-5" />
@@ -1495,6 +1538,7 @@ export function BoardEditor({
           </div>
         </div>
       )}
+      {simulationOpen && <SimulationGallery onPick={insertSimulation} onClose={() => setSimulationOpen(false)} />}
       {interactive && <InteractiveModal element={interactive} onClose={() => setInteractive(null)} />}
     </div>
   );

@@ -276,7 +276,9 @@
 - [ ] **P2-DOC-05** السبورة اللانهائية الحقيقية: canvas بلا حدود ثابتة مع حفظ viewport. (مؤجل)
 - [x] **P2-DOC-06** الوكيل ينشئ سبورة جديدة بدل مسح الحالية: `newBoard` op → `board.new` → `createSiblingBoard` (API) — دليل: `tests/unit/document.test.ts` + `BoardPage.onAgentApply`.
 
-- [ ] **P2-SIM-01** عنصر `simulation` آمن (p5.js + Matter.js + Mafs) داخل iframe sandbox، والوكيل يختار قالباً ومعاملات لا كود JS خام.
+- [x] **P2-SIM-01a** حقن p5.js 1.11.10 + Matter.js 0.20.0 داخل sandbox كـchunk كسول، مع CSP بلا شبكة؛ الوكيل يكتب `interactive` ويستخدم `p5`/`Matter` مباشرة. — دليل: `src/board/simulationRuntime.ts` + `shared/board/interactive.ts` + اختبار الحقن.
+- [x] **P2-SIM-01b** مكتبة 6 محاكيات جاهزة (دورة الماء، بندول Matter، موجات، وراثة، جدول دوري 118 عنصراً، مختبر تصادم) + معرض «مختبر المحاكاة». — دليل: `src/board/simulationPresets.ts` + `SimulationGallery` + لقطات `docs/evidence/simulation-*`.
+- [ ] **P2-SIM-01** عنصر `simulation` آمن (p5.js + Matter.js + Mafs) بقوالب ومعاملات typed بدل كود JS خام، والوكيل يختار قالباً ومعاملات.
   - القبول: قالب دورة ماء تفاعلي يعمل على 390px، بلا شبكة داخل الـiframe، ويُحفظ كـspec لا كصورة.
   - المرجع: `docs/SIMULATION_LIBRARIES.md`.
 - [ ] **P2-SIM-02** حركة الرسم: Anime.js لرسم الخطوط/الظهور المتدرج مع احترام `prefers-reduced-motion`.
