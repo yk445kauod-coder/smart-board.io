@@ -1303,7 +1303,8 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
 - صور: `docs/evidence/journey-2026-12-07/` (onboarding, landing hero/demo/mobile,
   live student/teacher inbox, founder admin).
 - Worker منشور: `smartboard-ai-api` version `447cbf3e-29b0-46bb-8d07-8425e58fceda` (النشر الأول `45ea4c28-c623-4806-adc9-c556b7ae0535`).
-- Pages منشور: `https://441d5f14.smartboard-eg.pages.dev` و`https://smartboard-eg.pages.dev` (200) مع `/demo/lesson.png`.
+- Pages منشور: `https://36ae2bd4.smartboard-eg.pages.dev` و`https://smartboard-eg.pages.dev` (200) مع `/demo/lesson.png`؛ ومعاينة الفرع `https://journey-onboarding-live.smartboard-eg.pages.dev`.
+- **ملاحظة CI:** فحص GitHub المسمى `Cloudflare Pages: smartboard-eg` أبلغ `failure` رغم أن لوحة Cloudflare تسجل النشر `success` (deployment `1b236663`)، و`wrangler pages deploy --branch main` نجح يدوياً. تحقق `verify` على GitHub نجح. هذه إشارة تكامل GitHub/Cloudflare تحتاج متابعة، وليست فشل بناء.
 - `pnpm test:isolation` ناجح: `ISOLATION PASS` (RLS على الجداول الجديدة/القديمة).
 - `pnpm check:secrets` ناجح: 465 ملفاً، لا مفاتيح ولا env متعقّب.
 
