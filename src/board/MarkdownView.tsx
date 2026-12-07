@@ -98,7 +98,15 @@ export function MarkdownView({ markdown, timeline = false, live = false }: { mar
         }
       }
     })();
-    return () => { active = false; };
+    const removeMermaidErrors = () => {
+      for (const node of document.body.querySelectorAll('div, svg')) {
+        if (root.contains(node)) continue;
+        if (/Syntax error in text|mermaid version/i.test(node.textContent ?? '')) node.remove();
+      }
+    };
+    removeMermaidErrors();
+    const cleanup = window.setTimeout(removeMermaidErrors, 150);
+    return () => { active = false; window.clearTimeout(cleanup); };
   }, [html]);
 
   return (
