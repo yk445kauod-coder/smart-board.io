@@ -13,6 +13,7 @@ export interface PdfSelection {
 interface PdfLabProps {
   onClose: () => void;
   onSend: (selection: PdfSelection) => void;
+  onAddPage?: (page: { src: string; title: string; page: number }) => void;
 }
 
 async function extractPageText(pdf: PDFDocumentProxy, pageNumber: number): Promise<string> {
@@ -21,7 +22,7 @@ async function extractPageText(pdf: PDFDocumentProxy, pageNumber: number): Promi
   return joinTextItems(content.items as PdfTextItem[]);
 }
 
-export function PdfLab({ onClose, onSend }: PdfLabProps) {
+export function PdfLab({ onClose, onSend, onAddPage }: PdfLabProps) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [name, setName] = useState('');
   const [page, setPage] = useState(1);
@@ -158,6 +159,15 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
     }
   };
 
+  const addPage = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !onAddPage) return;
+    try {
+      onAddPage({ src: canvas.toDataURL('image/png'), title: `${name || 'PDF'} · صفحة ${page}`, page });
+    } catch {
+      setError('تعذّر تحويل الصفحة إلى صورة.');
+    }
+  };
   const sendPage = () => send(pageText, page);
   const sendSelected = () => {
     const area = textRef.current;
@@ -260,6 +270,9 @@ export function PdfLab({ onClose, onSend }: PdfLabProps) {
               <button type="button" onClick={sendSelected} disabled={!pdf || busy} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 أرسل المحدد للوكيل
               </button>
+              {onAddPage && <button type="button" onClick={addPage} disabled={!pdf} className="rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                أضف الصفحة للسبورة واكتب فوقها
+              </button>}
               <button type="button" onClick={sendPage} disabled={!pdf || busy} className="rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:opacity-50">
                 أرسل نص الصفحة
               </button>

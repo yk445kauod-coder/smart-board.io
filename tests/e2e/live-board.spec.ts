@@ -61,5 +61,12 @@ test('teacher changes reach a read-only live viewer', async ({ page }) => {
 
   await expect.poll(async () => Number(await viewer.locator('.board-shell').getAttribute('data-element-count')), { timeout: 20_000 }).toBeGreaterThan(before);
   await expect(viewer.getByRole('button', { name: 'قلم', exact: true })).toHaveCount(0);
+
+  await viewer.getByRole('button', { name: /اسأل المدرس/ }).click();
+  await viewer.locator('textarea[placeholder="اكتب سؤالك للمدرس…"]').fill('سؤال Live E2E');
+  await viewer.getByRole('button', { name: 'إرسال', exact: true }).click();
+  await expect(viewer.getByText('تم إرسال سؤالك للمدرس.')).toBeVisible();
+  await page.getByRole('button', { name: /إشارات الطلاب/ }).click();
+  await expect(page.getByText('سؤال Live E2E')).toBeVisible();
   await viewer.close();
 });

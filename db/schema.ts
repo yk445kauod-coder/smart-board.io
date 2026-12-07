@@ -147,6 +147,33 @@ export const boardShares = pgTable(
   ],
 );
 
+/** Student-teacher signals during a live lesson. Text is optional for hand
+ * raises and bounded for chat/questions; rows are org- and board-scoped. */
+export const liveEvents = pgTable(
+  'live_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').notNull(),
+    authorName: text('author_name').notNull(),
+    kind: text('kind').notNull(),
+    text: text('text').notNull().default(''),
+    status: text('status').notNull().default('open'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('live_events_board_idx').on(t.boardId, t.createdAt),
+    index('live_events_org_idx').on(t.orgId),
+    check('live_events_kind_check', sql`${t.kind} in ('hand','chat','question')`),
+    check('live_events_status_check', sql`${t.status} in ('open','resolved')`),
+  ],
+);
+
 export const libraryItems = pgTable(
   'library_items',
   {
