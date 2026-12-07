@@ -38,6 +38,12 @@ const client = baseUrl ? (createAuthClient(baseUrl) as unknown as AuthClientLike
 
 export const authConfigured = Boolean(client);
 
+function readEmailVerified(user: Record<string, unknown>): boolean | null {
+  if (typeof user.emailVerified === 'boolean') return user.emailVerified;
+  if (typeof user.email_verified === 'boolean') return user.email_verified;
+  return null;
+}
+
 function extractUser(result: unknown): SessionUser | null {
   if (!result || typeof result !== 'object') return null;
   const data = 'data' in result ? (result as { data?: unknown }).data : result;
@@ -50,7 +56,7 @@ function extractUser(result: unknown): SessionUser | null {
     id: u.id,
     email: typeof u.email === 'string' ? u.email : '',
     name: typeof u.name === 'string' ? u.name : '',
-    emailVerified: u.emailVerified !== false,
+    emailVerified: readEmailVerified(u) ?? true,
   };
 }
 
@@ -59,7 +65,7 @@ function needsEmailVerification(result: unknown): boolean {
   const data = 'data' in result ? (result as { data?: unknown }).data : result;
   if (!data || typeof data !== 'object') return false;
   const user = 'user' in data ? (data as { user?: unknown }).user : data;
-  return Boolean(user && typeof user === 'object' && (user as Record<string, unknown>).emailVerified === false);
+  return Boolean(user && typeof user === 'object' && readEmailVerified(user as Record<string, unknown>) === false);
 }
 
 function savePendingConsent(consent: SignupConsent) {
@@ -257,7 +263,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await client.signIn.email({ email, password });
       const error = extractError(result);
       if (error) throw new Error(error);
-      const needsVerification = needsEmailVerification(result);
+      const session = await client.getSession().catch(() => null);
+      const sessionUser = extractUser(session);
+      const needsVerification = needsEmailVerification(result) || (sessionUser ? !sessionUser.emailVerified : false);
       await refresh();
       return { needsVerification };
     } catch (error) {

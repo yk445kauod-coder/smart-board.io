@@ -353,7 +353,11 @@ function textSize(text: string, fontSize: number, width?: number): { w: number; 
  * Converts validated AI ops into the single BoardCommand path. Layout and
  * text-overlap avoidance happen here, in code, never in the model.
  */
-export function opsToCommands(script: LessonScript, base: BoardDoc): BoardCommand[] {
+export function opsToCommands(
+  script: LessonScript,
+  base: BoardDoc,
+  options: { idPrefix?: string } = {},
+): BoardCommand[] {
   const commands: BoardCommand[] = [];
   let working = base;
   const used = new Set<string>();
@@ -366,7 +370,7 @@ export function opsToCommands(script: LessonScript, base: BoardDoc): BoardComman
 
   script.steps.forEach((step, stepIndex) => {
     step.ops.forEach((op, opIndex) => {
-      const prefix = `ai-${stepIndex + 1}-${opIndex + 1}`;
+      const prefix = `${options.idPrefix ?? 'ai'}-${stepIndex + 1}-${opIndex + 1}`;
       switch (op.op) {
         case 'title': {
           const command: BoardCommand = { type: 'board.title', title: op.title };

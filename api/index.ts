@@ -663,96 +663,9 @@ app.get('/api/orgs/:orgId/ai/search', async (c) => {
   }
 });
 
-const TtsRequest = z.object({
-  text: z.string().trim().min(1).max(800),
-  lang: z.enum(['ar', 'en']).default('ar'),
-});
-
-const TTS_UPSTREAM = 'https://www.texttospeechh.com/api/generate';
-const TTS_STATUS = 'https://www.texttospeechh.com/api/status';
-
-function ttsVoiceFor(lang: 'ar' | 'en'): string {
-  return lang === 'en' ? 'en-US-JennyNeural' : 'ar-EG-SalmaNeural';
-}
-
-function decodeAudioDataUri(value: unknown): { bytes: Uint8Array; mime: string } | null {
-  if (typeof value !== 'string') return null;
-  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(value);
-  if (!match) return null;
-  try {
-    const binary = match[2] ? atob(match[3] ?? '') : decodeURIComponent(match[3] ?? '');
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-    return { bytes, mime: match[1] || 'audio/mpeg' };
-  } catch {
-    return null;
-  }
-}
-
-async function ttsUpstream(url: string, init: RequestInit): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-app.post('/api/orgs/:orgId/tts', permit('board.read'), async (c) => {
-  limit(c, 'tts', 20, 60_000, c.get('org').userId);
-  const body = await jsonBody(c, TtsRequest);
-  const started = await ttsUpstream(TTS_UPSTREAM, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      text: body.text,
-      voice: ttsVoiceFor(body.lang),
-      rate: '-5%',
-      pitch: '+5Hz',
-      style: 'neutral',
-    }),
-  });
-  if (!started.ok) throw new HTTPException(502, { message: 'tts_upstream_error' });
-  const payload = await started.json().catch(() => ({})) as Record<string, unknown>;
-  const direct = decodeAudioDataUri(payload.audioDataUri ?? payload.audio);
-  if (direct) {
-    return c.body(direct.bytes, 200, {
-      'content-type': direct.mime,
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-    });
-  }
-  const jobId = typeof payload.jobId === 'string' ? payload.jobId : '';
-  if (!jobId) throw new HTTPException(502, { message: 'tts_upstream_empty' });
-
-  for (let attempt = 0; attempt < 24; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    const status = await ttsUpstream(`${TTS_STATUS}?jobId=${encodeURIComponent(jobId)}&download=true`, {});
-    if (!status.ok) continue;
-    const type = status.headers.get('content-type') ?? '';
-    if (type.startsWith('audio/')) {
-      return c.body(await status.arrayBuffer(), 200, {
-        'content-type': type,
-        'cache-control': 'no-store',
-        'x-content-type-options': 'nosniff',
-      });
-    }
-    if (type.includes('application/json')) {
-      const result = await status.json().catch(() => ({})) as Record<string, unknown>;
-      const ready = decodeAudioDataUri(result.audioDataUri ?? result.audio);
-      if (ready) {
-        return c.body(ready.bytes, 200, {
-          'content-type': ready.mime,
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-        });
-      }
-      if (result.state === 'FAILED') throw new HTTPException(502, { message: 'tts_job_failed' });
-    }
-  }
-  throw new HTTPException(504, { message: 'tts_timeout' });
-});
+app.post('/api/orgs/:orgId/tts', permit('board.read'), (c) =>
+  c.json({ error: { code: 'tts_disabled', message: 'browser speech only' } }, 410),
+);
 
 async function retrieveKnowledge(c: Context<AppEnv>, query: string): Promise<Awaited<ReturnType<typeof searchKnowledge>>> {
   if (!c.env.AI && !(c.env.CLOUDFLARE_ACCOUNT_ID && c.env.CLOUDFLARE_API_TOKEN)) return [];

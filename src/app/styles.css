@@ -456,3 +456,42 @@
   font-size: 12px;
 }
 .simulation-frame-body { min-height: 0; flex: 1; background: #f8fafc; }
+
+/* Verification page motion: subtle, short, and disabled for reduced motion. */
+@keyframes auth-card-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes auth-panel-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes auth-message-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes otp-pop {
+  0% { transform: scale(0.88); }
+  65% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes otp-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+.auth-card-enter { animation: auth-card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.auth-panel-enter { animation: auth-panel-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.auth-panel-enter:nth-child(2) { animation-delay: 0.06s; }
+.auth-message-in { animation: auth-message-in 0.28s ease-out both; }
+.otp-slot {
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+.otp-slot:focus { transform: translateY(-1px) scale(1.02); }
+.otp-slot-filled { animation: otp-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.otp-shake { animation: otp-shake 0.38s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-card-enter, .auth-panel-enter, .auth-message-in, .otp-slot-filled, .otp-shake { animation: none !important; }
+  .otp-slot, .otp-slot:focus { transition: none; transform: none; }
+}
