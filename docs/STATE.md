@@ -21,8 +21,16 @@ graphical tests/simulations itself, and the teacher can run/stop them.
 - `tests/unit/interactive.test.ts`: 3 tests pass (element creation, unsafe HTML rejection,
   CSP wrapping).
 - `pnpm typecheck`, `pnpm lint`, `pnpm build` pass locally.
-- **Not yet tested with a real model output** in production; next step is a live
-  `ai/lesson` request asking for a water-cycle interactive test.
+- **Production proof (Worker `37722932-05a4-4bf2-8f0f-cfd85aab0f6f`):**
+  ```text
+  POST /api/orgs/:id/ai/lesson (Arabic water-cycle interactive test)
+  200 provider=blockrun model=nvidia/nemotron-3.5-bolt, 20.5s
+  title=دورة الماء في الطبيعة steps=9
+  step6 ops=[interactive] htmlLen=515
+  cleanup DELETE /api/me → 200
+  ```
+  The model chose an `interactive` experiment for the guided-practice step without
+  a hard-coded template. This proves generation, not visual quality on a phone.
 
 **Limits:**
 - The iframe can still spin CPU; the teacher must stop it. No execution timeout yet.
