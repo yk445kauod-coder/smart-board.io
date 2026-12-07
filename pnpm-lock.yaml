@@ -74,9 +74,15 @@ importers:
       marked-katex-extension:
         specifier: ^5.1.13
         version: 5.1.13(katex@0.19.1)(marked@18.4.0)
+      matter-js:
+        specifier: 0.20.0
+        version: 0.20.0
       mermaid:
         specifier: ^12.4.1
         version: 12.4.1
+      p5:
+        specifier: 1.11.10
+        version: 1.11.10
       pdfjs-dist:
         specifier: ^4.10.38
         version: 4.10.38
@@ -3265,6 +3271,9 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
+  matter-js@0.20.0:
+    resolution: {integrity: sha512-iC9fYR7zVT3HppNnsFsp9XOoQdQN2tUyfaKg4CHLH8bN+j6GT4Gw7IH2rP0tflAebrHFw730RR3DkVSZRX8hwA==}
+
   mermaid@12.4.1:
     resolution: {integrity: sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg==}
     engines: {node: '>=22.12.0'}
@@ -3352,6 +3361,9 @@ packages:
   p-retry@4.6.2:
     resolution: {integrity: sha512-312Id396EbJdvRONlngUx0NydfrIQ5lsYu0znKVUzVvArzEIt08V1qhtyESbGVd1FGX7UKtiFp5uwKZdM8wIuQ==}
     engines: {node: '>=8'}
+
+  p5@1.11.10:
+    resolution: {integrity: sha512-lFe18Af+SUxyZyPkgza0DYhIV+Ymr1oD4w6Y0Bjhbi5TCaIktRys8xu847eH7epL/GZ1jATFekqW71/v4PvNGA==}
 
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
@@ -6752,6 +6764,8 @@ snapshots:
 
   marked@18.4.0: {}
 
+  matter-js@0.20.0: {}
+
   mermaid@12.4.1:
     dependencies:
       '@braintree/sanitize-url': 7.1.2
@@ -6856,6 +6870,8 @@ snapshots:
     dependencies:
       '@types/retry': 0.12.0
       retry: 0.13.1
+
+  p5@1.11.10: {}
 
   package-manager-detector@1.10.0: {}
 

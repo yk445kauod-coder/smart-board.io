@@ -2,6 +2,36 @@
 
 
 
+## 3.9 p5.js + Matter.js simulation runtime (2026-12-07)
+
+**Implemented:**
+1. `src/board/simulationRuntime.ts` lazy-loads `p5@1.11.10` and `matter-js@0.20.0` as raw
+   strings; `interactiveDocument(html, runtime)` injects both before generated scripts.
+   The iframe stays `sandbox="allow-scripts"` with `connect-src 'none'`.
+2. `InteractiveModal` shows a loading state while the 1.14 MB runtime chunk loads, then
+   renders the simulation. No CDN and no keys.
+3. `SimulationGallery` adds six presets to the board: water cycle, Matter pendulum,
+   wave interference, genetics/Punnett, 118-element periodic table, Matter collision lab.
+4. AI prompt now tells the model that `p5` and `Matter` globals are available offline and
+   how to use them.
+
+**Evidence (local, sandboxed iframe):**
+- `tests/unit/interactive.test.ts`: runtime injection, 6 safe presets, CSP, and existing
+  interactive tests pass (194 total).
+- Playwright loaded every preset in `sandbox="allow-scripts"`: `p5=function`,
+  `Matter=object`, `canvases=1`, `errors=none` for all six.
+- Screenshots: `docs/evidence/simulation-water-cycle-2026-12-07.png`,
+  `simulation-periodic-table-2026-12-07.png`, `simulation-pendulum-2026-12-07.png`,
+  `simulation-matter-playground-2026-12-07.png`.
+- `pnpm build`: runtime chunk 1,142.91 kB (278.35 kB gzip), lazy; existing chunk warnings.
+
+**Limits:**
+- p5 is LGPL-2.1; keep it unmodified and preserve the license notice. Matter is MIT.
+- Presets are fixed HTML, not typed `SimulationSpec` templates; agent code is still raw
+  JS inside the sandbox (P2-SIM-01 remains open).
+- Runtime chunk is large for slow networks; only loaded when a simulation is opened.
+- Not yet tested on a physical tablet/pen; production gallery flow is pending deployment.
+
 ## 3.8 Document-like Lesson and project board tabs (2026-12-07)
 
 **Implemented:**

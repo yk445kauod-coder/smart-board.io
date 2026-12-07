@@ -1626,3 +1626,21 @@ mermaid يُرسم إلى data URI. لا شبكة من Markdown.
 
 **الحدود:** `infinite` غير منفذ بعد؛ `board.new` منفذ عبر `newBoard` op؛ التبويبات تنقل بين سبورات المشروع
 (route) وليس عدة canvases في DOM واحد. Typewriter يعيد الرسم من البداية عند تغيير النص. mindmap يُحوَّل إلى بطاقات أصلية لأن Mermaid 12.4.1 رفض صيغة `mindmap` العربية.
+
+
+## ADR-089 — p5.js + Matter.js inside the interactive sandbox (2026-12-07)
+
+**القرار:** نضمّن `p5@1.11.10` (LGPL-2.1) و`matter-js@0.20.0` (MIT) كـraw strings في
+chunk كسول `simulationRuntime`، ونحقنهما داخل `srcdoc` قبل سكربتات الوكيل. لا CDN،
+ولا شبكة: CSP الحالي `connect-src 'none'` و`img-src data: blob:` يبقى كما هو.
+`interactiveDocument(html, runtime?)` يبقي التوافق للاختبارات والوضع بدون محرك.
+
+**البدائل المرفوضة:** تحميل p5/Matter من CDN (يفشل offline ويكسر CSP)؛ منح
+`allow-same-origin` (يكسر العزل)؛ تشغيل المحاكاة في الـmain origin (XSS).
+
+**الرخصة:** p5 LGPL-2.1 — نوزّع النسخة minified دون تعديل مع نص الرخصة ورابط المصدر؛
+Matter MIT. التفاصيل في `docs/SIMULATION_LIBRARIES.md` و`docs/licenses/`.
+
+**الحدود:** الـchunk 1.14 MB (278 kB gzip) ويُحمّل عند أول محاكاة. القوالب الحالية HTML
+ثابتة وليست `SimulationSpec` typed؛ كود الوكيل يبقى JS خام داخل sandbox. لا يُدّعى
+أن p5/Matter مراجَعان قانونياً للإنتاج التجاري قبل مراجعة بشرية.
