@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
 export const BOARD_VERSION = 1 as const;
-export const BOARD_MODES = ['canvas', 'document', 'timeline', 'infinite'] as const;
+export const BOARD_MODES = ['canvas', 'infinite', 'slides', 'document', 'timeline', 'visuals'] as const;
+export const SLIDE_MODES = ['canvas', 'infinite'] as const;
 export type BoardMode = (typeof BOARD_MODES)[number];
+export type SlideMode = (typeof SLIDE_MODES)[number];
 export const BOARD_WIDTH = 1600;
 export const BOARD_HEIGHT = 900;
 
@@ -120,6 +122,17 @@ export const BoardElement = z.discriminatedUnion('kind', [
 export type BoardElement = z.infer<typeof BoardElement>;
 export type ElementKind = BoardElement['kind'];
 
+export const BoardSlide = z.object({
+  id: z.string().min(1).max(64),
+  title: z.string().max(200).default(''),
+  background: BoardColor.default('#ffffff'),
+  elements: z.array(BoardElement).max(2000),
+  document: z.string().max(200_000).default(''),
+  mode: z.enum(SLIDE_MODES).default('canvas'),
+});
+
+export type BoardSlide = z.infer<typeof BoardSlide>;
+
 export const BoardDoc = z.object({
   version: z.literal(BOARD_VERSION),
   title: z.string().max(200),
@@ -127,6 +140,9 @@ export const BoardDoc = z.object({
   elements: z.array(BoardElement).max(2000),
   mode: z.enum(BOARD_MODES).default('canvas'),
   document: z.string().max(200_000).default(''),
+  /** Canonical slide deck. Empty means a legacy single-page board. */
+  slides: z.array(BoardSlide).max(100).default([]),
+  activeSlide: z.number().int().min(0).max(99).default(0),
 });
 
 export type BoardDoc = z.infer<typeof BoardDoc>;
@@ -159,6 +175,10 @@ export const BoardCommand = z.discriminatedUnion('type', [
   z.object({ type: z.literal('board.background'), color: BoardColor }),
   z.object({ type: z.literal('board.title'), title: z.string().max(200) }),
   z.object({ type: z.literal('board.mode'), mode: z.enum(BOARD_MODES) }),
+  z.object({ type: z.literal('board.slide.add'), title: z.string().max(200).optional() }),
+  z.object({ type: z.literal('board.slide.duplicate') }),
+  z.object({ type: z.literal('board.slide.delete') }),
+  z.object({ type: z.literal('board.slide.select'), index: z.number().int().min(0).max(99) }),
   z.object({
     type: z.literal('board.document'),
     markdown: z.string().max(200_000),
@@ -176,6 +196,8 @@ export const DEFAULT_DOC: BoardDoc = {
   elements: [],
   mode: 'canvas',
   document: '',
+  slides: [],
+  activeSlide: 0,
 };
 
 export const STICKY_COLORS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fecdd3', '#e9d5ff'] as const;
