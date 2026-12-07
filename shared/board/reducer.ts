@@ -2,6 +2,7 @@ import {
   BoardCommand,
   BoardDoc,
   type BoardElement,
+  type BoardSlide,
   BOARD_VERSION,
 } from './model';
 import { clampElement, nextZ, normalizeZ, translateElement } from './geometry';
@@ -19,11 +20,51 @@ function requireElement(doc: BoardDoc, id: string): BoardElement {
   return el;
 }
 
-/**
- * The only mutation path for the board. Users, tools and (later) the agent all
- * produce BoardCommand values; undo/redo, autosave and replay derive from here.
- */
-export function applyCommand(doc: BoardDoc, command: BoardCommand): BoardDoc {
+function newSlideId(): string {
+  return `slide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function currentSlide(doc: BoardDoc): BoardSlide {
+  const active = doc.slides[doc.activeSlide];
+  return {
+    id: active?.id ?? 'slide-1',
+    title: active?.title ?? '',
+    background: doc.background,
+    elements: doc.elements,
+    document: doc.document,
+    mode: doc.mode === 'infinite' ? 'infinite' : doc.mode === 'canvas' ? 'canvas' : active?.mode ?? 'canvas',
+  };
+}
+
+function ensureSlides(doc: BoardDoc): BoardSlide[] {
+  return doc.slides.length > 0 ? doc.slides : [currentSlide(doc)];
+}
+
+/** Mirrors the active page fields into the canonical slide deck. */
+function syncActiveSlide(doc: BoardDoc): BoardDoc {
+  if (doc.slides.length === 0) return doc;
+  const index = Math.min(Math.max(doc.activeSlide, 0), doc.slides.length - 1);
+  const page = currentSlide(doc);
+  const slides = doc.slides.map((slide, i) =>
+    i === index ? { ...slide, ...page, id: slide.id, title: slide.title } : slide,
+  );
+  return { ...doc, slides, activeSlide: index };
+}
+
+function loadSlide(doc: BoardDoc, index: number): BoardDoc {
+  const slide = doc.slides[index];
+  if (!slide) throw new BoardError(`slide not found: ${index}`);
+  return {
+    ...doc,
+    activeSlide: index,
+    elements: slide.elements,
+    document: slide.document,
+    background: slide.background,
+    mode: 'slides',
+  };
+}
+
+function applyCommandBase(doc: BoardDoc, command: BoardCommand): BoardDoc {
   switch (command.type) {
     case 'element.add': {
       if (doc.elements.some((e) => e.id === command.element.id)) {
@@ -88,8 +129,64 @@ export function applyCommand(doc: BoardDoc, command: BoardCommand): BoardDoc {
       return { ...doc, background: command.color };
     case 'board.title':
       return { ...doc, title: command.title };
-    case 'board.mode':
-      return { ...doc, mode: command.mode };
+    case 'board.slide.add': {
+      const base = syncActiveSlide(doc);
+      const slides = ensureSlides(base);
+      if (slides.length >= 100) throw new BoardError('slide limit reached');
+      const index = base.slides.length > 0 ? base.activeSlide + 1 : 1;
+      const next: BoardSlide = {
+        id: newSlideId(),
+        title: command.title ?? '',
+        background: base.background,
+        elements: [],
+        document: '',
+        mode: 'canvas',
+      };
+      return {
+        ...base,
+        slides: [...slides.slice(0, index), next, ...slides.slice(index)],
+        activeSlide: index,
+        elements: [],
+        document: '',
+        background: next.background,
+        mode: 'slides',
+      };
+    }
+    case 'board.slide.duplicate': {
+      const base = syncActiveSlide(doc);
+      const slides = ensureSlides(base);
+      if (slides.length >= 100) throw new BoardError('slide limit reached');
+      const source = slides[base.activeSlide];
+      if (!source) throw new BoardError(`slide not found: ${base.activeSlide}`);
+      const copy: BoardSlide = {
+        ...structuredClone(source),
+        id: newSlideId(),
+        title: source.title,
+        elements: structuredClone(source.elements),
+      };
+      const index = base.activeSlide + 1;
+      const next = { ...base, slides: [...slides.slice(0, index), copy, ...slides.slice(index)], activeSlide: index };
+      return loadSlide(next, index);
+    }
+    case 'board.slide.delete': {
+      const base = syncActiveSlide(doc);
+      const slides = ensureSlides(base);
+      if (slides.length <= 1) throw new BoardError('cannot delete the last slide');
+      const index = Math.min(base.activeSlide, slides.length - 1);
+      const nextSlides = slides.filter((_, i) => i !== index);
+      const nextIndex = Math.min(index, nextSlides.length - 1);
+      return loadSlide({ ...base, slides: nextSlides, activeSlide: nextIndex }, nextIndex);
+    }
+    case 'board.slide.select': {
+      const base = syncActiveSlide(doc);
+      const slides = ensureSlides(base);
+      if (command.index >= slides.length) throw new BoardError(`slide not found: ${command.index}`);
+      return loadSlide({ ...base, slides }, command.index);
+    }
+    case 'board.mode': {
+      const slides = command.mode === 'slides' && doc.slides.length === 0 ? ensureSlides(doc) : doc.slides;
+      return { ...doc, mode: command.mode, slides, activeSlide: slides.length ? Math.min(doc.activeSlide, slides.length - 1) : 0 };
+    }
     case 'board.document':
       return { ...doc, document: command.markdown, ...(command.mode ? { mode: command.mode } : {}) };
     case 'board.new':
@@ -99,6 +196,14 @@ export function applyCommand(doc: BoardDoc, command: BoardCommand): BoardDoc {
       throw new BoardError(`unsupported command: ${JSON.stringify(exhaustive)}`);
     }
   }
+}
+
+/**
+ * The only mutation path for the board. Users, tools and (later) the agent all
+ * produce BoardCommand values; undo/redo, autosave and replay derive from here.
+ */
+export function applyCommand(doc: BoardDoc, command: BoardCommand): BoardDoc {
+  return syncActiveSlide(applyCommandBase(doc, command));
 }
 
 export interface History {

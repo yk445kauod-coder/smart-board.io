@@ -1,6 +1,6 @@
 {
-  "name": "SmartBoard AI",
-  "short_name": "SmartBoard",
+  "name": "TAB — The AI Board",
+  "short_name": "TAB",
   "description": "AI-powered bilingual classroom whiteboard with Atlas and Smart Lab.",
   "start_url": "/",
   "display": "standalone",

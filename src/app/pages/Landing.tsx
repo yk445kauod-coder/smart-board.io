@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PUBLIC_PLANS, egp } from '../../../shared/billing/public-plans';
 
@@ -51,7 +52,7 @@ function Arrow() {
 
 function BoardMockup() {
   return (
-    <div className="relative mx-auto w-full max-w-[560px]">
+    <div className="float-slow relative mx-auto w-full max-w-[560px]">
       <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-cyan-400/10 blur-2xl" />
       <div className="overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0a1428] shadow-2xl shadow-black/40">
         <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
@@ -95,7 +96,7 @@ function BoardMockup() {
               </div>
             </div>
             <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5">
-              <span className="h-4 w-4 rounded-full bg-emerald-500" />
+              <span className="pulse-ring h-4 w-4 rounded-full bg-emerald-500" />
               <span className="text-[10px] text-slate-500">يشرح: «البخار يتصاعد، ثم يبرد ويصبح سحباً…»</span>
               <span className="mr-auto text-[9px] text-slate-400">00:42</span>
             </div>
@@ -109,15 +110,137 @@ function BoardMockup() {
   );
 }
 
+const DEMO_SCENES = [
+  {
+    id: 'lesson',
+    kicker: 'درس كامل',
+    title: 'الوكيل يبني السبورة أمامك',
+    body: 'عنوان، أهداف، رسم للمفهوم، أمثلة، تدريب، وملخص. كل خطوة تُرسم على 1600×900 وتظهر أمام الطالب.',
+    image: '/demo/lesson.png',
+  },
+  {
+    id: 'agent',
+    kicker: 'تحكم كامل',
+    title: 'عدّل، أكمل، أو اسأل',
+    body: 'أوقف الوكيل في أي لحظة، اكتب فوق ما رسمه، أو اطلب تعديلاً. كل تغيير يمر بأمر واحد، فيبقى التراجع والحفظ متسقين.',
+    image: '/demo/agent.png',
+  },
+  {
+    id: 'visuals',
+    kicker: 'وسائل بصرية',
+    title: 'مخططات ومعادلات ومحاكاة',
+    body: 'Mermaid وLaTeX وPDF ومحاكاة p5/Matter داخل السبورة. الوكيل يختار الوسيلة المناسبة للدرس، لا بطاقات نصية فقط.',
+    image: '/demo/mermaid.png',
+  },
+  {
+    id: 'live',
+    kicker: 'فصل مباشر',
+    title: 'رابط مشاهدة، يد مرفوعة، وسؤال',
+    body: 'شارك رابط الدرس للطلاب. العرض للقراءة فقط، والطالب يرفع يده أو يرسل سؤالاً كتابياً أو صوتياً للمدرس الحقيقي.',
+    image: '/demo/simulation.png',
+  },
+] as const;
+
+function DemoTheater() {
+  const [scene, setScene] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const current = DEMO_SCENES[scene]!;
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setProgress((value) => {
+        if (value >= 100) {
+          setScene((currentScene) => (currentScene + 1) % DEMO_SCENES.length);
+          return 0;
+        }
+        return value + 1.25;
+      });
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [playing, scene]);
+
+  const go = (index: number) => {
+    setScene(index);
+    setProgress(0);
+  };
+
+  return (
+    <section id="demo" className="relative overflow-hidden border-y border-white/10 bg-[#050915] py-16 md:py-24">
+      <div className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" />
+      <div className="pointer-events-none absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-emerald-400/10 blur-3xl" />
+      <div className="relative mx-auto max-w-6xl px-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold tracking-[0.2em] text-cyan-300">شاهد المنتج</p>
+            <h2 className="mt-3 text-3xl font-black leading-tight text-white sm:text-4xl">مشاهد حقيقية من السبورة.</h2>
+            <p className="mt-3 text-sm leading-8 text-slate-400">أربع لقطات من المنتج الفعلي: درس، وكيل، وسائل بصرية، وفصل مباشر. شغّل العرض أو تنقّل بين المشاهد.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setPlaying((value) => !value)} className="rounded-xl bg-cyan-300 px-5 py-2.5 text-sm font-bold text-[#061224] hover:bg-cyan-200">
+              {playing ? 'إيقاف العرض' : 'شغّل العرض'}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-8 grid gap-5 lg:grid-cols-[1fr_1.15fr]">
+          <div className="flex flex-col gap-2">
+            {DEMO_SCENES.map((item, index) => (
+              <button key={item.id} type="button" onClick={() => go(index)} className={`group rounded-2xl border p-4 text-right transition ${index === scene ? 'border-cyan-300/50 bg-cyan-300/[0.08]' : 'border-white/10 bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]'}`} aria-pressed={index === scene}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold tracking-[0.16em] text-cyan-300">{item.kicker}</span>
+                  <span className="text-[10px] text-slate-500">0{index + 1}</span>
+                </div>
+                <h3 className="mt-1.5 text-sm font-bold text-white">{item.title}</h3>
+                <p className="mt-1 text-[11px] leading-6 text-slate-400">{item.body}</p>
+                <span className="mt-3 block h-1 overflow-hidden rounded-full bg-white/10">
+                  <span className="block h-full rounded-full bg-cyan-300 transition-[width] duration-100" style={{ width: `${index === scene ? progress : 0}%` }} />
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-[#0a1226] p-2 shadow-2xl shadow-black/50">
+            <div className="flex items-center gap-2 px-2 py-2">
+              <span className="h-2 w-2 rounded-full bg-rose-400" />
+              <span className="h-2 w-2 rounded-full bg-amber-300" />
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="mr-auto text-[10px] text-slate-400">TAB · {current.kicker}</span>
+              <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2 py-0.5 text-[9px] text-emerald-200">LIVE DEMO</span>
+            </div>
+            <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-slate-900">
+              <img key={current.id} src={current.image} alt={`لقطة من المنتج: ${current.title}`} className="demo-scene h-full w-full object-cover object-top" loading="lazy" />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-transparent p-4 pt-16">
+                <p className="text-xs font-bold text-cyan-200">{current.kicker}</p>
+                <p className="mt-1 text-sm font-semibold leading-6 text-white">{current.title}</p>
+              </div>
+              <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-slate-950/70 px-2.5 py-1 text-[10px] text-white backdrop-blur">
+                <span className={`h-1.5 w-1.5 rounded-full ${playing ? 'animate-pulse bg-emerald-400' : 'bg-slate-400'}`} />
+                {playing ? 'يعرض الآن' : 'جاهز'}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 px-2 py-2 text-[10px] text-slate-500">
+              <span>{scene + 1} / {DEMO_SCENES.length}</span>
+              <span>{playing ? 'العرض التلقائي كل 8 ثوانٍ' : 'اضغط شغّل العرض'}</span>
+              <button type="button" onClick={() => go((scene + 1) % DEMO_SCENES.length)} className="rounded-lg px-2 py-1 text-cyan-300 hover:bg-white/10">التالي ←</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function LandingPage() {
   return (
     <div className="min-h-dvh bg-[#080d1e] text-slate-100">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#080d1e]/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3">
-          <Link to="/" className="flex items-center gap-2.5" aria-label="SmartBoard AI">
+          <Link to="/" className="flex items-center gap-2.5" aria-label="TAB">
             <img src="/smartboard-logo.png" alt="" className="h-9 w-9 rounded-xl object-cover" />
             <span className="leading-tight">
-              <span className="block text-sm font-black tracking-tight text-white">SmartBoard <span className="text-cyan-300">AI</span></span>
+              <span className="block text-sm font-black tracking-tight text-white">TAB <span className="text-cyan-300">The AI Board</span></span>
               <span className="block text-[10px] text-slate-400">سبورة الفصل الذكية</span>
             </span>
           </Link>
@@ -152,7 +275,10 @@ export function LandingPage() {
               <Link to="/board" className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-[#061224] transition hover:bg-cyan-200">
                 جرّب السبورة <Arrow />
               </Link>
-              <Link to="/signup" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10">
+              <a href="#demo" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10">
+                شاهد العرض
+              </a>
+              <Link to="/signup" className="rounded-xl border border-cyan-300/30 px-5 py-3 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-300/10">
                 أنشئ مساحة عمل
               </Link>
             </div>
@@ -164,6 +290,8 @@ export function LandingPage() {
           </div>
           <BoardMockup />
         </section>
+
+        <DemoTheater />
 
         <section className="border-y border-white/10 bg-white/[0.02] py-5">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-2 px-5 text-[11px] uppercase tracking-[0.18em] text-slate-500">
@@ -287,7 +415,7 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <img src="/smartboard-logo.png" alt="" className="h-6 w-6 rounded-md object-cover" />
-            <span>SmartBoard AI — سبورة تعليمية عربية</span>
+            <span>TAB — The AI Board</span>
           </div>
           <nav className="flex flex-wrap gap-4" aria-label="روابط قانونية">
             <Link className="hover:text-slate-300" to="/pricing">الأسعار</Link>

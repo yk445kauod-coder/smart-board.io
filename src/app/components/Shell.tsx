@@ -10,8 +10,8 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       <img src="/smartboard-logo.png" alt="" className="h-9 w-9 rounded-xl object-cover shadow-elev-2" />
       {!compact && (
         <span className="flex min-w-0 flex-col leading-tight">
-          <span className="truncate font-display text-base font-bold text-slate-900">SmartBoard AI</span>
-          <span className="truncate text-[11px] text-slate-500">سبورة الفصل الذكية</span>
+          <span className="truncate font-display text-base font-bold text-slate-900">TAB</span>
+          <span className="truncate text-[11px] text-slate-500">The AI Board</span>
         </span>
       )}
     </span>
@@ -69,6 +69,8 @@ interface MobileLink {
 
 const MOBILE_MORE: MobileLink[] = [
   { to: '/app/settings', label: 'المؤسسة' },
+  { to: '/app/onboarding', label: 'المرشد' },
+  { to: '/app/study', label: 'سبورتي' },
   { to: '/app/atlas', label: 'Atlas', feature: 'atlas' },
   { to: '/app/science', label: 'Science Lab', feature: 'science_lab' },
   { to: '/pricing', label: 'الأسعار' },
@@ -103,7 +105,7 @@ export function AppLayout() {
     <div className={immersiveBoard ? 'h-dvh overflow-hidden bg-slate-100' : 'min-h-dvh bg-slate-50'}>
       {!immersiveBoard && <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
-          <NavLink to="/app/projects" aria-label="SmartBoard AI" className="shrink-0">
+          <NavLink to="/app/projects" aria-label="TAB" className="shrink-0">
             <span className="sm:hidden"><Brand compact /></span>
             <span className="hidden sm:inline"><Brand /></span>
           </NavLink>
@@ -113,6 +115,8 @@ export function AppLayout() {
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
             <NavLink to="/app/knowledge" className={navLink}>قاعدة المعرفة</NavLink>
             <NavLink to="/app/settings" className={navLink}>المؤسسة</NavLink>
+            <NavLink to="/app/onboarding" className={navLink}>المرشد</NavLink>
+            <NavLink to="/app/study" className={navLink}>سبورتي</NavLink>
             {features.atlas !== false && <NavLink to="/app/atlas" className={navLink}>Atlas</NavLink>}
             {features.science_lab !== false && <NavLink to="/app/science" className={navLink}>Science Lab</NavLink>}
             {platformAdmin && <NavLink to="/app/admin" className={navLink}>إدارة المنصة</NavLink>}

@@ -60,7 +60,7 @@ function mindmapNode(code: string): HTMLElement {
   return wrap;
 }
 
-export function MarkdownView({ markdown, timeline = false, live = false }: { markdown: string; timeline?: boolean; live?: boolean }) {
+export function MarkdownView({ markdown, timeline = false, visual = false, live = false }: { markdown: string; timeline?: boolean; visual?: boolean; live?: boolean }) {
   const visible = useTypewriter(markdown, live);
   const html = useMemo(() => renderMarkdown(visible), [visible]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -112,7 +112,7 @@ export function MarkdownView({ markdown, timeline = false, live = false }: { mar
   return (
     <div
       ref={containerRef}
-      className={`markdown-body${timeline ? ' markdown-timeline' : ''}`}
+      className={`markdown-body${timeline ? ' markdown-timeline' : ''}${visual ? ' markdown-visuals' : ''}`}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

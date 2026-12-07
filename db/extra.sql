@@ -750,6 +750,15 @@ create policy board_shares_org on board_shares
   with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
 
 
+-- Live classroom signals (hand raise, chat, voice question transcript).
+grant select, insert, update on live_events to app_user;
+alter table live_events enable row level security;
+alter table live_events force row level security;
+drop policy if exists live_events_org on live_events;
+create policy live_events_org on live_events
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
 -- Under-18 gate: consent is written once by the user and read on workspace
 -- creation. RLS scopes every read/write to the authenticated user.
 grant select, insert, update, delete on user_consents to app_user;

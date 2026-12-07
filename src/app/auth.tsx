@@ -248,6 +248,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
     try {
+      // A previous unverified account may still have a cookie. Clear it before
+      // switching accounts, otherwise the next refresh can restore the old user.
+      await client.signOut().catch(() => undefined);
+      try { localStorage.removeItem(AUTH_CACHE_KEY); } catch { /* storage may be disabled */ }
+      setUser(null);
+      setToken(null);
       const result = await client.signIn.email({ email, password });
       const error = extractError(result);
       if (error) throw new Error(error);
@@ -262,6 +268,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = useCallback(async (email: string, password: string, name: string, consent?: SignupConsent) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
     try {
+      await client.signOut().catch(() => undefined);
+      try { localStorage.removeItem(AUTH_CACHE_KEY); } catch { /* storage may be disabled */ }
+      setUser(null);
+      setToken(null);
       const result = await client.signUp.email({ email, password, name });
       const error = extractError(result);
       if (error) throw new Error(error);
@@ -292,12 +302,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const verifyEmail = useCallback(async (email: string, otp: string) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
     try {
+      // Drop any stale cookie from a previous account before verifying this one.
+      await client.signOut().catch(() => undefined);
+      try { localStorage.removeItem(AUTH_CACHE_KEY); } catch { /* storage may be disabled */ }
+      setUser(null);
+      setToken(null);
       const result = await client.emailOtp.verifyEmail({ email, otp: otp.trim() });
       const error = extractError(result);
       if (error) throw new Error(error);
-      await refresh();
-      const sessionToken = await readToken();
-      if (sessionToken) await flushPendingConsent(sessionToken);
+      const verified = extractUser(result);
+      if (verified) {
+        const nextUser = { ...verified, emailVerified: true };
+        setUser(nextUser);
+        try { localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify(nextUser)); } catch { /* storage may be disabled */ }
+        const sessionToken = await readToken();
+        setToken(sessionToken);
+        if (sessionToken) await flushPendingConsent(sessionToken);
+      } else {
+        await refresh();
+      }
     } catch (error) {
       throw authError(error);
     }

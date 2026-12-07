@@ -1,5 +1,52 @@
-# STATE — SmartBoard AI
+# STATE — TAB
 
+
+
+## 3.10 TAB board modes, inline simulations, deck export, and auth fix (2026-12-07)
+
+**Implemented:**
+1. `BoardDoc` now carries a backward-compatible slide deck (`slides`, `activeSlide`).
+   `board.slide.add|duplicate|delete|select` are Zod commands in the single reducer;
+   legacy boards open as a one-slide deck. `SlideBar` supports add, duplicate, delete,
+   page chips, previous/next, and arrow-key navigation.
+2. `BoardDoc.mode` supports `canvas | infinite | slides | document | timeline | visuals`.
+   Infinite mode removes the 1600×900 stage clamp and hides the paper rectangle; visuals
+   mode renders Markdown as responsive cards using the same sanitized renderer.
+3. Simulations now run **inline** in `.board-canvas-wrap` as sandboxed iframes positioned
+   over their board element (drag via the frame bar, reset, fullscreen fallback). The old
+   modal is kept only as a fallback button; inserting a simulation no longer opens it.
+   Presets grew from 6 to 12 (physics, chemistry, biology, math, geography) and remain
+   fully offline p5.js/Matter.js with `sandbox="allow-scripts"` and no network CSP.
+4. `SlideBar` exports the whole deck client-side as a multi-page PDF (jsPDF) or PNGs.
+   Rendering uses an offscreen Konva stage, so slides do not need to be visited first.
+5. Auth bug fixed: `/verify` now follows the `email` query parameter even when the route
+   is reused, and sign-in/sign-up/verify clear a stale unverified session before switching
+   accounts. `verifyEmail` trusts the successful OTP response and stores the new user
+   before navigating to `/app/projects`.
+
+**Evidence (local, 2026-12-07):**
+- `pnpm verify` → exit 0: secret scan, lint, typecheck, **205 unit tests**, RLS
+  `ISOLATION PASS`, build, **24 E2E passed / 10 skipped** (authenticated suites skip
+  without credentials). Key new tests: `board-slides`, `board-modes`, `slide-export`,
+  `simulation-presets`, `slides.spec.ts`, `slides-export.spec.ts`,
+  `inline-simulation.spec.ts`, `auth-verify-email.spec.ts`.
+- `pnpm build` succeeds; `simulationRuntime` stays a lazy 1,142.91 kB chunk
+  (278.35 kB gzip); main bundle 855.48 kB (248.21 kB gzip).
+- `slides-export.spec.ts` captures a real browser download ending in `.pdf`.
+- Cloudflare Pages checks for `smartboard-eg` and `smartboardai` completed successfully on
+  commit `3450c5f`. GitHub Actions run `47900315243` ended in `startup_failure` with no jobs
+  assigned; this is an infrastructure/startup issue, not a test failure, and must be rerun
+  before the CI gate is considered green.
+
+**Limits / untested:**
+- Inline simulation frames were tested on the guest board, not with an authenticated
+  account or a physical tablet/pen. Marked **untested** for those two environments.
+- PNG deck export triggers one download per slide; browsers may ask to allow multiple
+  downloads. PDF is the recommended export path.
+- Infinite mode is unbounded for pan/zoom, but deck export still renders the standard
+  1600×900 page; exporting the full content bounds of an infinite board is not implemented.
+- Slide thumbnails are numeric chips, not live previews.
+- Auth E2E with a real Neon account still skips without `E2E_EMAIL`/`E2E_PASSWORD`.
 
 
 ## 3.9 p5.js + Matter.js simulation runtime (2026-12-07)
@@ -1268,3 +1315,56 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
 - APK: بناء/تثبيت/فتح على Samsung M11 غير مختبر (P1-APK-02).
 - الشعار 1.9 MB؛ يحتاج ضغطاً قبل الإنتاج.
 - المراجعة القانونية للسياسات وموافقة ولي الأمر ما زالت بند G-09 مفتوحاً.
+
+## 11. جلسة 2026-12-07 — رحلة المنتج: العرض، المرشد، الطالب، والفصل المباشر
+
+### ما تغير
+- **Landing (`src/app/pages/Landing.tsx`)**: أُضيف `DemoTheater` بأربعة مشاهد من لقطات
+  المنتج الحقيقية (`public/demo/*.png`)، تشغيل تلقائي كل 8 ثوانٍ، تنقّل، وكتم/تشغيل
+  سرد عربي عبر `speechSynthesis` في المتصفح. أُضيفت حركات `demo-scene`/`float-slow`/
+  `pulse-ring` مع احترام `prefers-reduced-motion`.
+- **المرشد (`src/app/pages/Onboarding.tsx` + `/app/onboarding`)**: ثلاثة أدوار
+  (مدرّس/سنتر/طالب)، مادة وصفوف وهدف، إنشاء مشروع وسبورة ترحيب للمدرّس/السنتر،
+  دليل من ثلاث خطوات، وتخزين محلي لإكمال المرشد. بطاقة «ابدأ المرشد» على المشاريع.
+- **سبورة الطالب (`src/app/pages/Study.tsx` + `/app/study`)**: سبورة محلية للطالب مع
+  الوكيل وPDF Lab؛ تسمح بطلب «ذاكر لي درس…» أو رفع PDF وإضافة صفحة للسبورة والكتابة فوقها.
+- **الفصل المباشر**: `live_events` (migration `0012`) + API:
+  `GET/POST /api/orgs/:orgId/boards/:boardId/live/events` و`PATCH .../:eventId`.
+  واجهة `LiveInteractions`: رفع يد، سؤال كتابي، سؤال صوتي (Web Speech)، وصندوق إشارات
+  للمدرس مع «تم/إعادة فتح». العرض المباشر read-only، والإشارات تُخزَّن في Postgres.
+- **ترويسة الدرس**: خيارات في AgentPanel لعنوان الدرس والتاريخ والمدة؛ تُطبق كأوامر
+  `board.title` + `write` قبل توليد الدرس.
+- **PDF Lab**: زر «أضف الصفحة للسبورة واكتب فوقها» يحوّل الصفحة الحالية إلى PNG ويضيفها
+  كعنصر صورة، فيكتب المدرس فوقها بالقلم. التنقل بين الصفحات يظل في PDF Lab.
+- **المؤسس**: `/admin` يعيد إلى `/app/admin`، ومنصة `platformAdmin` بلا مشاريع تُحوَّل
+  تلقائياً إلى `/app/admin` بعد الدخول. جلسة المؤسس اختُبرت: `after-login /app/admin`.
+
+### الأدلة
+- `corepack pnpm typecheck` ناجح، `corepack pnpm lint` ناجح، `corepack pnpm test` **194/194**.
+- `corepack pnpm build` ناجح؛ E2E: **20 passed / 10 skipped**، ومنها
+  `tests/e2e/landing-demo.spec.ts` (1/1).
+- اختبار API فعلي على Worker المنشور:
+  `project=201 board=201 share=201 event=201 eventKind=question list=200 listCount=1 resolve=200`.
+- اختبار واجهة Live: الطالب أرسل «ممكن توضيح مرحلة التكاثف؟» → ظهر في صندوق المدرس.
+- `readOnly` في Live: `undoButtons=0`, `toolbar=0`, `saveText=0`.
+- صور: `docs/evidence/journey-2026-12-07/` (onboarding, landing hero/demo/mobile,
+  live student/teacher inbox, founder admin).
+- Worker منشور: `smartboard-ai-api` version `447cbf3e-29b0-46bb-8d07-8425e58fceda` (النشر الأول `45ea4c28-c623-4806-adc9-c556b7ae0535`).
+- Pages منشور: `https://36ae2bd4.smartboard-eg.pages.dev` و`https://smartboard-eg.pages.dev` (200) مع `/demo/lesson.png`؛ ومعاينة الفرع `https://journey-onboarding-live.smartboard-eg.pages.dev`.
+- **ملاحظة CI:** فحص GitHub المسمى `Cloudflare Pages: smartboard-eg` أبلغ `failure` رغم أن لوحة Cloudflare تسجل النشر `success` (deployment `1b236663`)، و`wrangler pages deploy --branch main` نجح يدوياً. تحقق `verify` على GitHub نجح. هذه إشارة تكامل GitHub/Cloudflare تحتاج متابعة، وليست فشل بناء.
+- `pnpm test:isolation` ناجح: `ISOLATION PASS` (RLS على الجداول الجديدة/القديمة).
+- `pnpm check:secrets` ناجح: 484 ملفاً، لا مفاتيح ولا env متعقّب.
+
+### حدود معروفة
+- **الـdemo بلا سرد صوتي** بقرار المالك: العرض بصري ونصي فقط، ولا يشغّل `speechSynthesis`
+  ولا TTS خادماً.
+- **Live** polling كل 4 ثوانٍ، وليس WebSocket؛ لا presence/مؤشرات/زوار مجهولون. الطالب
+  يحتاج حساباً مسجلاً ورابط مشاركة صالحاً. لا رد من المدرس داخل الواجهة، فقط «تم».
+- **المرشد** يخزّن الملف الشخصي في localStorage فقط، ولا يحدّث اسم/نوع المؤسسة في DB.
+- **سبورة الطالب** محلية في localStorage ولا تُزامن سحابياً؛ الوكيل يعمل لكن الحفظ
+  السحابي للطالب يحتاج مشروعاً/سبورة من المدرس أو تصميم مساحة طالب في DB.
+- **PDF**: تحويل الصفحة إلى PNG يضخّم حجم `BoardDoc` ويستهلك حصة التخزين المحلي؛
+  لا تعليقات PDF كطبقة أصلية ولا OCR تلقائي لكل الصفحات.
+- **البحث** ما زال Wikipedia API فقط؛ البحث الأوسع يحتاج موافقة/مزوداً.
+- **الدور في التسجيل**: التسجيل ينشئ مالكاً افتراضياً؛ اختيار «طالب» في المرشد لا
+  يغيّر دور العضوية في الخادم. دعوة الطالب من المدرس هي المسار الآمن حالياً.

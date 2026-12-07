@@ -62,6 +62,9 @@ const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'PATCH', path: '/api/orgs/:orgId/boards/:boardId' },
   { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId' },
   { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/live' },
+  { method: 'GET', path: '/api/orgs/:orgId/boards/:boardId/live/events' },
+  { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/live/events' },
+  { method: 'PATCH', path: '/api/orgs/:orgId/boards/:boardId/live/events/:eventId' },
   { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/share' },
   { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId/share' },
   { method: 'POST', path: '/api/orgs/:orgId/tts' },
@@ -97,6 +100,7 @@ const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
   { method: 'PATCH', path: '/api/orgs/:orgId/boards/:boardId', action: 'board.write' },
   { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId', action: 'board.delete' },
   { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/live', action: 'board.read' },
+  { method: 'PATCH', path: '/api/orgs/:orgId/boards/:boardId/live/events/:eventId', action: 'board.write' },
   { method: 'POST', path: '/api/orgs/:orgId/boards/:boardId/share', action: 'board.write' },
   { method: 'DELETE', path: '/api/orgs/:orgId/boards/:boardId/share', action: 'board.write' },
   { method: 'POST', path: '/api/orgs/:orgId/tts', action: 'board.read' },
@@ -110,7 +114,7 @@ const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
 ];
 
 function concrete(path: string): string {
-  return path.replace(':orgId', 'org-1').replace(':projectId', 'project-1').replace(':boardId', 'board-1').replace(':memberId', 'member-1').replace(':itemId', 'item-1').replace(':documentId', 'document-1');
+  return path.replace(':orgId', 'org-1').replace(':projectId', 'project-1').replace(':boardId', 'board-1').replace(':memberId', 'member-1').replace(':itemId', 'item-1').replace(':documentId', 'document-1').replace(':eventId', 'event-1');
 }
 
 function declaredApiRoutes(): Array<{ method: string; path: string }> {
