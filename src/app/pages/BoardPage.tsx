@@ -243,7 +243,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
       return;
     }
     const current = docRef.current;
-    if (current && (current.mode === 'document' || current.mode === 'timeline')) {
+    if (current && (current.mode === 'document' || current.mode === 'timeline' || current.mode === 'visuals')) {
       try {
         const next = commands.reduce((doc, command) => applyCommand(doc, command), current);
         onDocChange(next);
@@ -350,7 +350,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
           <button type="button" onClick={() => void createSiblingBoard()} className="shrink-0 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs font-bold text-slate-500" aria-label="سبورة جديدة">＋</button>
         </nav>
       )}
-      {doc.mode === 'document' || doc.mode === 'timeline' ? (
+      {doc.mode === 'document' || doc.mode === 'timeline' || doc.mode === 'visuals' ? (
         <DocumentBoard
           key={`${guest ? 'guest' : orgId}:${boardId}:document`}
           doc={doc}

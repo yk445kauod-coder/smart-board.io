@@ -16,7 +16,7 @@ test('landing page and guest board survive a reload', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/');
-  await expect(page).toHaveTitle(/SmartBoard AI/);
+  await expect(page).toHaveTitle(/TAB/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('سبورة');
 
   await page.goto('/board');
