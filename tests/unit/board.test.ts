@@ -99,6 +99,14 @@ describe('applyCommand', () => {
     expect(applyCommand(colored, { type: 'board.clear' }).elements).toEqual([]);
   });
 
+  it('restores a snapshot in one command', () => {
+    const original = applyCommand(emptyDoc(), { type: 'element.add', element: sticky('keep') });
+    let doc = applyCommand(original, { type: 'board.clear' });
+    doc = applyCommand(doc, { type: 'element.add', element: stroke('partial') });
+    const restored = applyCommand(doc, { type: 'board.restore', doc: original });
+    expect(restored).toEqual(original);
+  });
+
   it('keeps elements inside the board', () => {
     let doc = applyCommand(emptyDoc(), { type: 'element.add', element: sticky('s', -500, -500) });
     const b = elementBounds(doc.elements[0]!);

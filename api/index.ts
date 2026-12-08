@@ -757,6 +757,8 @@ app.post('/api/orgs/:orgId/ai/lesson', permit('board.write'), async (c) => {
       model: result.model,
       status: 'success',
       latencyMs: result.latencyMs,
+      inputTokens: result.usage?.inputTokens,
+      outputTokens: result.usage?.outputTokens,
     }).catch((error) => console.error('ai_quota_finish_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'));
     return c.json({
       script,
@@ -808,7 +810,14 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
     let sentCommands = 0;
     let aborted = false;
     let writeChain: Promise<void> = Promise.resolve();
-    let finalUsage: { provider: string; model: string; status: 'success' | 'error'; latencyMs: number } = {
+    let finalUsage: {
+      provider: string;
+      model: string;
+      status: 'success' | 'error';
+      latencyMs: number;
+      inputTokens?: number;
+      outputTokens?: number;
+    } = {
       provider: 'router',
       model: 'none',
       status: 'error',
@@ -872,6 +881,8 @@ app.post('/api/orgs/:orgId/ai/lesson/stream', permit('board.write'), async (c) =
         model: result.model,
         status: aborted ? 'error' : 'success',
         latencyMs: result.latencyMs,
+        inputTokens: result.usage?.inputTokens,
+        outputTokens: result.usage?.outputTokens,
       };
     } catch (error) {
       await writeChain;
