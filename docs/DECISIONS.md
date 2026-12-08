@@ -1873,3 +1873,23 @@ provider keys (not applicable; auth uses HttpOnly cookies + short-lived JWT).
 
 **Consequences/limits:** modern boards with `legacy` render empty in Konva; the 2 MB API cap
 limits large snapshots; a cross-engine adapter and object-storage offload remain future work.
+
+
+## ADR-105 — Agent copy/move/open controls and board-return login (2026-11-27)
+
+**Context:** The original agent could create elements and clear the board, but could not copy
+or move an existing element, open the PDF/Science/Atlas panels, or return the teacher to the
+board after Neon Auth sign-in.
+
+**Decision:**
+- Extend the single `BoardAction` protocol with `duplicate`, optional `update.x/y`, and
+  `openPdf`/`openScience`/`openAtlas`; normalise aliases and allow them in the validator.
+- Keep `duplicate` source IDs intact until the handler clones; never assign coordinates to
+  panel-control actions.
+- Before redirecting to the account shell, set `smartboard:return-to-board=1`; the original
+  app consumes it on load and opens the board. This avoids losing the teacher's place after
+  the external auth round-trip.
+
+**Consequences/limits:** `duplicate` copies only the node (not attached edges); panel actions
+open the existing workspaces rather than importing content. The marker is local-only and is
+cleared immediately.

@@ -122,12 +122,14 @@ nodes.push(cmd);
 }
 }
 for (const node of nodes) {
+const action = (node as any).action;
 const finalId = 'ai-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7);
 const rawId = (node as any).id;
 if (typeof rawId === 'string' && rawId) {
 tempIdMap[rawId] = finalId;
 }
-await onToolCall((node as any).action, { ...(node as any), id: finalId }, originalMessage);
+const control = action === 'duplicate' || action === 'openPdf' || action === 'openScience' || action === 'openAtlas';
+await onToolCall(action, control ? { ...(node as any) } : { ...(node as any), id: finalId }, originalMessage);
 }
 for (const cmd of edges) {
 const src = tempIdMap[(cmd as any).from];
