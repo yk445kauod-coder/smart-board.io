@@ -8,11 +8,14 @@ import { can } from '../../../shared/auth/roles';
 import type { LibraryItem, Project } from '../types';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
+import { VISUAL_TEMPLATES, type VisualTemplate } from '../../../shared/ai/visuals';
+import { templateBoardDoc } from '../../board/templateGallery';
 
 export function LibraryPage() {
   const { token } = useAuth();
   const { orgId, org } = useWorkspace();
   const canWrite = org ? can(org.role, 'library.write') : false;
+  const canCreateBoard = org ? can(org.role, 'project.write') : false;
   const navigate = useNavigate();
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -20,6 +23,7 @@ export function LibraryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [templateBusy, setTemplateBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -70,6 +74,27 @@ export function LibraryPage() {
     }
   };
 
+  const applyTemplate = async (template: VisualTemplate) => {
+    if (!target) {
+      setError('أنشئ مشروعاً أولاً لاستخدام القالب');
+      return;
+    }
+    setTemplateBusy(template.id);
+    setError(null);
+    try {
+      const result = await apiFetch<{ board: { id: string } }>(`/api/orgs/${orgId}/boards`, {
+        method: 'POST',
+        token,
+        body: { projectId: target, title: template.title, doc: templateBoardDoc(template) },
+      });
+      navigate(`/app/boards/${result.board.id}`);
+    } catch (err) {
+      setError(messageFromError(err, 'تعذّر إنشاء السبورة من القالب'));
+    } finally {
+      setTemplateBusy(null);
+    }
+  };
+
   const remove = async (item: LibraryItem) => {
     if (!window.confirm('حذف هذا العنصر من المكتبة؟')) return;
     try {
@@ -102,6 +127,32 @@ export function LibraryPage() {
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
+
+      <section className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 font-bold text-slate-900"><BookOpen className="h-5 w-5 text-emerald-700" aria-hidden="true" />قوالب دروس جاهزة</h2>
+            <p className="text-sm text-slate-600">سبورة كاملة بالرسوم والخطوات، جاهزة للتعديل قبل الحصة.</p>
+          </div>
+          {!target && <span className="text-xs text-amber-700">أنشئ مشروعاً أولاً لاستخدام القوالب.</span>}
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {VISUAL_TEMPLATES.map((template) => (
+            <article key={template.id} className="flex flex-col rounded-xl border border-emerald-100 bg-white p-4">
+              <h3 className="font-semibold text-slate-900">{template.title}</h3>
+              <p className="mt-1 text-xs text-slate-500">{template.steps.length} خطوات · رسوم وألوان</p>
+              <button
+                type="button"
+                onClick={() => void applyTemplate(template)}
+                disabled={!canCreateBoard || !target || templateBusy !== null}
+                className="mt-3 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {templateBusy === template.id ? 'جارٍ الإنشاء…' : 'استخدم القالب'}
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
