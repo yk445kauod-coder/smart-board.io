@@ -38,7 +38,11 @@ partial board for «أكمل».
 Arabic voice selector); `/api/tts` is retired (410) and only acts as a legacy fallback. A unit
 test proves browser playback and cancellation.
 
-**Evidence (2026-12-08):** `pnpm test` → 41 files / 235 tests passed; `pnpm typecheck` exit 0;
+**Phase 2 — P2-SRC-01:** the board now receives a «المصادر» text line after a completed lesson
+(first three Wikipedia titles, placed with `findFreeSpot`). The agent also sends freshly found
+sources to the server instead of the stale pre-search list.
+
+**Evidence (2026-12-08):** `pnpm test` → 42 files / 237 tests passed; `pnpm typecheck` exit 0;
 `pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `pnpm e2e` → 39 passed /
 11 skipped; `db/extra.sql` applied to production successfully; Pages and Worker deployments
 completed.
