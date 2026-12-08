@@ -256,6 +256,10 @@ const AiLessonRequest = z.object({
     url: z.string().url().max(500).refine((value) => /^https?:\/\//i.test(value), 'http(s) source URL required'),
   })).max(5).default([]),
 });
+const TranscribeRequest = z.object({
+  audio: z.string().min(100).max(12_000_000),
+  language: z.enum(['ar', 'en']).default('ar'),
+});
 const AiControl = z.object({ enabled: z.boolean() });
 const KnowledgeCreate = z.object({
   title: z.string().trim().min(1).max(200),
@@ -688,6 +692,36 @@ app.get('/api/orgs/:orgId/ai/search', async (c) => {
   } catch (error) {
     console.error('wikipedia_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
     throw new HTTPException(502, { message: 'search_unavailable' });
+  }
+});
+
+app.post('/api/orgs/:orgId/ai/transcribe', permit('board.write'), async (c) => {
+  await requireAiEnabled(c);
+  limit(c, 'ai-transcribe', 10, 60_000, c.get('org').userId);
+  const body = await jsonBody(c, TranscribeRequest);
+  if (!c.env.AI) throw new HTTPException(503, { message: 'ai_unavailable' });
+  const reservation = await reserveAi(c, 'transcribe');
+  const started = Date.now();
+  try {
+    const result = await c.env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+      audio: body.audio,
+      language: body.language,
+      task: 'transcribe',
+    }) as { text?: string };
+    const text = result.text?.trim() ?? '';
+    if (!text) throw new Error('empty transcription');
+    await finishAiQuota(pool(c), c.get('org'), reservation.id, {
+      provider: 'workers-ai',
+      model: '@cf/openai/whisper-large-v3-turbo',
+      status: 'success',
+      latencyMs: Date.now() - started,
+    }).catch((error) => console.error('ai_quota_finish_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown'));
+    return c.json({ text });
+  } catch (error) {
+    await releaseAiQuota(pool(c), c.get('org'), reservation.id).catch(() => undefined);
+    if (reservation.charged) await refundOrgCredit(pool(c), c.get('org'), 1, 'ai_refund', c.get('requestId')).catch(() => undefined);
+    console.error('transcribe_failed', c.get('requestId'), error instanceof Error ? error.message : 'unknown');
+    throw new HTTPException(502, { message: 'transcription_failed' });
   }
 });
 
