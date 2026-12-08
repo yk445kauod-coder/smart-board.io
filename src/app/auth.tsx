@@ -172,6 +172,7 @@ export interface SignupConsent {
 
 interface AuthContextValue {
   user: SessionUser | null;
+  verificationRequired: boolean;
   token: string | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
@@ -206,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const refreshing = useRef<Promise<string | null> | null>(null);
 
   const refreshToken = useCallback(async (): Promise<string | null> => {
@@ -279,6 +281,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token, refreshToken]);
 
   useEffect(() => {
+    void apiFetch<{ verificationRequired?: boolean }>('/api/config')
+      .then((config) => setVerificationRequired(Boolean(config.verificationRequired)))
+      .catch(() => { /* keep the permissive default; the API still enforces its own flag */ });
+  }, []);
+
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async fetch
     void refresh();
   }, [refresh]);
@@ -303,13 +311,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw new Error(error);
       const session = await client.getSession().catch(() => null);
       const sessionUser = extractUser(session);
-      const needsVerification = needsEmailVerification(result) || (sessionUser ? !sessionUser.emailVerified : false);
+      const needsVerification = verificationRequired && (needsEmailVerification(result) || (sessionUser ? !sessionUser.emailVerified : false));
       await refresh();
       return { needsVerification };
     } catch (error) {
       throw authError(error);
     }
-  }, [refresh]);
+  }, [refresh, verificationRequired]);
 
   const signUp = useCallback(async (email: string, password: string, name: string, consent?: SignupConsent) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
@@ -321,7 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await client.signUp.email({ email, password, name });
       const error = extractError(result);
       if (error) throw new Error(error);
-      const needsVerification = needsEmailVerification(result);
+      const needsVerification = verificationRequired && needsEmailVerification(result);
       if (consent) savePendingConsent(consent);
       await refresh();
       if (consent && !needsVerification) {
@@ -332,7 +340,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       throw authError(error);
     }
-  }, [refresh]);
+  }, [refresh, verificationRequired]);
 
   const sendVerificationEmail = useCallback(async (email: string) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
@@ -389,8 +397,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   const value = useMemo(
-    () => ({ user, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh }),
-    [user, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh],
+    () => ({ user, verificationRequired, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh }),
+    [user, verificationRequired, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

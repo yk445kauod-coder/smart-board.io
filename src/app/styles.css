@@ -37,6 +37,20 @@
   --color-emerald-900: #093f3b;
   --color-emerald-950: #032624;
 
+  /* Warm neutral scale: replaces the old cool slate so cards, borders and
+     secondary text sit on the same paper temperature as the board. */
+  --color-slate-50: #fbf8f1;
+  --color-slate-100: #f4efe5;
+  --color-slate-200: #e7dfd2;
+  --color-slate-300: #d2c6b6;
+  --color-slate-400: #a99a88;
+  --color-slate-500: #75685a;
+  --color-slate-600: #615548;
+  --color-slate-700: #473e34;
+  --color-slate-800: #302a23;
+  --color-slate-900: #1d1915;
+  --color-slate-950: #0b1220;
+
   --font-sans: "IBM Plex Sans Arabic", Cairo, system-ui, sans-serif;
   --font-arabic: "IBM Plex Sans Arabic", Cairo, sans-serif;
   --font-display: "Space Grotesk", "El Messiri", Cairo, sans-serif;

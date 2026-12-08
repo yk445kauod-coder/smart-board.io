@@ -285,7 +285,7 @@ export function AdminConsolePage() {
               {Object.entries(report.plans).map(([plan, count]) => (
                 <span key={plan} className="rounded-full bg-slate-100 px-3 py-1">{plan}: {count}</span>
               ))}
-              {Object.keys(report.plans).length === 0 && <span className="text-slate-400">لا توجد خطط بعد.</span>}
+              {Object.keys(report.plans).length === 0 && <span className="text-slate-500">لا توجد خطط بعد.</span>}
             </div>
           </section>
 
@@ -309,7 +309,7 @@ export function AdminConsolePage() {
                   <p className="mt-1 text-xs text-slate-500">أعضاء {preview.counts.members} · مشاريع {preview.counts.projects} · سبورات {preview.counts.boards}</p>
                   <p className="mt-1 text-xs text-slate-500">الخطة {preview.billing?.planId ?? '—'} · الحالة {preview.billing?.status ?? '—'}</p>
                   {preview.recentAudit.slice(0, 3).map((entry) => (
-                    <p key={`${entry.action}-${entry.createdAt}`} className="mt-1 text-[11px] text-slate-400" dir="ltr">{entry.action} · {entry.actor}</p>
+                    <p key={`${entry.action}-${entry.createdAt}`} className="mt-1 text-[11px] text-slate-500" dir="ltr">{entry.action} · {entry.actor}</p>
                   ))}
                 </div>
               )}
@@ -378,7 +378,7 @@ export function AdminConsolePage() {
                       {Object.entries(ROLE_LABEL).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
                     </select>
                   </td>
-                  <td className="px-3 py-2 text-xs text-slate-400">{row.joinedAt.slice(0, 10)}</td>
+                  <td className="px-3 py-2 text-xs text-slate-500">{row.joinedAt.slice(0, 10)}</td>
                 </tr>
               ))}
             </tbody>

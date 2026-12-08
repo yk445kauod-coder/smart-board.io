@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Check, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../auth';
 import { Brand } from '../components/Shell';
 import { PUBLIC_PLANS, PRICING_UPDATED_AT, egp, type PublicPlan } from '../../../shared/billing/public-plans';
@@ -46,7 +47,7 @@ function PlanCard({ plan, cycle, signedIn }: { plan: PublicPlan; cycle: Cycle; s
       <ul className="mt-5 flex-1 space-y-2.5 text-sm text-slate-600">
         {plan.features.map((feature) => (
           <li key={feature} className="flex gap-2">
-            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
             <span>{feature}</span>
           </li>
         ))}
@@ -138,7 +139,7 @@ export function PricingPage() {
 
         <section className="mt-12 grid gap-6 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 md:grid-cols-2">
           <div>
-            <h2 className="text-xl font-bold">كيف أدفع وأفعّل؟</h2>
+            <h2 className="flex items-center gap-2 text-xl font-bold"><ShieldCheck className="h-5 w-5 text-emerald-700" aria-hidden="true" />كيف أدفع وأفعّل؟</h2>
             <ol className="mt-4 space-y-3 text-sm leading-7 text-slate-600">
               <li>1. أنشئ حساباً مجاناً وابدأ السبورة.</li>
               <li>2. اختر الخطة الشهرية أو السنوية.</li>
@@ -188,9 +189,10 @@ export function PricingPage() {
 
       <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
         <div className="mb-2 flex flex-wrap justify-center gap-4">
-          <Link className="hover:text-slate-700" to="/">الرئيسية</Link>
+          <Link className="inline-flex items-center gap-1 hover:text-slate-700" to="/"><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />الرئيسية</Link>
           <Link className="hover:text-slate-700" to="/privacy">الخصوصية</Link>
           <Link className="hover:text-slate-700" to="/terms">الشروط</Link>
+          <Link className="hover:text-slate-700" to="/guardian-consent">موافقة ولي الأمر</Link>
         </div>
         TAB — أسعار بالجنيه المصري
       </footer>
