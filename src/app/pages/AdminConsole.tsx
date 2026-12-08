@@ -304,7 +304,7 @@ export function AdminConsolePage() {
                 </button>
               </div>
               {preview && (
-                <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm" data-testid="admin-preview">
+                <div className="mt-3 rounded-xl bg-[#f3efe6] p-3 text-sm" data-testid="admin-preview">
                   <p className="font-semibold text-slate-900">{preview.org.name}</p>
                   <p className="mt-1 text-xs text-slate-500">أعضاء {preview.counts.members} · مشاريع {preview.counts.projects} · سبورات {preview.counts.boards}</p>
                   <p className="mt-1 text-xs text-slate-500">الخطة {preview.billing?.planId ?? '—'} · الحالة {preview.billing?.status ?? '—'}</p>
@@ -354,7 +354,7 @@ export function AdminConsolePage() {
       {tab === 'users' && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="min-w-full text-right text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-[#f3efe6] text-xs text-slate-500">
               <tr>
                 <th className="px-3 py-2 font-medium">البريد</th>
                 <th className="px-3 py-2 font-medium">المؤسسة</th>
@@ -403,7 +403,7 @@ export function AdminConsolePage() {
           </section>
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
             <table className="min-w-full text-right text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500">
+              <thead className="bg-[#f3efe6] text-xs text-slate-500">
                 <tr><th className="px-3 py-2">آخر 4</th><th className="px-3 py-2">الخطة</th><th className="px-3 py-2">الأيام</th><th className="px-3 py-2">الاستخدام</th><th className="px-3 py-2">الحالة</th></tr>
               </thead>
               <tbody>

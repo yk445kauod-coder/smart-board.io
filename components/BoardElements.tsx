@@ -1,4 +1,5 @@
 import React, { memo, useState, useEffect, useRef } from 'react';
+import { Icon } from './Icon';
 import { Handle, Position, NodeResizer } from 'reactflow';
 import type { NodeProps } from 'reactflow';
 import { ElementData } from '../types';
@@ -106,7 +107,7 @@ export const RulerNode = memo(({ id, data, selected }: NodeProps<ElementData>) =
 
             {selected && (
                 <div 
-                    className="absolute -right-8 top-1/2 -translate-y-1/2 w-6 h-6 bg-[#00E5FF] text-black rounded-full shadow-md hover:brightness-110 transition-colors flex items-center justify-center cursor-alias z-10 pointer-events-auto"
+                    className="absolute -right-8 top-1/2 -translate-y-1/2 w-6 h-6 bg-[#e8b45a] text-black rounded-full shadow-md hover:brightness-110 transition-colors flex items-center justify-center cursor-alias z-10 pointer-events-auto"
                     onPointerDown={onRotateStart}
                     title="Drag to rotate"
                 >
@@ -255,7 +256,7 @@ export const ImageNode = memo(({ data, selected }: NodeProps<ElementData>) => {
              <>
                 {loading && (
                     <div className="absolute inset-0 flex items-center justify-center bg-gray-50 z-10">
-                        <span className="material-symbols-rounded animate-spin text-2xl text-indigo-400">progress_activity</span>
+                        <Icon name="progress_activity" className="animate-spin text-2xl text-indigo-400" />
                     </div>
                 )}
                 <img 
@@ -269,7 +270,7 @@ export const ImageNode = memo(({ data, selected }: NodeProps<ElementData>) => {
              </>
            ) : (
              <div className="text-gray-400 flex flex-col items-center gap-2">
-                <span className="material-symbols-rounded text-3xl opacity-50">image</span>
+                <Icon name="image" className="text-3xl opacity-50" />
                 <span className="text-xs font-medium">{error ? "Failed to load" : "No Image"}</span>
              </div>
            )}
@@ -488,7 +489,7 @@ export const ComparisonNode = memo(({ data, selected }: NodeProps<ElementData>) 
                 `}</style>
                 {col.items?.map((item, itemIdx) => (
                   <li key={itemIdx} className={`text-base text-gray-600 flex items-start gap-3 ${fontClass}`} dir="auto">
-                     <i className={`fa-solid ${colIdx === 0 ? 'fa-check text-[#00E5FF]' : 'fa-star text-orange-400'} mt-1 text-sm`}></i>
+                     <i className={`fa-solid ${colIdx === 0 ? 'fa-check text-[#e8b45a]' : 'fa-star text-orange-400'} mt-1 text-sm`}></i>
                     <span className="leading-snug" dangerouslySetInnerHTML={{__html: item}}></span>
                   </li>
                 ))}
@@ -853,7 +854,7 @@ export const AtlasNode = memo(({ data, selected }: NodeProps<ElementData>) => {
                       geography={geo}
                       style={{
                         default: { fill: '#284b73', stroke: '#d8f3f7', strokeWidth: 0.4, outline: 'none' },
-                        hover: { fill: '#00E5FF', outline: 'none' },
+                        hover: { fill: '#e8b45a', outline: 'none' },
                         pressed: { fill: '#F59E0B', outline: 'none' },
                       } as unknown as React.CSSProperties}
                     />
@@ -863,7 +864,7 @@ export const AtlasNode = memo(({ data, selected }: NodeProps<ElementData>) => {
               {region === 'egypt' ? (
                 Object.entries(EGYPT_GOVERNORATES).map(([key, gov]) => (
                   <Marker key={key} coordinates={gov.coords}>
-                    <circle r={4} fill="#00E5FF" stroke="#fff" strokeWidth={1} />
+                    <circle r={4} fill="#e8b45a" stroke="#fff" strokeWidth={1} />
                     <text
                       textAnchor="middle"
                       y={-8}
@@ -893,7 +894,7 @@ export const AtlasNode = memo(({ data, selected }: NodeProps<ElementData>) => {
                   key={idx}
                   d={s.path || s.svgPath || ''}
                   fill={s.fill || 'none'}
-                  stroke={s.stroke || s.strokeColor || '#00E5FF'}
+                  stroke={s.stroke || s.strokeColor || '#e8b45a'}
                   strokeWidth={s.strokeWidth || 3}
                   opacity={s.opacity || 1}
                 />

@@ -4,8 +4,8 @@
   "description": "AI-powered bilingual classroom whiteboard with Atlas and Smart Lab.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#071a3d",
-  "theme_color": "#071a3d",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
   "lang": "ar",
   "dir": "rtl",
   "icons": [

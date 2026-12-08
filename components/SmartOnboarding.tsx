@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from './Icon';
 import { TeacherPersona, TeachingMode, KnowledgeDoc } from '../types';
 import { parsePdfFile } from '../services/knowledge';
 import { MButton, MInput } from './ui';
@@ -89,7 +90,7 @@ const SmartOnboarding: React.FC<SmartOnboardingProps> = ({
         {/* Header */}
         <div className="flex items-center gap-3 mb-2">
           <div className="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-elev-1">
-            <span className="material-symbols-rounded">cast_for_education</span>
+            <Icon name="cast_for_education" className="" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-on-surface">{t('تجربة سريعة', 'Quick setup')}</h1>
@@ -116,7 +117,7 @@ const SmartOnboarding: React.FC<SmartOnboardingProps> = ({
                   }`}
                   title={t(s.ar, s.en)}
                 >
-                  {done ? <span className="material-symbols-rounded text-sm ms-fill">check</span> : n}
+                  {done ? <Icon name="check" className="text-sm ms-fill" /> : n}
                 </button>
                 {n < STEPS.length && <div className={`flex-1 h-0.5 mx-1.5 ${n < step ? 'bg-primary/50' : 'bg-black/10'}`} />}
               </div>
@@ -126,7 +127,7 @@ const SmartOnboarding: React.FC<SmartOnboardingProps> = ({
 
         {/* Step title */}
         <h2 className="text-lg font-semibold text-on-surface mb-5 flex items-center gap-2.5">
-          <span className="material-symbols-rounded text-primary">{STEPS[step - 1].icon}</span>
+          <Icon name={STEPS[step - 1].icon} className="text-primary" />
           {t(STEPS[step - 1].ar, STEPS[step - 1].en)}
         </h2>
 
@@ -157,7 +158,7 @@ const SmartOnboarding: React.FC<SmartOnboardingProps> = ({
                   mode === m.id ? 'bg-tonal border-primary text-[#4a3f9e]' : 'bg-surface-variant/40 border-black/10 text-on-surface/70 hover:border-primary/50'
                 }`}
               >
-                <span className="material-symbols-rounded text-3xl">{m.icon}</span>
+                <Icon name={m.icon} className="text-3xl" />
                 <span className="text-sm font-medium text-center">{t(m.ar, m.en)}</span>
               </button>
             ))}
@@ -217,9 +218,7 @@ const SmartOnboarding: React.FC<SmartOnboardingProps> = ({
           <div>
             <label className="block p-6 rounded-2xl border-2 border-dashed border-black/15 bg-surface-variant/30 hover:border-primary cursor-pointer text-center transition-colors">
               <div className="flex flex-col items-center gap-2">
-                <span className={`material-symbols-rounded text-4xl ${file ? 'text-[#00E5FF] ms-fill text-primary' : 'text-on-surface/40'}`}>
-                  {isParsing ? 'progress_activity' : file ? 'task_alt' : 'upload_file'}
-                </span>
+                <Icon name={isParsing ? 'progress_activity' : file ? 'task_alt' : 'upload_file'} className={`text-4xl ${file ? 'text-[#e8b45a] text-primary' : 'text-on-surface/40'}`} />
                 {isParsing ? (
                   <span className="text-sm text-on-surface/60">{t('جارٍ قراءة الملف...', 'Reading file...')}</span>
                 ) : file ? (
@@ -250,18 +249,18 @@ const SmartOnboarding: React.FC<SmartOnboardingProps> = ({
         {/* Nav */}
         <div className="flex items-center justify-between gap-3 border-t border-black/5 pt-5 mt-6">
           <MButton variant="outline" onClick={() => setStep((s) => Math.max(1, s - 1))} className={step === 1 ? 'invisible' : ''}>
-            <span className="material-symbols-rounded text-base">arrow_back</span>
+            <Icon name="arrow_back" className="text-base" />
             {t('السابق', 'Back')}
           </MButton>
 
           {step < STEPS.length ? (
             <MButton onClick={() => setStep((s) => s + 1)} disabled={!canNext}>
               {t('التالي', 'Next')}
-              <span className="material-symbols-rounded text-base">arrow_forward</span>
+              <Icon name="arrow_forward" className="text-base" />
             </MButton>
           ) : (
             <MButton onClick={() => onStart({ name, mode, topic, file })} disabled={!canStart} className="!px-6">
-              <span className="material-symbols-rounded text-base ms-fill">rocket_launch</span>
+              <Icon name="rocket_launch" className="text-base ms-fill" />
               {t('ابدأ التدريس', 'Start Teaching')}
             </MButton>
           )}

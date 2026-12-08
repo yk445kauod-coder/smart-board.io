@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from './Icon';
 
 interface ScientificCalcModalProps {
   isOpen: boolean;
@@ -66,8 +67,8 @@ export const ScientificCalcModal: React.FC<ScientificCalcModalProps> = ({
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-rounded text-xl text-[#00E5FF]">calculate</span>
-            <h3 className="font-bold text-sm text-[#00E5FF] font-arabic">
+            <Icon name="calculate" className="text-xl text-[#e8b45a]" />
+            <h3 className="font-bold text-sm text-[#e8b45a] font-arabic">
               {isAr ? 'حاسبة المعادلات والتحويلات العلمية' : 'Scientific Calculator'}
             </h3>
           </div>
@@ -75,7 +76,7 @@ export const ScientificCalcModal: React.FC<ScientificCalcModalProps> = ({
             onClick={onClose}
             className="p-1 hover:bg-white/10 rounded-lg text-white/60 hover:text-white transition-all"
           >
-            <span className="material-symbols-rounded text-lg">close</span>
+            <Icon name="close" className="text-lg" />
           </button>
         </div>
 
@@ -84,7 +85,7 @@ export const ScientificCalcModal: React.FC<ScientificCalcModalProps> = ({
           <span className="text-sm text-white/50 tracking-wider overflow-x-auto max-w-full">
             {expression || '0'}
           </span>
-          <span className="text-2xl font-bold text-[#00E5FF] tracking-wider mt-1">
+          <span className="text-2xl font-bold text-[#e8b45a] tracking-wider mt-1">
             {result !== null ? `= ${result}` : ''}
           </span>
         </div>
@@ -95,7 +96,7 @@ export const ScientificCalcModal: React.FC<ScientificCalcModalProps> = ({
             <button
               key={btn}
               onClick={() => handleAppend(btn === 'sqrt' ? 'sqrt(' : `${btn}(`)}
-              className="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold font-mono text-[#00E5FF] transition-all"
+              className="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold font-mono text-[#e8b45a] transition-all"
             >
               {btn}
             </button>
@@ -141,7 +142,7 @@ export const ScientificCalcModal: React.FC<ScientificCalcModalProps> = ({
               onClick={() => (btn === '=' ? handleCalculate() : handleAppend(btn))}
               className={`py-3 rounded-xl font-bold font-numbers text-sm transition-all ${
                 btn === '='
-                  ? 'bg-[#00E5FF] hover:bg-[#00E5FF]/90 text-black font-extrabold shadow-md'
+                  ? 'bg-[#e8b45a] hover:bg-[#e8b45a]/90 text-black font-extrabold shadow-md'
                   : 'bg-white/10 hover:bg-white/20 text-white'
               }`}
             >
@@ -173,12 +174,12 @@ export const ScientificCalcModal: React.FC<ScientificCalcModalProps> = ({
             </select>
             <button
               onClick={handleConvert}
-              className="px-3 py-1 bg-[#00E5FF] text-black rounded-lg text-xs font-bold font-arabic hover:brightness-110"
+              className="px-3 py-1 bg-[#e8b45a] text-black rounded-lg text-xs font-bold font-arabic hover:brightness-110"
             >
               {isAr ? 'حَوّل' : 'Convert'}
             </button>
           </div>
-          <span className="text-xs text-[#00E5FF] font-mono font-semibold mt-1">
+          <span className="text-xs text-[#e8b45a] font-mono font-semibold mt-1">
             {convertedResult}
           </span>
         </div>

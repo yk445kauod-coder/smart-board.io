@@ -1,24 +1,26 @@
 {
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "name": "SmartBoard AI",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "color": {
     "brand": {
-      "cosmic-dark": "#080D1E",
-      "deep-navy": "#071A3D",
-      "orbital-cyan": "#00E5FF",
-      "starlight-amber": "#F59E0B",
+      "cosmic-dark": "#0B1220",
+      "deep-navy": "#101A2B",
+      "orbital-cyan": "#E8B45A",
+      "starlight-amber": "#E8B45A",
       "magenta": "#D946EF",
-      "electric-coral": "#FF5252"
+      "electric-coral": "#FF5252",
+      "teal": "#0F766E",
+      "saffron": "#E8B45A"
     },
     "interface": {
-      "board": "#F8FAFC",
+      "board": "#FBF8F1",
       "surface": "#FFFFFF",
-      "on-surface": "#0F172A",
-      "surface-variant": "#F1F5F9",
-      "primary": "#059669",
-      "secondary": "#10B981",
-      "tonal": "#D1FAE5"
+      "on-surface": "#17202B",
+      "surface-variant": "#F3EFE6",
+      "primary": "#0F766E",
+      "secondary": "#2F9284",
+      "tonal": "#D8EFEA"
     },
     "board-themes": {
       "white": { "surface": "#FFFFFF", "ink": "#0F172A" },

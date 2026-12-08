@@ -350,7 +350,7 @@ export function SettingsPage() {
               ['المؤسسة', aiUsage.used.org, aiUsage.limits.org],
               ['المنصة', aiUsage.used.platform, aiUsage.limits.platform],
             ] as const).map(([label, used, limit]) => (
-              <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+              <div key={label} className="rounded-xl border border-slate-100 bg-[#f3efe6] px-3 py-2">
                 <dt className="text-xs text-slate-500">{label}</dt>
                 <dd className="mt-0.5 text-sm font-semibold text-slate-800" dir="ltr">{used} / {limit}</dd>
               </div>
@@ -461,7 +461,7 @@ export function SettingsPage() {
               type="button"
               onClick={() => setOrgId(item.id)}
               className={`rounded-xl border px-3 py-2 text-sm ${
-                item.id === orgId ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                item.id === orgId ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600 hover:bg-[#f3efe6]'
               }`}
             >
               {item.name}

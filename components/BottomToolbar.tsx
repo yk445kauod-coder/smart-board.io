@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from './Icon';
 import { ToolType, BoardTheme } from '../types';
 import { IconBtn, ToolSeparator } from './ui';
 import { THEME_LIST } from '../data/themes';
@@ -111,7 +112,7 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
                 : 'text-on-surface/80 hover:bg-surface-variant/70'
             }`}
           >
-            <span className="material-symbols-rounded leading-none">{shapeLabel?.icon || 'category'}</span>
+            <Icon name={shapeLabel?.icon || 'category'} className="leading-none" />
             <span className="text-[9px] leading-none opacity-70">{isAr ? 'أشكال' : 'Shapes'}</span>
           </button>
           {shapeMenuOpen && (
@@ -124,7 +125,7 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
                   title={`${s.labelAr} / ${s.labelEn}`}
                   className={`mat-btn flex flex-col items-center gap-0.5 rounded-xl px-2 py-2 ${activeShape === s.id && activeTool === 'add-shape' ? 'bg-tonal text-[#4a3f9e]' : 'hover:bg-surface-variant/70'}`}
                 >
-                  <span className="material-symbols-rounded text-lg">{s.icon}</span>
+                  <Icon name={s.icon} className="text-lg" />
                   <span className="text-[9px]">{isAr ? s.labelAr : s.labelEn}</span>
                 </button>
               ))}
@@ -146,24 +147,24 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
             title={isAr ? 'حقيبة أدوات الفصل' : 'Classroom Toolkit'}
             className="mat-btn flex flex-col items-center justify-center gap-0.5 rounded-xl min-w-[48px] min-h-[48px] px-2.5 py-2 transition-all select-none text-on-surface/80 hover:bg-surface-variant/70"
           >
-            <span className="material-symbols-rounded leading-none text-[22px] text-[#00E5FF]">home_storage</span>
+            <Icon name="home_storage" className="leading-none text-[22px] text-[#e8b45a]" />
             <span className="text-[9px] leading-none font-bold opacity-80">{isAr ? 'أدوات الفصل' : 'Toolkit'}</span>
           </button>
           {toolkitMenuOpen && (
             <div className="absolute bottom-full mb-2 -start-10 z-50 bg-[#080D1E] text-white rounded-2xl shadow-2xl border border-white/10 p-2.5 grid grid-cols-2 gap-2 w-[240px] animate-fade-in font-arabic">
               <button
                 onClick={() => { onOpenLab(); setToolkitMenuOpen(false); }}
-                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#00E5FF]"
+                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#e8b45a]"
               >
-                <span className="material-symbols-rounded text-xl text-[#00E5FF]">science</span>
+                <Icon name="science" className="text-xl text-[#e8b45a]" />
                 <span>{isAr ? 'المختبر الكيميائي 3D' : 'Smart Lab 3D'}</span>
               </button>
 
               <button
                 onClick={() => { onOpenAtlas(); setToolkitMenuOpen(false); }}
-                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#00E5FF]"
+                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#e8b45a]"
               >
-                <span className="material-symbols-rounded text-xl text-[#00E5FF]">map</span>
+                <Icon name="map" className="text-xl text-[#e8b45a]" />
                 <span>{isAr ? 'أطلس الجغرافيا' : 'Geography Atlas'}</span>
               </button>
 
@@ -171,7 +172,7 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
                 onClick={() => { onOpenWheel?.(); setToolkitMenuOpen(false); }}
                 className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#F59E0B]"
               >
-                <span className="material-symbols-rounded text-xl text-[#F59E0B]">casino</span>
+                <Icon name="casino" className="text-xl text-[#F59E0B]" />
                 <span>{isAr ? 'قرعة الطلاب' : 'Student Wheel'}</span>
               </button>
 
@@ -179,15 +180,15 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
                 onClick={() => { onOpenGeometry?.(); setToolkitMenuOpen(false); }}
                 className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#D946EF]"
               >
-                <span className="material-symbols-rounded text-xl text-[#D946EF]">straighten</span>
+                <Icon name="straighten" className="text-xl text-[#D946EF]" />
                 <span>{isAr ? 'الهندسة والرياضيات' : 'Geometry & Math'}</span>
               </button>
 
               <button
                 onClick={() => { onOpenCalculator?.(); setToolkitMenuOpen(false); }}
-                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#00E5FF] col-span-2"
+                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-center border border-white/10 hover:border-[#e8b45a] col-span-2"
               >
-                <span className="material-symbols-rounded text-xl text-[#00E5FF]">calculate</span>
+                <Icon name="calculate" className="text-xl text-[#e8b45a]" />
                 <span>{isAr ? 'الحاسبة العلمية' : 'Scientific Calculator'}</span>
               </button>
             </div>
@@ -239,7 +240,7 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
             isRunning ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-primary text-white hover:shadow-elev-2'
           }`}
         >
-          <span className={`material-symbols-rounded ${isRunning ? '' : 'ms-fill'}`}>{isRunning ? 'stop' : 'play_arrow'}</span>
+          <Icon name={isRunning ? 'stop' : 'play_arrow'} />
           {isAr ? (isRunning ? 'إنهاء' : 'شغّل اللوحة') : isRunning ? 'Exit' : 'Run'}
         </button>
 

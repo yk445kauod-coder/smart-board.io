@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { Icon } from './components/Icon';
 import SmartBoard from './components/Board';
 import Chat from './components/Chat';
 import SettingsModal from './components/SettingsModal';
@@ -45,6 +46,7 @@ const AppContent: React.FC = () => {
   const [activeTool, setActiveTool] = useState<ToolType>('pointer');
   const [view, setView] = useState<'home' | 'language-select' | 'board'>(() => {
     try {
+      if (new URLSearchParams(window.location.search).get('studio') === '1') return 'board';
       if (localStorage.getItem('smartboard:return-to-board') === '1') {
         localStorage.removeItem('smartboard:return-to-board');
         return 'board';
@@ -54,7 +56,7 @@ const AppContent: React.FC = () => {
     }
     return 'home';
   });
-  const [settings, setSettings] = useState<TeacherPersona>({ name: 'Smart Tutor', language: 'English', aiLanguage: 'English', subject: 'General Knowledge', personality: 'Encouraging', voice: 'female', ttsMode: 'gemini' });
+  const [settings, setSettings] = useState<TeacherPersona>({ name: 'المعلّم الذكي', language: 'Arabic', aiLanguage: 'Arabic', subject: 'معلومات عامة', personality: 'Encouraging', voice: 'female', ttsMode: 'gemini' });
   const settingsHydrated = useRef(false);
   useEffect(() => {
     try {
@@ -1002,7 +1004,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           onOpenBilling={() => setIsBillingOpen(true)}
           onOpenCloud={() => setIsCloudOpen(true)}
           cloudStatus={cloudStatus}
-          onOpenAccount={() => { window.location.href = '/modern.html#/app/projects'; }}
+          onOpenAccount={() => { (window.top ?? window).location.assign('/#/app/projects'); }}
         />
       )}
 
@@ -1082,7 +1084,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         <>
           <div className="absolute top-4 left-4 z-50">
             <div className="bg-white/90 backdrop-blur rounded-full shadow-elev-2 border border-black/5 px-4 py-2 flex items-center gap-3">
-              <span className="material-symbols-rounded text-red-500 ms-fill">radio_button_checked</span>
+              <Icon name="radio_button_checked" className="text-red-500 ms-fill" />
               <span className="text-sm font-semibold text-on-surface">{settings.topic || settings.subject || 'Board'}</span>
             </div>
           </div>
@@ -1095,7 +1097,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
                   className="mat-btn p-1.5 rounded-full text-on-surface/80 hover:bg-surface-variant disabled:opacity-30"
                   title={isAr ? 'الشريحة السابقة' : 'Previous slide'}
                 >
-                  <span className="material-symbols-rounded text-xl">{isAr ? 'chevron_right' : 'chevron_left'}</span>
+                  <Icon name={isAr ? 'chevron_right' : 'chevron_left'} className="text-xl" />
                 </button>
                 <span className="text-xs font-semibold text-on-surface/80 tabular-nums min-w-[3rem] text-center">
                   {currentSlideIndex + 1} / {slides.length}
@@ -1106,7 +1108,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
                   className="mat-btn p-1.5 rounded-full text-on-surface/80 hover:bg-surface-variant disabled:opacity-30"
                   title={isAr ? 'الشريحة التالية' : 'Next slide'}
                 >
-                  <span className="material-symbols-rounded text-xl">{isAr ? 'chevron_left' : 'chevron_right'}</span>
+                  <Icon name={isAr ? 'chevron_left' : 'chevron_right'} className="text-xl" />
                 </button>
               </div>
             )}
@@ -1114,14 +1116,14 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               onClick={() => setIsRunning(false)}
               className="mat-btn bg-white/90 backdrop-blur border border-black/10 rounded-full px-4 py-2 flex items-center gap-2 text-sm font-medium text-on-surface shadow-elev-2 hover:bg-white"
             >
-              <span className="material-symbols-rounded">fullscreen_exit</span>
+              <Icon name="fullscreen_exit" className="" />
               {isAr ? 'إنهاء العرض' : 'Exit run'}
             </button>
             <button
               onClick={() => setIsChatOpen(v => !v)}
               className="mat-btn bg-primary text-white rounded-full px-5 py-2 flex items-center gap-2 text-sm font-semibold shadow-elev-2"
             >
-              <span className="material-symbols-rounded ms-fill">smart_toy</span>
+              <Icon name="smart_toy" className="ms-fill" />
               {isAr ? 'المعلم الذكي' : 'AI Teacher'}
             </button>
           </div>
@@ -1175,7 +1177,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
             </div>
             <div className="w-px h-6 bg-black/10" />
             <div className="flex items-center gap-2">
-              <span className="material-symbols-rounded text-sm text-on-surface/50">line_weight</span>
+              <Icon name="line_weight" className="text-sm text-on-surface/50" />
               <input type="range" min="2" max="24" value={penSize} onChange={(e) => setPenSize(parseInt(e.target.value, 10))} className="w-24 accent-primary" />
               <span className="text-xs font-mono text-on-surface/50 w-5 text-right">{penSize}</span>
             </div>
