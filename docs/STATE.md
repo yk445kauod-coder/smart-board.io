@@ -7,7 +7,7 @@
    library, files, knowledge, settings, pricing, legal, admin). The original engine is no
    longer the landing page.
 2. The original agent and React Flow board are unchanged and are hosted at `/studio`
-   (guest) and `/app/studio` (authenticated) inside an same-origin iframe. The iframe shares
+   (guest) and `/app/studio` (authenticated) inside a same-origin iframe. The iframe shares
    cookies and `localStorage`, so `CloudBoardModal` and Neon Auth keep working. The legacy
    `onOpenAccount` and cloud links navigate the top window, not the iframe.
 3. New signups now go to `/app/onboarding`; verification preserves that return; onboarding
@@ -29,7 +29,7 @@
 - `pnpm build` → exit 0; main `modern` chunk 765.16 kB (221.24 kB gzip), legacy chunks
   200.92/294.45 kB.
 - `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e` → **36 passed / 11 skipped**
-  (46 tests). New tests: account shell primary, original studio in shell, standalone
+  (47 tests). New tests: account shell primary, original studio in shell, standalone
   original engine.
 - Browser checks: `/` and `/login` at 1440×900, `/` and `/studio` at 390×844 with no
   horizontal overflow; `/studio` iframe renders the Arabic top bar and distinct Lucide icons.
