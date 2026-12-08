@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 export function NotFoundPage() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-slate-50 p-6 text-center">
+    <div className="grid min-h-dvh place-items-center bg-[#f3efe6] p-6 text-center">
       <div>
         <p className="font-display text-6xl font-black text-emerald-600">404</p>
         <h1 className="mt-3 text-xl font-bold text-slate-900">الصفحة غير موجودة</h1>

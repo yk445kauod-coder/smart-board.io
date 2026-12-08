@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Icon } from './Icon';
 import { messageFromError } from '../shared/errors';
 import type { BoardSummary, OrgSummary, Project } from '../src/app/types';
 import type { ProjectData } from '../types';
@@ -57,7 +58,11 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
     } catch {
       // Navigation still works without storage.
     }
-    window.location.assign(path);
+    try {
+      (window.top ?? window).location.assign(path);
+    } catch {
+      window.location.assign(path);
+    }
   };
 
   const title = useMemo(() => {
@@ -191,14 +196,14 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
       <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-[#0b1226] p-5 text-white shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#00E5FF]">Neon</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#e8b45a]">Neon</p>
             <h2 className="mt-1 text-xl font-bold">{t('سبورات السحابة', 'Cloud boards')}</h2>
             <p className="mt-1 text-xs leading-6 text-white/55">
               {t('احفظ سبورة المحرك الأصلي وافتحها من أي جهاز عبر حسابك.', 'Save the original-engine board and open it on any device with your account.')}
             </p>
           </div>
           <button onClick={onClose} className="rounded-xl border border-white/10 bg-white/5 p-2 text-white/70 hover:bg-white/10" aria-label={t('إغلاق', 'Close')}>
-            <span className="material-symbols-rounded text-lg">close</span>
+            <Icon name="close" className="text-lg" />
           </button>
         </div>
 
@@ -213,7 +218,7 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
 
         {loading ? (
           <div className="mt-8 flex items-center justify-center gap-3 text-sm text-white/60">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#00E5FF] border-t-transparent" />
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#e8b45a] border-t-transparent" />
             {t('جارٍ تحميل السحابة…', 'Loading cloud…')}
           </div>
         ) : !session?.token ? (
@@ -221,13 +226,13 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
             <p className="text-sm text-white/75">{t('سجّل الدخول بحسابك لربط السبورة بـ Neon.', 'Sign in to link this board to Neon.')}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
-                onClick={() => goToAccount('/modern.html#/login?return=%2F')}
-                className="rounded-xl bg-[#00E5FF] px-4 py-2 text-sm font-bold text-[#06101f] hover:brightness-110"
+                onClick={() => goToAccount('/#/login?return=%2Fapp%2Fstudio')}
+                className="rounded-xl bg-[#e8b45a] px-4 py-2 text-sm font-bold text-[#06101f] hover:brightness-110"
               >
                 {t('تسجيل الدخول', 'Sign in')}
               </button>
               <button
-                onClick={() => goToAccount('/modern.html#/signup?return=%2F')}
+                onClick={() => goToAccount('/#/signup?return=%2Fapp%2Fstudio')}
                 className="rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-white/80 hover:bg-white/10"
               >
                 {t('إنشاء حساب', 'Create account')}
@@ -238,8 +243,8 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/75">
             {t('أكمل مساحة العمل والموافقات من صفحة الحساب أولاً.', 'Finish workspace setup and consent in the account shell first.')}
             <button
-              onClick={() => goToAccount('/modern.html#/app/projects')}
-              className="mt-3 rounded-xl bg-[#00E5FF] px-4 py-2 text-sm font-bold text-[#06101f]"
+              onClick={() => goToAccount('/#/app/projects')}
+              className="mt-3 rounded-xl bg-[#e8b45a] px-4 py-2 text-sm font-bold text-[#06101f]"
             >
               {t('فتح الحساب', 'Open account')}
             </button>
@@ -288,7 +293,7 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
               <button
                 onClick={() => void save()}
                 disabled={busy}
-                className="rounded-xl bg-[#00E5FF] px-4 py-2.5 text-sm font-bold text-[#06101f] disabled:opacity-50"
+                className="rounded-xl bg-[#e8b45a] px-4 py-2.5 text-sm font-bold text-[#06101f] disabled:opacity-50"
               >
                 {busy ? t('جارٍ الحفظ…', 'Saving…') : boardId ? t('تحديث السبورة', 'Update board') : t('حفظ في السحابة', 'Save to cloud')}
               </button>
@@ -322,13 +327,13 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
                       key={board.id}
                       onClick={() => void openBoard(board.id)}
                       disabled={busy}
-                      className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3 py-3 text-right transition ${board.id === boardId ? 'border-[#00E5FF]/60 bg-[#00E5FF]/10' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}
+                      className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3 py-3 text-right transition ${board.id === boardId ? 'border-[#e8b45a]/60 bg-[#e8b45a]/10' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-white/90">{board.title}</span>
                         <span className="mt-0.5 block text-[11px] text-white/40">{new Date(board.updatedAt).toLocaleString(isAr ? 'ar-EG' : 'en-GB')}</span>
                       </span>
-                      <span className="material-symbols-rounded text-lg text-[#00E5FF]">{board.id === boardId ? 'cloud_done' : 'cloud_download'}</span>
+                      <Icon name={board.id === boardId ? 'cloud_done' : 'cloud_download'} className="text-lg text-[#e8b45a]" />
                     </button>
                   ))}
                 </div>
@@ -337,7 +342,7 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-white/40">
               <span>{session.user?.email}</span>
-              <button onClick={() => goToAccount('/modern.html#/app/projects')} className="font-semibold text-[#00E5FF] hover:underline">
+              <button onClick={() => goToAccount('/#/app/projects')} className="font-semibold text-[#e8b45a] hover:underline">
                 {t('إدارة الحساب', 'Manage account')}
               </button>
             </div>

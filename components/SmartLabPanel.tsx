@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Icon } from './Icon';
 import { Sheet } from './ui';
 import { ELEMENTS, CATEGORY_COLOR, CATEGORY_LABEL, ElementInfo } from '../data/periodic';
 import {
@@ -63,7 +64,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
   return (
     <Sheet open={open} onClose={onClose} title={
       <span className="inline-flex items-center gap-2">
-        <span className="material-symbols-rounded text-primary">science</span>
+        <Icon name="science" className="text-primary" />
         {t('المعمل الذكي — الكيمياء', 'Smart Lab — Chemistry')}
       </span>
     } maxW="max-w-5xl">
@@ -77,7 +78,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
               tab === tb.id ? 'bg-primary text-white border-primary' : 'bg-surface-variant/40 border-black/10 text-on-surface/70 hover:bg-surface-variant'
             }`}
           >
-            <span className="material-symbols-rounded text-base">{tb.icon}</span>
+            <Icon name={tb.icon} className="text-base" />
             {isAr ? tb.ar : tb.en}
           </button>
         ))}
@@ -147,7 +148,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
                 onClick={() => onPlaceElement(selected)}
                 className="mat-btn px-5 py-2.5 rounded-full bg-primary text-white font-medium shadow-elev-1"
               >
-                <span className="material-symbols-rounded text-base align-middle -mt-0.5 me-1">add_to_board</span>
+                <Icon name="add_to_board" className="text-base align-middle -mt-0.5 me-1" />
                 {t('أضف للسبورة', 'Add to board')}
               </button>
             </div>
@@ -159,7 +160,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-black/10 p-4">
             <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2 mb-2">
-              <span className="material-symbols-rounded text-base">arrow_right_alt</span>
+              <Icon name="arrow_right_alt" className="text-base" />
               {t('أدخل المعادلة (المواد المتفاعلة ← النواتج)', 'Enter equation (reactants → products)')}
             </label>
             <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
@@ -181,7 +182,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
             </div>
             {balanced && (
               <div className={`mt-3 rounded-xl px-4 py-3 font-mono text-center text-base font-semibold ${
-                balanced.balanced ? 'bg-[#00E5FF]/10 text-[#00E5FF]' : 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                balanced.balanced ? 'bg-[#e8b45a]/10 text-[#e8b45a]' : 'bg-[#F59E0B]/10 text-[#F59E0B]'
               }`} dir="ltr">
                 {equationToString(balanced, isAr)}
               </div>
@@ -215,7 +216,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-black/10 p-4">
             <label className="text-sm font-medium text-on-surface/70 mb-2 flex items-center gap-2">
-              <span className="material-symbols-rounded text-base">swap_horiz</span>
+              <Icon name="swap_horiz" className="text-base" />
               {t('سلسلة النشاط الكيميائي (الإزاحة)', 'Reactivity series (displacement)')}
             </label>
             <div className="flex flex-wrap gap-3 items-center">
@@ -236,7 +237,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
               </select>
             </div>
             <div className={`mt-3 rounded-xl px-4 py-3 text-sm font-medium ${
-              doesDisplace(metalA, metalB) ? 'bg-[#00E5FF]/10 text-[#00E5FF]' : 'bg-red-50 text-red-700'
+              doesDisplace(metalA, metalB) ? 'bg-[#e8b45a]/10 text-[#e8b45a]' : 'bg-red-50 text-red-700'
             }`}>
               {doesDisplace(metalA, metalB)
                 ? t(`${REACTIVITY_NAMES[metalA]?.ar || metalA} يزيح ${REACTIVITY_NAMES[metalB]?.ar || metalB} من مركباته.`, `${metalA} displaces ${metalB} from its compounds.`)
@@ -272,7 +273,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
         <div className="grid md:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl border border-black/10 p-4">
             <h4 className="font-semibold text-on-surface flex items-center gap-2 mb-2">
-              <span className="material-symbols-rounded text-[#e74c3c] text-base">science</span>
+              <Icon name="science" className="text-[#e74c3c] text-base" />
               {t('الأحماض الشائعة', 'Common acids')}
             </h4>
             <ul className="space-y-1.5 text-sm">
@@ -286,7 +287,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
           </div>
           <div className="bg-white rounded-2xl border border-black/10 p-4">
             <h4 className="font-semibold text-on-surface flex items-center gap-2 mb-2">
-              <span className="material-symbols-rounded text-[#2980b9] text-base">water_drop</span>
+              <Icon name="water_drop" className="text-[#2980b9] text-base" />
               {t('القواعد الشائعة', 'Common bases')}
             </h4>
             <ul className="space-y-1.5 text-sm">
@@ -300,7 +301,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
           </div>
           <div className="bg-white rounded-2xl border border-black/10 p-4">
             <h4 className="font-semibold text-on-surface flex items-center gap-2 mb-2">
-              <span className="material-symbols-rounded text-[#27ae60] text-base">blur_on</span>
+              <Icon name="blur_on" className="text-[#27ae60] text-base" />
               {t('الأيونات متعددة الذرات', 'Polyatomic ions')}
             </h4>
             <ul className="space-y-1.5 text-sm">
@@ -314,7 +315,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
           </div>
           <div className="md:col-span-3 bg-white rounded-2xl border border-black/10 p-4">
             <h4 className="font-semibold text-on-surface flex items-center gap-2 mb-2">
-              <span className="material-symbols-rounded text-primary text-base">stacked_bar_chart</span>
+              <Icon name="stacked_bar_chart" className="text-primary text-base" />
               {t('الأملاح الشائعة', 'Common salts')}
             </h4>
             <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-2 text-sm">
@@ -339,7 +340,7 @@ const SmartLabPanel: React.FC<SmartLabPanelProps> = ({ open, onClose, language, 
         <div className="space-y-4">
           <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-sky-50 p-4">
             <div className="flex items-start gap-3 mb-4">
-              <div className="w-11 h-11 rounded-2xl bg-orange-500 text-white grid place-items-center shadow-md"><span className="material-symbols-rounded">local_fire_department</span></div>
+              <div className="w-11 h-11 rounded-2xl bg-orange-500 text-white grid place-items-center shadow-md"><Icon name="local_fire_department" className="" /></div>
               <div><h3 className="font-bold text-lg">{t('أنماط التفاعل الأساسية', 'Core reaction patterns')}</h3><p className="text-sm text-on-surface/60">{t('اختر مثالًا جاهزًا، ووازن المعادلة ثم ضعه على السبورة.', 'Choose a classroom example, balance it, then place it on the board.')}</p></div>
             </div>
             <div className="grid md:grid-cols-2 gap-3">

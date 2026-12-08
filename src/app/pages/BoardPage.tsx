@@ -342,7 +342,7 @@ function BoardScreen({ guest = false, orgId = '', boardId = '' }: { guest?: bool
             <Link
               key={sibling.id}
               to={`/app/boards/${sibling.id}`}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${sibling.id === boardId ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500 hover:bg-slate-50'}`}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${sibling.id === boardId ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500 hover:bg-[#f3efe6]'}`}
             >
               {sibling.title}
             </Link>

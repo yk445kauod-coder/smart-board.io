@@ -1,26 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --color-board: #f8fafc;
-  --color-toolbar: #080d1e;
-  --color-accent: #00e5ff;
-  --color-primary: #059669;
-  --color-secondary: #10b981;
-  --color-tonal: #d1fae5;
-  --color-on-surface: #0f172a;
-  --color-surface-variant: #f1f5f9;
-  --color-starlight-amber: #f59e0b;
-  --color-emerald-save: #10b981;
+  /* TAB design tokens — warm paper, deep ink, teal primary, saffron accent. */
+  --color-board: #fbf8f1;
+  --color-toolbar: #0b1220;
+  --color-accent: #e8b45a;
+  --color-primary: #0f766e;
+  --color-secondary: #2f9284;
+  --color-tonal: #d8efea;
+  --color-on-surface: #17202b;
+  --color-surface-variant: #f3efe6;
+  --color-starlight-amber: #e8b45a;
+  --color-emerald-save: #2f9284;
 
-  --font-sans: "IBM Plex Sans Arabic", Inter, Cairo, system-ui, sans-serif;
+  /* Re-map the legacy cyan/emerald utilities so the whole app inherits the new brand. */
+  --color-cyan-50: #fff9ec;
+  --color-cyan-100: #fdf0d5;
+  --color-cyan-200: #f9e2b0;
+  --color-cyan-300: #f2cd82;
+  --color-cyan-400: #e8b45a;
+  --color-cyan-500: #d99a38;
+  --color-cyan-600: #b97a24;
+  --color-cyan-700: #955d1c;
+  --color-cyan-800: #784a1b;
+  --color-cyan-900: #653e1a;
+  --color-cyan-950: #3a220b;
+  --color-emerald-50: #eff8f6;
+  --color-emerald-100: #d8efea;
+  --color-emerald-200: #b4dfd7;
+  --color-emerald-300: #84c9be;
+  --color-emerald-400: #4fae9f;
+  --color-emerald-500: #2f9284;
+  --color-emerald-600: #0f766e;
+  --color-emerald-700: #0b5f59;
+  --color-emerald-800: #0a4c47;
+  --color-emerald-900: #093f3b;
+  --color-emerald-950: #032624;
+
+  --font-sans: "IBM Plex Sans Arabic", Cairo, system-ui, sans-serif;
   --font-arabic: "IBM Plex Sans Arabic", Cairo, sans-serif;
   --font-display: "Space Grotesk", "El Messiri", Cairo, sans-serif;
   --font-hand: Kalam, cursive;
 
   --radius-3xl: 1.5rem;
-  --shadow-elev-1: 0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.08);
-  --shadow-elev-2: 0 4px 6px -1px rgba(15, 23, 42, 0.1), 0 2px 4px -2px rgba(15, 23, 42, 0.08);
-  --shadow-elev-3: 0 10px 15px -3px rgba(15, 23, 42, 0.12), 0 4px 6px -4px rgba(15, 23, 42, 0.08);
+  --shadow-elev-1: 0 1px 3px 0 rgba(23, 32, 43, 0.08), 0 1px 2px -1px rgba(23, 32, 43, 0.08);
+  --shadow-elev-2: 0 4px 6px -1px rgba(23, 32, 43, 0.1), 0 2px 4px -2px rgba(23, 32, 43, 0.08);
+  --shadow-elev-3: 0 10px 15px -3px rgba(23, 32, 43, 0.12), 0 4px 6px -4px rgba(23, 32, 43, 0.08);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -33,7 +58,7 @@
 
   body {
     margin: 0;
-    background: #f1f5f9;
+    background: #f3efe6;
     color: var(--color-on-surface);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -43,7 +68,7 @@
   /* Legacy demo expects a full-viewport, non-scrolling shell. */
   body:has(#legacy-root) {
     overflow: hidden;
-    background: #0f172a;
+    background: #0b1220;
   }
 
   textarea,
@@ -188,9 +213,9 @@
   font-weight: 600;
 }
 .doc-mode.active {
-  border-color: #059669;
-  background: #ecfdf5;
-  color: #047857;
+  border-color: #0f766e;
+  background: #eff8f6;
+  color: #0b5f59;
 }
 .document-page {
   width: 100%;
@@ -215,7 +240,7 @@
   text-align: center;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
 }
-.document-empty-card h2 { margin: 0.5rem 0; font-size: 1.3rem; font-weight: 800; color: #0f172a; }
+.document-empty-card h2 { margin: 0.5rem 0; font-size: 1.3rem; font-weight: 800; color: #17202b; }
 .document-empty-card p { margin: 0 0 1rem; color: #64748b; font-size: 0.85rem; line-height: 1.7; }
 .document-editor { flex: 1; padding: 0.75rem; }
 .document-editor textarea {
@@ -231,7 +256,7 @@
   outline: none;
   resize: vertical;
 }
-.document-editor textarea:focus { border-color: #059669; box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12); }
+.document-editor textarea:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12); }
 .document-hint { margin: 0.5rem 0 0; color: #64748b; font-size: 0.7rem; }
 
 .markdown-body {
@@ -244,7 +269,7 @@
   margin: 0 0 1rem;
   border-bottom: 1px solid #d1fae5;
   padding-bottom: 0.6rem;
-  color: #064e3b;
+  color: #0b1220;
   font-size: clamp(1.5rem, 5vw, 2.1rem);
   font-weight: 900;
   line-height: 1.4;
@@ -256,17 +281,17 @@
   font-weight: 800;
   line-height: 1.5;
 }
-.markdown-body h3 { margin: 1.25rem 0 0.5rem; color: #0f172a; font-size: 1.05rem; font-weight: 800; }
+.markdown-body h3 { margin: 1.25rem 0 0.5rem; color: #17202b; font-size: 1.05rem; font-weight: 800; }
 .markdown-body p { margin: 0.65rem 0; }
 .markdown-body ul, .markdown-body ol { margin: 0.65rem 0; padding-inline-start: 1.4rem; }
 .markdown-body li { margin: 0.3rem 0; }
-.markdown-body strong { color: #064e3b; font-weight: 800; }
-.markdown-body a { color: #047857; text-decoration: underline; text-underline-offset: 3px; }
+.markdown-body strong { color: #0b1220; font-weight: 800; }
+.markdown-body a { color: #0b5f59; text-decoration: underline; text-underline-offset: 3px; }
 .markdown-body blockquote {
   margin: 1rem 0;
   border-inline-start: 4px solid #34d399;
   border-radius: 0.5rem;
-  background: #ecfdf5;
+  background: #eff8f6;
   padding: 0.75rem 1rem;
   color: #065f46;
 }
@@ -290,7 +315,7 @@
 .markdown-body pre {
   overflow-x: auto;
   border-radius: 0.75rem;
-  background: #0f172a;
+  background: #0b1220;
   padding: 0.9rem;
   color: #e2e8f0;
   direction: ltr;
@@ -306,7 +331,7 @@
 }
 .markdown-body hr { margin: 1.5rem 0; border: 0; border-top: 1px solid #e2e8f0; }
 .markdown-body .md-mindmap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.9rem; margin: 1rem 0; padding: 1rem; border-radius: 1rem; background: #f0fdf4; border: 1px solid #bbf7d0; }
-.markdown-body .md-mindmap-root { flex: 0 0 auto; border-radius: 999px; background: #059669; padding: 0.7rem 1.1rem; color: #fff; font-weight: 800; font-size: 0.9rem; text-align: center; }
+.markdown-body .md-mindmap-root { flex: 0 0 auto; border-radius: 999px; background: #0f766e; padding: 0.7rem 1.1rem; color: #fff; font-weight: 800; font-size: 0.9rem; text-align: center; }
 .markdown-body .md-mindmap-branches { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .markdown-body .md-mindmap-branch { border: 1px solid #a7f3d0; border-radius: 999px; background: #fff; padding: 0.45rem 0.8rem; color: #065f46; font-size: 0.78rem; font-weight: 600; }
 .markdown-body .md-diagram-fallback { margin: 1rem 0; border: 1px dashed #f59e0b; border-radius: 0.75rem; background: #fffbeb; padding: 0.9rem; color: #92400e; font-size: 0.8rem; text-align: center; }
@@ -331,7 +356,7 @@
   height: 0.7rem;
   border: 2px solid #fff;
   border-radius: 999px;
-  background: #059669;
+  background: #0f766e;
   box-shadow: 0 0 0 2px #a7f3d0;
 }
 @media (max-width: 640px) {
@@ -426,7 +451,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 2px solid #059669;
+  border: 2px solid #0f766e;
   border-radius: 0.9rem;
   background: #fff;
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
@@ -437,8 +462,8 @@
   align-items: center;
   gap: 0.4rem;
   min-height: 28px;
-  background: #064e3b;
-  color: #ecfdf5;
+  background: #0b1220;
+  color: #eff8f6;
   padding: 0.2rem 0.45rem;
   font-size: 10px;
   font-weight: 700;

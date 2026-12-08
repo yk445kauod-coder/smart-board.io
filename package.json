@@ -67,6 +67,7 @@
     "jspdf": "^4.2.1",
     "katex": "^0.19.1",
     "konva": "^10.11.0",
+    "lucide-react": "^1.89.0",
     "mammoth": "^1.13.1",
     "maplibre-gl": "^6.20.0",
     "marked": "^18.4.0",

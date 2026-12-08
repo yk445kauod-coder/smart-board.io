@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { Icon } from './Icon';
 import { getDocument, GlobalWorkerOptions, PDFDocumentProxy } from 'pdfjs-dist';
 import { parsePdfFile, buildKnowledgeContext } from '../services/knowledge';
 import { KnowledgeDoc, PDFPageAnnotation, PDFAnnotation } from '../types';
@@ -347,7 +348,7 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
         tool === tl ? 'bg-primary text-white shadow-elev-1' : 'text-on-surface/70 hover:bg-surface-variant/70'
       }`}
     >
-      <span className="material-symbols-rounded text-xl leading-none">{icon}</span>
+      <Icon name={icon} className="text-xl leading-none" />
     </button>
   );
 
@@ -365,12 +366,12 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
         {/* Header */}
         <div className="px-4 py-2.5 border-b border-black/5 flex items-center justify-between gap-3">
           <h3 className="font-semibold text-on-surface flex items-center gap-2 text-[15px]">
-            <span className={`material-symbols-rounded text-red-500 ${isAr ? 'ms-0' : ''}`}>picture_as_pdf</span>
+            <Icon name="picture_as_pdf" className={`text-red-500 ${isAr ? 'ms-0' : ''}`} />
             {pdfName ? pdfName : t('مساحة عمل PDF', 'PDF Workspace')}
           </h3>
           <div className="flex items-center gap-1.5">
             <label className="mat-btn px-3 py-1.5 rounded-lg bg-primary text-white text-sm cursor-pointer hover:shadow-elev-1 transition-all inline-flex items-center gap-1.5">
-              <span className="material-symbols-rounded text-lg">add</span>
+              <Icon name="add" className="text-lg" />
               {t('فتح PDF', 'Open PDF')}
               <input type="file" accept="application/pdf" className="hidden" onChange={handleFileChange} />
             </label>
@@ -379,14 +380,14 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
               className="mat-btn p-1.5 rounded-lg text-on-surface/70 hover:bg-surface-variant/70"
               title={t('ملء الشاشة', isFullscreen ? 'Exit fullscreen' : 'Fullscreen')}
             >
-              <span className="material-symbols-rounded text-[20px]">{isFullscreen ? 'fullscreen_exit' : 'fullscreen'}</span>
+              <Icon name={isFullscreen ? 'fullscreen_exit' : 'fullscreen'} className="text-[20px]" />
             </button>
             <button
               onClick={onClose}
               className="mat-btn p-1.5 rounded-lg text-on-surface/70 hover:bg-surface-variant/70"
               title={t('إغلاق', 'Close')}
             >
-              <span className="material-symbols-rounded text-[20px]">close</span>
+              <Icon name="close" className="text-[20px]" />
             </button>
           </div>
         </div>
@@ -396,7 +397,7 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
           <div className="flex-1 bg-board flex items-center justify-center overflow-auto p-4 relative">
             {!pdf && (
               <div className="text-center text-on-surface/40">
-                <span className="material-symbols-rounded text-6xl text-red-300 block mb-3">picture_as_pdf</span>
+                <Icon name="picture_as_pdf" className="text-6xl text-red-300 block mb-3" />
                 {t('افتح ملف PDF لبدء العمل', 'Open a PDF file to start working')}
               </div>
             )}
@@ -444,7 +445,7 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
                     title={t('تراجع', 'Undo')}
                     className="mat-btn p-1.5 rounded-lg text-on-surface/70 hover:bg-surface-variant/70 disabled:opacity-40"
                   >
-                    <span className="material-symbols-rounded text-xl">undo</span>
+                    <Icon name="undo" className="text-xl" />
                   </button>
                   <button
                     onClick={clearAnnotations}
@@ -452,7 +453,7 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
                     title={t('مسح التعليقات', 'Clear annotations')}
                     className="mat-btn p-1.5 rounded-lg text-on-surface/70 hover:bg-surface-variant/70 disabled:opacity-40"
                   >
-                    <span className="material-symbols-rounded text-xl">ink_eraser</span>
+                    <Icon name="ink_eraser" className="text-xl" />
                   </button>
                 </div>
 
@@ -508,7 +509,7 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
                     className="mat-btn p-2 rounded-lg bg-white text-on-surface/80 shadow-elev-1 hover:shadow-elev-2 disabled:opacity-40 flex items-center justify-center"
                     title={t('السابق', 'Previous')}
                   >
-                    <span className="material-symbols-rounded text-lg">{isAr ? 'chevron_right' : 'chevron_left'}</span>
+                    <Icon name={isAr ? 'chevron_right' : 'chevron_left'} className="text-lg" />
                   </button>
                   <span className="font-medium text-on-surface/80">
                     {currentPage} / {pdf.numPages}
@@ -519,14 +520,14 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
                     className="mat-btn p-2 rounded-lg bg-white text-on-surface/80 shadow-elev-1 hover:shadow-elev-2 disabled:opacity-40 flex items-center justify-center"
                     title={t('التالي', 'Next')}
                   >
-                    <span className="material-symbols-rounded text-lg">{isAr ? 'chevron_left' : 'chevron_right'}</span>
+                    <Icon name={isAr ? 'chevron_left' : 'chevron_right'} className="text-lg" />
                   </button>
                   <button
                     onClick={sendPageToBoard}
                     disabled={!canvasUrl}
                     className="mat-btn px-4 py-2 rounded-full bg-secondary text-white text-sm font-medium hover:shadow-elev-2 disabled:opacity-40 inline-flex items-center gap-2 transition-all"
                   >
-                    <span className="material-symbols-rounded text-lg">send_to_board</span>
+                    <Icon name="send_to_board" className="text-lg" />
                     {t('إرسال الصفحة إلى السبورة', 'Send page to whiteboard')}
                   </button>
                 </div>
@@ -541,7 +542,7 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
               className="px-3 py-2.5 border-b border-black/5 flex items-center gap-2 text-on-surface/80 hover:bg-surface-variant/40 text-sm font-medium"
               title={t('مصادر المعرفة', 'Knowledge sources')}
             >
-              <span className="material-symbols-rounded text-primary">{showKnowledge ? 'chevron_right' : 'menu_book'}</span>
+              <Icon name={showKnowledge ? 'chevron_right' : 'menu_book'} className="text-primary" />
               {showKnowledge && t('مصادر المعرفة', 'Knowledge sources')}
             </button>
             {showKnowledge && (
@@ -553,7 +554,7 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
                   {docs.map((doc) => (
                     <div key={doc.id} className="p-2 rounded-xl bg-surface-variant/40 border border-black/5">
                       <p className="font-medium text-on-surface truncate flex items-center gap-1.5">
-                        <span className="material-symbols-rounded text-red-400 text-base">picture_as_pdf</span>
+                        <Icon name="picture_as_pdf" className="text-red-400 text-base" />
                         {doc.name}
                       </p>
                       <p className="text-xs text-on-surface/40 mt-1">{doc.pages ?? 0} {t('صفحة', 'pages')} · {doc.text.length} {t('حرف', 'chars')}</p>
@@ -566,14 +567,14 @@ const PdfWorkspace: React.FC<PdfWorkspaceProps> = ({
                     disabled={docs.length === 0}
                     className="w-full px-3 py-2 rounded-lg bg-surface-variant/50 text-on-surface/80 text-sm hover:bg-tonal disabled:opacity-40 inline-flex items-center gap-2 transition-all"
                   >
-                    <span className="material-symbols-rounded text-lg">summarize</span>{t('لخّص المستند', 'Summarize')}
+                    <Icon name="summarize" className="text-lg" />{t('لخّص المستند', 'Summarize')}
                   </button>
                   <button
                     onClick={() => onAsk(buildKnowledgeContext('', docs) + '\n' + t('اشرح هذا المستند للطلاب', 'Explain this document to students'), 'explain')}
                     disabled={docs.length === 0}
                     className="w-full px-3 py-2 rounded-lg bg-surface-variant/50 text-on-surface/80 text-sm hover:bg-tonal disabled:opacity-40 inline-flex items-center gap-2 transition-all"
                   >
-                    <span className="material-symbols-rounded text-lg">school</span>{t('اشرح للطلاب', 'Explain to students')}
+                    <Icon name="school" className="text-lg" />{t('اشرح للطلاب', 'Explain to students')}
                   </button>
                 </div>
               </>
