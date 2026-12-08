@@ -139,7 +139,7 @@ async function main() {
   }
 
   const ranked = [...results].sort((a, b) => b.score - a.score || a.ms - b.ms);
-  console.log(JSON.stringify({ ranked: ranked.map(({ error: _error, ...item }) => item) }));
+  console.log(JSON.stringify({ ranked }));
   if (savePath) {
     await mkdir(dirname(savePath), { recursive: true });
     for (const result of results) await appendFile(savePath, `${JSON.stringify(result)}\n`);
