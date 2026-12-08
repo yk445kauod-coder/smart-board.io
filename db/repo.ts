@@ -415,6 +415,30 @@ export async function createOrg(
   return { id: orgId, name: input.name, kind: input.kind, role: 'owner' };
 }
 
+/** Owners can rename a workspace or change its kind; the API restricts this to `org.manage`. */
+export async function updateOrg(
+  pool: Pool,
+  ctx: OrgContext,
+  input: { name?: string; kind?: OrgKind },
+): Promise<OrgSummary> {
+  return withOrg(pool, ctx, async (db) => {
+    const [row] = await db
+      .update(organizations)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(organizations.id, ctx.orgId))
+      .returning();
+    if (!row) throw new RepoError(404, 'not_found', 'organisation not found');
+    await db.insert(auditLog).values({
+      orgId: ctx.orgId,
+      actorUserId: ctx.userId,
+      action: 'org.update',
+      target: ctx.orgId,
+      meta: { name: row.name, kind: row.kind },
+    });
+    return { id: row.id, name: row.name, kind: row.kind as OrgKind, role: ctx.role };
+  });
+}
+
 function toOnboardingProfile(row: {
   orgId: string;
   role: string;
