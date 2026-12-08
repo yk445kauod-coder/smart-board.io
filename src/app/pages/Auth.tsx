@@ -221,7 +221,7 @@ function VerifyShell({ children }: { children: ReactNode }) {
     <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#f3efe6] px-4 py-6 sm:px-6">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.16),transparent_38%),radial-gradient(circle_at_bottom_left,rgba(0,229,255,0.10),transparent_32%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(232,180,90,0.18),transparent_38%),radial-gradient(circle_at_bottom_left,rgba(15,118,110,0.12),transparent_32%)]"
       />
       <div className="auth-card-enter relative grid w-full max-w-4xl overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-32px_rgba(15,23,42,0.35)] lg:grid-cols-[minmax(0,1fr)_360px]">
         <main className="auth-panel-enter min-w-0 p-5 sm:p-8 lg:p-10">{children}</main>
