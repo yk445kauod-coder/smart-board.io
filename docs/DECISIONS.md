@@ -2021,3 +2021,32 @@ and record the exact owner-only blockers in `STATE.md` and the PR body.
 **Consequences:** the PR may be mergeable as a launch-polish release while the product is
 still **not** certified for commercial launch. That distinction is intentional and must not
 be hidden in marketing copy.
+
+## ADR-112 — Admin impersonation is a read-only preview (2026-11-27)
+
+**Context:** The platform console offers an organisation preview for support. A true session
+takeover would expose student data and weaken account security.
+
+**Decision:** `POST /api/admin/orgs/:orgId/preview` returns aggregate counts and billing only,
+never a substitute session. It is platform-owner only, rate-limited, audited as
+`platform.org_preview`, and gated by the `admin_impersonation` feature flag.
+
+**Alternatives rejected:** minting a user session for the owner (irreversible audit and privacy
+risk); a hidden debug bypass (no audit trail).
+
+**Consequences:** support cannot act as the customer; they can inspect and then use the normal
+membership/invite path with the customer's consent.
+
+## ADR-113 — Same-origin framing for the studio iframe (2026-11-27)
+
+**Context:** `public/_headers` sent `X-Frame-Options: DENY` on every Pages response. The
+account shell embeds the original engine at `/legacy.html?studio=1` in a same-origin iframe,
+so Cloudflare Pages would have blocked the product's main studio surface even though local
+Vite preview does not apply `_headers`.
+
+**Decision:** send `X-Frame-Options: SAMEORIGIN`; keep `frame-ancestors` out of scope until a
+CSP is introduced. Add `tests/unit/static-headers.test.ts` so a future hardening pass cannot
+silently reintroduce `DENY`.
+
+**Alternatives rejected:** removing the header (clickjacking exposure); proxying the engine
+through a separate origin (extra deploy surface and cookie problems).
