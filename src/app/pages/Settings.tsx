@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Bot, Building2, CreditCard, KeyRound, Save, ScrollText, ShieldCheck, Sparkles, Trash2, UserPlus, UsersRound } from 'lucide-react';
 import { can, ORG_KINDS, ROLES, type OrgKind, type Role } from '../../../shared/auth/roles';
-import { apiFetch } from '../api';
+import { ApiError, apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { AiUsageSnapshot, AuditEntry, Member, OrgSummary } from '../types';
 import type { BillingSnapshot } from '../../../shared/billing/model';
+import type { OrgOnboarding } from '../../../shared/onboarding/model';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 
@@ -34,6 +36,7 @@ export function SettingsPage() {
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSnapshot | null>(null);
   const [billing, setBilling] = useState<BillingSnapshot | null>(null);
+  const [onboarding, setOnboarding] = useState<OrgOnboarding | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +45,8 @@ export function SettingsPage() {
   const [newRole, setNewRole] = useState<Role>('teacher');
   const [orgName, setOrgName] = useState('');
   const [orgKind, setOrgKind] = useState<OrgKind>('independent');
+  const [orgNameDraft, setOrgNameDraft] = useState('');
+  const [orgKindDraft, setOrgKindDraft] = useState<OrgKind>('independent');
   const [busy, setBusy] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [deleteText, setDeleteText] = useState('');
@@ -51,6 +56,7 @@ export function SettingsPage() {
   const [activationNotice, setActivationNotice] = useState<string | null>(null);
 
   const canManage = org ? can(org.role, 'members.manage') : false;
+  const canManageOrg = org ? can(org.role, 'org.manage') : false;
   const canActivate = Boolean(org && can(org.role, 'org.manage') && features.activation_codes);
   const canAudit = org ? can(org.role, 'audit.read') : false;
 
@@ -80,6 +86,11 @@ export function SettingsPage() {
       } catch {
         setBilling(null);
       }
+      try {
+        setOnboarding(await apiFetch<OrgOnboarding>(`/api/orgs/${orgId}/onboarding`, { token }));
+      } catch {
+        setOnboarding(null);
+      }
     } catch (err) {
       setError(messageFromError(err, 'تعذّر تحميل إعدادات المؤسسة'));
     } finally {
@@ -97,6 +108,33 @@ export function SettingsPage() {
     setTimeout(() => setNotice(null), 3000);
   };
 
+  useEffect(() => {
+    if (!org) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync editable draft with the selected workspace
+    setOrgNameDraft(org.name);
+    setOrgKindDraft(org.kind as OrgKind);
+  }, [org]);
+
+  const saveOrg = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!orgId || !orgNameDraft.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/orgs/${orgId}`, {
+        method: 'PATCH',
+        token,
+        body: { name: orgNameDraft.trim(), kind: orgKindDraft },
+      });
+      await refresh();
+      flash('تم حفظ بيانات المساحة');
+    } catch (err) {
+      setError(messageFromError(err, 'تعذّر حفظ بيانات المساحة'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const addMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!email.trim()) return;
@@ -112,7 +150,9 @@ export function SettingsPage() {
       flash('تمت إضافة العضو');
       await load();
     } catch (err) {
-      setError(messageFromError(err, 'تعذّر إضافة العضو'));
+      setError(err instanceof ApiError && err.status === 404
+        ? 'لا يوجد حساب بهذا البريد بعد. اطلب من العضو إنشاء حساب أولاً، ثم أضفه.'
+        : messageFromError(err, 'تعذّر إضافة العضو'));
     } finally {
       setBusy(false);
     }
@@ -210,7 +250,7 @@ export function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">المؤسسة</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><Building2 className="h-6 w-6 text-emerald-700" aria-hidden="true" />المؤسسة</h1>
         <p className="text-sm text-slate-500">الأعضاء والأدوار ومساحات العمل والتدقيق.</p>
       </div>
 
@@ -220,20 +260,70 @@ export function SettingsPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-semibold text-slate-900">{org?.name ?? 'مساحة العمل'}</h2>
+            <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Building2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />{org?.name ?? 'مساحة العمل'}</h2>
             <p className="text-xs text-slate-500">
               {KIND_LABEL[org?.kind ?? ''] ?? org?.kind} · دورك: {org ? ROLE_LABEL[org.role] : '—'}
             </p>
           </div>
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">{members.length} عضو</span>
         </div>
+        {canManageOrg && (
+          <form onSubmit={saveOrg} className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_auto_auto]">
+            <input
+              aria-label="اسم مساحة العمل"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              value={orgNameDraft}
+              onChange={(event) => setOrgNameDraft(event.target.value)}
+              maxLength={120}
+            />
+            <select
+              aria-label="نوع مساحة العمل"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              value={orgKindDraft}
+              onChange={(event) => setOrgKindDraft(event.target.value as OrgKind)}
+            >
+              {CREATE_KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABEL[kind]}</option>)}
+            </select>
+            <button type="submit" disabled={busy || !orgNameDraft.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              <Save className="h-4 w-4" aria-hidden="true" />
+              حفظ
+            </button>
+          </form>
+        )}
       </section>
+
+      {onboarding?.profile && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Sparkles className="h-4 w-4 text-emerald-700" aria-hidden="true" />ملف التدريس</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {org?.kind === 'shared' ? 'حساب مشترك' : onboarding.profile.role === 'center' ? 'سنتر أو مدرسة' : onboarding.profile.role === 'student' ? 'طالب' : 'مدرّس'}
+                {onboarding.profile.subject ? ` · ${onboarding.profile.subject}` : ''}
+                {onboarding.profile.grades ? ` · ${onboarding.profile.grades}` : ''}
+              </p>
+              {onboarding.profile.goal && <p className="mt-1 max-w-2xl text-xs leading-6 text-slate-500">{onboarding.profile.goal}</p>}
+            </div>
+            <Link to="/app/onboarding" className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-[#f3efe6]">
+              تعديل المرشد
+            </Link>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {onboarding.subjects.map((item) => (
+              <span key={item.id} className="rounded-full bg-teal-50 px-3 py-1 text-xs text-teal-800">{item.name}</span>
+            ))}
+            {onboarding.classes.map((item) => (
+              <span key={item.id} className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">{item.name}</span>
+            ))}
+          </div>
+        </section>
+      )}
 
       {billing?.plan && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="billing-plan">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">الخطة والرصيد</h2>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><CreditCard className="h-4 w-4 text-emerald-700" aria-hidden="true" />الخطة والرصيد</h2>
               <p className="mt-1 text-sm text-slate-600">
                 {billing.plan.name} · {billing.billing?.status === 'suspended' ? 'موقوف' : 'نشط'} · {billing.billing?.seats ?? 1} مقعد
               </p>
@@ -250,7 +340,7 @@ export function SettingsPage() {
                 {' / '}
                 {aiUsage?.limits.org ?? billing.plan.aiDaily}
                 {' '}
-                <span className="text-slate-400">(الخطة تسمح بـ {billing.plan.aiDaily} طلباً)</span>
+                <span className="text-slate-500">(الخطة تسمح بـ {billing.plan.aiDaily} طلباً)</span>
               </p>
               <Link to="/pricing" className="mt-2 inline-flex text-xs font-semibold text-emerald-700 hover:underline">
                 الأسعار والترقية
@@ -267,7 +357,7 @@ export function SettingsPage() {
 
       {canActivate && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="activation-code">
-          <h2 className="font-semibold text-slate-900">كود التفعيل</h2>
+          <h2 className="flex items-center gap-2 font-semibold text-slate-900"><KeyRound className="h-4 w-4 text-emerald-700" aria-hidden="true" />كود التفعيل</h2>
           <p className="mt-1 text-xs leading-6 text-slate-500">
             أدخل الكود الذي سلّمه مالك المنصة لتفعيل الخطة وتمديد الفترة وإضافة الاعتمادات.
           </p>
@@ -311,7 +401,7 @@ export function SettingsPage() {
         <section className="rounded-2xl border border-sky-200 bg-sky-50/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">إدارة المنصة</h2>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><ShieldCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />إدارة المنصة</h2>
               <p className="mt-1 text-sm text-slate-600">المزودون والموديلات والترتيب على مستوى كل المؤسسات.</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -333,7 +423,7 @@ export function SettingsPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="ai-quota">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">الوكيل الذكي</h2>
+              <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Bot className="h-4 w-4 text-emerald-700" aria-hidden="true" />الوكيل الذكي</h2>
               <p className="mt-1 text-sm text-slate-500">
                 حدود يومية (UTC) للمستخدم والمؤسسة والمنصة. عند الوصول للحد تتوقف مكالمات الذكاء الاصطناعي فقط،
                 وتبقى السبورة والحفظ شغالين.
@@ -350,7 +440,7 @@ export function SettingsPage() {
               ['المؤسسة', aiUsage.used.org, aiUsage.limits.org],
               ['المنصة', aiUsage.used.platform, aiUsage.limits.platform],
             ] as const).map(([label, used, limit]) => (
-              <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+              <div key={label} className="rounded-xl border border-slate-100 bg-[#f3efe6] px-3 py-2">
                 <dt className="text-xs text-slate-500">{label}</dt>
                 <dd className="mt-0.5 text-sm font-semibold text-slate-800" dir="ltr">{used} / {limit}</dd>
               </div>
@@ -369,13 +459,13 @@ export function SettingsPage() {
               {aiBusy ? 'جارٍ التحديث…' : aiUsage.enabled ? 'إيقاف الوكيل مؤقتاً' : 'تشغيل الوكيل'}
             </button>
           ) : (
-            <p className="mt-4 text-xs text-slate-400">الإيقاف العام متاح لمالك المنصة فقط.</p>
+            <p className="mt-4 text-xs text-slate-500">الإيقاف العام متاح لمالك المنصة فقط.</p>
           )}
         </section>
       )}
 
       {canManage && <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold text-slate-900">الأعضاء</h2>
+        <h2 className="flex items-center gap-2 font-semibold text-slate-900"><UsersRound className="h-4 w-4 text-emerald-700" aria-hidden="true" />الأعضاء</h2>
         <p className="mt-1 text-sm text-slate-500">
           {canManage ? 'أضف مدرساً أو طالباً بالبريد، وحدّد دوره.' : 'إدارة الأعضاء متاحة للمالك والأدمن فقط.'}
         </p>
@@ -400,7 +490,7 @@ export function SettingsPage() {
               {ROLES.map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
             </select>
             <button type="submit" disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
-              إضافة
+              <UserPlus className="h-4 w-4" aria-hidden="true" />إضافة
             </button>
           </form>
         )}
@@ -452,7 +542,7 @@ export function SettingsPage() {
       </section>}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold text-slate-900">مساحات العمل</h2>
+        <h2 className="flex items-center gap-2 font-semibold text-slate-900"><Building2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />مساحات العمل</h2>
         <p className="mt-1 text-sm text-slate-500">بدّل بين مؤسساتك أو أنشئ مساحة جديدة.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {orgs.map((item) => (
@@ -461,7 +551,7 @@ export function SettingsPage() {
               type="button"
               onClick={() => setOrgId(item.id)}
               className={`rounded-xl border px-3 py-2 text-sm ${
-                item.id === orgId ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                item.id === orgId ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-600 hover:bg-[#f3efe6]'
               }`}
             >
               {item.name}
@@ -492,7 +582,7 @@ export function SettingsPage() {
       </section>
 
       <section className="rounded-2xl border border-rose-200 bg-rose-50/40 p-5" data-testid="danger-zone">
-        <h2 className="font-semibold text-rose-800">حذف الحساب</h2>
+        <h2 className="flex items-center gap-2 font-semibold text-rose-800"><Trash2 className="h-4 w-4" aria-hidden="true" />حذف الحساب</h2>
         <p className="mt-1 text-sm leading-7 text-rose-700">
           يحذف هذا الإجراء بيانات حسابك ومساحات العمل التي أنت عضوها الوحيد وكل سبوراتها.
           في المساحات المشتركة يبقى محتوى المؤسسة، ويُنقل الملك إلى عضو آخر عند الحاجة،
@@ -543,7 +633,7 @@ export function SettingsPage() {
 
       {canAudit && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold text-slate-900">سجل التدقيق</h2>
+          <h2 className="flex items-center gap-2 font-semibold text-slate-900"><ScrollText className="h-4 w-4 text-emerald-700" aria-hidden="true" />سجل التدقيق</h2>
           <p className="mt-1 text-sm text-slate-500">آخر العمليات الحساسة في المؤسسة.</p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm">
@@ -555,6 +645,11 @@ export function SettingsPage() {
                 </tr>
               </thead>
               <tbody>
+                {audit.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="px-2 py-6 text-center text-xs text-slate-500">لا توجد عمليات بعد.</td>
+                  </tr>
+                )}
                 {audit.map((entry) => (
                   <tr key={entry.id} className="border-b border-slate-100 last:border-0">
                     <td className="px-2 py-2 font-mono text-xs text-slate-700">{entry.action}</td>

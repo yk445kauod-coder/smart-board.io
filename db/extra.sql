@@ -787,3 +787,29 @@ drop policy if exists knowledge_chunks_org on knowledge_chunks;
 create policy knowledge_chunks_org on knowledge_chunks
   using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
   with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+
+-- Onboarding profile and the class/subject records it creates are org-scoped.
+-- They are read by every member (students included) and written by the member
+-- who finishes the guide; org isolation is enforced here, not only in the API.
+grant select, insert, update on org_profiles, org_classes, org_subjects to app_user;
+alter table org_profiles enable row level security;
+alter table org_profiles force row level security;
+drop policy if exists org_profiles_org on org_profiles;
+create policy org_profiles_org on org_profiles
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+alter table org_classes enable row level security;
+alter table org_classes force row level security;
+drop policy if exists org_classes_org on org_classes;
+create policy org_classes_org on org_classes
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);
+
+alter table org_subjects enable row level security;
+alter table org_subjects force row level security;
+drop policy if exists org_subjects_org on org_subjects;
+create policy org_subjects_org on org_subjects
+  using (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid)
+  with check (org_id = nullif(current_setting('app.current_org_id', true), '')::uuid);

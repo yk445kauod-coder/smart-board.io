@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BookOpen, Upload } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
@@ -108,13 +109,13 @@ export function KnowledgePage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">قاعدة معرفة المؤسسة</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><BookOpen className="h-6 w-6 text-emerald-700" aria-hidden="true" />قاعدة معرفة المؤسسة</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
             ارفع كتبك وملفاتك؛ يستخرج المتصفح النص، ثم يحوّله الخادم إلى متجهات (BGE-M3) ويستخدمه الوكيل تلقائياً في دروس المؤسسة.
           </p>
         </div>
         {canWrite && (
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"><Upload className="h-4 w-4" aria-hidden="true" />
             {uploading ? 'جارٍ المعالجة…' : 'إضافة مستند'}
             <input
               ref={inputRef}
@@ -144,7 +145,7 @@ export function KnowledgePage() {
 
         {documents.length === 0 ? (
           <div className="mt-5 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-            لا توجد مصادر بعد. أضف كتاباً أو مذكرة، ثم اطلب من المدرس الذكي درساً أو امتحاناً وسيستخدمها.
+            <span className="inline-flex items-center gap-2"><BookOpen className="h-5 w-5 text-emerald-700" aria-hidden="true" />لا توجد مصادر بعد. أضف كتاباً أو مذكرة، ثم اطلب من المدرس الذكي درساً أو امتحاناً وسيستخدمها.</span>
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto">

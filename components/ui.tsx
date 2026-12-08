@@ -1,4 +1,5 @@
 import React, { Component, ReactNode, ErrorInfo } from 'react';
+import { Icon } from './Icon';
 
 /** Material-style icon button */
 export const IconBtn: React.FC<{
@@ -20,7 +21,7 @@ export const IconBtn: React.FC<{
       ${disabled ? 'opacity-40 pointer-events-none' : ''}
       ${className}`}
   >
-    <span className="material-symbols-rounded leading-none">{icon}</span>
+    <Icon name={icon} className="leading-none" />
     {badge != null && badge !== '' && (
       <span className="absolute -top-0.5 -end-0.5 min-w-[16px] h-4 px-1 rounded-full bg-error text-[10px] font-bold text-white flex items-center justify-center bg-red-500">
         {badge}
@@ -54,7 +55,7 @@ export const Sheet: React.FC<{
           <div className="px-6 pt-5 pb-4 border-b border-black/5 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-on-surface flex items-center gap-2.5">{title}</h2>
             <button onClick={onClose} className="mat-btn p-2 rounded-full text-on-surface/70 hover:bg-surface-variant" aria-label="Close" title="إغلاق / Close">
-              <span className="material-symbols-rounded">close</span>
+              <Icon name="close" className="" />
             </button>
           </div>
         )}
@@ -134,7 +135,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('SmartBoard Error Boundary caught:', error, errorInfo);
+    console.error('TAB Error Boundary caught:', error, errorInfo);
   }
 
   render() {
@@ -144,8 +145,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="w-screen h-screen flex flex-col items-center justify-center bg-slate-900 text-white p-6 text-center">
           <div className="bg-slate-800 p-8 rounded-2xl max-w-md shadow-2xl border border-slate-700">
-            <span className="material-symbols-rounded text-5xl text-[#00E5FF] mb-3 block">warning</span>
-            <h2 className="text-xl font-bold mb-2">SmartBoard Recovered</h2>
+            <Icon name="warning" className="text-5xl text-[#e8b45a] mb-3 block" />
+            <h2 className="text-xl font-bold mb-2">TAB Recovered</h2>
             <p className="text-sm text-slate-300 mb-6">
               An unexpected issue occurred, but your session is protected.
             </p>
@@ -154,7 +155,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 (this as any).setState({ hasError: false, error: null });
                 window.location.reload();
               }}
-              className="px-6 py-2.5 bg-[#00E5FF] hover:brightness-110 text-black rounded-xl font-semibold shadow-lg transition-all"
+              className="px-6 py-2.5 bg-[#e8b45a] hover:brightness-110 text-black rounded-xl font-semibold shadow-lg transition-all"
             >
               Reload Application
             </button>

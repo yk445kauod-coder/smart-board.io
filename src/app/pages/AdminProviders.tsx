@@ -182,7 +182,7 @@ export function AdminProvidersPage() {
                   Base URL
                   <input
                     dir="ltr"
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm text-slate-800 disabled:bg-slate-50"
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm text-slate-800 disabled:bg-[#f3efe6]"
                     value={draft.baseUrl}
                     disabled={saving || provider.id === 'workers-ai'}
                     placeholder={provider.id === 'workers-ai' ? 'غير مستخدم (binding)' : 'https://…'}
@@ -217,7 +217,7 @@ export function AdminProvidersPage() {
                     type="button"
                     disabled={saving}
                     onClick={() => void reset(provider)}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-[#f3efe6] disabled:opacity-60"
                   >
                     إعادة الافتراضي
                   </button>

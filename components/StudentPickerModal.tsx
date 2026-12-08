@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Icon } from './Icon';
 
 interface StudentPickerModalProps {
   isOpen: boolean;
@@ -94,7 +95,7 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
     const sliceAngle = (2 * Math.PI) / numSlices;
 
     const colors = [
-      '#00E5FF',
+      '#e8b45a',
       '#F59E0B',
       '#D946EF',
       '#3B82F6',
@@ -219,7 +220,7 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
     const rect = canvas.getBoundingClientRect();
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-    ctx.strokeStyle = '#00E5FF';
+    ctx.strokeStyle = '#e8b45a';
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.lineTo(clientX - rect.left, clientY - rect.top);
@@ -267,10 +268,10 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
         <div className="flex-1 p-6 flex flex-col items-center justify-center relative border-b md:border-b-0 md:border-r border-white/10">
           <div
             className={`absolute top-4 z-10 text-[#F59E0B] drop-shadow-lg transition-transform duration-75 ${
-              tickerBouncing ? '-translate-y-1 scale-125 text-[#00E5FF]' : ''
+              tickerBouncing ? '-translate-y-1 scale-125 text-[#e8b45a]' : ''
             }`}
           >
-            <span className="material-symbols-rounded text-5xl">arrow_drop_down</span>
+            <Icon name="arrow_drop_down" className="text-5xl" />
           </div>
 
           <div className="relative my-4">
@@ -282,14 +283,14 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
                 transform: `rotate(${rotation}deg)`,
                 transition: isSpinning ? 'transform 4800ms cubic-bezier(0.15, 0.9, 0.2, 1)' : 'none',
               }}
-              className="rounded-full shadow-2xl border-4 border-[#00E5FF]/30"
+              className="rounded-full shadow-2xl border-4 border-[#e8b45a]/30"
             />
           </div>
 
           <button
             onClick={spinWheel}
             disabled={isSpinning || students.length === 0}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#00E5FF] to-[#D946EF] font-bold text-black text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg disabled:opacity-50"
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#e8b45a] to-[#D946EF] font-bold text-black text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg disabled:opacity-50"
           >
             {isSpinning
               ? isAr
@@ -301,8 +302,8 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
           </button>
 
           {selectedWinner && !isSpinning && (
-            <div className="mt-4 p-3 bg-gradient-to-r from-[#00E5FF]/20 via-[#D946EF]/20 to-[#F59E0B]/20 border border-[#00E5FF]/50 rounded-xl text-center w-full animate-bounce shadow-xl">
-              <span className="text-[11px] text-[#00E5FF] block font-semibold">
+            <div className="mt-4 p-3 bg-gradient-to-r from-[#e8b45a]/20 via-[#D946EF]/20 to-[#F59E0B]/20 border border-[#e8b45a]/50 rounded-xl text-center w-full animate-bounce shadow-xl">
+              <span className="text-[11px] text-[#e8b45a] block font-semibold">
                 🎉 {isAr ? 'الفائز في القرعة:' : 'Selected Winner:'}
               </span>
               <div className="flex items-center justify-center gap-2 mt-1">
@@ -322,15 +323,15 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
         <div className="w-full md:w-72 p-6 bg-white/5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-bold text-xs text-[#00E5FF] flex items-center gap-1.5">
-                <span className="material-symbols-rounded text-base">groups</span>
+              <h3 className="font-bold text-xs text-[#e8b45a] flex items-center gap-1.5">
+                <Icon name="groups" className="text-base" />
                 {isAr ? 'قائمة الطلاب' : 'Student List'}
               </h3>
               <button
                 onClick={() => setIsDrawingMode(!isDrawingMode)}
                 className="text-[10px] bg-white/10 hover:bg-white/20 text-[#F59E0B] px-2 py-1 rounded-lg border border-white/10 flex items-center gap-1"
               >
-                <span className="material-symbols-rounded text-xs">gesture</span>
+                <Icon name="gesture" className="text-xs" />
                 {isDrawingMode ? (isAr ? 'نص' : 'Text') : (isAr ? 'رسم اليد' : 'Handwritten')}
               </button>
             </div>
@@ -356,7 +357,7 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
                 <div className="flex gap-2">
                   <button
                     onClick={addHandwrittenName}
-                    className="flex-1 py-1.5 bg-[#00E5FF] text-black font-bold rounded-lg text-xs"
+                    className="flex-1 py-1.5 bg-[#e8b45a] text-black font-bold rounded-lg text-xs"
                   >
                     {isAr ? 'إضافة إلى العجلة' : 'Add to Wheel'}
                   </button>
@@ -374,7 +375,7 @@ export const StudentPickerModal: React.FC<StudentPickerModalProps> = ({
                 onChange={(e) => handleSaveList(e.target.value)}
                 placeholder={isAr ? 'أدخل أسماء الطلاب...' : 'Enter names...'}
                 rows={7}
-                className="w-full bg-black/30 border border-white/10 rounded-xl p-2.5 text-xs text-white placeholder-white/30 focus:outline-none focus:border-[#00E5FF] resize-none font-arabic"
+                className="w-full bg-black/30 border border-white/10 rounded-xl p-2.5 text-xs text-white placeholder-white/30 focus:outline-none focus:border-[#e8b45a] resize-none font-arabic"
               />
             )}
           </div>

@@ -1,5 +1,129 @@
 # PLAN — TAB
 
+## Commercial polish: navigation, organisation editing, runtime auth config (2026-11-27)
+
+- [x] **SHELL-NAV-03** Replace the fourteen-item desktop row with six primary destinations and
+  a «المزيد» disclosure; use the mobile bar at 1024 px.
+  - Evidence: `src/app/components/Shell.tsx`, Playwright overflow checks at 390/1024/1280/1440.
+  - Acceptance: no horizontal overflow; Atlas/Science/Study/Pricing/admin stay reachable;
+    the disclosure is keyboard operable and closes after navigation.
+- [x] **ORG-EDIT-01** Let owners rename a workspace and change its kind from Settings.
+  - Evidence: `db/repo.ts#updateOrg`, `api/index.ts` (`PATCH /api/orgs/:orgId`, `org.manage`),
+    `Settings.tsx`, `tests/integration/isolation.ts`.
+  - Acceptance: owner succeeds; non-owner gets 403; `platform` cannot be set via API; change
+    survives reload.
+- [x] **ONBOARD-SHARED-01** Map «حساب مشترك» to a shared workspace and keep onboarding
+  resilient to an older API.
+  - Evidence: `Onboarding.tsx` (`WORKSPACE_KIND`, `PROFILE_ROLE`, guarded writes).
+  - Acceptance: profile role is `teacher`, workspace kind becomes `shared`, Settings shows
+    «حساب مشترك»; a failed PATCH does not block the guide step.
+- [x] **AUTH-CONFIG-02** Serve runtime auth configuration and stop hard-coding the email gate.
+  - Evidence: `GET /api/config`, `src/app/auth.tsx`, `RequireAuth` in `Shell.tsx`,
+    `tests/unit/api-permissions.test.ts`, `tests/e2e/auth-verify.spec.ts`.
+  - Acceptance: `/api/config` is public; `verificationRequired` controls both sign-in and
+    `/app`; production/staging stay at `0` until email delivery is proven.
+- [x] **DESIGN-CONTRAST-01** Finish the warm neutral remap and check secondary text contrast.
+  - Evidence: `src/app/styles.css` (`slate-500` = `#75685A`), landing/settings/legal/admin
+    text classes, screenshots.
+  - Acceptance: paper secondary text reaches AA; dark surfaces use `slate-400`; no icon
+    library drift.
+- [x] **VERIFY-3.17** Run the gate and record exact counts.
+  - Evidence: `pnpm typecheck`, `pnpm lint` (0 errors), `pnpm test` (229), `pnpm build`,
+    `pnpm e2e` (39 passed / 11 skipped), `pnpm test:isolation` (`ISOLATION PASS`),
+    disposable account-deletion E2E against local API + Neon.
+- [ ] **LAUNCH-GATE-01** Still not satisfied: real email delivery/allowlist, staging/production
+  DB separation, tested restore, live provider keys and human legal review. See `STATE.md`.
+
+
+## Launch polish: clean paths, onboarding, recovery, mobile and social (2026-11-27)
+
+- [x] **SHELL-ROUTE-01** Replace hash routing with clean `BrowserRouter` paths while keeping
+  every legacy `#/...` link working through a startup + `hashchange` + `popstate` bridge.
+  - Evidence: `modern.tsx`, `src/app/App.tsx`, `tests/e2e/auth-verify-email.spec.ts`,
+    `legacy-primary.spec.ts`.
+  - Acceptance: `/login`, `/app/projects`, `/admin`, `/studio` are direct URLs;
+    `/modern.html#/verify?...` and `/#/studio` still reach the same screens.
+- [x] **ONBOARD-PERSIST-01** Persist the smart onboarding profile per organisation.
+  - Evidence: `shared/onboarding/model.ts`, `db/schema.ts` (`org_profiles`, `org_classes`,
+    `org_subjects`), `db/repo.ts` (`saveOrgOnboarding`, `getOrgOnboarding`),
+    `api/index.ts` (`GET/PUT /api/orgs/:orgId/onboarding`), `Onboarding.tsx`, `Settings.tsx`,
+    `tests/unit/onboarding.test.ts`, `tests/integration/isolation.ts`.
+  - Acceptance: reloading onboarding restores role/subject/grades/goal; repeated saves are
+    idempotent; another org cannot read the profile; RLS rejects writes from another org.
+- [x] **AUTH-RESET-01** Add forgot/reset password with Neon Auth, generic request response and
+  password confirmation validation.
+  - Evidence: `src/app/auth.tsx` (`requestPasswordReset`, `resetPassword`),
+    `src/app/pages/PasswordReset.tsx`, `src/app/pages/Auth.tsx` (login link),
+    `tests/e2e/password-reset.spec.ts` (3 passing).
+  - Acceptance: request posts email + redirect; unknown emails get the same success copy;
+    reset rejects mismatch/short passwords; invalid/missing token has a recovery path.
+- [x] **MOBILE-NAV-02** Expose Studio in the phone bottom bar and keep the More sheet for
+  knowledge/settings/account.
+  - Evidence: `src/app/components/Shell.tsx`, E2E `responsive.spec.ts` and
+    `legacy-primary.spec.ts` at 390 px.
+  - Acceptance: Projects, Studio, Library, Files and More are reachable one-handed; no
+    horizontal overflow.
+- [x] **SOCIAL-OG-01** Add a 1200×630 social card and Open Graph/Twitter/canonical metadata.
+  - Evidence: `public/og-tab.png`, `index.html`.
+- [x] **LANDING-OVERFLOW-01** Remove the 4 px horizontal overflow caused by decorative hero
+  glows at 390 px.
+  - Evidence: `src/app/pages/Landing.tsx`, `docs/evidence/2026-11-27/landing-mobile.png`.
+- [x] **VERIFY-3.16** Run the local gate and record exact counts.
+  - Evidence: `pnpm lint`, `pnpm typecheck`, `pnpm test` (227), `pnpm build`,
+    `pnpm e2e` (39 passed / 11 skipped), `pnpm test:isolation` (`ISOLATION PASS`).
+- [ ] **AUTH-RESET-02** Owner must allow the production `/reset-password` origin in Neon Auth
+  and send a real reset email; email delivery is **untested** here.
+- [ ] **LAUNCH-GATE-01** Commercial launch gate is **not** satisfied yet: live AI/TTS calls
+  need provider keys, staging/production DB separation and a tested restore need owner
+  action, and privacy/guardian documents still need human legal review. See `STATE.md`.
+
+## Product shell unification and design refresh (2026-11-27)
+
+- [x] **SHELL-ENTRY-01** The account product is the primary entry at `/`: landing, login,
+  signup, OTP verification, smart onboarding, organisation settings, library, files, knowledge,
+  pricing, legal and `/admin`.
+  - Evidence: `index.html` loads `modern.tsx`; `src/app/App.tsx`; E2E `legacy-primary.spec.ts`
+    checks the landing headline and studio link.
+  - Acceptance: `/` is the account shell; the original engine is not required to sign up.
+- [x] **SHELL-STUDIO-01** Keep the original agent/board unchanged and expose it at `/studio`
+  (guest) and `/app/studio` (signed in) through a same-origin iframe.
+  - Evidence: `src/app/pages/StudioPage.tsx`, `legacy.html?studio=1`, `App.tsx` initial view,
+    E2E `legacy-primary.spec.ts` and `legacy-cloud.spec.ts`.
+  - Acceptance: the original React Flow board renders; cloud/account buttons work; the iframe
+    shares the Neon session; no rewrite of the board engine.
+- [x] **SHELL-FLOW-01** New accounts go to `/app/onboarding`; onboarding ends at
+  `/app/studio`; returning users land on `/app/projects`; safe `return` still wins.
+  - Evidence: `src/app/pages/Auth.tsx`, `src/app/pages/Onboarding.tsx`,
+    `src/app/pages/Projects.tsx`.
+  - Acceptance: signup → verify → onboarding → studio; login → projects; cloud return →
+    studio.
+- [x] **DESIGN-TOKENS-01** Replace the navy/cyan/emerald mix with the warm paper, teal and
+  saffron system in app CSS, brand tokens and documentation.
+  - Evidence: `src/app/styles.css`, `brand-assets/design-tokens.css/json`,
+    `docs/DESIGN_SYSTEM.md`.
+  - Acceptance: landing, auth, shell and admin inherit the new palette without broken contrast.
+- [x] **ICONS-LUCIDE-01** Replace Material Symbols in the original chrome with the Lucide
+  compatibility component and map every used name.
+  - Evidence: `components/Icon.tsx`, `components/TopBar.tsx`, `components/BottomToolbar.tsx`,
+    all `components/*.tsx` that previously used Material spans.
+  - Acceptance: no `material-symbols` class remains in `components/` or `App.tsx`; toolbar
+    icons are distinct; icon-only buttons keep Arabic labels.
+- [x] **AUTH-DESIGN-01** Rebuild the login/signup shell as a two-panel warm surface with the
+  brand story and a focused form.
+  - Evidence: `src/app/pages/Auth.tsx` (`AuthAside`, `AuthShell`).
+  - Acceptance: no horizontal overflow at 390px; desktop shows the brand panel; form controls
+    remain keyboard accessible.
+- [x] **STUDIO-MOBILE-01** Make the original studio top bar usable at 390px and keep the
+  board full-height.
+  - Evidence: `components/TopBar.tsx` responsive classes; Playwright mobile screenshot.
+  - Acceptance: header fits, no page overflow, cloud/account/export remain reachable.
+- [x] **VERIFY-SHELL-01** Run the full local gate and record evidence.
+  - Evidence: `pnpm typecheck`, `pnpm lint`, `pnpm test` (219), `pnpm build`,
+    `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e` (36 passed / 11 skipped).
+- [ ] **LAUNCH-GATE-01** Commercial launch gate is **not** satisfied yet: live AI/TTS calls
+  need provider keys, staging/production DB separation and a tested restore need owner
+  action, and privacy/guardian documents still need human legal review. See `STATE.md`.
+
 ## Agent productization on the original engine (2026-12-27) — Phase 2 slice
 
 - [x] **AGENT-NATIVE-01** The original engine's AI sheet is a first-class product surface:

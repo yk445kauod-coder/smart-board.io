@@ -18,7 +18,11 @@ test('a new account can delete its account and data', async ({ page }) => {
   await page.getByRole('radio', { name: '18 سنة أو أكثر' }).check();
   await page.getByRole('checkbox', { name: /أوافق على/ }).check();
   await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
-  await page.waitForURL('**/app/projects', { timeout: 30_000 });
+  await page.waitForURL(/\/app\/(onboarding|projects)/, { timeout: 30_000 });
+  if (page.url().includes('/app/onboarding')) {
+    await page.getByRole('button', { name: 'تخطي المرشد' }).click();
+    await page.waitForURL('**/app/projects', { timeout: 30_000 });
+  }
 
   await page.goto('/modern.html#/app/files');
   const uploadResponse = page.waitForResponse(

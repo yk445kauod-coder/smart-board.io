@@ -103,7 +103,7 @@ export const BillingModal: React.FC<BillingModalProps> = ({ open, onClose, langu
       loading: isAr ? 'جارٍ التحميل…' : 'Loading…',
       copied: isAr ? 'تم النسخ' : 'Copied',
       copy: isAr ? 'نسخ' : 'Copy',
-      signIn: isAr ? 'استخدم حساب SmartBoard. جديد؟ أنشئ حسابًا في ثوانٍ.' : 'Use your SmartBoard account. New here? Create one in seconds.',
+      signIn: isAr ? 'استخدم حساب TAB. جديد؟ أنشئ حسابًا في ثوانٍ.' : 'Use your TAB account. New here? Create one in seconds.',
       noKeys: isAr ? 'لا توجد مفاتيح بعد.' : 'No API keys yet.',
       sent: isAr ? 'تم إرسال الطلب. سنراجع التحويل ونرسل كود التفعيل.' : 'Request sent. We will review the transfer and send the activation code.',
       activated: isAr ? 'تم تفعيل الخطة بنجاح.' : 'Plan activated successfully.',

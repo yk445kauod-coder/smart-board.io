@@ -1,4 +1,5 @@
 import React from 'react';
+import { Icon } from './Icon';
 import { TeacherPersona } from '../types';
 import { api } from '../src/api/client';
 import { Sheet, MButton } from './ui';
@@ -114,11 +115,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
   };
 
   return (
-    <Sheet open onClose={onClose} title={<span className="inline-flex items-center gap-2"><span className="material-symbols-rounded text-primary">settings</span> {t('الإعدادات', 'Settings')}</span>} maxW="max-w-lg">
+    <Sheet open onClose={onClose} title={<span className="inline-flex items-center gap-2"><Icon name="settings" className="text-primary" /> {t('الإعدادات', 'Settings')}</span>} maxW="max-w-lg">
       <div className="space-y-6">
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
-            <span className="material-symbols-rounded text-base">smart_toy</span> {t('اسم المساعد', 'Assistant name')}
+            <Icon name="smart_toy" className="text-base" /> {t('اسم المساعد', 'Assistant name')}
           </label>
           <input
             type="text"
@@ -130,7 +131,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
-            <span className="material-symbols-rounded text-base">language</span> {t('لغة الواجهة', 'Interface language')}
+            <Icon name="language" className="text-base" /> {t('لغة الواجهة', 'Interface language')}
           </label>
           <div className="grid grid-cols-2 gap-2">
             {LANGUAGES.map((l) => (
@@ -147,7 +148,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
-            <span className="material-symbols-rounded text-base">smart_toy</span> {t('لغة رد المعلم الذكي', 'AI Teacher response language')}
+            <Icon name="smart_toy" className="text-base" /> {t('لغة رد المعلم الذكي', 'AI Teacher response language')}
           </label>
           <div className="grid grid-cols-2 gap-2">
             {LANGUAGES.map((l) => (
@@ -164,7 +165,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
-            <span className="material-symbols-rounded text-base">record_voice_over</span> {t('الصوت', 'Vocal style')}
+            <Icon name="record_voice_over" className="text-base" /> {t('الصوت', 'Vocal style')}
           </label>
           <div className="flex gap-3">
             <button
@@ -184,7 +185,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
-            <span className="material-symbols-rounded text-base">volume_up</span> {t('محرك النطق', 'Speech engine')}
+            <Icon name="volume_up" className="text-base" /> {t('محرك النطق', 'Speech engine')}
           </label>
           <div className="grid grid-cols-3 gap-2">
             {(['gemini', 'off'] as const).map((mode) => (
@@ -197,7 +198,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
-            <span className="material-symbols-rounded text-base">notifications</span> {t('إشعارات الفصل', 'Class notifications')}
+            <Icon name="notifications" className="text-base" /> {t('إشعارات الفصل', 'Class notifications')}
           </label>
           <div className="rounded-2xl border border-black/10 bg-surface-variant/30 p-3">
             <div className="text-sm font-medium text-on-surface/80">
@@ -227,7 +228,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
-            <span className="material-symbols-rounded text-base">personality</span> {t('شخصية المساعد', 'Personality')}
+            <Icon name="personality" className="text-base" /> {t('شخصية المساعد', 'Personality')}
           </label>
           <input
             type="text"

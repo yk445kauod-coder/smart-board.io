@@ -1,5 +1,158 @@
 # STATE — TAB
 
+## 3.17 Commercial polish: navigation, organisation editing, runtime auth config (2026-11-27)
+
+**Implemented:**
+1. **Desktop navigation no longer overflows.** The shell now shows six primary destinations
+   plus a keyboard-accessible «المزيد» disclosure; Atlas, Science Lab, Study, Pricing, quick
+   board and the admin console live there. At 1024 px the chrome uses the five-tab mobile
+   navigation instead of squeezing fourteen labels into one row. Verified with Playwright:
+   `scrollWidth === innerWidth` at 390, 1024, 1280 and 1440.
+2. **Organisation editing:** owners can rename a workspace and change its kind
+   (school / center / independent / shared) from Settings. `PATCH /api/orgs/:orgId` is
+   guarded by `org.manage`; `platform` cannot be selected through the API. The repository
+   update is covered by a real Neon isolation test (`owner can rename and retype a workspace`,
+   `workspace update is persisted`).
+3. **Shared-teacher onboarding:** choosing «حساب مشترك» now maps the pedagogical profile to
+   `teacher` while changing the workspace kind to `shared`; Settings shows «حساب مشترك» from
+   the workspace kind. Onboarding writes are resilient to an older API deployment: a failed
+   profile/kind write no longer strands the user before the guide step.
+4. **Runtime auth configuration:** new public `GET /api/config` returns
+   `verificationRequired` and `authConfigured`. The client no longer hard-codes the email gate;
+   it follows the API. `REQUIRE_VERIFIED_EMAIL` is **0** in production and staging until real
+   Neon Auth email delivery is proven, so a new account is not locked out. The verification
+   screen and OTP endpoints remain available and the gate can be switched back with one var.
+5. **Design/contrast pass:** the warm neutral scale replaces cool slate; `slate-500` was
+   darkened to `#75685A` for AA text on paper, and dark-surface secondary text uses
+   `slate-400`. Empty states and pricing rows now use Lucide icons; no new icon library.
+6. **E2E reality check:** `account-deletion.spec.ts` now handles the real signup destination
+   (`/app/onboarding`) and skips the guide before continuing. It passed end to end against a
+   local Wrangler API + real Neon Auth/database, including upload and deletion.
+
+**Evidence (2026-11-27, local):**
+```text
+pnpm typecheck                         → exit 0 (app, api, legacy, worker)
+pnpm lint                              → 0 errors, 2 pre-existing warnings
+pnpm test                              → 41 files, 229/229 passed
+pnpm test:isolation (Neon)             → ISOLATION PASS (incl. workspace update)
+pnpm build                             → exit 0 (~33 s)
+PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e
+                                       → 39 passed / 11 skipped
+account-deletion.spec.ts (local API)   → 1 passed (signup → onboarding skip → upload → delete)
+GET /api/config (local Worker)         → {"verificationRequired":false,"authConfigured":true}
+GET /api/health (local Worker)         → {"ok":true,"db":true,...}
+```
+Browser screenshots at 1440, 1024 and 390 px show no horizontal overflow on `/`,
+`/app/projects`, `/app/onboarding` and `/app/settings`.
+
+**Limits / untested:**
+- The authenticated E2E suite still skips without `E2E_EMAIL`/`E2E_PASSWORD`; only the
+  disposable account-deletion flow was run against the real API in this session.
+- Real verification/reset email delivery and the Neon Auth `/reset-password` allowlist are
+  still **untested**; the gate is intentionally off until they are proven.
+- No deploy was run. `PATCH /api/orgs/:orgId` and `GET /api/config` reach production only
+  after merge + Worker deploy.
+- Legal/privacy copy still needs human legal review; staging/production database separation
+  and a restore drill remain owner gates.
+
+
+## 3.16 Launch polish: clean paths, durable onboarding, password recovery, social card (2026-11-27)
+
+**Implemented:**
+1. **Clean routes:** the account shell now uses `BrowserRouter` (`/login`, `/app/projects`,
+   `/admin`, `/studio`). A startup `hashchange`/`popstate` bridge rewrites legacy
+   `#/login`-style links (legacy cloud panel, bookmarks, old E2E fixtures) to clean paths, so
+   no existing link breaks. `/modern.html` redirects to `/`.
+2. **Durable smart onboarding:** `org_profiles`, `org_classes` and `org_subjects` store the
+   role, subject, grades, goal and skip state per organisation. The onboarding screen loads
+   and upserts that profile; it creates class/subject records additively and logs
+   `org.onboarding` in the audit log. Settings shows the saved teaching profile.
+3. **Password recovery:** `/forgot-password` and `/reset-password` use the Neon Auth
+   `request-password-reset` and `reset-password` endpoints. The request answer is generic so
+   it cannot enumerate accounts; reset validates length and confirmation. Login links to it.
+4. **Mobile navigation:** the phone bottom bar now exposes the Studio directly (Projects,
+   Studio, Library, Files, More); knowledge moved into the More sheet.
+5. **Social launch surface:** `public/og-tab.png` (1200×630) and Open Graph/Twitter/canonical
+   metadata were added to `index.html`. The landing hero no longer causes 4 px of horizontal
+   overflow at 390 px.
+6. **Migration:** additive `0013_skinny_maginty.sql` plus RLS policies for the three new
+   tables. `org_profiles` is keyed by `org_id`; all three force RLS through
+   `app.current_org_id`.
+7. **Static framing header:** `public/_headers` changed from `X-Frame-Options: DENY` to
+   `SAMEORIGIN`, because Pages would otherwise block the same-origin `/studio` iframe. A
+   unit test (`tests/unit/static-headers.test.ts`) guards the change.
+8. **Admin preview flag:** `POST /api/admin/orgs/:orgId/preview` now also checks the
+   `admin_impersonation` feature flag; the preview stays read-only and audited, never a
+   substitute session.
+
+**Evidence (2026-11-27, local):**
+- `pnpm typecheck` → exit 0 (app, api, legacy, worker).
+- `pnpm lint` → exit 0 (2 pre-existing warnings only).
+- `pnpm test` → **227 passed / 41 files** (new onboarding contract tests).
+- `pnpm build` → exit 0.
+- `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e` → **39 passed / 11 skipped**
+  (50 tests), including password reset and clean-route/hash-bridge coverage.
+- `pnpm test:isolation` against Neon → **ISOLATION PASS**, including onboarding persistence,
+  org scoping, RLS read isolation and RLS write rejection.
+- `pnpm db:migrate` → migration `0013` applied; `pg_class` shows `relrowsecurity` and
+  `relforcerowsecurity` true for all three tables.
+- GitHub Actions `verify` → success on `f0c2434`:
+  https://github.com/yk445kauod-coder/smart-board.io/actions/runs/48068729534
+- Browser checks at 390×844 and 1440×900: `/`, `/login`, `/studio` have
+  `scrollWidth === innerWidth`; `/studio` iframe renders the original board.
+
+**Limits / untested:**
+- Real password-reset email delivery and the Neon Auth allowed-redirect configuration were
+  **not tested** (no mailbox in this runtime). The request/reset endpoints were probed
+  directly: request returned 200; an invalid token returned 400.
+- Live AI/TTS/search still need provider keys; legal/privacy text still needs human legal
+  review; physical tablet/pen and a restore drill remain owner gates. Commercial launch is
+  **not yet certified** by this document.
+
+## 3.15 Unified product shell, original studio, and design refresh (2026-11-27)
+
+**Implemented:**
+1. `/` is now the account product (landing, auth, verification, onboarding, projects,
+   library, files, knowledge, settings, pricing, legal, admin). The original engine is no
+   longer the landing page.
+2. The original agent and React Flow board are unchanged and are hosted at `/studio`
+   (guest) and `/app/studio` (authenticated) inside a same-origin iframe. The iframe shares
+   cookies and `localStorage`, so `CloudBoardModal` and Neon Auth keep working. The legacy
+   `onOpenAccount` and cloud links navigate the top window, not the iframe.
+3. New signups now go to `/app/onboarding`; verification preserves that return; onboarding
+   ends at `/app/studio`. Login still goes to `/app/projects`.
+4. The design system is now warm paper `#F3EFE6`, teal `#0F766E`, saffron `#E8B45A`, with
+   dark `#0B1220` chrome. `src/app/styles.css` remaps legacy cyan/emerald utilities, and
+   `brand-assets/design-tokens.*` and `docs/DESIGN_SYSTEM.md` are updated.
+5. All Material Symbols spans in `App.tsx`/`components/` were replaced by
+   `components/Icon.tsx` (Lucide, ISC). Toolbar and panel icon names are mapped explicitly.
+6. The login/signup shell is a two-panel layout with a brand story; the original studio top
+   bar is responsive at 390px (brand text/title collapse, icon actions remain).
+7. `playwright.config.ts` accepts `PLAYWRIGHT_EXECUTABLE_PATH` for environments without
+   Playwright-managed browsers; CI remains unchanged.
+
+**Evidence (2026-11-27, local):**
+- `pnpm typecheck` → exit 0 (app, api, legacy, worker).
+- `pnpm lint` → exit 0 (2 pre-existing warnings only).
+- `pnpm test` → **219 passed / 39 files**.
+- `pnpm build` → exit 0; main `modern` chunk 765.16 kB (221.24 kB gzip), legacy chunks
+  200.92/294.45 kB.
+- `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e` → **36 passed / 11 skipped**
+  (47 tests). New tests: account shell primary, original studio in shell, standalone
+  original engine.
+- Browser checks: `/` and `/login` at 1440×900, `/` and `/studio` at 390×844 with no
+  horizontal overflow; `/studio` iframe renders the Arabic top bar and distinct Lucide icons.
+
+**Limits / untested:**
+- The studio iframe is same-origin; a future CSP/`sandbox` hardening pass must preserve
+  Neon cookies and downloads.
+- The original studio's mobile toolbar is still its own UI; a full one-handed redesign was
+  not done in this pass.
+- Live AI/TTS/search were not exercised (no provider keys in this runtime).
+- `pnpm test:isolation` still skips without `DATABASE_URL`.
+- Commercial launch remains **not ready**: staging/production separation, tested backups and
+  restore, real mobile/tablet/pen testing, and human legal review are open.
+
 ## 3.14 Completion pass: real cloud round-trip and agent controls (2026-11-27)
 
 **Implemented:**

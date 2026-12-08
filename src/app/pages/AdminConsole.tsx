@@ -285,7 +285,7 @@ export function AdminConsolePage() {
               {Object.entries(report.plans).map(([plan, count]) => (
                 <span key={plan} className="rounded-full bg-slate-100 px-3 py-1">{plan}: {count}</span>
               ))}
-              {Object.keys(report.plans).length === 0 && <span className="text-slate-400">لا توجد خطط بعد.</span>}
+              {Object.keys(report.plans).length === 0 && <span className="text-slate-500">لا توجد خطط بعد.</span>}
             </div>
           </section>
 
@@ -304,12 +304,12 @@ export function AdminConsolePage() {
                 </button>
               </div>
               {preview && (
-                <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm" data-testid="admin-preview">
+                <div className="mt-3 rounded-xl bg-[#f3efe6] p-3 text-sm" data-testid="admin-preview">
                   <p className="font-semibold text-slate-900">{preview.org.name}</p>
                   <p className="mt-1 text-xs text-slate-500">أعضاء {preview.counts.members} · مشاريع {preview.counts.projects} · سبورات {preview.counts.boards}</p>
                   <p className="mt-1 text-xs text-slate-500">الخطة {preview.billing?.planId ?? '—'} · الحالة {preview.billing?.status ?? '—'}</p>
                   {preview.recentAudit.slice(0, 3).map((entry) => (
-                    <p key={`${entry.action}-${entry.createdAt}`} className="mt-1 text-[11px] text-slate-400" dir="ltr">{entry.action} · {entry.actor}</p>
+                    <p key={`${entry.action}-${entry.createdAt}`} className="mt-1 text-[11px] text-slate-500" dir="ltr">{entry.action} · {entry.actor}</p>
                   ))}
                 </div>
               )}
@@ -354,7 +354,7 @@ export function AdminConsolePage() {
       {tab === 'users' && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="min-w-full text-right text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-[#f3efe6] text-xs text-slate-500">
               <tr>
                 <th className="px-3 py-2 font-medium">البريد</th>
                 <th className="px-3 py-2 font-medium">المؤسسة</th>
@@ -378,7 +378,7 @@ export function AdminConsolePage() {
                       {Object.entries(ROLE_LABEL).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
                     </select>
                   </td>
-                  <td className="px-3 py-2 text-xs text-slate-400">{row.joinedAt.slice(0, 10)}</td>
+                  <td className="px-3 py-2 text-xs text-slate-500">{row.joinedAt.slice(0, 10)}</td>
                 </tr>
               ))}
             </tbody>
@@ -403,7 +403,7 @@ export function AdminConsolePage() {
           </section>
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
             <table className="min-w-full text-right text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500">
+              <thead className="bg-[#f3efe6] text-xs text-slate-500">
                 <tr><th className="px-3 py-2">آخر 4</th><th className="px-3 py-2">الخطة</th><th className="px-3 py-2">الأيام</th><th className="px-3 py-2">الاستخدام</th><th className="px-3 py-2">الحالة</th></tr>
               </thead>
               <tbody>

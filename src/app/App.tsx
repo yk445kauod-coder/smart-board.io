@@ -5,6 +5,7 @@ import { AppLayout, RequireAuth } from './components/Shell';
 import { WorkspaceProvider } from './workspace';
 import { LandingPage } from './pages/Landing';
 import { LoginPage, SignupPage, VerifyEmailPage } from './pages/Auth';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordReset';
 import { ProjectsPage } from './pages/Projects';
 import { ProjectPage } from './pages/Project';
 import { LibraryPage } from './pages/Library';
@@ -19,6 +20,7 @@ import { AdminConsolePage } from './pages/AdminConsole';
 import { AtlasPage } from '../atlas/AtlasPage';
 import { ScienceLabPage } from '../science/ScienceLabPage';
 import { BoardPage, GuestBoardPage } from './pages/BoardPage';
+import { StudioPage } from './pages/StudioPage';
 import { NotFoundPage } from './pages/NotFound';
 import { PricingPage } from './pages/Pricing';
 import { GuardianConsentPage, PrivacyPage, TermsPage } from './pages/Legal';
@@ -50,10 +52,15 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/modern.html" element={<Navigate to="/" replace />} />
+        <Route path="/index.html" element={<Navigate to="/" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/verify" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/board" element={<GuestBoardPage />} />
+        <Route path="/studio" element={<StudioPage />} />
         <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/legacy" element={<LegacyRedirect />} />
@@ -71,6 +78,7 @@ export default function App() {
           }
         >
           <Route index element={<Navigate to="projects" replace />} />
+          <Route path="studio" element={<StudioPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:projectId" element={<ProjectPage />} />
           <Route path="boards/:boardId" element={<BoardPage />} />

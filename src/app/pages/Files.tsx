@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Files, Upload } from 'lucide-react';
 import { apiFetch, downloadFile, uploadFile } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
@@ -122,11 +123,11 @@ export function FilesPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">الملفات</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><Files className="h-6 w-6 text-emerald-700" aria-hidden="true" />الملفات</h1>
           <p className="text-sm text-slate-500">صور وPDFs خاصة بمؤسستك، محفوظة في Neon Object Storage.</p>
         </div>
         {canWrite && (
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><Upload className="h-4 w-4" aria-hidden="true" />
             {uploading ? 'جارٍ الرفع…' : 'رفع ملف'}
             <input
               ref={inputRef}
@@ -171,7 +172,7 @@ export function FilesPage() {
 
         {files.length === 0 ? (
           <div className="mt-5 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-            لا توجد ملفات بعد. ارفع صورة أو PDF لتظهر هنا.
+            <span className="inline-flex items-center gap-2"><Files className="h-5 w-5 text-emerald-700" aria-hidden="true" />لا توجد ملفات بعد. ارفع صورة أو PDF لتظهر هنا.</span>
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto">

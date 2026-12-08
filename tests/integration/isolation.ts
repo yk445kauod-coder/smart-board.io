@@ -4,8 +4,11 @@ import {
   createBoard,
   createBoardShare,
   createProject,
+  updateOrg,
   ensureWorkspace,
   getConsent,
+  getOrgOnboarding,
+  saveOrgOnboarding,
   hasBoardShare,
   recordAiUsage,
   revokeBoardShares,
@@ -71,6 +74,10 @@ try {
 
   const ctxA = { orgId: orgA.id, userId: userA.id, role: 'owner' as const };
   const ctxB = { orgId: orgB.id, userId: userB.id, role: 'owner' as const };
+  const renamed = await updateOrg(pool, ctxA, { name: 'مساحة الاختبار', kind: 'shared' });
+  check('owner can rename and retype a workspace', renamed.name === 'مساحة الاختبار' && renamed.kind === 'shared');
+  const orgAfterUpdate = (await ensureWorkspace(pool, userA)).find((o) => o.id === orgA.id);
+  check('workspace update is persisted', orgAfterUpdate?.name === 'مساحة الاختبار' && orgAfterUpdate?.kind === 'shared');
   const freeBilling = await getBillingSnapshot(pool, ctxA);
   check('new org gets the free plan and an unlimited credit balance', freeBilling.plan?.id === 'free' && freeBilling.billing?.creditBalance === null);
   const unlimitedCharge = await consumeOrgCredit(pool, ctxA, 1, 'test_ai');
@@ -107,6 +114,35 @@ try {
   check('RLS hides another user consent', (await getConsent(pool, userB.id)) === null);
   await saveConsent(pool, userB.id, { ageBand: 'minor', guardianConsent: true, guardianEmail: 'guardian@example.test' });
   check('minor guardian consent is stored', (await getConsent(pool, userB.id))?.guardianConsent === true);
+
+  const onboarding = await saveOrgOnboarding(pool, ctxA, {
+    role: 'teacher', subject: 'رياضيات', grades: 'الخامس، السادس', goal: 'فصل كامل', skipped: false,
+  });
+  check('onboarding profile is persisted with class and subject records',
+    onboarding.profile?.role === 'teacher'
+    && onboarding.classes.map((item) => item.name).join(',') === 'الخامس,السادس'
+    && onboarding.subjects.some((item) => item.name === 'رياضيات'));
+  const onboardingAgain = await saveOrgOnboarding(pool, ctxA, {
+    role: 'center', subject: 'رياضيات', grades: 'الخامس', goal: '', skipped: true,
+  });
+  check('onboarding upsert is idempotent and keeps existing records',
+    onboardingAgain.profile?.role === 'center'
+    && onboardingAgain.classes.length === 2
+    && onboardingAgain.subjects.length === 1);
+  check('onboarding read is scoped to its org', (await getOrgOnboarding(pool, ctxB)).profile === null);
+  const onboardingCross = await withOrg(pool, ctxB, (db) =>
+    db.execute<{ n: number }>(sql`select count(*)::int as n from org_profiles where org_id = ${orgA.id}`),
+  );
+  check('RLS hides onboarding from another org', onboardingCross.rows[0]?.n === 0);
+  let onboardingBlocked = false;
+  try {
+    await withOrg(pool, ctxB, (db) =>
+      db.execute(sql`insert into org_profiles (org_id, role) values (${orgA.id}, 'teacher')`),
+    );
+  } catch {
+    onboardingBlocked = true;
+  }
+  check('RLS rejects writing onboarding into another org', onboardingBlocked);
 
   const aProjects = await listProjects(pool, ctxA);
   check('org A sees only its project', aProjects.length === 1 && aProjects[0]?.id === projectA!.id);

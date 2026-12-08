@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { Icon } from './Icon';
 
 interface GeometryToolsOverlayProps {
   isOpen: boolean;
@@ -32,7 +33,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
   // Drawing canvas overlay over LaTeX
   const latexCanvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawingLatex, setIsDrawingLatex] = useState(false);
-  const [drawColor, setDrawColor] = useState('#00E5FF');
+  const [drawColor, setDrawColor] = useState('#e8b45a');
 
   const startDrawingLatex = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     setIsDrawingLatex(true);
@@ -112,7 +113,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-white/5">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-rounded text-[#D946EF] text-2xl">architecture</span>
+            <Icon name="architecture" className="text-[#D946EF] text-2xl" />
             <h2 className="text-lg font-bold text-white">
               {isAr ? 'الأشكال والنظريات الهندسية (LaTeX)' : 'Geometry Shapes & Theorems'}
             </h2>
@@ -122,7 +123,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
             aria-label={isAr ? 'إغلاق' : 'Close'}
             className="p-1 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors"
           >
-            <span className="material-symbols-rounded">close</span>
+            <Icon name="close" className="" />
           </button>
         </div>
 
@@ -132,11 +133,11 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
             onClick={() => setActiveTab('shapes')}
             className={`px-4 py-2 text-xs font-semibold rounded-t-xl transition-all border-b-2 flex items-center gap-1.5 ${
               activeTab === 'shapes'
-                ? 'border-[#00E5FF] text-[#00E5FF] bg-white/5'
+                ? 'border-[#e8b45a] text-[#e8b45a] bg-white/5'
                 : 'border-transparent text-white/60 hover:text-white'
             }`}
           >
-            <span className="material-symbols-rounded text-sm">category</span>
+            <Icon name="category" className="text-sm" />
             {isAr ? 'الأشكال الهندسية' : 'Geometric Shapes'}
           </button>
 
@@ -148,7 +149,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                 : 'border-transparent text-white/60 hover:text-white'
             }`}
           >
-            <span className="material-symbols-rounded text-sm">functions</span>
+            <Icon name="functions" className="text-sm" />
             {isAr ? 'النظريات والقوانين' : 'Theorems & Laws'}
           </button>
 
@@ -160,7 +161,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                 : 'border-transparent text-white/60 hover:text-white'
             }`}
           >
-            <span className="material-symbols-rounded text-sm">draw</span>
+            <Icon name="draw" className="text-sm" />
             {isAr ? 'محرر صيغ LaTeX' : 'LaTeX Formula Renderer'}
           </button>
         </div>
@@ -172,7 +173,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Left Selector List */}
               <div className="flex flex-col gap-2">
-                <span className="text-xs text-[#00E5FF] font-bold mb-1">
+                <span className="text-xs text-[#e8b45a] font-bold mb-1">
                   {isAr ? 'اختر الشكل:' : 'Select Shape:'}
                 </span>
                 {[
@@ -190,7 +191,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                     onClick={() => setSelectedShape(s.id as any)}
                     className={`p-3 rounded-xl text-xs text-start font-medium transition-all border ${
                       selectedShape === s.id
-                        ? 'bg-[#00E5FF]/10 border-[#00E5FF] text-[#00E5FF]'
+                        ? 'bg-[#e8b45a]/10 border-[#e8b45a] text-[#e8b45a]'
                         : 'bg-white/5 border-white/5 text-white/80 hover:bg-white/10'
                     }`}
                   >
@@ -204,7 +205,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                 <div className="w-full h-48 flex items-center justify-center relative">
                   {selectedShape === 'rightTriangle' && (
                     <svg width="200" height="150" viewBox="0 0 200 150">
-                      <polygon points="30,120 170,120 30,20" fill="rgba(0, 229, 255, 0.15)" stroke="#00E5FF" strokeWidth="3" />
+                      <polygon points="30,120 170,120 30,20" fill="rgba(232, 180, 90, 0.15)" stroke="#e8b45a" strokeWidth="3" />
                       <rect x="30" y="105" width="15" height="15" fill="none" stroke="#F59E0B" strokeWidth="2" />
                       <text x="100" y="140" fill="#fff" fontSize="12" textAnchor="middle">a = {sideA}</text>
                       <text x="15" y="70" fill="#fff" fontSize="12" textAnchor="middle">b = {sideB}</text>
@@ -215,7 +216,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                   {selectedShape === 'isosceles' && (
                     <svg width="200" height="150" viewBox="0 0 200 150">
                       <polygon points="100,20 30,130 170,130" fill="rgba(245, 158, 11, 0.15)" stroke="#F59E0B" strokeWidth="3" />
-                      <line x1="100" y1="20" x2="100" y2="130" stroke="#00E5FF" strokeWidth="1.5" strokeDasharray="4" />
+                      <line x1="100" y1="20" x2="100" y2="130" stroke="#e8b45a" strokeWidth="1.5" strokeDasharray="4" />
                       <text x="100" y="145" fill="#fff" fontSize="12" textAnchor="middle">b = {sideB}</text>
                       <text x="55" y="70" fill="#F59E0B" fontSize="12">a = {sideA}</text>
                       <text x="145" y="70" fill="#F59E0B" fontSize="12">a = {sideA}</text>
@@ -233,7 +234,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
 
                   {selectedShape === 'scalene' && (
                     <svg width="200" height="150" viewBox="0 0 200 150">
-                      <polygon points="40,30 180,130 20,130" fill="rgba(0, 229, 255, 0.15)" stroke="#00E5FF" strokeWidth="3" />
+                      <polygon points="40,30 180,130 20,130" fill="rgba(232, 180, 90, 0.15)" stroke="#e8b45a" strokeWidth="3" />
                       <text x="100" y="145" fill="#fff" fontSize="12" textAnchor="middle">a = {sideA}</text>
                       <text x="20" y="80" fill="#F59E0B" fontSize="12">b = {sideB}</text>
                       <text x="120" y="70" fill="#D946EF" fontSize="12">c = {sideC}</text>
@@ -244,14 +245,14 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                     <svg width="180" height="180" viewBox="0 0 180 180">
                       <circle cx="90" cy="90" r="70" fill="rgba(217, 70, 239, 0.15)" stroke="#D946EF" strokeWidth="3" />
                       <line x1="90" y1="90" x2="160" y2="90" stroke="#F59E0B" strokeWidth="2" strokeDasharray="4" />
-                      <circle cx="90" cy="90" r="4" fill="#00E5FF" />
+                      <circle cx="90" cy="90" r="4" fill="#e8b45a" />
                       <text x="125" y="80" fill="#F59E0B" fontSize="12" fontWeight="bold">r = {radius}</text>
                     </svg>
                   )}
 
                   {selectedShape === 'square' && (
                     <svg width="160" height="150" viewBox="0 0 160 150">
-                      <rect x="30" y="25" width="100" height="100" fill="rgba(0, 229, 255, 0.15)" stroke="#00E5FF" strokeWidth="3" />
+                      <rect x="30" y="25" width="100" height="100" fill="rgba(232, 180, 90, 0.15)" stroke="#e8b45a" strokeWidth="3" />
                       <line x1="30" y1="125" x2="130" y2="25" stroke="#D946EF" strokeWidth="1.5" strokeDasharray="4" />
                       <text x="80" y="142" fill="#fff" fontSize="12" textAnchor="middle">Side = {sideA}</text>
                     </svg>
@@ -259,7 +260,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
 
                   {selectedShape === 'parallelogram' && (
                     <svg width="220" height="140" viewBox="0 0 220 140">
-                      <polygon points="50,20 200,20 170,120 20,120" fill="rgba(0, 229, 255, 0.15)" stroke="#00E5FF" strokeWidth="3" />
+                      <polygon points="50,20 200,20 170,120 20,120" fill="rgba(232, 180, 90, 0.15)" stroke="#e8b45a" strokeWidth="3" />
                       <line x1="50" y1="20" x2="50" y2="120" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="4" />
                       <text x="110" y="135" fill="#fff" fontSize="12" textAnchor="middle">Base (a) = {sideA}</text>
                       <text x="25" y="70" fill="#F59E0B" fontSize="12">h = {height}</text>
@@ -466,7 +467,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                         </div>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المساحة (Area):' : 'Area:'}</span>
-                          <span className="font-mono text-[#00E5FF] font-bold">{rightTriangleArea}</span>
+                          <span className="font-mono text-[#e8b45a] font-bold">{rightTriangleArea}</span>
                         </div>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المحيط (Perimeter):' : 'Perimeter:'}</span>
@@ -479,7 +480,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                       <>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'الارتفاع (Height):' : 'Height:'}</span>
-                          <span className="font-mono text-[#00E5FF] font-bold">{isoscelesHeight}</span>
+                          <span className="font-mono text-[#e8b45a] font-bold">{isoscelesHeight}</span>
                         </div>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المساحة (Area):' : 'Area:'}</span>
@@ -496,7 +497,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                       <>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'الارتفاع (Height):' : 'Height:'}</span>
-                          <span className="font-mono text-[#00E5FF] font-bold">{equilateralHeight}</span>
+                          <span className="font-mono text-[#e8b45a] font-bold">{equilateralHeight}</span>
                         </div>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المساحة (Area):' : 'Area:'}</span>
@@ -513,7 +514,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                       <>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المساحة (Area):' : 'Area:'}</span>
-                          <span className="font-mono text-[#00E5FF] font-bold">{scaleneArea}</span>
+                          <span className="font-mono text-[#e8b45a] font-bold">{scaleneArea}</span>
                         </div>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المحيط (Perimeter):' : 'Perimeter:'}</span>
@@ -539,7 +540,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                       <>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المساحة (Area):' : 'Area:'}</span>
-                          <span className="font-mono text-[#00E5FF] font-bold">{squareArea}</span>
+                          <span className="font-mono text-[#e8b45a] font-bold">{squareArea}</span>
                         </div>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المحيط (Perimeter):' : 'Perimeter:'}</span>
@@ -556,7 +557,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                       <>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المساحة (Area):' : 'Area:'}</span>
-                          <span className="font-mono text-[#00E5FF] font-bold">{parallelogramArea}</span>
+                          <span className="font-mono text-[#e8b45a] font-bold">{parallelogramArea}</span>
                         </div>
                         <div>
                           <span className="text-white/50 block text-[10px]">{isAr ? 'المحيط (Perimeter):' : 'Perimeter:'}</span>
@@ -568,7 +569,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                     {selectedShape === 'trapezoid' && (
                       <div>
                         <span className="text-white/50 block text-[10px]">{isAr ? 'المساحة (Area):' : 'Area:'}</span>
-                        <span className="font-mono text-[#00E5FF] font-bold">{trapezoidArea}</span>
+                        <span className="font-mono text-[#e8b45a] font-bold">{trapezoidArea}</span>
                       </div>
                     )}
                   </div>
@@ -614,7 +615,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                         ? 'في المثلث القائم الزاوية، مربع طول الوتر يساوي مجموع مربعي طولي الضلعين الآخرين. تستخدم للربط بين أطوال أضلاع المثلث القائم.'
                         : 'In a right-angled triangle, the square of the hypotenuse is equal to the sum of squares of the other two sides.'}
                     </p>
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#00E5FF]">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#e8b45a]">
                       a^2 + b^2 = c^2 \implies c = \sqrt{`{a^2 + b^2}`}
                     </div>
                   </div>
@@ -630,7 +631,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                         ? 'تستخدم لحساب أضلاع وزوايا أي مثلث عام بمعلومية بعض الأضلاع أو الزوايا.'
                         : 'Used to calculate unknown sides and angles for any general triangle.'}
                     </p>
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#00E5FF] space-y-2">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#e8b45a] space-y-2">
                       <div>\frac{`{a}`}{`{\sin A}`} = \frac{`{b}`}{`{\sin B}`} = \frac{`{c}`}{`{\sin C}`}</div>
                       <div>c^2 = a^2 + b^2 - 2ab \cos C</div>
                     </div>
@@ -647,7 +648,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                         ? 'إذا تقاطع خطان مستقيمان مع عدة مستقيمات متوازية، فإن أطوال القطع المستقيمة المتقاطعة تكون متناسبة.'
                         : 'If two lines intersect multiple parallel lines, the corresponding cut segments are proportional.'}
                     </p>
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#00E5FF]">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#e8b45a]">
                       \frac{`{AB}`}{`{A'B'}`} = \frac{`{BC}`}{`{B'C'}`} = \frac{`{AC}`}{`{A'C'}`}
                     </div>
                   </div>
@@ -663,7 +664,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                         ? 'معادلة الدائرة ذات المركز (h, k) ونصف القطر r، بالإضافة للزاوية المركزية والزاوية المحيطية المقابلة لنفس القوس.'
                         : 'Standard circle equation with center (h, k) and radius r, alongside central & inscribed angle properties.'}
                     </p>
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#00E5FF] space-y-1">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#e8b45a] space-y-1">
                       <div>(x - h)^2 + (y - k)^2 = r^2</div>
                       <div className="text-xs text-white/60">{isAr ? 'الزاوية المحيطية = ½ الزاوية المركزية' : 'Inscribed Angle = ½ Central Angle'}</div>
                     </div>
@@ -680,7 +681,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                         ? 'مجموع قياسات الزوايا الداخلية لأي مثلث في الهندسة الإقليدية يساوي دائماً 180 درجة (π rad).'
                         : 'The sum of internal angles of any triangle in Euclidean geometry always equals 180 degrees.'}
                     </p>
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#00E5FF]">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-sm text-[#e8b45a]">
                       {'\\angle A + \\angle B + \\angle C = 180^\\circ \\quad (\\pi \\text{ rad})'}
                     </div>
                   </div>
@@ -696,7 +697,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                         ? '1. يمكن رسم خط مستقيم بين أي نقطتين. 2. يمكن مد قطعة مستقيمة إلى ما لا نهاية. 3. يمكن رسم دائرة بأي مركز ونصف قطر.'
                         : 'Fundamental postulates of classical Euclidean geometry connecting points, lines, circles and angles.'}
                     </p>
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-xs text-[#00E5FF]">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 font-mono text-center text-xs text-[#e8b45a]">
                       {'\\forall P_1, P_2 \\in \\mathbb{R}^2, \\exists! \\text{ Line } L \\text{ connecting } P_1, P_2'}
                     </div>
                   </div>
@@ -726,7 +727,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                 <span className="text-white/50">{isAr ? 'صيغ جاهزة:' : 'Presets:'}</span>
                 <button
                   onClick={() => setCustomLatex('a^2 + b^2 = c^2')}
-                  className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-[#00E5FF] font-mono border border-white/10"
+                  className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-[#e8b45a] font-mono border border-white/10"
                 >
                   a²+b²=c²
                 </button>
@@ -752,7 +753,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
                   </span>
                   <div className="flex items-center gap-2">
                     <div className="flex gap-1">
-                      {['#00E5FF', '#F59E0B', '#D946EF', '#FFFFFF'].map((color) => (
+                      {['#e8b45a', '#F59E0B', '#D946EF', '#FFFFFF'].map((color) => (
                         <button
                           key={color}
                           onClick={() => setDrawColor(color)}
@@ -772,7 +773,7 @@ export const GeometryToolsOverlay: React.FC<GeometryToolsOverlayProps> = ({
 
                 <div className="relative w-full bg-black/60 border border-[#D946EF]/40 rounded-2xl p-6 flex flex-col items-center justify-center min-h-[160px] overflow-hidden select-none">
                   {/* LaTeX Equation Display */}
-                  <div className="font-mono text-lg text-[#00E5FF] tracking-wider bg-white/5 px-6 py-4 rounded-xl border border-white/10 z-0 shadow-lg pointer-events-none">
+                  <div className="font-mono text-lg text-[#e8b45a] tracking-wider bg-white/5 px-6 py-4 rounded-xl border border-white/10 z-0 shadow-lg pointer-events-none">
                     {customLatex || 'LaTeX expression preview'}
                   </div>
 

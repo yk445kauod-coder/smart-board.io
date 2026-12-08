@@ -1,4 +1,5 @@
 import React from 'react';
+import { Icon } from './Icon';
 import { BoardMode, SlideData } from '../types';
 
 interface SlideRailProps {
@@ -34,7 +35,7 @@ const SlideRail: React.FC<SlideRailProps> = ({
         mode === m ? 'bg-primary text-white shadow-elev-1' : 'text-on-surface/70 hover:bg-surface-variant/70'
       }`}
     >
-      <span className="material-symbols-rounded text-base leading-none">{icon}</span>
+      <Icon name={icon} className="text-base leading-none" />
       {label}
     </button>
   );
@@ -68,7 +69,7 @@ const SlideRail: React.FC<SlideRailProps> = ({
             title={isAr ? 'شريحة جديدة' : 'New slide'}
             className="mat-btn w-7 h-7 rounded-full text-on-surface/70 hover:bg-surface-variant flex items-center justify-center text-lg leading-none"
           >
-            <span className="material-symbols-rounded text-lg">add_circle</span>
+            <Icon name="add_circle" className="text-lg" />
           </button>
           {slides.length > 1 && (
             <button
@@ -76,12 +77,12 @@ const SlideRail: React.FC<SlideRailProps> = ({
               title={isAr ? 'حذف الشريحة' : 'Delete slide'}
               className="mat-btn w-7 h-7 rounded-full text-on-surface/50 hover:bg-error/10 hover:text-error flex items-center justify-center"
             >
-              <span className="material-symbols-rounded text-lg">delete</span>
+              <Icon name="delete" className="text-lg" />
             </button>
           )}
           <div className="w-px h-5 bg-black/10 mx-0.5" />
           <div className="mat-btn flex items-center gap-1.5 px-2 py-1 rounded-full bg-surface-variant/50 text-xs text-on-surface/70">
-            <span className="material-symbols-rounded text-base text-secondary leading-none">collections_bookmark</span>
+            <Icon name="collections_bookmark" className="text-base text-secondary leading-none" />
             <span className="font-semibold tabular-nums text-on-surface">
               {Math.min(currentIndex, slides.length - 1) + 1}
               <span className="text-on-surface/40"> / {slides.length}</span>

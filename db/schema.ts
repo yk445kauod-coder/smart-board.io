@@ -520,6 +520,54 @@ export const knowledgeChunks = pgTable(
   ],
 );
 
+/** The onboarding answers are org-scoped so a shared workspace keeps one
+ * teaching profile even when several teachers sign in. */
+export const orgProfiles = pgTable(
+  'org_profiles',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().default('teacher'),
+    subject: text('subject').notNull().default(''),
+    grades: text('grades').notNull().default(''),
+    goal: text('goal').notNull().default(''),
+    skipped: boolean('skipped').notNull().default(false),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    updatedBy: text('updated_by').notNull().default(''),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('org_profiles_role_check', sql`${t.role} in ('teacher','center','student')`)],
+);
+
+export const orgClasses = pgTable(
+  'org_classes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdBy: text('created_by').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('org_classes_org_name_uq').on(t.orgId, t.name)],
+);
+
+export const orgSubjects = pgTable(
+  'org_subjects',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdBy: text('created_by').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('org_subjects_org_name_uq').on(t.orgId, t.name)],
+);
+
 export const auditLog = pgTable(
   'audit_log',
   {
@@ -540,6 +588,9 @@ export type Project = typeof projects.$inferSelect;
 export type Board = typeof boards.$inferSelect;
 export type LibraryItem = typeof libraryItems.$inferSelect;
 export type AuditEntry = typeof auditLog.$inferSelect;
+export type OrgProfile = typeof orgProfiles.$inferSelect;
+export type OrgClass = typeof orgClasses.$inferSelect;
+export type OrgSubject = typeof orgSubjects.$inferSelect;
 export type AiUsage = typeof aiUsage.$inferSelect;
 export type StorageUsage = typeof storageUsage.$inferSelect;
 export type StorageBudget = typeof storageBudget.$inferSelect;

@@ -34,6 +34,7 @@ const env = {
 } satisfies Env;
 
 const CASES: Array<{ method: string; path: string; action: Action }> = [
+  { method: 'PATCH', path: '/api/orgs/:orgId', action: 'org.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson', action: 'board.write' },
   { method: 'PATCH', path: '/api/orgs/:orgId/ai/control', action: 'org.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson/stream', action: 'board.write' },
@@ -99,6 +100,12 @@ describe('RBAC guard on org routes', () => {
       headers: { authorization: 'Bearer test' },
     }, env);
     expect(allowed.status).toBe(200);
+  });
+
+  it('exposes runtime config without authentication', async () => {
+    const response = await app.request('/api/config', {}, env);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ verificationRequired: false, authConfigured: true });
   });
 
   it('retires remote TTS and points clients to browser speech', async () => {
