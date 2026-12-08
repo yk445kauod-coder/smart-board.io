@@ -1,180 +1,90 @@
-# Design System — SmartBoard AI
+# Design System — TAB
 
-> Source of truth for colours and type is `brand-assets/design-tokens.css` and
-> `brand-assets/design-tokens.json`. This document explains how to use them and
-> how the SaaS surfaces (app, admin, docs) stay consistent.
+Source of truth: `brand-assets/design-tokens.css`, `brand-assets/design-tokens.json`, and the
+Tailwind v4 `@theme` block in `src/app/styles.css`. The 2026-11-27 refresh replaces the old
+navy/cyan/emerald mix with one warm, Arabic-first system.
 
-## 1. Brand idea
+## 1. Idea
 
-**A classroom from the near future — calm, dark, and precise.** A deep navy
-"space" surface, a cyan orbital ring, and one amber star. Intelligent but
-friendly; never childish, never corporate-cold.
+**A warm classroom desk, not a cold dashboard.** Paper surfaces, deep ink, teal for action,
+saffron for the agent's light. The board itself stays quiet so the lesson is the hero.
 
-**Tagline:** Teach smarter. Make lessons visual.
-**Arabic:** «علّم أذكى. اجعل درسك مرئيًا.»
+- Arabic first, RTL by default; English is a second voice.
+- One accent per action. Teal = primary action and save. Saffron = agent / attention.
+- No purple gradients, no neon glows, no icon font.
 
 ## 2. Colour
 
-### Brand
-
 | Token | Hex | Use |
 | :--- | :--- | :--- |
-| `--sb-cosmic-dark` | `#080D1E` | App shell, admin sidebar, hero |
-| `--sb-deep-navy` | `#071A3D` | Gradients, PWA theme |
-| `--sb-orbital-cyan` | `#00E5FF` | Primary accent, links, AI highlights |
-| `--sb-starlight-amber` | `#F59E0B` | Secondary accent, warnings, the logo star |
-| `--sb-magenta` | `#D946EF` | Tertiary, used sparingly |
-| `--sb-electric-coral` | `#FF5252` | Destructive, live recording |
-
-### Interface
-
-| Token | Hex | Use |
-| :--- | :--- | :--- |
-| `--sb-board` | `#F8FAFC` | Board canvas |
+| `--sb-cosmic-dark` | `#0B1220` | Landing and studio chrome |
+| `--sb-deep-navy` | `#101A2B` | Elevated dark surfaces |
+| `--sb-teal` / `--sb-primary` | `#0F766E` | Primary buttons, links, focus |
+| `--sb-secondary` | `#2F9284` | Hover / supporting action |
+| `--sb-saffron` / `--sb-starlight-amber` | `#E8B45A` | Agent, highlights, active chips |
+| `--sb-board` | `#FBF8F1` | Board and app canvas |
 | `--sb-surface` | `#FFFFFF` | Cards, sheets |
-| `--sb-on-surface` | `#0F172A` | Primary text |
-| `--sb-surface-variant` | `#F1F5F9` | Secondary surfaces |
-| `--sb-primary` | `#059669` | Success/save only (not brand accent) |
-| `--sb-tonal` | `#D1FAE5` | Selected chips |
+| `--sb-surface-variant` | `#F3EFE6` | Page background, secondary panels |
+| `--sb-on-surface` | `#17202B` | Primary text |
+| `--sb-tonal` | `#D8EFEA` | Selected rows and chips |
+| `--sb-electric-coral` | `#FF5252` | Destructive only |
 
-### Semantic rules
+`--sb-orbital-cyan` is kept as a **legacy alias** pointing at saffron so old assets do not
+break. New code uses `--sb-saffron`.
 
-- **Cyan = intelligence / action.** Use for AI, links, primary highlights.
-- **Amber = attention.** Use for warnings, plan badges, the logo star. Do not use amber for primary buttons.
-- **Emerald = success.** Use for "saved", "active", "paid". Do not use emerald as the main brand colour.
-- **Coral = destructive.** Suspend, revoke, delete.
-- **Never** place body text directly on cyan; use navy ink on cyan.
+### Tailwind compatibility
 
-### Dark surfaces
-
-Admin and docs use a navy sidebar/hero with `#dbeafe` text, `#7dd3fc` muted
-labels, and cyan active states. Content areas stay light for long reading.
+`src/app/styles.css` remaps the legacy `cyan-*` and `emerald-*` scales: `cyan` → saffron and
+`emerald` → teal. This lets the existing account/admin markup inherit the new brand without a
+risky class-by-class rewrite. New components should use the semantic tokens above.
 
 ## 3. Typography
 
 | Role | Arabic | Latin |
 | :--- | :--- | :--- |
-| Body | IBM Plex Sans Arabic / Cairo | Inter |
+| Body | IBM Plex Sans Arabic / Cairo | IBM Plex Sans Arabic / system |
 | Display | El Messiri / Cairo | Space Grotesk |
 | Handwriting | Playpen Sans Arabic | Kalam |
-| Numbers | — | tabular numerals in admin tables |
 
-Rules:
+Arabic body line-height ≥ 1.75. Never all-caps Arabic. Numbers use tabular figures in admin.
 
-- Display sizes use tight tracking (`-0.02em` to `-0.03em`).
-- Arabic body line-height ≥ 1.75; Latin ≥ 1.6.
-- Never use all-caps for Arabic. All-caps labels are English-only.
-- Admin KPI labels: 11px, 700, uppercase, `letter-spacing: .12em`.
+## 4. Shape, spacing, motion
 
-## 4. Spacing and radius
-
-- Base unit: **4px**.
-- Card padding: 16px; section padding: 24–32px.
+- 4px base; card padding 16–24px; section padding 24–32px.
 - Radius: 10px controls, 16px cards, 24px modals, 999px pills.
-- Shadows: `--sb-elev-1` for cards, `--sb-elev-3` for popovers, `--sb-elev-12` for modals.
-- Max content width: 1180px for docs, 1440px for admin.
+- Shadows: `--sb-elev-1` cards, `--sb-elev-3` popovers, `--sb-elev-12` modals.
+- Motion: 150ms fast / 250ms base, `--sb-ease-out-expo`; respect `prefers-reduced-motion`.
 
-## 5. Components
+## 5. Icons
 
-### Buttons
+- **Lucide** (`lucide-react`, ISC) is the only icon set for new UI.
+- The original engine's Material names are translated by `components/Icon.tsx`; there is no
+  Material Symbols font dependency in the new shell.
+- Use `1em` sizing and inherit colour. Icon-only controls need an Arabic `aria-label` and a
+  visible tooltip/title on hover.
+- Do not mix emoji with icons in product chrome; emoji are allowed inside lesson content.
 
-| Variant | Background | Text | Use |
-| :--- | :--- | :--- | :--- |
-| Primary | `#080D1E` | white | One per view |
-| Accent | `#00E5FF` | `#06121F` | AI / generate |
-| Secondary | white + border | ink | Neutral actions |
-| Danger | `#FEF2F2` + red border | red | Suspend/revoke |
-| Ghost | transparent | ink | Tertiary |
+## 6. Components
 
-States: hover lifts 1px or darkens 6%; focus ring 3px cyan at 18%; disabled 40% opacity; loading keeps width and swaps label for a spinner.
+- **Primary button:** teal fill, white text, 12px radius, 44px minimum height on touch.
+- **Agent button:** saffron fill with ink text; never place body text directly on saffron.
+- **Cards:** white, 1px warm border, 16px radius, elevation 1; selected uses teal ring.
+- **Inputs:** white, 1px border, teal focus ring; labels always visible.
+- **Empty states:** one sentence + one action; never a blank white page.
+- **Studio:** the original React Flow board is hosted at `/studio` (guest) and `/app/studio`
+  (account) in an isolated iframe; its chrome uses the same saffron/teal tokens.
 
-### Cards
+## 7. Accessibility
 
-- 1px `#E2E8F0` border, 16px radius, white surface.
-- KPI card: label, 26px value, 11px hint.
-- Plan card: name, price, tagline, feature list, two actions. Current plan gets a cyan border and `Current` pill.
+- Minimum 44×44px touch targets in the studio and mobile shell.
+- Focus-visible ring is teal at 2px with 2px offset.
+- Colour is never the only signal: add text or an icon.
+- `prefers-reduced-motion` disables entrance animations.
 
-### Tables
+## 8. Rules for changes
 
-- Sticky header on long lists.
-- 11px uppercase header, 12.5px body, row hover `#FAFCFF`.
-- Status pills: `ok` emerald, `warn` amber, `bad` red, plan pills cyan/amber/violet.
-- Always show empty state with a short explanation.
-
-### Forms
-
-- Label above input, 11px uppercase bold, muted.
-- Inputs: 10px radius, 1px border, cyan focus ring.
-- Errors: red text below field, never only colour.
-- Destructive confirmations: native `confirm()` is acceptable for the admin v1; replace with a modal in v2.
-
-### Modals
-
-- Overlay `slate-950/60` + `backdrop-blur-sm`.
-- Panel max-width 4xl, max-height 92vh, scroll inside.
-- Sticky header with title, workspace, current plan, close.
-- Tabs: Plans / Pay & activate / API keys.
-
-### Pills and badges
-
-- Plan: free (slate), pro (cyan), school (amber), enterprise (violet).
-- Status: active (emerald), pending (amber), suspended/revoked (red).
-- Use uppercase 10–10.5px, 800 weight, 999px radius.
-
-## 6. RTL rules
-
-- Root `dir` follows the user's language; admin/docs are English LTR.
-- Use logical properties (`margin-inline-start`, `padding-inline-end`) in new CSS.
-- Icons that imply direction (arrows, back) must flip; the logo, charts, and numbers must not.
-- Tables keep numeric columns aligned consistently; in RTL, align numbers to the start of the cell.
-- Code blocks and API keys stay LTR even inside an RTL page (`dir="ltr"`).
-
-## 7. Motion
-
-- Duration: 150ms fast, 250ms base.
-- Easing: `cubic-bezier(0.16, 1, 0.3, 1)`.
-- Animate only `transform` and `opacity` for UI; never animate table row heights.
-- Respect `prefers-reduced-motion`: disable transforms, keep opacity.
-- Streaming board ops should appear immediately; no entrance animation per op (it would lag behind the model).
-
-## 8. Accessibility
-
-- Contrast: body text ≥ 4.5:1; large text ≥ 3:1. Cyan on navy passes; cyan on white does not for body text.
-- Every icon-only button has `aria-label` and a `title`.
-- Focus visible on every interactive element.
-- Do not rely on colour alone for plan/status; include text.
-- Keyboard: modal traps focus, `Esc` closes, first field autofocuses.
-- Touch targets ≥ 40px in the app; ≥ 32px in dense admin tables.
-
-## 9. Surface recipes
-
-### Admin console
-
-- Navy sidebar, light content, KPI row, table-first.
-- One accent per screen: cyan for AI/provider health, amber for money, emerald for success.
-- Dense but breathable: 13px tables, 16px card padding.
-
-### Developer docs
-
-- Navy hero with a short Arabic summary block.
-- Sticky left TOC, single reading column.
-- Code blocks on `#0B1220` with 12.5px mono.
-- One callout style (amber left border) for warnings.
-
-### Billing modal
-
-- White panel on a dimmed board.
-- Three tabs, plan cards in a 2-column grid.
-- Manual payment is a first-class path, not a fallback hidden behind "contact sales".
-- Activation code entry is always visible on the Pay tab.
-
-## 10. Do / don't
-
-| Do | Don't |
-| :--- | :--- |
-| Use cyan for the one action that matters | Use cyan for every button |
-| Show the current plan and period end | Hide billing state in a settings submenu |
-| Use Arabic-first labels in the app | Machine-translate English strings |
-| Keep admin tables scannable | Put paragraphs inside table cells |
-| Show provider health as a dot + text | Rely on a colour dot alone |
-| Use the offline builder as a real fallback | Show a dead end when a provider fails |
+1. Add a token before adding a raw hex value.
+2. One new icon family per PR is enough; do not mix sets.
+3. Run `pnpm verify` and inspect `/`, `/login`, `/signup`, `/app/onboarding`, `/app/projects`,
+   and `/app/studio` on phone (390px) and desktop.
+4. If a screen cannot use the tokens yet, document the exception in `docs/STATE.md`.

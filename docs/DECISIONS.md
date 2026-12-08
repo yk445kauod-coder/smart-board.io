@@ -1893,3 +1893,52 @@ board after Neon Auth sign-in.
 **Consequences/limits:** `duplicate` copies only the node (not attached edges); panel actions
 open the existing workspaces rather than importing content. The marker is local-only and is
 cleared immediately.
+
+## ADR-106 — Account product at `/`, original agent inside `/studio` (2026-11-27)
+
+**Context:** The owner wants one commercial product with the modern landing, signup/login,
+OTP verification, smart onboarding, customisation, organisation accounts and `/admin`, while
+keeping the existing original-engine agent and board unchanged. The previous ADR made the
+original engine the `/` entry and left accounts at `/modern.html#/`.
+
+**Decision:**
+- `index.html` loads `modern.tsx`; `/` is the account product.
+- The original engine remains `App.tsx` + React Flow and is hosted at `/studio` (guest) and
+  `/app/studio` (authenticated) via an isolated same-origin iframe (`StudioPage.tsx`).
+- The iframe shares Neon Auth cookies and `localStorage`; cloud links navigate the top window
+  so authentication and return paths are not trapped inside the frame.
+- `legacy.html` remains a standalone entry; `modern.html` remains a compatibility entry.
+
+**Alternatives rejected:** rewriting the board in the modern Konva renderer (changes the
+owner-approved agent UX and risks data loss); deleting the modern account app (loses
+org/admin); duplicating the landing/auth in the original engine (two sources of truth).
+
+**Consequences/limits:** the iframe adds a boundary that must be included in CSP and
+accessibility tests; the original board's mobile toolbar is still its own UI. No board or
+agent code was rewritten.
+
+## ADR-107 — Warm paper/teal/saffron design system with Lucide icons (2026-11-27)
+
+**Context:** The product mixed navy, cyan and emerald, used Material Symbols in the original
+chrome, and had no single design-token source. The owner asked for a new design system and
+new icons without changing the agent/board behaviour.
+
+**Decision:**
+- New tokens: paper `#F3EFE6`, board `#FBF8F1`, ink `#17202B`, teal `#0F766E`, saffron
+  `#E8B45A`, dark chrome `#0B1220`. Source: `brand-assets/design-tokens.*` and
+  `src/app/styles.css`.
+- Remap the legacy Tailwind `cyan-*` → saffron and `emerald-*` → teal so existing account
+  screens inherit the refresh without a high-risk class rewrite.
+- Replace Material Symbols with **Lucide** (`lucide-react`, ISC) through
+  `components/Icon.tsx`. No icon font is loaded by the new shell.
+- The studio keeps the original board's interaction model; only its chrome colours and icons
+  change.
+
+**Alternatives rejected:** adding another icon font (extra request, inconsistent metrics);
+rewriting every Tailwind class in one PR (large regression surface); keeping Material
+Symbols alongside Lucide (two visual languages).
+
+**Consequences/limits:** some original-engine drawing colours remain in `data/themes.ts`
+because they are board content, not chrome; the studio iframe still loads the legacy page's
+fonts. A future pass can remove the unused Material stylesheet once the legacy entry is
+retired.

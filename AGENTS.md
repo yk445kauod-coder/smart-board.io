@@ -5,19 +5,42 @@
 
 ---
 
+## قرارات المالك — 2026-11-27 (تعلو أي ذكر سابق)
+
+- **الواجهة الأساسية `/` هي تطبيق الحسابات الحديث**: Landing، تسجيل الدخول/إنشاء الحساب،
+  التحقق، Onboarding الذكي، التخصيص/الإعدادات، المؤسسات والأدوار، والمكتبة و`/admin`.
+  لا تعِد `/` إلى المحرك الأصلي.
+- **الوكيل والسبورة يبقيان في المحرك الأصلي** (`App.tsx` + `components/` + `services/` +
+  React Flow) دون إعادة كتابة. يُعرضان داخل `/studio` للزائر و`/app/studio` للحساب عبر
+  iframe معزول، ويشتركان في كوكي Neon Auth و`localStorage`.
+- **لا تحذف المحرك الأصلي ولا المحرك الحديث**. `legacy.html` يظل مدخلاً مستقلاً للمحرك
+  الأصلي، و`modern.html` يظل توافقاً للتطبيق الحديث. تغيير الـ stack يحتاج موافقة صريحة.
+- **نظام التصميم الجديد**: تيل `#0F766E` + زعفران `#E8B45A` + ورق دافئ `#F3EFE6`،
+  وأيقونات Lucide فقط في الواجهة الحديثة. المرجع `docs/DESIGN_SYSTEM.md` و
+  `brand-assets/design-tokens.*`. لا تعِد Material Symbols إلى الواجهة الجديدة.
+- **الملاحة بعد التسجيل**: الحساب الجديد يذهب إلى `/app/onboarding`، وبعد الإعداد يفتح
+  `/app/studio`. تسجيل الدخول العادي يذهب إلى `/app/projects`. لا تكسر `return` الآمن.
+- **السبورة الأصلية** تحفظ في Neon عبر `BoardDoc.legacy` و`CloudBoardModal`، وأي تغيير
+  فيها يمر عبر `BoardCommand` (Zod). لا تحذف `legacy` من المخطط.
+- **الاختبارات**: `pnpm verify` هو البوابة. E2E يستخدم Chromium النظام عبر
+  `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium` في هذه البيئة إذا لم تكن متصفحات
+  Playwright مثبتة. لا تُضعف اختباراً لينجح.
+
+---
+
 ## قرارات المالك — 2026-12-27 (تعلو أي ذكر سابق)
 
 - **الوكيل في المحرك الأصلي** (`App.tsx` + `services/ai` + `components/AISheet.tsx`) هو وكيل
   المنتج. لا Web Speech API إطلاقاً (لا STT ولا TTS). Gemini TTS مسموح؛ Gemini LLM ممنوع.
 - Gemini API لا يُضاف كمزوّد LLM. Workers AI ثم OpenRouter ثم Pollinations هي سلسلة
   production، وCodeCraft للتطوير فقط.
-- الحسابات و`/admin` ما زالت في `modern.html#/`؛ المحرك الأصلي يعرض زر «الحساب» للوصول إليها
-  حتى يكتمل نقلها. لا تحذف المحرك الحديث قبل النقل.
+- الحسابات و`/admin` في الواجهة الأساسية `/` (تطبيق `src/app`)؛ المحرك الأصلي يعرض زر
+  «الحساب» الذي يفتح `/app/projects`. لا تحذف أي محرك.
 - أي تعديل على السبورة يمر عبر `BoardCommand` (Zod)؛ والوكيل لا يستدعي إلا الأدوات المسجلة.
 - سبورة المحرك الأصلي تُحفظ في Neon عبر `BoardDoc.legacy` و`CloudBoardModal`، مع حفظ تلقائي
   بعد أول ربط. لا تحذف `legacy` من المخطط؛ فهو العقد بين المحرك الأصلي والباكند.
-- العودة من تسجيل الدخول إلى السبورة تستخدم علامة `smartboard:return-to-board`؛ لا تعِد
-  المستخدم إلى صفحة الهبوط بعد ربط السحابة.
+- العودة من تسجيل الدخول إلى الاستوديو تستخدم `return=/app/studio`؛ لا تعِد المستخدم إلى
+  صفحة الهبوط بعد ربط السحابة.
 - أدوات الوكيل تشمل `duplicate` و`update.x/y` و`openPdf`/`openScience`/`openAtlas`؛
   لا تعطِ أوامر اللوحات إحداثيات، ولا تفقد `id` المصدر قبل النسخ.
 - دليل السحابة الحقيقي: `tests/e2e/legacy-cloud-auth.spec.ts` (يتخطى بدون `E2E_EMAIL`)،
@@ -38,9 +61,9 @@
 
 ### بنية الريبو الحالية (للملاحظة السريعة)
 
-- `index.html` + `index-legacy.tsx` + `App.tsx`/`components/`/`services/` — **المحرك الأصلي، وهو مدخل `/` الآن** (قرار المالك 2026-12-07). React Flow + localStorage.
-- `modern.html` + `modern.tsx` + `src/app/` — التطبيق الحديث **المؤرشف مؤقتاً** على `/modern.html#/` (React Router + Konva + Neon Auth). يظل المصدر الحالي للحسابات و`/admin`، ولا يُحذف قبل نقل هذه الوظائف إلى المحرك الأصلي.
-- `legacy.html` — نسخة توافق تعرض نفس المحرك الأصلي.
+- `index.html` + `modern.tsx` + `src/app/` — **الواجهة الأساسية `/`**: Landing، الحسابات، Onboarding، المؤسسات، `/admin` (React Router + Neon Auth).
+- `legacy.html` + `index-legacy.tsx` + `App.tsx`/`components/`/`services/` — **المحرك الأصلي والوكيل**، ويُعرض داخل `/studio` و`/app/studio` عبر iframe. React Flow + localStorage + حفظ Neon.
+- `modern.html` — توافق/أرشيف للتطبيق الحديث، لا يُحذف.
 - `worker/` — Worker قديم على **D1** (auth/billing/admin/orgs/push). **لا يُحذف**، وغير منشور كمسار إنتاج بعد قرار Neon. التفاصيل في `docs/MIGRATION_D1_TO_NEON.md`.
 - `api/` — Worker API الإنتاجي (Hono + Neon Postgres + Neon Auth + Realtime + S3 storage).
 - `shared/` — عقود Zod المشتركة بين الواجهة والـ API والاختبارات.
@@ -52,11 +75,9 @@
 
 ### قرار المحرك (2026-12-07)
 
-- المحرك الأصلي (`App.tsx` + `components/` + `services/` + React Flow) هو **الأساسي** على `/`.
-- المحرك الحديث (`src/app` + `src/board` + `src/ai`) **ليس المسار الأساسي**، ومعزول على
-  `/modern.html#/` كأرشيف مؤقت. لا تحذفه أو تحذف الحسابات/`/admin` قبل نقلها؛ الحذف النهائي
-  يحتاج قراراً صريحاً من المالك.
-- أي تطوير جديد للسبورة يبدأ من المحرك الأصلي، وليس من `src/board`.
+- المحرك الحديث (`src/app`) هو **واجهة المنتج الأساسية** على `/` للحسابات واللاندينج والـ onboarding و`/admin`.
+- المحرك الأصلي (`App.tsx` + React Flow + `services/ai`) هو **السبورة والوكيل**، ويُعرض في `/studio` و`/app/studio`.
+- أي تطوير جديد للسبورة يبدأ من المحرك الأصلي. لا تحذف أي محرك؛ الحذف يحتاج قراراً صريحاً.
 
 ### أوامر
 
