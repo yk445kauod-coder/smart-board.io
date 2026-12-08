@@ -864,4 +864,70 @@ describe('AI router', () => {
     const router = new ModelRouter([provider('text-only', async () => ({ text: 'x', provider: 'x', model: 'm' }))]);
     await expect(router.complete({ task: 'vision', messages: [] })).rejects.toBeInstanceOf(RouterError);
   });
+
+  it('propagates token usage from a provider result', async () => {
+    const usageProvider = provider('usage', async () => ({
+      text: JSON.stringify(valid),
+      provider: 'usage',
+      model: 'm',
+      usage: { inputTokens: 120, outputTokens: 45 },
+    }));
+    const result = await new ModelRouter([usageProvider]).complete({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+    });
+    expect(result.usage).toEqual({ inputTokens: 120, outputTokens: 45 });
+  });
+
+  it('reads OpenAI-compatible usage fields', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(valid) } }],
+      usage: { prompt_tokens: 88, completion_tokens: 33, total_tokens: 121 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const openrouter = buildProviders({ ENVIRONMENT: 'development', OPENROUTER_API_KEY: 'test-key' } as never)
+        .find((item) => item.id === 'openrouter');
+      const result = await openrouter!.complete({ task: 'draw', messages: [{ role: 'user', content: 'x' }] });
+      expect(result.usage).toEqual({ inputTokens: 88, outputTokens: 33 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reads Anthropic usage fields', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      content: [{ text: JSON.stringify(valid) }],
+      usage: { input_tokens: 77, output_tokens: 22 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const codecraft = buildProviders({ ENVIRONMENT: 'development', CODECRAFT_API_KEY: 'test-key' } as never)
+        .find((item) => item.id === 'codecraft');
+      const result = await codecraft!.complete({ task: 'draw', messages: [{ role: 'user', content: 'x' }] });
+      expect(result.usage).toEqual({ inputTokens: 77, outputTokens: 22 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('captures usage sent in the final stream chunk', async () => {
+    const text = JSON.stringify(valid);
+    const streamer: ProviderAdapter = {
+      id: 'stream-usage',
+      label: 'stream-usage',
+      tasks: ['draw'],
+      complete: async () => ({ text, provider: 'stream-usage', model: 'm' }),
+      stream: async (_request, onDelta) => {
+        onDelta(text);
+        return { text, provider: 'stream-usage', model: 'm', usage: { inputTokens: 9, outputTokens: 4 } };
+      },
+    };
+    const result = await new ModelRouter([streamer]).stream({
+      task: 'draw',
+      messages: [{ role: 'user', content: 'x' }],
+      validate: (value) => parseLessonScript(value),
+    });
+    expect(result.usage).toEqual({ inputTokens: 9, outputTokens: 4 });
+  });
 });

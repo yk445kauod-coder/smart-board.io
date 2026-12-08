@@ -1,5 +1,43 @@
 # STATE — TAB
 
+## 3.18 Production deploy + AI token accounting (2026-11-27)
+
+**Merged and deployed:**
+- PR #86 merged to `main` as `250a5f6` (squash), then Pages `smartboard-eg` and Worker
+  `smartboard-ai-api` deployed from that commit.
+- Production evidence:
+  ```text
+  GET https://smartboard-ai-api.yk445kauod.workers.dev/api/health
+    → {"ok":true,"db":true,...}
+  GET https://smartboard-ai-api.yk445kauod.workers.dev/api/config
+    → {"verificationRequired":false,"authConfigured":true}
+  GET https://smartboard-eg.pages.dev/                    → 200 text/html
+  GET https://smartboard-eg.pages.dev/api/health          → {"ok":true,"db":true,...}
+  GET https://smartboard-eg.pages.dev/app/projects        → 200
+  PATCH /api/orgs/:id without token                       → 401 unauthorized
+  Pages headers                                           → HSTS, nosniff, SAMEORIGIN
+  ```
+
+**Phase 2 started — P2-RTR-03 (AI token accounting):**
+- `ProviderCompletion`/`CompletionResult` carry optional `usage`; OpenAI-compatible, Anthropic
+  and Workers AI adapters read `prompt_tokens`/`completion_tokens` and
+  `input_tokens`/`output_tokens` (including usage in streamed chunks when a provider sends it).
+- `finish_ai_usage` now accepts `p_input_tokens`/`p_output_tokens` and writes them to
+  `ai_usage`; absent values stay NULL. The old 5-argument function is dropped; defaults keep
+  older callers working during rollout.
+- Evidence: `pnpm test` → 41 files / 233 tests passed; `pnpm typecheck` exit 0;
+  `pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `db/extra.sql` executed
+  successfully inside a rolled-back production transaction.
+
+**Limits:**
+- Token counts are only present when a provider returns `usage`; some free/keyless providers do
+  not. Streaming usage is captured only if the provider includes it in a chunk.
+- The DB function change is not applied to production yet; apply `pnpm db:migrate` (or
+  `tsx db/extra.ts`) before deploying a Worker that calls the 7-argument signature.
+- Production deploy above covers PR #86 only; the token-accounting commit is on
+  `phase-2-ai-usage` and is not deployed.
+
+
 ## 3.17 Commercial polish: navigation, organisation editing, runtime auth config (2026-11-27)
 
 **Implemented:**
@@ -50,8 +88,7 @@ Browser screenshots at 1440, 1024 and 390 px show no horizontal overflow on `/`,
   disposable account-deletion flow was run against the real API in this session.
 - Real verification/reset email delivery and the Neon Auth `/reset-password` allowlist are
   still **untested**; the gate is intentionally off until they are proven.
-- No deploy was run. `PATCH /api/orgs/:orgId` and `GET /api/config` reach production only
-  after merge + Worker deploy.
+- Deployed after merge; see §3.18 for production evidence.
 - Legal/privacy copy still needs human legal review; staging/production database separation
   and a restore drill remain owner gates.
 
