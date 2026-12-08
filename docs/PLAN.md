@@ -1,5 +1,74 @@
 # PLAN — TAB
 
+## Agent productization on the original engine (2026-12-27) — Phase 2 slice
+
+- [x] **AGENT-NATIVE-01** The original engine's AI sheet is a first-class product surface:
+  streaming, stop, continue, new board, duration, audience, source chips, and account entry.
+  - Evidence: `components/AISheet.tsx`, `App.tsx`, `tests/e2e/legacy-primary.spec.ts`.
+  - Acceptance: controls are reachable from the sheet; stop aborts the request and keeps the
+    board; new board clears the canvas; sources render as links.
+- [x] **AGENT-API-01** Restore a production AI endpoint on Pages Functions: `POST /api/chat`
+  and `POST /api/chat/stream` (SSE), with body caps and rate limiting.
+  - Evidence: `functions/api/chat.ts`, `functions/api/chat/stream.ts`, `api/ai/legacy.ts`,
+    `tests/unit/legacy-ai.test.ts`.
+  - Acceptance: malformed bodies fail; provider failure falls back to a deterministic lesson;
+    streaming emits deltas and ends with the same validated payload.
+- [x] **AGENT-CTX-01** Send selection, board summary, PDF text/pages, duration, audience and
+  search sources to the model; cite source titles/URLs in the prompt.
+  - Evidence: `services/ai/assistant.ts` (`buildUserPrompt`, `buildRoutingHint`), `services/search.ts`.
+  - Acceptance: `tests/ai-agent.test.ts` checks duration, audience, URL and control commands.
+- [x] **AGENT-TOOLS-01** Add `newBoard` and `setTheme` to the single validated board protocol
+  and handle them in `App.tsx`.
+  - Evidence: `types.ts`, `services/ai/omnirouter/{providers,boardSchema}.ts`, `App.tsx`.
+  - Acceptance: unknown/malformed ops are rejected; control ops are not given coordinates.
+- [x] **AGENT-VOICE-01** No Web Speech API. Gemini TTS only, through `/api/tts` with the key
+  in Cloudflare secrets; STT disabled until a Whisper adapter exists.
+  - Evidence: `functions/api/tts.ts`, `services/tts.ts`, `src/ai/speech.ts`,
+    `services/stt.ts`, `src/ai/recognition.ts`.
+  - Acceptance: no `speechSynthesis`/`SpeechRecognition` calls in production paths.
+- [x] **AGENT-PROVIDERS-01** Remove the direct Gemini LLM provider; production chain is
+  Workers AI → OpenRouter → Pollinations; CodeCraft remains development-only.
+  - Evidence: `api/ai/providers.ts`, `worker/src/{models,omni,providers}.ts`, `wrangler-api.toml`,
+    `tests/unit/provider-adapters.test.ts`.
+  - Acceptance: Gemini is never built even when `GEMINI_API_KEY` is set.
+- [~] **AGENT-LIVE-01** Live provider calls and Gemini TTS are **not tested** in this session:
+  the runtime has no `OPENROUTER_API_KEY`, `POLLINATIONS_API_KEY`, `GEMINI_API_KEY`, or
+  `CLOUDFLARE_API_TOKEN`. Offline fallback is tested.
+- [x] **AGENT-ACCOUNT-SYNC-01** Cloud save/open of original-engine boards into Neon.
+  - Evidence: `components/CloudBoardModal.tsx`, `services/cloudBoards.ts`,
+    `shared/board/model.ts` (`BoardDoc.legacy`), `tests/unit/legacy-cloud.test.ts`,
+    `tests/e2e/legacy-cloud.spec.ts`.
+  - Acceptance: signed-in users can save a React Flow snapshot, open it on another device,
+    create a new cloud board, and see the saved state after reload. Auth still lives in the
+    modern account shell; the panel links to it and returns to `/` after login.
+  - Limit: real save/open needs a Neon Auth session and a verified account; this session has
+    no credentials, so only the signed-out panel and the payload round-trip are proven.
+
+## Original engine restoration (2026-12-07)
+
+- [x] **ENGINE-LEGACY-01** جعل المحرك الأصلي (`App.tsx` + `components/` + `services/` + React Flow)
+  هو مدخل `/`، مع إبقاء التطبيق الحديث على `/modern.html#/` كأرشيف مؤقت.
+  - دليل: `index.html` يشير إلى `/index-legacy.tsx`؛ `modern.html` يشير إلى `/modern.tsx`؛
+    `tests/e2e/legacy-primary.spec.ts`.
+  - القبول: `/` يعرض «Enter Workspace» ثم خطوات الإعداد ثم سبورة React Flow؛
+    `/modern.html#/login` يظل يعمل.
+- [x] **ENGINE-ICONS-01** تحميل خط Material Symbols Rounded في الصفحات الثلاث، لأن أيقونات
+  المحرك الأصلي كانت تظهر كنص.
+  - دليل: `<link ...Material+Symbols+Rounded...>` في `index.html` و`legacy.html` و`modern.html`.
+- [ ] **ENGINE-DELETE-01** الحذف الفعلي للمحرك الحديث والوكيل (`src/board`, `src/ai`, ومسارات
+  الحسابات الحديثة) **مؤجل**. السبب: هذه الملفات ما زالت تملك الحسابات و`/admin`؛ الحذف الآن
+  يكسر وظائف شغالة. يحتاج قرار المالك بعد نقل الحسابات إلى المحرك الأصلي.
+- [x] **ENGINE-DATA-01** ربط سبورة المحرك الأصلي بـ Neon (حفظ/فتح/تعدد سبورات) بدلاً من
+  `localStorage` فقط.
+  - دليل: `BoardDoc.legacy` + `components/CloudBoardModal.tsx` + `services/cloudBoards.ts`؛
+    حفظ/فتح/تحديث تلقائي بعد 4 ثوانٍ، وقائمة سبورات المشروع.
+  - القبول: بعد تسجيل الدخول يظهر زر «السحابة» في الشريط العلوي؛ الحفظ ينشئ مشروع
+    `TAB — سبورات المحرك الأصلي` عند الحاجة، والفتح يعيد nodes/edges/settings/slides/chat.
+  - **غير مختبر:** حفظ/فتح حقيقي بجلسة Neon Auth (لا توجد بيانات حساب في الجلسة)؛
+    الاختبارات تغطي الواجهة غير المسجلة وذهاب/عودة snapshot.
+- [x] **ENGINE-E2E-01** تشغيل `pnpm e2e` بعد إعادة توجيه الاختبارات إلى `/modern.html#/...`.
+  - دليل: 33 passed / 10 skipped، ومنها `legacy-primary.spec.ts` و`offline-shell.spec.ts`.
+
 ## OTP verification UX, login guard, TTS retirement, and agent ID collision (2026-12-07)
 
 - [x] **AUTH-OTP-02** ترقية صفحة `/verify` إلى تجربة OTP مقسّمة إلى 6 خانات مع لصق،

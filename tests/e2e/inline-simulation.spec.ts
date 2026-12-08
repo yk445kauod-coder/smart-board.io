@@ -4,7 +4,7 @@ test('simulation runs inline on the board, not in a modal', async ({ page }) => 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   await expect(page.locator('.konvajs-content canvas').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'مختبر المحاكاة' }).click();

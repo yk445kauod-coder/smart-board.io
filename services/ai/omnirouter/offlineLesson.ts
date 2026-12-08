@@ -4,7 +4,7 @@ import { layoutCommands, BOARD_W } from './boardSchema';
 // Deterministic offline lesson builder: guarantees the board is always buildable
 // (zero network, zero API key). Uses a compact teaching template per subject domain.
 
-const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)] as T;
 const n = (min: number, max: number): number => Math.floor(Math.random() * (max - min)) + min;
 
 const TRUTHY = ['#FFF3CD', '#E3F2FD', '#F7FFF7', '#FFE66D', '#EFE9FB'];

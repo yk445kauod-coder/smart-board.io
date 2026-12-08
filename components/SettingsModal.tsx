@@ -187,9 +187,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
             <span className="material-symbols-rounded text-base">volume_up</span> {t('محرك النطق', 'Speech engine')}
           </label>
           <div className="grid grid-cols-3 gap-2">
-            {(['gemini', 'browser', 'off'] as const).map((mode) => (
+            {(['gemini', 'off'] as const).map((mode) => (
               <button key={mode} onClick={() => setLocal({ ...local, ttsMode: mode })} className={`mat-btn px-2 py-2.5 rounded-xl border text-sm font-medium transition-all ${(local.ttsMode || 'gemini') === mode ? 'bg-tonal border-primary text-[#4a3f9e]' : 'bg-surface-variant/40 border-black/10 text-on-surface/70'}`}>
-                {mode === 'gemini' ? 'Gemini' : mode === 'browser' ? t('المتصفح', 'Browser') : t('إيقاف', 'Off')}
+                {mode === 'gemini' ? 'Gemini' : t('إيقاف', 'Off')}
               </button>
             ))}
           </div>

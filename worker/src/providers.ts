@@ -247,7 +247,6 @@ export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<strin
   switch (opts.model.provider) {
     case 'openrouter':
     case 'openai':
-    case 'gemini':
     case 'deepseek':
     case 'freellmapi':
       yield* streamOpenAICompatible(opts);

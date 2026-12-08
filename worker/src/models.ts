@@ -4,7 +4,6 @@ export type ProviderKind =
   | 'openrouter'
   | 'openai'
   | 'anthropic'
-  | 'gemini'
   | 'deepseek'
   | 'workers-ai'
   | 'pollinations'
@@ -67,17 +66,6 @@ export const MODELS: ModelDef[] = [
   },
 
   {
-    id: 'openrouter/google/gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash (OpenRouter)',
-    provider: 'openrouter',
-    upstream: 'google/gemini-2.5-flash',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    keyEnv: 'OPENROUTER_API_KEY',
-    capabilities: { streaming: true, json: true, vision: true },
-    contextWindow: 1_000_000,
-    tier: 'premium',
-  },
-  {
     id: 'openrouter/anthropic/claude-3.5-haiku',
     label: 'Claude 3.5 Haiku (OpenRouter)',
     provider: 'openrouter',
@@ -109,17 +97,6 @@ export const MODELS: ModelDef[] = [
     capabilities: { streaming: true, json: true },
     contextWindow: 131_000,
     tier: 'free',
-  },
-  {
-    id: 'gemini/gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash (Google)',
-    provider: 'gemini',
-    upstream: 'gemini-2.5-flash',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    keyEnv: 'GEMINI_API_KEY',
-    capabilities: { streaming: true, json: true, vision: true },
-    contextWindow: 1_000_000,
-    tier: 'premium',
   },
   {
     id: 'deepseek/deepseek-chat',

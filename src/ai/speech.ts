@@ -14,6 +14,8 @@ interface QueueItem {
 let queue: QueueItem[] = [];
 let playing = false;
 let generation = 0;
+let audioContext: AudioContext | null = null;
+let currentSource: AudioBufferSourceNode | null = null;
 
 const ARABIC_VOICE_PRIORITY = [
   'salma', 'zariyah', 'hala', 'amina', 'laila', 'layla', 'sana', 'yasmin',
@@ -21,7 +23,7 @@ const ARABIC_VOICE_PRIORITY = [
 ];
 const MALE_VOICE_NAMES = /maged|majed|shakir|naayf|hazem|\bmale\b|رجل/i;
 
-/** Pick a calm Arabic voice; phone defaults are often a deep male voice. */
+/** Kept as a pure selector for the Settings preview; audio comes from Gemini TTS. */
 export function pickArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
   const arabic = voices.filter((voice) => voice.lang.toLowerCase().startsWith('ar'));
   const female = arabic.find((voice) => {
@@ -35,35 +37,52 @@ export function pickArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesis
     ?? arabic[0];
 }
 
-function loadVoices(synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
-  const current = synth.getVoices();
-  if (current.length > 0) return Promise.resolve(current);
-  return new Promise((resolve) => {
-    const finish = () => {
-      synth.removeEventListener('voiceschanged', finish);
-      resolve(synth.getVoices());
-    };
-    synth.addEventListener('voiceschanged', finish, { once: true });
-    setTimeout(finish, 800);
-  });
-}
+const getAudioContext = (): AudioContext => {
+  if (!audioContext || audioContext.state === 'closed') {
+    audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+  }
+  return audioContext;
+};
 
-async function browserSpeak(text: string, options: SpeakOptions): Promise<void> {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const synth = window.speechSynthesis;
-  const voices = await loadVoices(synth);
-  await new Promise<void>((resolve) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = options.lang ?? 'ar-EG';
-    utterance.rate = options.rate ?? 0.94;
-    utterance.pitch = 1.02;
-    utterance.volume = 1;
-    const voice = pickArabicVoice(voices);
-    if (voice) utterance.voice = voice;
-    utterance.onend = () => resolve();
-    utterance.onerror = () => resolve();
-    synth.speak(utterance);
+const playBase64 = (base64Data: string, mimeType?: string): Promise<void> => new Promise((resolve, reject) => {
+  const ctx = getAudioContext();
+  const bytes = Uint8Array.from(atob(base64Data), (char) => char.charCodeAt(0));
+  ctx.decodeAudioData(bytes.buffer.slice(0), (buffer) => {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.onended = () => { currentSource = null; resolve(); };
+    currentSource = source;
+    source.start(0);
+  }, () => {
+    try {
+      const pcm = new Int16Array(bytes.buffer);
+      const rate = Number((mimeType ?? '').match(/rate=(\d+)/)?.[1] ?? 24000);
+      const buffer = ctx.createBuffer(1, pcm.length, rate);
+      const channel = buffer.getChannelData(0);
+      for (let index = 0; index < pcm.length; index += 1) channel[index] = (pcm[index] ?? 0) / 32768;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.onended = () => { currentSource = null; resolve(); };
+      currentSource = source;
+      source.start(0);
+    } catch (error) {
+      reject(error);
+    }
   });
+});
+
+async function geminiSpeak(text: string, options: SpeakOptions): Promise<void> {
+  const response = await fetch('/api/tts', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text, language: options.lang ?? 'ar' }),
+  });
+  if (!response.ok) throw new Error(`tts HTTP ${response.status}`);
+  const payload = await response.json() as { audioData?: string; mimeType?: string };
+  if (!payload.audioData) throw new Error('tts returned no audio');
+  await playBase64(payload.audioData, payload.mimeType);
 }
 
 async function playNext(): Promise<void> {
@@ -74,7 +93,11 @@ async function playNext(): Promise<void> {
     while (queue.length > 0 && token === generation) {
       const item = queue.shift();
       if (!item) break;
-      await browserSpeak(item.text, item.options);
+      try {
+        await geminiSpeak(item.text, item.options);
+      } catch {
+        // The lesson continues silently if the TTS provider is unavailable.
+      }
       if (token === generation) item.options.onEnd?.();
     }
   } finally {
@@ -82,11 +105,7 @@ async function playNext(): Promise<void> {
   }
 }
 
-/**
- * Uses the browser voice only. The previous keyless provider produced
- * inconsistent cartoonish/deep Arabic voices, so it is disabled in production.
- * Calls are serialized so lesson steps do not overlap.
- */
+/** Gemini TTS through the same-origin proxy. Never uses the Web Speech API. */
 export function speak(text: string, options: SpeakOptions = {}): boolean {
   const clean = text.trim();
   if (!clean) return false;
@@ -99,6 +118,9 @@ export function speak(text: string, options: SpeakOptions = {}): boolean {
 export function stopSpeaking(): void {
   generation += 1;
   queue = [];
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (currentSource) {
+    try { currentSource.stop(); } catch { /* already stopped */ }
+    currentSource = null;
+  }
   playing = false;
 }

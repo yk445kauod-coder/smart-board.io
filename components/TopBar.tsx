@@ -7,6 +7,9 @@ interface TopBarProps {
   language: string;
   onExportPdf: () => void;
   onOpenBilling?: () => void;
+  onOpenCloud?: () => void;
+  cloudStatus?: 'idle' | 'saving' | 'saved' | 'error';
+  onOpenAccount?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -16,6 +19,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   language,
   onExportPdf,
   onOpenBilling,
+  onOpenCloud,
+  cloudStatus,
+  onOpenAccount,
 }) => {
   const isAr = language.toLowerCase().startsWith('ar');
 
@@ -132,6 +138,28 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Left side: Export PDF & Fullscreen */}
       <div className="flex items-center gap-2">
+        {onOpenCloud && (
+          <button
+            onClick={onOpenCloud}
+            aria-label={isAr ? 'سبورات السحابة' : 'Cloud boards'}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00E5FF]/15 hover:bg-[#00E5FF]/25 text-xs font-bold text-[#00E5FF] transition-all border border-[#00E5FF]/30 focus-visible:ring-2 focus-visible:ring-[#00E5FF]"
+            title={isAr ? 'حفظ وفتح من Neon' : 'Save and open from Neon'}
+          >
+            <span className="material-symbols-rounded text-sm">{cloudStatus === 'saved' ? 'cloud_done' : cloudStatus === 'error' ? 'cloud_off' : 'cloud'}</span>
+            <span className="hidden sm:inline">{isAr ? 'السحابة' : 'Cloud'}</span>
+          </button>
+        )}
+        {onOpenAccount && (
+          <button
+            onClick={onOpenAccount}
+            aria-label={isAr ? 'الحساب والمؤسسة' : 'Account & organisation'}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-all border border-white/10 focus-visible:ring-2 focus-visible:ring-[#00E5FF]"
+            title={isAr ? 'الحساب والمؤسسة' : 'Account & organisation'}
+          >
+            <span className="material-symbols-rounded text-sm">account_circle</span>
+            <span className="hidden sm:inline">{isAr ? 'الحساب' : 'Account'}</span>
+          </button>
+        )}
         {onOpenBilling && (
           <button
             onClick={onOpenBilling}

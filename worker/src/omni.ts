@@ -32,8 +32,6 @@ export const providerAvailable = (model: ModelDef, env: Env): boolean => {
       return Boolean(env.FREELLMAPI_BASE_URL);
     case 'openrouter':
       return Boolean(env.OPENROUTER_API_KEY);
-    case 'gemini':
-      return Boolean(env.GEMINI_API_KEY);
     case 'deepseek':
       return Boolean(env.DEEPSEEK_API_KEY);
     case 'anthropic':
@@ -55,8 +53,6 @@ export function buildChain(planId?: string): ModelDef[] {
   const paid = planTier(planId) >= 1;
   const premium = pick([
     'freellmapi/auto',
-    'gemini/gemini-2.5-flash',
-    'openrouter/google/gemini-2.5-flash',
     'openrouter/anthropic/claude-3.5-haiku',
     'anthropic/claude-3-5-haiku-latest',
     'deepseek/deepseek-chat',

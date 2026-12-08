@@ -23,7 +23,7 @@ async function waitForServiceWorker(page: import('@playwright/test').Page): Prom
 }
 
 test('the installed shell reloads offline with the guest drawing intact', async ({ page }) => {
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   const canvas = page.locator('.konvajs-content canvas').first();
   await expect(canvas).toBeVisible();
   await waitForServiceWorker(page);

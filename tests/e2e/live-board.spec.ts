@@ -9,7 +9,7 @@ test('teacher changes reach a read-only live viewer', async ({ page }) => {
   test.setTimeout(150_000);
   const projectTitle = `Live E2E ${Date.now()}`;
 
-  await page.goto('/login');
+  await page.goto('/modern.html#/login');
   await page.locator('input[type=email]').fill(email!);
   await page.locator('input[type=password]').fill(password!);
   await page.getByRole('button', { name: 'دخول' }).click();

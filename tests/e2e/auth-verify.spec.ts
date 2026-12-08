@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('verification page renders the email and six code slots', async ({ page }) => {
-  await page.goto('/verify?email=teacher%40example.com');
+  await page.goto('/modern.html#/verify?email=teacher%40example.com');
   await expect(page.getByRole('heading', { name: 'تحقق من بريدك' })).toBeVisible();
   await expect(page.getByText('teacher@example.com')).toBeVisible();
   await expect(page.getByRole('group', { name: 'رمز التحقق' })).toBeVisible();
@@ -12,7 +12,7 @@ test('verification page renders the email and six code slots', async ({ page }) 
 });
 
 test('code slots auto-advance and accept a pasted multi-digit value', async ({ page }) => {
-  await page.goto('/verify?email=teacher%40example.com');
+  await page.goto('/modern.html#/verify?email=teacher%40example.com');
   const slots = page.getByRole('group', { name: 'رمز التحقق' }).getByRole('textbox');
   await expect(slots).toHaveCount(6);
 
@@ -45,7 +45,7 @@ test('six digits submit automatically and surface a verification error', async (
     }
     await route.continue();
   });
-  await page.goto('/verify?email=teacher%40example.com');
+  await page.goto('/modern.html#/verify?email=teacher%40example.com');
   const first = page.locator('#otp-code');
   await first.focus();
   await page.evaluate(() => {
@@ -83,7 +83,7 @@ test('unverified login lands on the verification page', async ({ page }) => {
     await route.continue();
   });
 
-  await page.goto('/login');
+  await page.goto('/modern.html#/login');
   await page.getByLabel('الإيميل').fill(user.email);
   await page.getByLabel('كلمة المرور').fill('correct horse battery staple');
   await page.getByRole('button', { name: 'دخول' }).click();
@@ -92,7 +92,7 @@ test('unverified login lands on the verification page', async ({ page }) => {
 });
 
 test('clipboard button extracts a six-digit code', async ({ page, context }) => {
-  await page.goto('/verify?email=teacher%40example.com');
+  await page.goto('/modern.html#/verify?email=teacher%40example.com');
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4173' });
   await page.evaluate(() => navigator.clipboard.writeText('رمزك 123 456'));
   await page.getByRole('button', { name: 'لصق من الحافظة' }).click();
@@ -103,13 +103,13 @@ test('clipboard button extracts a six-digit code', async ({ page, context }) => 
 });
 
 test('email can be corrected before verifying', async ({ page }) => {
-  await page.goto('/verify?email=teacher%40example.com');
+  await page.goto('/modern.html#/verify?email=teacher%40example.com');
   await page.getByRole('button', { name: 'تغيير' }).click();
   await expect(page.getByLabel('البريد الإلكتروني')).toHaveValue('teacher@example.com');
 });
 
 test('direct verification without an email focuses the email field', async ({ page }) => {
-  await page.goto('/verify');
+  await page.goto('/modern.html#/verify');
   await expect(page.getByLabel('البريد الإلكتروني')).toBeVisible();
   await expect(page.getByLabel('البريد الإلكتروني')).toBeFocused();
   await expect(page.getByRole('button', { name: 'إعادة إرسال الرمز' })).toBeEnabled();

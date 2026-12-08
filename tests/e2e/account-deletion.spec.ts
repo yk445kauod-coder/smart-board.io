@@ -11,7 +11,7 @@ test('a new account can delete its account and data', async ({ page }) => {
   const disposableEmail = `e2e-delete-${unique}@example.test`;
   const disposablePassword = `Delete-Pass-${unique}`;
 
-  await page.goto('/signup');
+  await page.goto('/modern.html#/signup');
   await page.getByRole('textbox', { name: 'الاسم' }).fill('حساب حذف تجريبي');
   await page.getByRole('textbox', { name: 'الإيميل' }).fill(disposableEmail);
   await page.getByLabel('كلمة المرور').fill(disposablePassword);
@@ -20,7 +20,7 @@ test('a new account can delete its account and data', async ({ page }) => {
   await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
   await page.waitForURL('**/app/projects', { timeout: 30_000 });
 
-  await page.goto('/app/files');
+  await page.goto('/modern.html#/app/files');
   const uploadResponse = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/uploads'),
   );
@@ -31,7 +31,7 @@ test('a new account can delete its account and data', async ({ page }) => {
   });
   expect((await uploadResponse).status()).toBe(201);
 
-  await page.goto('/app/settings');
+  await page.goto('/modern.html#/app/settings');
   await expect(page.getByTestId('danger-zone')).toBeVisible();
   await page.getByRole('button', { name: 'حذف حسابي' }).click();
   const deleted = page.waitForResponse(
