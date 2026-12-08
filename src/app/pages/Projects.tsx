@@ -105,6 +105,17 @@ export function ProjectsPage() {
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      <Link
+        to="/app/studio"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-gradient-to-l from-amber-50 via-white to-teal-50 p-4 transition hover:border-amber-300"
+      >
+        <div>
+          <p className="font-semibold text-slate-900">استوديو TAB</p>
+          <p className="mt-1 text-xs leading-6 text-slate-500">افتح السبورة الأصلية والوكيل الذي يرسم ويشرح خطوة بخطوة.</p>
+        </div>
+        <span className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">افتح الاستوديو ←</span>
+      </Link>
+
       {!loading && orgId && canCreate && !localStorage.getItem(`smartboard:onboarding:${orgId}`) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-200 bg-gradient-to-l from-cyan-50 to-white p-4">
           <div>

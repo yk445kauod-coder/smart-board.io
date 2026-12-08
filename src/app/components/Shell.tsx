@@ -50,7 +50,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'
+    isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-[#f3efe6]'
   }`;
 
 const MOBILE_PRIMARY = [
@@ -68,6 +68,7 @@ interface MobileLink {
 }
 
 const MOBILE_MORE: MobileLink[] = [
+  { to: '/app/studio', label: 'الاستوديو' },
   { to: '/app/settings', label: 'المؤسسة' },
   { to: '/app/onboarding', label: 'المرشد' },
   { to: '/app/study', label: 'سبورتي' },
@@ -85,7 +86,7 @@ export function AppLayout() {
   const { orgs, org, setOrgId, loading, error, platformAdmin, features, consentRequired } = useWorkspace();
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
-  const immersiveBoard = /^\/app\/boards\/[^/]+/.test(location.pathname);
+  const immersiveBoard = /^\/app\/(boards\/[^/]+|studio)/.test(location.pathname);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -102,7 +103,7 @@ export function AppLayout() {
   );
 
   return (
-    <div className={immersiveBoard ? 'h-dvh overflow-hidden bg-slate-100' : 'min-h-dvh bg-slate-50'}>
+    <div className={immersiveBoard ? 'h-dvh overflow-hidden bg-[#f3efe6]' : 'min-h-dvh bg-[#f3efe6]'}>
       {!immersiveBoard && <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">
           <NavLink to="/app/projects" aria-label="TAB" className="shrink-0">
@@ -110,6 +111,7 @@ export function AppLayout() {
             <span className="hidden sm:inline"><Brand /></span>
           </NavLink>
           <nav className="hidden items-center gap-1 lg:flex" aria-label="التنقل الرئيسي">
+            <NavLink to="/app/studio" className={navLink}>الاستوديو</NavLink>
             <NavLink to="/app/projects" className={navLink}>المشاريع</NavLink>
             <NavLink to="/app/library" className={navLink}>المكتبة</NavLink>
             <NavLink to="/app/files" className={navLink}>الملفات</NavLink>
@@ -138,7 +140,7 @@ export function AppLayout() {
               </select>
             )}
             {org && orgs.length === 1 && (
-              <span className="hidden max-w-40 truncate rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600 md:inline">
+              <span className="hidden max-w-40 truncate rounded-lg bg-[#f3efe6] px-3 py-2 text-xs text-slate-600 md:inline">
                 {org.name}
               </span>
             )}
@@ -146,7 +148,7 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-100 sm:px-3 sm:text-sm"
+              className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-600 hover:bg-[#f3efe6] sm:px-3 sm:text-sm"
             >
               خروج
             </button>
@@ -217,7 +219,7 @@ export function AppLayout() {
                     `rounded-xl border px-3 py-3 text-sm font-medium ${
                       isActive
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                        : 'border-slate-200 bg-[#f3efe6] text-slate-700'
                     }`
                   }
                 >

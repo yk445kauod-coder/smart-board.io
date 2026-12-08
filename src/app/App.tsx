@@ -19,6 +19,7 @@ import { AdminConsolePage } from './pages/AdminConsole';
 import { AtlasPage } from '../atlas/AtlasPage';
 import { ScienceLabPage } from '../science/ScienceLabPage';
 import { BoardPage, GuestBoardPage } from './pages/BoardPage';
+import { StudioPage } from './pages/StudioPage';
 import { NotFoundPage } from './pages/NotFound';
 import { PricingPage } from './pages/Pricing';
 import { GuardianConsentPage, PrivacyPage, TermsPage } from './pages/Legal';
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/verify" element={<VerifyEmailPage />} />
         <Route path="/board" element={<GuestBoardPage />} />
+        <Route path="/studio" element={<StudioPage />} />
         <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/legacy" element={<LegacyRedirect />} />
@@ -71,6 +73,7 @@ export default function App() {
           }
         >
           <Route index element={<Navigate to="projects" replace />} />
+          <Route path="studio" element={<StudioPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:projectId" element={<ProjectPage />} />
           <Route path="boards/:boardId" element={<BoardPage />} />

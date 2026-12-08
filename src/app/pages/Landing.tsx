@@ -78,10 +78,10 @@ function BoardMockup() {
                   <path d="M88 88 L82 106" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" />
                   <path d="M108 88 L102 106" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" />
                   <path d="M128 88 L122 106" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" />
-                  <path d="M148 80 Q170 54 194 62" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" markerEnd="url(#arrow)" />
+                  <path d="M148 80 Q170 54 194 62" fill="none" stroke="#0f766e" strokeWidth="2.5" strokeLinecap="round" markerEnd="url(#arrow)" />
                   <defs>
                     <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-                      <path d="M0 0 L6 3 L0 6 Z" fill="#059669" />
+                      <path d="M0 0 L6 3 L0 6 Z" fill="#0f766e" />
                     </marker>
                   </defs>
                   <text x="24" y="34" fontSize="10" fill="#64748b">التبخر</text>
@@ -272,8 +272,8 @@ export function LandingPage() {
               ابدأ من سبورة فارغة، أو من ملف PDF، أو من درس محفوظ.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link to="/board" className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-[#061224] transition hover:bg-cyan-200">
-                جرّب السبورة <Arrow />
+              <Link to="/studio" className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-[#061224] transition hover:bg-cyan-200">
+                جرّب الاستوديو <Arrow />
               </Link>
               <a href="#demo" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10">
                 شاهد العرض
@@ -402,9 +402,9 @@ export function LandingPage() {
         <section className="mx-auto max-w-6xl px-5 pb-20">
           <div className="overflow-hidden rounded-3xl border border-cyan-300/20 bg-cyan-300/[0.06] px-6 py-10 text-center md:px-12">
             <h2 className="text-2xl font-black text-white sm:text-3xl">جرّب درساً واحداً على السبورة.</h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-300">لا تحتاج بطاقة، ولا إعداداً معقداً. افتح سبورة، واكتب الموضوع، وشاهد الخطوات تتكوّن.</p>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-slate-300">لا تحتاج بطاقة، ولا إعداداً معقداً. افتح الاستوديو، واكتب الموضوع، وشاهد الخطوات تتكوّن.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link to="/board" className="rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-[#061224] hover:bg-cyan-200">افتح سبورة</Link>
+              <Link to="/studio" className="rounded-xl bg-cyan-300 px-5 py-3 text-sm font-bold text-[#061224] hover:bg-cyan-200">افتح الاستوديو</Link>
               <Link to="/signup" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10">أنشئ حساباً</Link>
             </div>
           </div>
