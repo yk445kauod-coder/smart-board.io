@@ -1,10 +1,11 @@
 # STATE — TAB
 
-## 3.18 Production deploy + AI token accounting (2026-11-27)
+## 3.18 Production deploy + AI token accounting (2026-11-27, updated 2026-12-08)
 
 **Merged and deployed:**
-- PR #86 merged to `main` as `250a5f6` (squash), then Pages `smartboard-eg` and Worker
-  `smartboard-ai-api` deployed from that commit.
+- PR #86 merged to `main` as `250a5f6` (squash).
+- PR #87 merged to `main` as `31f41ce` (squash) with AI token accounting and failed-stream
+  rollback, then Pages `smartboard-eg` and Worker `smartboard-ai-api` deployed from `main`.
 - Production evidence:
   ```text
   GET https://smartboard-ai-api.yk445kauod.workers.dev/api/health
@@ -18,28 +19,34 @@
   Pages headers                                           → HSTS, nosniff, SAMEORIGIN
   ```
 
-**Phase 2 started — P2-RTR-03 (AI token accounting):**
+**Phase 2 — P2-RTR-03 (AI token accounting):**
 - `ProviderCompletion`/`CompletionResult` carry optional `usage`; OpenAI-compatible, Anthropic
   and Workers AI adapters read `prompt_tokens`/`completion_tokens` and
   `input_tokens`/`output_tokens` (including usage in streamed chunks when a provider sends it).
-- `finish_ai_usage` now accepts `p_input_tokens`/`p_output_tokens` and writes them to
-  `ai_usage`; absent values stay NULL. The old 5-argument function is dropped; defaults keep
-  older callers working during rollout.
-- **P2-AGT-03 partial:** a failed stream now rolls the board back to the pre-generation snapshot.
-  New `board.restore` command carries a validated `BoardDoc`; the agent waits for the live-draw
-  queue before restoring, so no late step can overwrite the rollback. User-initiated stop still
-  keeps the partial board for «أكمل».
-- Evidence: `pnpm test` → 41 files / 234 tests passed; `pnpm typecheck` exit 0;
-  `pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `pnpm e2e` → 39 passed /
-  11 skipped; `db/extra.sql` executed successfully inside a rolled-back production transaction.
+- `finish_ai_usage` accepts `p_input_tokens`/`p_output_tokens` and writes them to `ai_usage`;
+  absent values stay NULL. The 7-argument function is applied to the production database and
+  verified via `pg_proc`:
+  `p_id uuid, p_status text, p_provider text, p_model text, p_latency integer,
+  p_input_tokens integer, p_output_tokens integer`.
+
+**Phase 2 — P2-AGT-03 partial:** a failed stream rolls the board back to the pre-generation
+snapshot. `board.restore` carries a validated `BoardDoc`; the agent waits for the live-draw queue
+before restoring, so no late step can overwrite the rollback. User-initiated stop still keeps the
+partial board for «أكمل».
+
+**Phase 2 — P2-AUD-01:** browser speech is now the primary TTS path (`speechSynthesis` with the
+Arabic voice selector); `/api/tts` is retired (410) and only acts as a legacy fallback. A unit
+test proves browser playback and cancellation.
+
+**Evidence (2026-12-08):** `pnpm test` → 41 files / 235 tests passed; `pnpm typecheck` exit 0;
+`pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `pnpm e2e` → 39 passed /
+11 skipped; `db/extra.sql` applied to production successfully; Pages and Worker deployments
+completed.
 
 **Limits:**
 - Token counts are only present when a provider returns `usage`; some free/keyless providers do
   not. Streaming usage is captured only if the provider includes it in a chunk.
-- The DB function change is not applied to production yet; apply `pnpm db:migrate` (or
-  `tsx db/extra.ts`) before deploying a Worker that calls the 7-argument signature.
-- Production deploy above covers PR #86 only; the token-accounting commit is on
-  `phase-2-ai-usage` and is not deployed.
+- Browser TTS quality depends on installed device voices; no human Arabic voice evaluation yet.
 
 
 ## 3.17 Commercial polish: navigation, organisation editing, runtime auth config (2026-11-27)
