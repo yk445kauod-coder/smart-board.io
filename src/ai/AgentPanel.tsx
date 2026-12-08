@@ -12,6 +12,7 @@ import { ErrorNote } from '../app/components/Shell';
 import { speak, stopSpeaking } from './speech';
 import { streamLesson } from './stream';
 import { appendTranscript, createSpeechRecognizer, type SpeechRecognizer } from './recognition';
+import { createWhisperRecorder, type WhisperRecorder } from './transcribe';
 import { createLessonClock, formatLessonClock, type LessonClock } from './lessonClock';
 import type { PdfSelection } from '../pdf/PdfLab';
 
@@ -90,6 +91,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   const stoppedRef = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
+  const recorderRef = useRef<WhisperRecorder | null>(null);
   const timerStartedAtRef = useRef<number | null>(null);
   const timerElapsedRef = useRef(0);
   const effectivePrompt = prompt.trim() || (pdfContext
@@ -112,11 +114,13 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
         setInterim('');
       },
     });
+    recorderRef.current = createWhisperRecorder(orgId, token, 'ar');
     return () => {
       controllerRef.current?.abort();
       recognizerRef.current?.stop();
+      recorderRef.current?.cancel();
     };
-  }, []);
+  }, [orgId, token]);
 
   const startTimer = () => {
     timerElapsedRef.current = 0;
@@ -165,17 +169,40 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     return () => window.clearInterval(id);
   }, [duration, timerRunning]);
 
-  const toggleListening = () => {
+  const toggleListening = async () => {
     if (listening) {
       recognizerRef.current?.stop();
       setListening(false);
+      setInterim('');
+      try {
+        const text = await recorderRef.current?.stop() ?? '';
+        if (text) setPrompt((current) => appendTranscript(current, text));
+      } catch (error) {
+        setSpeechError(error instanceof ApiError
+          ? errorMessage(error.code, error.detail, 'تعذّر تحويل الصوت إلى نص')
+          : 'تعذّر تحويل الصوت إلى نص.');
+      }
       return;
     }
     setSpeechError(null);
     setInterim('');
     const started = recognizerRef.current?.start('ar-SA') ?? false;
-    setListening(started);
-    if (!started) setSpeechError('التعرف على الكلام غير مدعوم في هذا المتصفح. استخدم Chrome أو اكتب الطلب.');
+    if (started) {
+      setListening(true);
+      return;
+    }
+    const recorder = recorderRef.current;
+    if (recorder?.supported) {
+      try {
+        const ok = await recorder.start();
+        setListening(ok);
+        if (!ok) setSpeechError('تعذّر تشغيل الميكروفون.');
+      } catch {
+        setSpeechError('الميكروفون غير مسموح. اسمح به من إعدادات المتصفح ثم حاول مرة أخرى.');
+      }
+      return;
+    }
+    setSpeechError('التعرف على الكلام غير مدعوم في هذا المتصفح. استخدم Chrome أو اكتب الطلب.');
   };
 
   const search = async () => {
@@ -451,7 +478,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={toggleListening}
+          onClick={() => void toggleListening()}
           disabled={busy}
           aria-pressed={listening}
           className={`rounded-xl border px-3 py-1.5 text-xs disabled:opacity-50 ${listening ? 'border-red-200 bg-red-50 text-red-700' : 'border-slate-200 text-slate-600'}`}
