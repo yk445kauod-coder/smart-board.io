@@ -656,9 +656,10 @@ describe('AI router', () => {
     expect(allowed.map((item) => item.id)).toEqual(['blockrun', 'freeai', 'kilo']);
   });
 
-  it('puts accepted keyless providers before the keyed fallbacks', () => {
+  it('puts Workers AI before keyed providers and keyless providers last', () => {
     const providers = buildProviders({
       ENVIRONMENT: 'development',
+      AI: { run: async () => ({ response: '{}' }) },
       OVH_AI_ENABLED: '1',
       BLOCKRUN_ENABLED: '1',
       KILO_ENABLED: '1',
@@ -668,11 +669,11 @@ describe('AI router', () => {
       CODECRAFT_API_KEY: 'test-key',
     } as never);
     expect(providers.map((item) => item.id)).toEqual([
-      'blockrun', 'ovhcloud', 'freeai', 'kilo', 'openrouter', 'pollinations', 'codecraft', 'mock',
+      'workers-ai', 'openrouter', 'pollinations', 'blockrun', 'ovhcloud', 'freeai', 'kilo', 'codecraft', 'mock',
     ]);
   });
 
-  it('keeps keyless providers primary in production when the owner approves them', () => {
+  it('keeps approved keyless providers as fallback layers in production', () => {
     const providers = buildProviders({
       ENVIRONMENT: 'production',
       BLOCKRUN_ENABLED: '1',
@@ -765,7 +766,7 @@ describe('AI router', () => {
     expect(decodeURIComponent(messages[1]?.content ?? '')).toContain('https://ar.wikipedia.org/wiki/ماء');
   });
 
-  it('puts OVHcloud before the keyed fallbacks when enabled', () => {
+  it('puts keyed providers before OVHcloud when both are available', () => {
     const providers = buildProviders({
       ENVIRONMENT: 'development',
       OVH_AI_ENABLED: '1',
@@ -773,7 +774,7 @@ describe('AI router', () => {
       POLLINATIONS_API_KEY: 'test-key',
       CODECRAFT_API_KEY: 'test-key',
     } as never);
-    expect(providers.map((item) => item.id)).toEqual(['ovhcloud', 'openrouter', 'pollinations', 'codecraft', 'mock']);
+    expect(providers.map((item) => item.id)).toEqual(['openrouter', 'pollinations', 'ovhcloud', 'codecraft', 'mock']);
   });
 
   it('adds FreeLLMAPI only with a base URL and only outside production', () => {

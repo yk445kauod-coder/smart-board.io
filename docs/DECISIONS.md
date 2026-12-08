@@ -2106,3 +2106,25 @@ removing the verification code (loses the path we will need).
 **Consequences:** unverified accounts can reach the app while the gate is off. This is a
 documented launch debt, not a claim that email verification is certified. The client must
 never hard-code the gate; it reads `/api/config`.
+
+## ADR-117 — Restore the mandated provider order: Workers AI first, keyless last (2026-12-08)
+
+**Context:** ADR-079 made keyless endpoints primary after a slow production lesson. The
+project brief now states that its provider list overrides every earlier mention: Workers AI is
+primary, then OpenRouter, then Pollinations, with keyless adapters only as an extra fallback
+layer. The code still used the ADR-079 order.
+
+**Decision:** `DEFAULT_PRIORITY` is now
+`workers-ai 10 → openrouter 20 → pollinations 30 → blockrun 40 → ovhcloud 50 → freeai 60 →
+kilo 70 → freellmapi 75 → codecraft 90`. `/app/admin/providers` can still override the order
+per deployment. Production approval remains governed by `AI_APPROVED_PROVIDERS`; being in the
+priority list does not approve a provider by itself.
+
+**Alternatives rejected:** keeping keyless first (contradicts the current brief); removing
+keyless adapters (loses the measured fallback that worked when Workers AI hit its daily
+neuron cap).
+
+**Consequences/limits:** when Workers AI returns 429 for the day, the router now spends one
+failed call before falling through to OpenRouter/Pollinations/keyless. The 2026-12-08
+benchmark shows that Workers AI is exhausted and BlockRun is the only provider that passed
+that run, so availability during the rest of the UTC day depends on the fallback chain.
