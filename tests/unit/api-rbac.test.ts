@@ -38,6 +38,7 @@ const CASES: Array<{ method: string; path: string; action: Action }> = [
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson', action: 'board.write' },
   { method: 'PATCH', path: '/api/orgs/:orgId/ai/control', action: 'org.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson/stream', action: 'board.write' },
+  { method: 'POST', path: '/api/orgs/:orgId/ai/transcribe', action: 'board.write' },
   { method: 'GET', path: '/api/orgs/:orgId/members', action: 'members.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/members', action: 'members.manage' },
   { method: 'PATCH', path: '/api/orgs/:orgId/members/:memberId', action: 'members.manage' },
@@ -74,7 +75,7 @@ describe('RBAC guard on org routes', () => {
 
   it('lets a student through to board.write routes instead of forbidding them', async () => {
     const allowed = CASES.filter((item) => can('student', item.action));
-    expect(allowed.map((item) => item.action)).toEqual(['board.write', 'board.write', 'board.write', 'board.read']);
+    expect(allowed.map((item) => item.action)).toEqual(['board.write', 'board.write', 'board.write', 'board.write', 'board.read']);
     for (const route of allowed) {
       const response = await app.request(concrete(route.path), {
         method: route.method,

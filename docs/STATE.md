@@ -53,6 +53,12 @@ is out of its 10,000 daily neurons, OVH/OpenRouter returned 429, Kilo timed out,
 Pollinations/Free.ai returned invalid lesson JSON. Report:
 `docs/benchmarks/providers-arabic-2026-12-08.md`.
 
+**Phase 2 — P2-AUD-02:** `POST /ai/transcribe` now validates a base64 audio payload, reserves AI
+quota, calls Workers AI `@cf/openai/whisper-large-v3-turbo`, releases/refunds on failure, and
+returns `{ text }`. The agent panel records with `MediaRecorder` when Web Speech is unavailable.
+Unit tests cover success, missing binding, and RBAC. **Not live-tested:** Workers AI quota is
+exhausted for the current UTC day.
+
 **Limits:**
 - Token counts are only present when a provider returns `usage`; some free/keyless providers do
   not. Streaming usage is captured only if the provider includes it in a chunk.
