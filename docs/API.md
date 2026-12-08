@@ -15,10 +15,12 @@
 | Method | Path | الصلاحية | الوصف |
 |---|---|---|---|
 | GET | `/health`, `/api/health` | عام | فحص DB؛ 200 أو 503 |
+| GET | `/api/config` | عام | `{verificationRequired, authConfigured}` — لا أسرار |
 | GET | `/api/me` | مستخدم | المستخدم + مؤسساته (ينشئ مساحة أول مرة) |
 | DELETE | `/api/me` | مستخدم | حذف الحساب والبيانات؛ body `{confirm:"DELETE"}` |
 | POST | `/api/orgs` | مستخدم | إنشاء مؤسسة (`name`, `kind`) |
 | GET | `/api/orgs/:orgId` | عضو | بيانات المؤسسة |
+| PATCH | `/api/orgs/:orgId` | `org.manage` | تعديل `{name?, kind?}`؛ `kind` للعميل: school/center/independent/shared |
 | GET | `/api/orgs/:orgId/members` | عضو | قائمة الأعضاء |
 | POST | `/api/orgs/:orgId/members` | `members.manage` | إضافة بالبريد/الدور |
 | PATCH | `/api/orgs/:orgId/members/:memberId` | `members.manage` | تغيير الدور |

@@ -1,5 +1,40 @@
 # PLAN — TAB
 
+## Commercial polish: navigation, organisation editing, runtime auth config (2026-11-27)
+
+- [x] **SHELL-NAV-03** Replace the fourteen-item desktop row with six primary destinations and
+  a «المزيد» disclosure; use the mobile bar at 1024 px.
+  - Evidence: `src/app/components/Shell.tsx`, Playwright overflow checks at 390/1024/1280/1440.
+  - Acceptance: no horizontal overflow; Atlas/Science/Study/Pricing/admin stay reachable;
+    the disclosure is keyboard operable and closes after navigation.
+- [x] **ORG-EDIT-01** Let owners rename a workspace and change its kind from Settings.
+  - Evidence: `db/repo.ts#updateOrg`, `api/index.ts` (`PATCH /api/orgs/:orgId`, `org.manage`),
+    `Settings.tsx`, `tests/integration/isolation.ts`.
+  - Acceptance: owner succeeds; non-owner gets 403; `platform` cannot be set via API; change
+    survives reload.
+- [x] **ONBOARD-SHARED-01** Map «حساب مشترك» to a shared workspace and keep onboarding
+  resilient to an older API.
+  - Evidence: `Onboarding.tsx` (`WORKSPACE_KIND`, `PROFILE_ROLE`, guarded writes).
+  - Acceptance: profile role is `teacher`, workspace kind becomes `shared`, Settings shows
+    «حساب مشترك»; a failed PATCH does not block the guide step.
+- [x] **AUTH-CONFIG-02** Serve runtime auth configuration and stop hard-coding the email gate.
+  - Evidence: `GET /api/config`, `src/app/auth.tsx`, `RequireAuth` in `Shell.tsx`,
+    `tests/unit/api-permissions.test.ts`, `tests/e2e/auth-verify.spec.ts`.
+  - Acceptance: `/api/config` is public; `verificationRequired` controls both sign-in and
+    `/app`; production/staging stay at `0` until email delivery is proven.
+- [x] **DESIGN-CONTRAST-01** Finish the warm neutral remap and check secondary text contrast.
+  - Evidence: `src/app/styles.css` (`slate-500` = `#75685A`), landing/settings/legal/admin
+    text classes, screenshots.
+  - Acceptance: paper secondary text reaches AA; dark surfaces use `slate-400`; no icon
+    library drift.
+- [x] **VERIFY-3.17** Run the gate and record exact counts.
+  - Evidence: `pnpm typecheck`, `pnpm lint` (0 errors), `pnpm test` (229), `pnpm build`,
+    `pnpm e2e` (39 passed / 11 skipped), `pnpm test:isolation` (`ISOLATION PASS`),
+    disposable account-deletion E2E against local API + Neon.
+- [ ] **LAUNCH-GATE-01** Still not satisfied: real email delivery/allowlist, staging/production
+  DB separation, tested restore, live provider keys and human legal review. See `STATE.md`.
+
+
 ## Launch polish: clean paths, onboarding, recovery, mobile and social (2026-11-27)
 
 - [x] **SHELL-ROUTE-01** Replace hash routing with clean `BrowserRouter` paths while keeping
