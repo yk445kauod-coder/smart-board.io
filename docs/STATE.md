@@ -1,5 +1,49 @@
 # STATE — TAB
 
+## 3.15 Unified product shell, original studio, and design refresh (2026-11-27)
+
+**Implemented:**
+1. `/` is now the account product (landing, auth, verification, onboarding, projects,
+   library, files, knowledge, settings, pricing, legal, admin). The original engine is no
+   longer the landing page.
+2. The original agent and React Flow board are unchanged and are hosted at `/studio`
+   (guest) and `/app/studio` (authenticated) inside an same-origin iframe. The iframe shares
+   cookies and `localStorage`, so `CloudBoardModal` and Neon Auth keep working. The legacy
+   `onOpenAccount` and cloud links navigate the top window, not the iframe.
+3. New signups now go to `/app/onboarding`; verification preserves that return; onboarding
+   ends at `/app/studio`. Login still goes to `/app/projects`.
+4. The design system is now warm paper `#F3EFE6`, teal `#0F766E`, saffron `#E8B45A`, with
+   dark `#0B1220` chrome. `src/app/styles.css` remaps legacy cyan/emerald utilities, and
+   `brand-assets/design-tokens.*` and `docs/DESIGN_SYSTEM.md` are updated.
+5. All Material Symbols spans in `App.tsx`/`components/` were replaced by
+   `components/Icon.tsx` (Lucide, ISC). Toolbar and panel icon names are mapped explicitly.
+6. The login/signup shell is a two-panel layout with a brand story; the original studio top
+   bar is responsive at 390px (brand text/title collapse, icon actions remain).
+7. `playwright.config.ts` accepts `PLAYWRIGHT_EXECUTABLE_PATH` for environments without
+   Playwright-managed browsers; CI remains unchanged.
+
+**Evidence (2026-11-27, local):**
+- `pnpm typecheck` → exit 0 (app, api, legacy, worker).
+- `pnpm lint` → exit 0 (2 pre-existing warnings only).
+- `pnpm test` → **219 passed / 39 files**.
+- `pnpm build` → exit 0; main `modern` chunk 765.16 kB (221.24 kB gzip), legacy chunks
+  200.92/294.45 kB.
+- `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e` → **36 passed / 11 skipped**
+  (46 tests). New tests: account shell primary, original studio in shell, standalone
+  original engine.
+- Browser checks: `/` and `/login` at 1440×900, `/` and `/studio` at 390×844 with no
+  horizontal overflow; `/studio` iframe renders the Arabic top bar and distinct Lucide icons.
+
+**Limits / untested:**
+- The studio iframe is same-origin; a future CSP/`sandbox` hardening pass must preserve
+  Neon cookies and downloads.
+- The original studio's mobile toolbar is still its own UI; a full one-handed redesign was
+  not done in this pass.
+- Live AI/TTS/search were not exercised (no provider keys in this runtime).
+- `pnpm test:isolation` still skips without `DATABASE_URL`.
+- Commercial launch remains **not ready**: staging/production separation, tested backups and
+  restore, real mobile/tablet/pen testing, and human legal review are open.
+
 ## 3.14 Completion pass: real cloud round-trip and agent controls (2026-11-27)
 
 **Implemented:**

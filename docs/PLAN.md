@@ -1,5 +1,52 @@
 # PLAN — TAB
 
+## Product shell unification and design refresh (2026-11-27)
+
+- [x] **SHELL-ENTRY-01** The account product is the primary entry at `/`: landing, login,
+  signup, OTP verification, smart onboarding, organisation settings, library, files, knowledge,
+  pricing, legal and `/admin`.
+  - Evidence: `index.html` loads `modern.tsx`; `src/app/App.tsx`; E2E `legacy-primary.spec.ts`
+    checks the landing headline and studio link.
+  - Acceptance: `/` is the account shell; the original engine is not required to sign up.
+- [x] **SHELL-STUDIO-01** Keep the original agent/board unchanged and expose it at `/studio`
+  (guest) and `/app/studio` (signed in) through an same-origin iframe.
+  - Evidence: `src/app/pages/StudioPage.tsx`, `legacy.html?studio=1`, `App.tsx` initial view,
+    E2E `legacy-primary.spec.ts` and `legacy-cloud.spec.ts`.
+  - Acceptance: the original React Flow board renders; cloud/account buttons work; the iframe
+    shares the Neon session; no rewrite of the board engine.
+- [x] **SHELL-FLOW-01** New accounts go to `/app/onboarding`; onboarding ends at
+  `/app/studio`; returning users land on `/app/projects`; safe `return` still wins.
+  - Evidence: `src/app/pages/Auth.tsx`, `src/app/pages/Onboarding.tsx`,
+    `src/app/pages/Projects.tsx`.
+  - Acceptance: signup → verify → onboarding → studio; login → projects; cloud return →
+    studio.
+- [x] **DESIGN-TOKENS-01** Replace the navy/cyan/emerald mix with the warm paper, teal and
+  saffron system in app CSS, brand tokens and documentation.
+  - Evidence: `src/app/styles.css`, `brand-assets/design-tokens.css/json`,
+    `docs/DESIGN_SYSTEM.md`.
+  - Acceptance: landing, auth, shell and admin inherit the new palette without broken contrast.
+- [x] **ICONS-LUCIDE-01** Replace Material Symbols in the original chrome with the Lucide
+  compatibility component and map every used name.
+  - Evidence: `components/Icon.tsx`, `components/TopBar.tsx`, `components/BottomToolbar.tsx`,
+    all `components/*.tsx` that previously used Material spans.
+  - Acceptance: no `material-symbols` class remains in `components/` or `App.tsx`; toolbar
+    icons are distinct; icon-only buttons keep Arabic labels.
+- [x] **AUTH-DESIGN-01** Rebuild the login/signup shell as a two-panel warm surface with the
+  brand story and a focused form.
+  - Evidence: `src/app/pages/Auth.tsx` (`AuthAside`, `AuthShell`).
+  - Acceptance: no horizontal overflow at 390px; desktop shows the brand panel; form controls
+    remain keyboard accessible.
+- [x] **STUDIO-MOBILE-01** Make the original studio top bar usable at 390px and keep the
+  board full-height.
+  - Evidence: `components/TopBar.tsx` responsive classes; Playwright mobile screenshot.
+  - Acceptance: header fits, no page overflow, cloud/account/export remain reachable.
+- [x] **VERIFY-SHELL-01** Run the full local gate and record evidence.
+  - Evidence: `pnpm typecheck`, `pnpm lint`, `pnpm test` (219), `pnpm build`,
+    `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e` (36 passed / 11 skipped).
+- [ ] **LAUNCH-GATE-01** Commercial launch gate is **not** satisfied yet: live AI/TTS calls
+  need provider keys, staging/production DB separation and a tested restore need owner
+  action, and privacy/guardian documents still need human legal review. See `STATE.md`.
+
 ## Agent productization on the original engine (2026-12-27) — Phase 2 slice
 
 - [x] **AGENT-NATIVE-01** The original engine's AI sheet is a first-class product surface:
