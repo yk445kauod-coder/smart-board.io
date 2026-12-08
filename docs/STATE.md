@@ -1,6 +1,6 @@
 # STATE — TAB
 
-## 3.18 Production deploy + AI token accounting (2026-11-27, updated 2026-12-08)
+## 3.18 Production deploy + AI token accounting (2026-11-27, updated 2026-12-09)
 
 **Merged and deployed:**
 - PR #86 merged to `main` as `250a5f6` (squash).
@@ -42,10 +42,10 @@ test proves browser playback and cancellation.
 (first three Wikipedia titles, placed with `findFreeSpot`). The agent also sends freshly found
 sources to the server instead of the stale pre-search list.
 
-**Evidence (2026-12-08):** `pnpm test` → 42 files / 237 tests passed; `pnpm typecheck` exit 0;
-`pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `pnpm e2e` → 39 passed /
-11 skipped; `db/extra.sql` applied to production successfully; Pages and Worker deployments
-completed.
+**Evidence (2026-12-09):** `pnpm test` → 43 files / 241 tests passed; `pnpm typecheck` exit 0;
+`pnpm lint` 0 errors / 1 pre-existing warning; `pnpm build` exit 0. PRs #91 (Whisper),
+#92 (lesson templates), and #93 (provider order) are merged and deployed; `/api/health` returns
+`{"ok":true,"db":true}` on the Worker and through Pages.
 
 **Phase 2 — P2-RTR-04:** added `scripts/provider-benchmark.ts` and ran it against every
 configured provider. Only BlockRun produced a valid Arabic lesson (100/100, 12.3 s); Workers AI
@@ -1776,3 +1776,17 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
 - إصلاح IDs يغطي تعارض الترويسة/الدرس. أي مسار آخر يولّد IDs ثابتة يجب أن يمر
   عبر `idPrefix` أو `idFor` مع أساس محدّث.
 - لم يُختبر تسجيل الدخول بحساب Neon حقيقي في هذه الجلسة؛ E2E يحاكي ردود Auth.
+
+
+## Phase 2 remaining (not blocked by code)
+
+- **P2-RTR-04:** benchmark has one provider and one sample. Needs more Arabic lessons and human
+  review before the ranking is final.
+- **P2-RTR-05:** provider terms, commercial use, under-18 use, and training-data policies still
+  need an owner/legal review. Production approval is governed by `AI_APPROVED_PROVIDERS`.
+- **P2-AGT-03:** real-provider streaming has not been tested end to end from an authenticated
+  production account. Mock streaming, stop/continue, and rollback are covered.
+- **P2-AUD-02:** Whisper route is tested; a live microphone test is still missing because Workers
+  AI neurons are exhausted for the current UTC day.
+- **P2-VIS-05, P2-LRN-01, P2-COL-01, P2-EXP-01:** not implemented in this session.
+- **Launch gate G-08/G-09:** physical pen/device and human legal review remain open.
