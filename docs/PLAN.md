@@ -566,7 +566,7 @@
 - [!] **P2-RTR-07** Gemini LLM — **ملغى**. أُزيل من `AI_APPROVED_PROVIDERS` وأُغلق `GEMINI_ENABLED` (ADR-070)؛ لا مفتاح في Cloudflare. المحول التاريخي لا يُختار.
 - [x] **P2-AGT-01** بروتوكول الخطوات `{title, say, ops}` على لوحة 1600×900، وترجمة ops إلى `BoardCommand`. — `shared/ai/protocol.ts` + اختبارات تحويل 8 ops.
 - [x] **P2-AGT-02** تحقق كل op (Zod) وإصلاح/رفض بمحاولتين؛ op ناقصة = خطأ. — Zod discriminated union + إعادة محاولة واحدة + اختبار malformed op.
-- [~] **P2-AGT-03** streaming للرسم مع `OpScanner`، وإمكانية المقاطعة والإكمال من حالة السبورة. — SSE `/ai/lesson/stream` + `LessonStepScanner` + إيقاف/أكمل مع `doc` الحالي؛ مختبر بـ mock. المزودون الحقيقيون لم يُختبروا بعد، ولا rollback للخطوات المرسومة عند فشل جزئي.
+- [~] **P2-AGT-03** streaming للرسم مع `OpScanner`، وإمكانية المقاطعة والإكمال من حالة السبورة. — SSE `/ai/lesson/stream` + `LessonStepScanner` + إيقاف/أكمل مع `doc` الحالي؛ مختبر بـ mock. أُضيف rollback عند فشل جزئي: `board.restore` يعيد snapshot قبل التوليد (بعد انتظار طابور الرسم). المزودون الحقيقيون لم يُختبروا بعد.
 - [x] **P2-AGT-04** الوكيل يعدّل/ينسخ/يكمل/يفتح سبورة جديدة، ويتحكم في Sticky/PDF/Science/Atlas. — `update` (نص/عنوان/لون/عناصر/إحداثيات)، `duplicate`، `newBoard`، `openPdf`، `openScience`، `openAtlas`، و`addSticky`/`addPeriodic`/`addAtlas`؛ دليل `tests/unit/board-schema.test.ts` و`App.tsx`.
 - [x] **P2-AGT-05** Lesson mode بمدة محددة لطالب أو فصل، مع تقدم زمني. — مؤقت بدء/إيقاف/استئناف/تصفير + شريط تقدم + اختيار الجمهور + إرسال audience للخادم؛ مختبر unit/E2E.
 - [x] **P2-AGT-06** Agent control mode (تفويض كامل مع سجل وخطوات قابلة للتراجع). — مفتاح تعديل/معاينة، سجل خطوات، و`commitBatch` يجعل كل خطوة معاملة واحدة؛ تراجع لآخر خطوة فقط، ولا إعادة تنفيذ من السجل.

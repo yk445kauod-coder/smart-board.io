@@ -189,6 +189,8 @@ function applyCommandBase(doc: BoardDoc, command: BoardCommand): BoardDoc {
     }
     case 'board.document':
       return { ...doc, document: command.markdown, ...(command.mode ? { mode: command.mode } : {}) };
+    case 'board.restore':
+      return command.doc;
     case 'board.new':
       return doc;
     default: {
