@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Check, Clipboard, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
 import { authConfigured, useAuth } from '../auth';
 import { Brand, ErrorNote } from '../components/Shell';
 import { OtpInput, OTP_LENGTH, extractOtpCode, formatOtpCountdown } from '../components/OtpInput';
@@ -173,52 +174,6 @@ export function LoginPage() {
   );
 }
 
-function MailIcon({ className = 'h-5 w-5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3 7 9 6 9-6" />
-    </svg>
-  );
-}
-
-function ShieldCheckIcon({ className = 'h-5 w-5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 10 4.1-1.6 7-5.6 7-10V6l-7-3Z" />
-      <path d="m9 12 2 2 4-4" />
-    </svg>
-  );
-}
-
-function CheckIcon({ className = 'h-4 w-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="m5 12 4 4L19 6" />
-    </svg>
-  );
-}
-
-function RefreshIcon({ className = 'h-4 w-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M20 11a8 8 0 0 0-14.8-4L3 10" />
-      <path d="M3 4v6h6" />
-      <path d="M4 13a8 8 0 0 0 14.8 4L21 14" />
-      <path d="M21 20v-6h-6" />
-    </svg>
-  );
-}
-
-function ClipboardIcon({ className = 'h-4 w-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <rect x="8" y="8" width="12" height="12" rx="2" />
-      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-    </svg>
-  );
-}
-
 function VerifyShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#f3efe6] px-4 py-6 sm:px-6">
@@ -248,7 +203,7 @@ function VerifyShell({ children }: { children: ReactNode }) {
             <ol className="mt-8 space-y-5">
               <li className="flex gap-3">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30">
-                  <CheckIcon />
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-slate-300">البريد الإلكتروني</p>
@@ -273,7 +228,7 @@ function VerifyShell({ children }: { children: ReactNode }) {
           </div>
           <div className="relative mt-8 rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="flex gap-3">
-              <ShieldCheckIcon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold">لا تشارك الرمز</p>
                 <p className="mt-1 text-xs leading-5 text-slate-400">فريق TAB لن يطلبه منك أبداً.</p>
@@ -454,7 +409,7 @@ export function VerifyEmailPage() {
       </div>
       <div className="mt-7">
         <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-          <MailIcon className="h-4 w-4" />
+          <Mail className="h-4 w-4" aria-hidden="true" />
           التحقق من البريد
         </span>
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">تحقق من بريدك</h1>
@@ -470,7 +425,7 @@ export function VerifyEmailPage() {
         {message && (
           <div className="auth-message-in flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status" aria-live="polite">
             <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700">
-              <CheckIcon />
+              <Check className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="leading-6">{message}</span>
           </div>
@@ -480,7 +435,7 @@ export function VerifyEmailPage() {
           <div className="rounded-2xl border border-slate-200 bg-[#f3efe6]/70 p-3">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-emerald-600 shadow-elev-1">
-                <MailIcon />
+                <Mail className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-medium text-slate-500">أرسلنا الرمز إلى</p>
@@ -534,7 +489,7 @@ export function VerifyEmailPage() {
               onClick={pasteCode}
               disabled={busy}
             >
-              <ClipboardIcon />
+              <Clipboard className="h-4 w-4" aria-hidden="true" />
               لصق من الحافظة
             </button>
           </div>
@@ -567,7 +522,7 @@ export function VerifyEmailPage() {
             onClick={resend}
             disabled={busy || seconds > 0}
           >
-            <RefreshIcon />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>إعادة إرسال الرمز</span>
             {seconds > 0 && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 font-display text-[11px] tabular-nums text-slate-500" dir="ltr">

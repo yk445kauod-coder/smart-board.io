@@ -64,6 +64,10 @@ test('unverified login lands on the verification page', async ({ page }) => {
   await page.route('**/*', async (route) => {
     const request = route.request();
     const url = request.url();
+    if (url.endsWith('/api/config')) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ verificationRequired: true }) });
+      return;
+    }
     if (request.method() === 'POST' && url.includes('/sign-in/email')) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user }) });
       return;

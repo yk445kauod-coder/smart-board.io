@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, FolderKanban, FolderOpen, Plus, Search, Sparkles } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
@@ -89,16 +90,16 @@ export function ProjectsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">المشاريع</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><FolderKanban className="h-6 w-6 text-emerald-700" aria-hidden="true" />المشاريع</h1>
           <p className="text-sm text-slate-500">نظّم دروسك في مشاريع، وداخل كل مشروع سبورات متعددة.</p>
         </div>
         {canCreate && (
           <button
             type="button"
             onClick={() => setCreating((value) => !value)}
-            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
           >
-            {creating ? 'إلغاء' : 'مشروع جديد'}
+            {creating ? 'إلغاء' : <><Plus className="h-4 w-4" aria-hidden="true" />مشروع جديد</>}
           </button>
         )}
       </div>
@@ -110,16 +111,16 @@ export function ProjectsPage() {
         className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-gradient-to-l from-amber-50 via-white to-teal-50 p-4 transition hover:border-amber-300"
       >
         <div>
-          <p className="font-semibold text-slate-900">استوديو TAB</p>
+          <p className="flex items-center gap-2 font-semibold text-slate-900"><Sparkles className="h-4 w-4 text-amber-600" aria-hidden="true" />استوديو TAB</p>
           <p className="mt-1 text-xs leading-6 text-slate-500">افتح السبورة الأصلية والوكيل الذي يرسم ويشرح خطوة بخطوة.</p>
         </div>
-        <span className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">افتح الاستوديو ←</span>
+        <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">افتح الاستوديو <ArrowLeft className="h-4 w-4" aria-hidden="true" /></span>
       </Link>
 
       {!loading && orgId && canCreate && !localStorage.getItem(`smartboard:onboarding:${orgId}`) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-200 bg-gradient-to-l from-cyan-50 to-white p-4">
           <div>
-            <p className="font-semibold text-slate-900">مرشدك جاهز في ٣ دقائق</p>
+            <p className="flex items-center gap-2 font-semibold text-slate-900"><Sparkles className="h-4 w-4 text-cyan-600" aria-hidden="true" />مرشدك جاهز في ٣ دقائق</p>
             <p className="mt-1 text-xs leading-6 text-slate-500">اختر دورك، مادتك وصفوفك، وسنجهّز أول مشروع وسبورة باسمك.</p>
           </div>
           <Link to="/app/onboarding" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">ابدأ المرشد</Link>
@@ -181,14 +182,14 @@ export function ProjectsPage() {
 
       {projects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="font-semibold text-slate-700">لا مشاريع بعد</p>
+          <p className="flex items-center justify-center gap-2 font-semibold text-slate-700"><FolderOpen className="h-5 w-5 text-emerald-700" aria-hidden="true" />لا مشاريع بعد</p>
           <p className="mt-1 text-sm text-slate-500">
             {canCreate ? 'أنشئ مشروعاً أولاً، ثم أضف سبورة داخل المشروع.' : 'لم يشاركك المعلم بمشروع بعد.'}
           </p>
         </div>
       ) : visibleProjects.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="font-semibold text-slate-700">لا نتائج مطابقة</p>
+          <p className="flex items-center justify-center gap-2 font-semibold text-slate-700"><Search className="h-5 w-5 text-emerald-700" aria-hidden="true" />لا نتائج مطابقة</p>
           <p className="mt-1 text-sm text-slate-500">جرّب كلمة بحث أخرى أو امسح البحث.</p>
           <button type="button" onClick={() => setQuery('')} className="mt-4 rounded-xl border border-slate-200 px-4 py-2 text-sm">
             مسح البحث
@@ -209,7 +210,7 @@ export function ProjectsPage() {
                 </span>
               </div>
               <p className="mt-2 line-clamp-2 min-h-10 text-sm text-slate-500">{project.description || 'بدون وصف'}</p>
-              <span className="mt-4 inline-flex text-xs font-semibold text-emerald-700">فتح المشروع ←</span>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">فتح المشروع <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /></span>
             </Link>
           ))}
         </div>

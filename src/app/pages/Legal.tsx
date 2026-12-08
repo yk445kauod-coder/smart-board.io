@@ -27,7 +27,7 @@ function LegalShell({ title, summary, children }: { title: string; summary: stri
           <p className="text-xs font-semibold tracking-[0.18em] text-[#0b5f52]">SMARTBOARD AI</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">{title}</h1>
           <p className="mt-3 text-sm leading-7 text-slate-600">{summary}</p>
-          <p className="mt-2 text-xs text-slate-400">آخر تحديث: {UPDATED}</p>
+          <p className="mt-2 text-xs text-slate-500">آخر تحديث: {UPDATED}</p>
           <div className="mt-8 flex flex-col gap-7 text-sm leading-8 text-slate-700">{children}</div>
         </article>
         <nav className="flex flex-wrap gap-4 text-sm text-slate-500" aria-label="الصفحات القانونية">
