@@ -43,7 +43,17 @@ const AppContent: React.FC = () => {
 
   // App State
   const [activeTool, setActiveTool] = useState<ToolType>('pointer');
-  const [view, setView] = useState<'home' | 'language-select' | 'board'>('home');
+  const [view, setView] = useState<'home' | 'language-select' | 'board'>(() => {
+    try {
+      if (localStorage.getItem('smartboard:return-to-board') === '1') {
+        localStorage.removeItem('smartboard:return-to-board');
+        return 'board';
+      }
+    } catch {
+      // Storage may be unavailable; the home screen remains usable.
+    }
+    return 'home';
+  });
   const [settings, setSettings] = useState<TeacherPersona>({ name: 'Smart Tutor', language: 'English', aiLanguage: 'English', subject: 'General Knowledge', personality: 'Encouraging', voice: 'female', ttsMode: 'gemini' });
   const settingsHydrated = useRef(false);
   useEffect(() => {
@@ -408,7 +418,7 @@ const AppContent: React.FC = () => {
   
   const handleToolCall = useCallback(async (name: string, args: any, originalMessage: string) => {
       const id = args.id;
-      if (!id && name !== 'connect' && name !== 'newBoard' && name !== 'setTheme') {
+      if (!id && !['connect', 'newBoard', 'setTheme', 'openPdf', 'openScience', 'openAtlas'].includes(name)) {
         console.error("Tool call received without an ID:", name, args);
         return;
       }
@@ -430,6 +440,34 @@ const AppContent: React.FC = () => {
         case 'setTheme':
             if (THEME_IDS.includes(String(args.theme) as BoardTheme)) setBoardTheme(String(args.theme) as BoardTheme);
             break;
+
+        case 'openPdf':
+            setIsPdfOpen(true);
+            break;
+
+        case 'openScience':
+            setIsLabOpen(true);
+            break;
+
+        case 'openAtlas':
+            setIsAtlasOpen(true);
+            break;
+
+        case 'duplicate': {
+            const source = getNodes().find(n => n.id === args.id);
+            if (!source) break;
+            const newId = `copy-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+            const copy = structuredClone(source);
+            copy.id = newId;
+            copy.position = {
+                x: typeof args.x === 'number' ? args.x : source.position.x + 32,
+                y: typeof args.y === 'number' ? args.y : source.position.y + 32,
+            };
+            copy.data = { ...(source.data as Record<string, unknown>), id: newId };
+            setNodes(nds => [...nds, copy]);
+            textToSpeak = isAr ? 'تم نسخ العنصر.' : 'Element copied.';
+            break;
+        }
 
         case 'connect':
             setEdges(eds => addEdge({
@@ -511,8 +549,14 @@ const AppContent: React.FC = () => {
             if (args.color != null) patch.color = args.color;
             if (Array.isArray(args.items)) patch.items = args.items;
             textToSpeak = String(patch.text || patch.content || patch.title || 'Updated');
+            const hasX = typeof args.x === 'number';
+            const hasY = typeof args.y === 'number';
             setNodes(nds => nds.map(n =>
-                n.id === args.id ? { ...n, data: { ...(n.data as any), ...patch } } : n
+                n.id === args.id ? {
+                    ...n,
+                    position: hasX || hasY ? { x: hasX ? args.x : n.position.x, y: hasY ? args.y : n.position.y } : n.position,
+                    data: { ...(n.data as any), ...patch },
+                } : n
             ));
             break;
         }

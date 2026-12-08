@@ -51,6 +51,15 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const goToAccount = (path: string) => {
+    try {
+      localStorage.setItem('smartboard:return-to-board', '1');
+    } catch {
+      // Navigation still works without storage.
+    }
+    window.location.assign(path);
+  };
+
   const title = useMemo(() => {
     const snapshot = getSnapshot();
     return (snapshot.settings.topic || snapshot.settings.subject || snapshot.settings.name || 'سبورة TAB').slice(0, 200);
@@ -212,13 +221,13 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
             <p className="text-sm text-white/75">{t('سجّل الدخول بحسابك لربط السبورة بـ Neon.', 'Sign in to link this board to Neon.')}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button
-                onClick={() => { window.location.assign('/modern.html#/login?return=%2F'); }}
+                onClick={() => goToAccount('/modern.html#/login?return=%2F')}
                 className="rounded-xl bg-[#00E5FF] px-4 py-2 text-sm font-bold text-[#06101f] hover:brightness-110"
               >
                 {t('تسجيل الدخول', 'Sign in')}
               </button>
               <button
-                onClick={() => { window.location.assign('/modern.html#/signup?return=%2F'); }}
+                onClick={() => goToAccount('/modern.html#/signup?return=%2F')}
                 className="rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-white/80 hover:bg-white/10"
               >
                 {t('إنشاء حساب', 'Create account')}
@@ -229,7 +238,7 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/75">
             {t('أكمل مساحة العمل والموافقات من صفحة الحساب أولاً.', 'Finish workspace setup and consent in the account shell first.')}
             <button
-              onClick={() => { window.location.assign('/modern.html#/app/projects'); }}
+              onClick={() => goToAccount('/modern.html#/app/projects')}
               className="mt-3 rounded-xl bg-[#00E5FF] px-4 py-2 text-sm font-bold text-[#06101f]"
             >
               {t('فتح الحساب', 'Open account')}
@@ -328,7 +337,7 @@ export const CloudBoardModal: React.FC<CloudBoardModalProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-white/40">
               <span>{session.user?.email}</span>
-              <button onClick={() => { window.location.assign('/modern.html#/app/projects'); }} className="font-semibold text-[#00E5FF] hover:underline">
+              <button onClick={() => goToAccount('/modern.html#/app/projects')} className="font-semibold text-[#00E5FF] hover:underline">
                 {t('إدارة الحساب', 'Manage account')}
               </button>
             </div>

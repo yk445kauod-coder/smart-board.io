@@ -21,6 +21,13 @@
   and handle them in `App.tsx`.
   - Evidence: `types.ts`, `services/ai/omnirouter/{providers,boardSchema}.ts`, `App.tsx`.
   - Acceptance: unknown/malformed ops are rejected; control ops are not given coordinates.
+- [x] **AGENT-TOOLS-02** The agent can copy and move existing elements and open PDF Lab,
+  Science Lab, and Atlas.
+  - Evidence: `types.ts` (`duplicate`, `update.x/y`, `openPdf`, `openScience`, `openAtlas`),
+    `services/ai/omnirouter/{providers,boardSchema}.ts`, `services/ai/assistant.ts`,
+    `App.tsx`, `tests/unit/board-schema.test.ts`.
+  - Acceptance: duplicate keeps the source ID until the handler clones it; panel actions
+    carry no coordinates; layout does not overwrite explicit positions.
 - [x] **AGENT-VOICE-01** No Web Speech API. Gemini TTS only, through `/api/tts` with the key
   in Cloudflare secrets; STT disabled until a Whisper adapter exists.
   - Evidence: `functions/api/tts.ts`, `services/tts.ts`, `src/ai/speech.ts`,
@@ -41,8 +48,12 @@
   - Acceptance: signed-in users can save a React Flow snapshot, open it on another device,
     create a new cloud board, and see the saved state after reload. Auth still lives in the
     modern account shell; the panel links to it and returns to `/` after login.
-  - Limit: real save/open needs a Neon Auth session and a verified account; this session has
-    no credentials, so only the signed-out panel and the payload round-trip are proven.
+  - Live proof (2026-11-27): verified Neon Auth user, `POST /api/consent` 201,
+    `GET /api/me` 200, board create 201 and read-back `legacyNodes:1`.
+  - Browser proof (2026-11-27): local preview built against the production API and real
+    Neon Auth; cloud sign-in returned to the board, `Save to cloud` returned 201, the
+    success notice appeared, and the saved board reopened after reload (`OPEN_OK`).
+  - E2E: `tests/e2e/legacy-cloud-auth.spec.ts` (skipped when `E2E_EMAIL` is absent).
 
 ## Original engine restoration (2026-12-07)
 
@@ -428,14 +439,14 @@
 - [ ] **P2-RTR-04** ترتيب الموديلات باختبار فعلي على دروس عربية وتوثيق النتائج. — لم يبدأ؛ لا مفاتيح في بيئة الاختبار.
 - [~] **P2-RTR-05** مراجعة شروط كل مزود (تجاري/أقل من 18/التدريب على البيانات) وتوثيقها؛ لا مزود غير واضح في production. — الجدول في `DECISIONS.md`؛ كل المزودين مقفولون في production حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة.
 - [~] **P2-RTR-06** keyless adapters كطبقة احتياطية فقط. — **أُلغي بـADR-079**: صارت أساسية؛ اختبار Worker المنشور نجح (`blockrun`، 19.72s).
-- [x] **P2-RTR-07** مزود Gemini (generateContent + streamGenerateContent SSE) خلف `ProviderAdapter`. — `api/ai/providers.ts`، `GEMINI_MODEL=gemini-2.5-flash`، مفتاح في Cloudflare secrets، و`AI_APPROVED_PROVIDERS` يضمه. دليل حي: `provider=gemini model=gemini-2.5-flash chars=81` وstream `chunks=2`؛ اختبارات وحدة للطلب والـSSE. تحذير أقل من 18 قائم في ADR-058.
+- [!] **P2-RTR-07** Gemini LLM — **ملغى**. أُزيل من `AI_APPROVED_PROVIDERS` وأُغلق `GEMINI_ENABLED` (ADR-070)؛ لا مفتاح في Cloudflare. المحول التاريخي لا يُختار.
 - [x] **P2-AGT-01** بروتوكول الخطوات `{title, say, ops}` على لوحة 1600×900، وترجمة ops إلى `BoardCommand`. — `shared/ai/protocol.ts` + اختبارات تحويل 8 ops.
 - [x] **P2-AGT-02** تحقق كل op (Zod) وإصلاح/رفض بمحاولتين؛ op ناقصة = خطأ. — Zod discriminated union + إعادة محاولة واحدة + اختبار malformed op.
 - [~] **P2-AGT-03** streaming للرسم مع `OpScanner`، وإمكانية المقاطعة والإكمال من حالة السبورة. — SSE `/ai/lesson/stream` + `LessonStepScanner` + إيقاف/أكمل مع `doc` الحالي؛ مختبر بـ mock. المزودون الحقيقيون لم يُختبروا بعد، ولا rollback للخطوات المرسومة عند فشل جزئي.
-- [~] **P2-AGT-04** الوكيل يعدّل/ينسخ/يكمل/يفتح سبورة جديدة، ويتحكم في Sticky/PDF/Science/Atlas. — ينشئ نصاً/أشكالاً/خطوطاً/Sticky؛ لا ينسخ/يكمل/يفتح سبورة ولا يتحكم في المعامل بعد.
+- [x] **P2-AGT-04** الوكيل يعدّل/ينسخ/يكمل/يفتح سبورة جديدة، ويتحكم في Sticky/PDF/Science/Atlas. — `update` (نص/عنوان/لون/عناصر/إحداثيات)، `duplicate`، `newBoard`، `openPdf`، `openScience`، `openAtlas`، و`addSticky`/`addPeriodic`/`addAtlas`؛ دليل `tests/unit/board-schema.test.ts` و`App.tsx`.
 - [x] **P2-AGT-05** Lesson mode بمدة محددة لطالب أو فصل، مع تقدم زمني. — مؤقت بدء/إيقاف/استئناف/تصفير + شريط تقدم + اختيار الجمهور + إرسال audience للخادم؛ مختبر unit/E2E.
 - [x] **P2-AGT-06** Agent control mode (تفويض كامل مع سجل وخطوات قابلة للتراجع). — مفتاح تعديل/معاينة، سجل خطوات، و`commitBatch` يجعل كل خطوة معاملة واحدة؛ تراجع لآخر خطوة فقط، ولا إعادة تنفيذ من السجل.
-- [x] **P2-AUD-01** TTS عربي/إنجليزي خلف interface، مع بديل المتصفح. — `src/ai/speech.ts` يستخدم `keylessTts` (TextToSpeechH) أولاً ثم Web Speech. دليل حقيقي: MP3 عربي 3.7s، `canPlay=probably`، CORS من نطاق الإنتاج، و`tests/unit/tts.test.ts`. Piper لم يُستخدم. **2026-12-05:** أُضيف Gemini بمفتاح المالك (ADR-058)؛ Groq لم يُضف بطلب المالك.
+- [x] **P2-AUD-01** TTS عربي/إنجليزي خلف interface. — `services/tts.ts` و`src/ai/speech.ts` يوجّهان إلى `POST /api/tts` (Gemini TTS) ولا يستخدمان Web Speech في مسار الإنتاج (ADR-102). Piper لم يُستخدم. **الحد:** يحتاج `GEMINI_API_KEY` في Cloudflare؛ بدونه يفشل الصوت بهدوء. اختبار حي غير متاح في هذه الجلسة.
 - [~] **P2-AUD-02** STT عبر Web Speech API ثم Whisper على Workers AI خلف interface. — Web Speech API + `SpeechRecognizer` + زر ميكروفون في الوكيل؛ Whisper لم يبدأ، والاختبار الحقيقي يحتاج متصفحاً بميكروفون.
 - [~] **P2-SRC-01** بحث Wikipedia API مع ذكر المصادر داخل السبورة/الشرح. — endpoint `/ai/search` + عرض المصادر في لوحة الوكيل وتمريرها للـ prompt؛ لا تُرسم على السبورة بعد.
 - [x] **P2-PDF-01** PDF Lab: استيراد pdf.js، عرض/تحديد/استخراج نص، وربط بالوكيل. — منفذ: `src/pdf/PdfLab.tsx` + `src/pdf/text.ts` + E2E على PDF حقيقي؛ OCR منفصل في P2-PDF-02.
