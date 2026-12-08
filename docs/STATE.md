@@ -30,8 +30,8 @@
   queue before restoring, so no late step can overwrite the rollback. User-initiated stop still
   keeps the partial board for «أكمل».
 - Evidence: `pnpm test` → 41 files / 234 tests passed; `pnpm typecheck` exit 0;
-  `pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `db/extra.sql` executed
-  successfully inside a rolled-back production transaction.
+  `pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `pnpm e2e` → 39 passed /
+  11 skipped; `db/extra.sql` executed successfully inside a rolled-back production transaction.
 
 **Limits:**
 - Token counts are only present when a provider returns `usage`; some free/keyless providers do
