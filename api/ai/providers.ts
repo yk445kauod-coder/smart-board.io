@@ -424,14 +424,15 @@ interface ProviderSpec {
 }
 
 const DEFAULT_PRIORITY: Record<string, number> = {
-  // Owner decision 2026-12-06: keyless endpoints are primary because keyed free quotas are too small.
-  blockrun: 10,
-  ovhcloud: 20,
-  freeai: 30,
-  kilo: 40,
-  'workers-ai': 50,
-  openrouter: 60,
-  pollinations: 70,
+  // Mandated order: Workers AI first, then the approved keyed providers.
+  // Keyless endpoints stay available only as extra fallback layers (ADR-080).
+  'workers-ai': 10,
+  openrouter: 20,
+  pollinations: 30,
+  blockrun: 40,
+  ovhcloud: 50,
+  freeai: 60,
+  kilo: 70,
   freellmapi: 75,
   codecraft: 90,
 };
