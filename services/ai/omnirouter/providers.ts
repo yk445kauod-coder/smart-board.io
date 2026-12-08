@@ -97,7 +97,7 @@ export const cloudflareProvider: TextProvider = {
         signal: controller.signal,
       });
       clearTimeout(timeout);
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({})) as any;
       if (!res.ok) throw new Error(data?.errors?.[0]?.message || `Cloudflare HTTP ${res.status}`);
       const msg: CfMsg = data?.result?.choices?.[0]?.message;
       const text = readCfMessage(msg);
@@ -140,7 +140,7 @@ export const openRouterProvider: TextProvider ={
         signal: controller.signal,
       });
       clearTimeout(timeout);
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({})) as any;
       if (!res.ok) throw new Error(data?.error?.message || `OpenRouter HTTP ${res.status}`);
       const content = data?.choices?.[0]?.message?.content;
       const text = content || data?.choices?.[0]?.message?.reasoning;
@@ -177,50 +177,6 @@ export const pollinationsProvider: TextProvider ={
   },
 };
 
-// ---------------------------------------------------------- Gemini (optional premium; operative in AI Studio worldwide)
-export const geminiProvider: TextProvider ={
-  id: 'gemini',
-  name: 'Gemini (Google AI Studio)',
-  async complete(req, system, user) {
-    const apiKey = (typeof window !== 'undefined' && (window as any).__SMARTBOARD_AI_KEY__) || env('GEMINI_API_KEY');
-    if (!apiKey) return null;
-
-    const model = env('SMARTBOARD_GEMINI_MODEL') || 'gemini-2.5-pro';
-    const groundedPrompt = `${system}\n\n${user}\n\nUse the Google Search tool when current, factual, or location-specific information would improve the answer. Prefer the teacher-provided document context when present. Do not invent citations or facts.`;
-    const body = {
-      system_instruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: `${user}\n\nUse Google Search when needed for current facts. Prefer teacher-provided documents when present.` }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: {
-        temperature: 0.35,
-        maxOutputTokens: 8192,
-        ...(isPlainResponseMode(req.mode) ? {} : { responseMimeType: 'application/json' }),
-      },
-      _groundedPrompt: groundedPrompt,
-    };
-
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, _groundedPrompt: undefined }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
-      const text = data?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || '').join('').trim();
-      if (!text) throw new Error('Gemini returned empty content');
-      return { text, model: data?.model || model, provider: 'gemini', raw: data?.groundingMetadata };
-    } catch (e) {
-      console.warn('[ai] Gemini failed:', (e as Error).message);
-      throw e;
-    }
-  },
-};
-
 // ---------------------------------------------------------- Offline deterministic builder (always works)
 export const offlineProvider: TextProvider ={
   id: 'offline',
@@ -239,7 +195,6 @@ export const PROVIDERS: TextProvider[] = [
   cloudflareProvider,
   openRouterProvider,
   pollinationsProvider,
-  geminiProvider,
   offlineProvider,
 ];
 
@@ -284,6 +239,10 @@ export const normalizeBoardCommand = (raw: unknown): BoardAction | null => {
     line: 'addLine',
     path: 'addLine',
     arrow: 'addArrow',
+    newBoard: 'newBoard',
+    new_board: 'newBoard',
+    setTheme: 'setTheme',
+    set_theme: 'setTheme',
   };
   const compactType = type;
   const canonical = aliases[type] || type;
@@ -368,7 +327,7 @@ export const textToBoardCommands = (text: string): BoardAction[] => {
     'addWordArt', 'addNote', 'addText', 'addList', 'addComparison', 'addEquation',
     'addTable', 'addImage', 'addShape', 'addSticky', 'addMindMap', 'addFlowchart',
     'addTimeline', 'addDiagram', 'addArrow', 'addLine', 'addCode', 'addAtlas',
-    'addPeriodic', 'connect', 'update', 'remove',
+    'addPeriodic', 'connect', 'update', 'remove', 'newBoard', 'setTheme',
   ]);
   return cmds
     .map(normalizeBoardCommand)

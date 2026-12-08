@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('privacy, terms and guardian pages expose the operational notice and cross-links', async ({ page }) => {
-  await page.goto('/privacy');
+  await page.goto('/modern.html#/privacy');
   await expect(page.getByRole('heading', { name: /سياسة الخصوصية/ })).toBeVisible();
   await expect(page.getByRole('note')).toContainText('ملاحظة تشغيلية');
   await expect(page.getByRole('note')).toContainText('قبل الإطلاق التجاري');
@@ -13,7 +13,7 @@ test('privacy, terms and guardian pages expose the operational notice and cross-
 });
 
 test('signup requires an age answer and legal consent', async ({ page }) => {
-  await page.goto('/signup');
+  await page.goto('/modern.html#/signup');
   await page.getByRole('textbox', { name: 'الاسم' }).fill('فحص موافقة');
   await page.getByRole('textbox', { name: 'الإيميل' }).fill(`legal-${Date.now()}@example.test`);
   await page.getByLabel('كلمة المرور').fill('Legal-Pass-12345');
@@ -22,7 +22,7 @@ test('signup requires an age answer and legal consent', async ({ page }) => {
 });
 
 test('minor signup requires a guardian email before account creation', async ({ page }) => {
-  await page.goto('/signup');
+  await page.goto('/modern.html#/signup');
   await page.getByRole('textbox', { name: 'الاسم' }).fill('فحص ولي الأمر');
   await page.getByRole('textbox', { name: 'الإيميل' }).fill(`minor-${Date.now()}@example.test`);
   await page.getByLabel('كلمة المرور').fill('Legal-Pass-12345');

@@ -5,7 +5,7 @@ export const cleanupJsonMarkers = (text: string): string => {
   const raw = (text || '');
   const tr = raw.trim();
   const fenced = tr.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced) return fenced[1].trim();
+  if (fenced?.[1]) return fenced[1].trim();
   return tr;
 };
 

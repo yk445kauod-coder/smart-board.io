@@ -1,5 +1,111 @@
 # STATE — TAB
 
+## 3.13 Original board cloud save/open (2026-12-27)
+
+**Implemented:**
+1. `BoardDoc` gained an optional `legacy` payload. The original React Flow snapshot
+   (`nodes`, `edges`, `settings`, `slides`, `chatMessages`, theme/pen/prefs, knowledge docs)
+   round-trips through the existing Neon board API without changing the modern renderer.
+2. `components/CloudBoardModal.tsx` lists the user's organisations/projects/boards, creates
+   the project `TAB — سبورات المحرك الأصلي` on first save, saves/updates a board, opens a
+   cloud board, and creates a new board. The TopBar has a `Cloud` button with save status.
+3. Login return is preserved: `/modern.html#/login?return=%2F` returns to the original board
+   after sign-in; verification keeps the return path too.
+4. After the first save/open, the original engine auto-saves the board to Neon 4 seconds after
+   edits. Local `localStorage` remains the offline copy.
+5. `tests/unit/legacy-cloud.test.ts` (3 tests) covers snapshot round-trip and malformed
+   payloads; `tests/e2e/legacy-cloud.spec.ts` opens the cloud panel from the original board.
+
+**Evidence (local, 2026-12-27):**
+- `pnpm typecheck` → exit 0.
+- `pnpm lint` → exit 0 (2 pre-existing warnings).
+- `pnpm test` → **218 passed / 39 files**.
+- `pnpm build` → exit 0; `index-legacy` chunk 270.60 kB (78.26 kB gzip).
+- `pnpm verify` → exit 0: **218 unit tests**, build, **34 E2E passed / 10 skipped**.
+- `pnpm test:isolation` → `ISOLATION SKIP - DATABASE_URL is not set` (not a pass).
+
+**Limits / untested:**
+- Real authenticated save/open was **not run**: no Neon Auth session/credentials in this
+  runtime. The signed-out panel and the pure snapshot round-trip are proven.
+- The original engine still has no in-app login form; it links to `/modern.html#/login` and
+  returns to `/`.
+- Boards with a `legacy` payload show as empty in the modern Konva renderer; only the
+  original engine reads them. A cross-engine adapter is not implemented.
+- The API body cap is 2 MB; large PDFs/images in the snapshot may be rejected and are not
+  offloaded to object storage yet.
+
+## 3.12 Agent productization on the original engine (2026-12-27)
+
+**Implemented:**
+1. `/api/chat` is live again (it previously returned 410) and `/api/chat/stream` streams SSE.
+   Both share `api/ai/legacy.ts`, the existing ModelRouter, rate-limit buckets, a 64 KB body cap,
+   and a deterministic offline lesson fallback.
+2. The AI sheet now exposes streaming progress, stop, continue, new board, lesson duration,
+   audience (class/student), and clickable Wikipedia sources. The account button links to the
+   existing modern account shell.
+3. Lesson context is actually sent: selection, board summary, PDF text/pages, duration,
+   audience, and search sources. The prompt asks the model to cite source titles/URLs.
+4. The board protocol gained `newBoard { title? }` and `setTheme { theme }`; both are validated
+   and handled by `App.tsx`. Unknown actions remain rejected.
+5. Web Speech API is removed from production paths. Gemini TTS is proxied through
+   `POST /api/tts`; STT returns `supported: false` until a Whisper adapter exists.
+6. Direct Gemini LLM code was removed from `api/` and `worker/src/`; the approved production
+   chain is Workers AI → OpenRouter → Pollinations, with CodeCraft development-only.
+
+**Evidence (local, 2026-12-27):**
+- `pnpm verify` → **exit 0** (secret scan, lint, typecheck, 214 unit tests, isolation skip, build, 33 E2E passed / 10 skipped).
+- `pnpm typecheck` → exit 0 (app, api, legacy, worker).
+- `pnpm lint` → exit 0 (2 pre-existing warnings only).
+- `pnpm test` → **214 passed / 38 files**, including new `tests/unit/legacy-ai.test.ts`.
+- `pnpm run test:legacy:ai` → **52 passed / 0 failed**.
+- `pnpm build` → exit 0 (Vite production build).
+- `pnpm e2e` → **33 passed / 10 skipped** (authenticated suites skip without credentials).
+- `pnpm test:isolation` → `ISOLATION SKIP - DATABASE_URL is not set` (not a pass).
+
+**Limits / untested:**
+- Live AI and Gemini TTS calls are **untested**: no provider keys are present in this runtime.
+- Cloud save/open of the original board into Neon is not implemented; storage remains
+  `localStorage`. Account/admin live in `/modern.html#/`.
+- Streaming after a partial invalid response falls back to the offline lesson; the client only
+  applies the final payload, so no partial commands reach the board.
+- `pnpm test:isolation` needs `DATABASE_URL`; it skipped here.
+
+## 3.11 Original engine restored as the primary entry (2026-12-07)
+
+**Implemented:**
+1. `/` now loads the original engine (`index-legacy.tsx` → `App.tsx` + `components/` +
+   `services/`, React Flow). The modern app is archived at `/modern.html#/` and is no longer
+   the default entry.
+2. `modern.tsx` uses `HashRouter` so the archived app keeps working on a static host without
+   server rewrites. `/login`, `/app`, and `/admin` remain available there.
+3. Material Symbols Rounded is loaded explicitly in all three HTML entries; the original
+   engine's icon font was previously missing.
+4. E2E tests now target the archived modern app explicitly (`/modern.html#/...`), and a new
+   `legacy-primary.spec.ts` proves `/` renders the original engine and that `/modern.html#/login`
+   remains reachable.
+
+**Evidence (local, 2026-12-07):**
+- `pnpm verify` → exit 0 (secret scan, lint, typecheck, 212 unit tests, isolation, build, E2E).
+- `pnpm typecheck` → exit 0.
+- `pnpm lint` → exit 0 (one pre-existing `BoardEditor` exhaustive-deps warning).
+- `pnpm test` → **212 passed / 37 files**.
+- `pnpm build` → exit 0; `dist/index.html` loads `index-legacy`, `dist/modern.html` loads
+  `modern`, and both are emitted.
+- Playwright: `/` showed “Enter Workspace”; the 6-step setup opened the React Flow board with
+  its toolbar and minimap. `/modern.html` showed the modern landing page with hash links.
+
+**Limits / pending:**
+- The modern engine and agent are **not physically deleted**. They remain at
+  `/modern.html#/` because they still own accounts and `/admin`; deleting them now would
+  remove working auth/admin UI. Final deletion needs an explicit owner decision after those
+  services are moved onto the original engine.
+- The original engine still persists its board to `localStorage`; it is not yet connected to
+  the Neon board API, so authenticated cloud save/multi-board sync is **untested** on `/`.
+- The original engine's AI services still exist and are reachable from its UI; they were not
+  deleted or rewired in this step.
+- `pnpm e2e` → exit 0: **33 passed / 10 skipped**. Includes `legacy-primary.spec.ts`
+  (`/` legacy entry + `/modern.html#/login`) and the offline shell test for both entries.
+
 
 
 ## 3.10 TAB board modes, inline simulations, deck export, and auth fix (2026-12-07)

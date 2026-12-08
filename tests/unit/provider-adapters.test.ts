@@ -72,59 +72,13 @@ describe('OpenAI-compatible provider adapters', () => {
     expect(providers.some((item) => item.id === 'codecraft')).toBe(false);
   });
 
-  it('calls Gemini generateContent with the key and parses candidates', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: '{"title":"درس","steps":[]}' }] } }],
-    }), { status: 200, headers: { 'content-type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchMock);
-    const provider = buildProviders({ ...baseEnv, GEMINI_API_KEY: 'gemini-test' })
-      .find((item) => item.id === 'gemini');
-    expect(provider).toBeDefined();
-
-    const result = await provider!.complete({
-      task: 'draw',
-      messages: [
-        { role: 'system', content: 'أخرج JSON فقط' },
-        { role: 'user', content: 'اشرح الكسور' },
-      ],
+  it('never builds a direct Gemini provider, even when a key is present', () => {
+    const providers = buildProviders({
+      ...baseEnv,
+      ENVIRONMENT: 'production',
+      GEMINI_API_KEY: 'gemini-test',
+      AI_APPROVED_PROVIDERS: 'gemini',
     });
-
-    expect(result.provider).toBe('gemini');
-    expect(result.text).toContain('"title"');
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
-    expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('gemini-test');
-    const body = JSON.parse(String(init?.body)) as {
-      contents: Array<{ role: string; parts: Array<{ text: string }> }>;
-      systemInstruction: { parts: Array<{ text: string }> };
-    };
-    expect(body.systemInstruction.parts[0]!.text).toContain('JSON');
-    expect(body.contents[0]!.role).toBe('user');
-  });
-
-  it('streams Gemini SSE parts', async () => {
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      start(controller) {
-        const event = (text: string) => encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`);
-        controller.enqueue(event('{"title":'));
-        controller.enqueue(event('"دورة","steps":[]}'));
-        controller.close();
-      },
-    });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(stream, {
-      status: 200,
-      headers: { 'content-type': 'text/event-stream' },
-    })));
-    const provider = buildProviders({ ...baseEnv, GEMINI_API_KEY: 'gemini-test' })
-      .find((item) => item.id === 'gemini');
-    expect(provider?.stream).toBeDefined();
-    const chunks: string[] = [];
-    const result = await provider!.stream!(
-      { task: 'draw', messages: [{ role: 'user', content: 'اختبار' }] },
-      (chunk) => chunks.push(chunk),
-    );
-    expect(chunks.join('')).toContain('دورة');
-    expect(result.text).toContain('دورة');
+    expect(providers.some((item) => item.id === 'gemini')).toBe(false);
   });
 });

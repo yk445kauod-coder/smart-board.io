@@ -43,7 +43,7 @@ const TOOLS = [
   },
   {
     name: 'smartboard_generate_lesson',
-    description: 'Generate a complete whiteboard lesson protocol (JSON) from a teacher prompt. Uses OmniRouter: FreeLLMAPI, OpenRouter, Gemini, Workers AI, Pollinations, then a deterministic offline builder.',
+    description: 'Generate a complete whiteboard lesson protocol (JSON) from a teacher prompt. Uses OmniRouter: FreeLLMAPI, OpenRouter, Workers AI, Pollinations, then a deterministic offline builder.',
     inputSchema: {
       type: 'object',
       properties: {

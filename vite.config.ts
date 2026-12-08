@@ -54,6 +54,7 @@ export default defineConfig({
       input: {
         main: path.resolve(__dirname, 'index.html'),
         legacy: path.resolve(__dirname, 'legacy.html'),
+        modern: path.resolve(__dirname, 'modern.html'),
       },
       output: {
         manualChunks: {

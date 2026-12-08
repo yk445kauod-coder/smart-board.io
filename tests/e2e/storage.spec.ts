@@ -19,7 +19,7 @@ test('uploads, lists, downloads with immutable cache and deletes an org file', a
     }
   });
 
-  await page.goto('/login');
+  await page.goto('/modern.html#/login');
   await page.locator('input[type=email]').fill(email!);
   await page.locator('input[type=password]').fill(password!);
   await page.getByRole('button', { name: 'دخول' }).click();
@@ -31,7 +31,7 @@ test('uploads, lists, downloads with immutable cache and deletes an org file', a
   const orgId = (await me.json()).orgs[0]?.id as string;
   expect(orgId).toBeTruthy();
 
-  await page.goto('/app/files');
+  await page.goto('/modern.html#/app/files');
   await expect(page.getByRole('heading', { name: 'الملفات' })).toBeVisible();
 
   const uploadResponse = page.waitForResponse(

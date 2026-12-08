@@ -4,7 +4,7 @@ test('guest board creates and navigates slides', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   await expect(page.locator('.konvajs-content canvas').first()).toBeVisible();
 
   const mode = page.getByLabel('وضع السبورة').last();

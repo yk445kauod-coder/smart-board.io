@@ -15,11 +15,11 @@ test('landing page and guest board survive a reload', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/modern.html#/');
   await expect(page).toHaveTitle(/TAB/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('سبورة');
 
-  await page.goto('/board');
+  await page.goto('/modern.html#/board');
   const canvas = page.locator('.konvajs-content canvas').first();
   await expect(canvas).toBeVisible();
   const box = await canvas.boundingBox();

@@ -45,12 +45,9 @@ export interface SpeechRecognizer {
 }
 
 export function resolveRecognitionConstructor(): RecognitionConstructor | null {
-  if (typeof window === 'undefined') return null;
-  const scope = window as unknown as {
-    SpeechRecognition?: RecognitionConstructor;
-    webkitSpeechRecognition?: RecognitionConstructor;
-  };
-  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
+  // The Web Speech API is not used in production. Keep the injectable
+  // constructor for tests and for a future Whisper adapter; the default is off.
+  return null;
 }
 
 export function describeRecognitionError(code: string): string {

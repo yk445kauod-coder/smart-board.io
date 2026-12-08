@@ -2,7 +2,6 @@ export interface Env {
   DB: D1Database;
   AI: Ai;
   OPENROUTER_API_KEY?: string;
-  GEMINI_API_KEY?: string;
   POLLINATIONS_API_KEY?: string;
   DEEPSEEK_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;

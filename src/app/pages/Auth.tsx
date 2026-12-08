@@ -32,6 +32,20 @@ function ConfigNotice() {
   );
 }
 
+function safeReturnPath(value: string | null): string | null {
+  if (!value) return null;
+  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
+  return value;
+}
+
+function afterAuth(target: string, navigate: (path: string) => void): void {
+  if (target === '/' || target.startsWith('/modern.html')) {
+    window.location.assign(target);
+    return;
+  }
+  navigate(target);
+}
+
 const inputClass =
   'w-full min-w-0 rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
 
@@ -39,7 +53,9 @@ export function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const next = (location.state as { next?: string } | null)?.next ?? '/app/projects';
+  const [params] = useSearchParams();
+  const requestedReturn = safeReturnPath(params.get('return'));
+  const next = requestedReturn ?? (location.state as { next?: string } | null)?.next ?? '/app/projects';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -52,10 +68,10 @@ export function LoginPage() {
     try {
       const result = await signIn(email.trim(), password);
       if (result.needsVerification) {
-        navigate(`/verify?email=${encodeURIComponent(email.trim())}`, { replace: true });
+        navigate(`/verify?email=${encodeURIComponent(email.trim())}${requestedReturn ? `&return=${encodeURIComponent(requestedReturn)}` : ''}`, { replace: true });
         return;
       }
-      navigate(next, { replace: true });
+      afterAuth(next, (path) => navigate(path, { replace: true }));
     } catch (err) {
       setError(messageFromError(err, 'تعذّر الدخول'));
     } finally {
@@ -234,6 +250,7 @@ export function VerifyEmailPage() {
   const { verifyEmail, sendVerificationEmail } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const requestedReturn = safeReturnPath(params.get('return'));
   const queryEmail = params.get('email') ?? '';
   const urlOtp = extractOtpCode(params.get('otp') ?? params.get('code') ?? params.get('token') ?? '');
   const [initialOtp] = useState(() => urlOtp);
@@ -321,7 +338,7 @@ export function VerifyEmailPage() {
     setBusy(true);
     try {
       await verifyEmail(email.trim(), code);
-      navigate('/app/projects', { replace: true });
+      afterAuth(requestedReturn ?? '/app/projects', (path) => navigate(path, { replace: true }));
     } catch (err) {
       autoSubmitted.current = false;
       setError(messageFromError(err, 'تعذّر التحقق من البريد'));
@@ -537,6 +554,8 @@ export function VerifyEmailPage() {
 export function SignupPage() {
   const { signUp } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const requestedReturn = safeReturnPath(params.get('return'));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -576,10 +595,10 @@ export function SignupPage() {
       });
       if (result.needsVerification) {
         // Neon Auth sends the signup OTP itself when sendVerificationEmailOnSignUp is enabled.
-        navigate(`/verify?email=${encodeURIComponent(email.trim())}`, { replace: true });
+        navigate(`/verify?email=${encodeURIComponent(email.trim())}${requestedReturn ? `&return=${encodeURIComponent(requestedReturn)}` : ''}`, { replace: true });
         return;
       }
-      navigate('/app/projects', { replace: true });
+      afterAuth(requestedReturn ?? '/app/projects', (path) => navigate(path, { replace: true }));
     } catch (err) {
       setError(messageFromError(err, 'تعذّر إنشاء الحساب'));
     } finally {

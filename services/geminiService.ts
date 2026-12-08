@@ -93,63 +93,17 @@ export const generateImageWithPollinations = (description: string): string => {
     return `https://image.pollinations.ai/prompt/${encodedDescription}?width=512&height=512&seed=${seed}&nofeed=true`;
 };
 
-
-// --- Gemini TTS ---
-// This function is now just a wrapper. The core logic is moved to tts.ts to handle state and interruptions.
-export const getSpeechAudioData = (text: string, language: string): Promise<string | null> => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const apiBase = (globalThis as any).__SMARTBOARD_API_BASE__ || '';
-      let res: Response | null = null;
-      try {
-        res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, language }),
-        });
-      } catch (e) { /* ignore relative fetch error */ }
-
-      if ((!res || !res.ok) && apiBase) {
-        try {
-          res = await fetch(`${apiBase}/api/tts`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, language }),
-          });
-        } catch (e) { /* ignore */ }
-      }
-
-      if (res && res.ok) {
-        const data = await res.json() as { audioData?: string };
-        if (data?.audioData) return resolve(data.audioData);
-      }
-
-      // Direct Gemini REST API fallback
-      const apiKey = (globalThis as any).__GEMINI_API_KEY__ || (typeof process !== 'undefined' ? (process as any).env?.GEMINI_API_KEY : undefined);
-      if (!apiKey) throw new Error('GEMINI_API_KEY not set');
-      const voice = (language || 'ar').toLowerCase().startsWith('ar') ? 'Zephyr' : 'Puck';
-      const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
-          },
-        }),
-      });
-
-      if (geminiRes.ok) {
-        const gData = await geminiRes.json().catch(() => ({}));
-        const audioData = gData?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (audioData) return resolve(audioData);
-      }
-
-      throw new Error('Gemini TTS service unavailable');
-    } catch (error) {
-      console.error("TTS API Error:", error);
-      reject(error);
-    }
+// Gemini TTS is proxied through the same-origin Pages Function. The API key
+// stays in Cloudflare secrets; the browser never sees it and never falls back
+// to Web Speech.
+export const getSpeechAudioData = async (text: string, language: string): Promise<string | null> => {
+  const apiBase = (globalThis as any).__SMARTBOARD_API_BASE__ || '';
+  const response = await fetch(`${apiBase}/api/tts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, language }),
   });
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => ({}));
+  return typeof data.audioData === 'string' ? data.audioData : null;
 };

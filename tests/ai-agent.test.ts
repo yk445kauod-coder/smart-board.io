@@ -185,6 +185,29 @@ console.log('\n[7b] Normalization of GLM loose shapes (the live bug)');
   ok('all 3 commands actionable after layout', actionable === 3, actionable);
 }
 
+
+console.log('\n[8] agent control commands and lesson context');
+{
+  const control = textToBoardCommands(JSON.stringify([
+    { action: 'newBoard', title: 'سبورة جديدة' },
+    { action: 'setTheme', theme: 'chalk' },
+  ]));
+  ok('newBoard survives parsing', control[0]?.action === 'newBoard');
+  ok('setTheme survives parsing', control[1]?.action === 'setTheme');
+  const laidOut = layoutCommands(control);
+  ok('control commands are not given board coordinates', laidOut.every(c => (c as any).x === undefined && (c as any).y === undefined));
+
+  const hint = buildRoutingHint({
+    mode: 'full-lesson', prompt: 'دورة الماء', language: 'ar', subject: 'Science', detail: 'brief',
+    durationMinutes: 20, audience: 'student',
+    sources: [{ title: 'Water cycle', url: 'https://ar.wikipedia.org/wiki/دورة_الماء' }],
+  }, []);
+  ok('prompt includes requested duration', hint.includes('20 minutes'), hint);
+  ok('prompt includes student audience', hint.includes('one student'));
+  ok('prompt includes search source URL', hint.includes('ar.wikipedia.org'));
+  ok('prompt documents newBoard and setTheme', hint.includes('newBoard') && hint.includes('setTheme'));
+}
+
 console.log('\n----------------------------------------');
 console.log(`PASS ${passed}  FAIL ${failed}`);
 if (failed > 0) process.exit(1);
