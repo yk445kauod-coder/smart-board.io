@@ -59,6 +59,10 @@ returns `{ text }`. The agent panel records with `MediaRecorder` when Web Speech
 Unit tests cover success, missing binding, and RBAC. **Not live-tested:** Workers AI quota is
 exhausted for the current UTC day.
 
+**Phase 2 — P2-VIS-06:** `/app/library` now shows the seven built-in lesson templates and creates
+a full editable board from any of them (`src/board/templateGallery.ts`). The unit test parses
+every generated board with `BoardDoc`. No browser E2E because it needs an authenticated account.
+
 **Limits:**
 - Token counts are only present when a provider returns `usage`; some free/keyless providers do
   not. Streaming usage is captured only if the provider includes it in a chunk.
