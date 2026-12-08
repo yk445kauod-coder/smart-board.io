@@ -258,6 +258,15 @@ export interface ProjectData {
   pdf?: { name: string; dataUrl: string; annotations: unknown[] };
   pdfAnnotations?: unknown[];
   chatMessages: ChatMessage[];
+  /** Original-engine extras persisted with the board. */
+  slides?: unknown[];
+  currentSlideIndex?: number;
+  boardMode?: BoardMode;
+  boardTheme?: BoardTheme;
+  penColor?: string;
+  penSize?: number;
+  activeShape?: string;
+  knowledgeDocs?: KnowledgeDoc[];
 }
 
 export type BoardMode = 'slides' | 'infinite';

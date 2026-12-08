@@ -1849,3 +1849,27 @@ owner-approved UX); replacing React Flow (stack/UX change); browser-side provide
 **Consequences/limits:** The original board is still `localStorage`-only; cloud save/open is
 pending. Live provider/TTS calls are untested without secrets. The modern app remains the
 account/admin shell at `/modern.html#/`.
+
+
+## ADR-104 — Original board snapshots live in `BoardDoc.legacy` (2026-12-27)
+
+**Context:** The original React Flow engine stores a different shape (`nodes`, `edges`,
+`settings`, slides, chat) than the modern Konva `BoardDoc`. Rewriting the engine would change
+the owner-approved UX; a second board table would duplicate auth/org/RLS/project plumbing.
+
+**Decision:**
+- Add optional `legacy: Record<string, unknown>` to `BoardDoc`; the modern renderer ignores it.
+- Save the exact original snapshot through the existing `/api/orgs/:orgId/boards` endpoints.
+- Create one project named `TAB — سبورات المحرك الأصلي` on first save; the user can pick any
+  project/org they can write to.
+- Auto-save 4 seconds after edits once a board is bound; local `localStorage` stays the
+  offline copy.
+- Auth remains Neon Auth in the modern shell; the original board links to
+  `/modern.html#/login?return=%2F` and returns after sign-in.
+
+**Alternatives rejected:** a new `legacy_boards` table (duplicates RLS/quotas/audit);
+lossy React Flow→Konva mapping (loses sticky notes, sketches, slides, chat); browser-side
+provider keys (not applicable; auth uses HttpOnly cookies + short-lived JWT).
+
+**Consequences/limits:** modern boards with `legacy` render empty in Konva; the 2 MB API cap
+limits large snapshots; a cross-engine adapter and object-storage offload remain future work.

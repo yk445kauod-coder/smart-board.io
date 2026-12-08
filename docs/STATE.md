@@ -1,5 +1,39 @@
 # STATE — TAB
 
+## 3.13 Original board cloud save/open (2026-12-27)
+
+**Implemented:**
+1. `BoardDoc` gained an optional `legacy` payload. The original React Flow snapshot
+   (`nodes`, `edges`, `settings`, `slides`, `chatMessages`, theme/pen/prefs, knowledge docs)
+   round-trips through the existing Neon board API without changing the modern renderer.
+2. `components/CloudBoardModal.tsx` lists the user's organisations/projects/boards, creates
+   the project `TAB — سبورات المحرك الأصلي` on first save, saves/updates a board, opens a
+   cloud board, and creates a new board. The TopBar has a `Cloud` button with save status.
+3. Login return is preserved: `/modern.html#/login?return=%2F` returns to the original board
+   after sign-in; verification keeps the return path too.
+4. After the first save/open, the original engine auto-saves the board to Neon 4 seconds after
+   edits. Local `localStorage` remains the offline copy.
+5. `tests/unit/legacy-cloud.test.ts` (3 tests) covers snapshot round-trip and malformed
+   payloads; `tests/e2e/legacy-cloud.spec.ts` opens the cloud panel from the original board.
+
+**Evidence (local, 2026-12-27):**
+- `pnpm typecheck` → exit 0.
+- `pnpm lint` → exit 0 (2 pre-existing warnings).
+- `pnpm test` → **218 passed / 39 files**.
+- `pnpm build` → exit 0; `index-legacy` chunk 270.60 kB (78.26 kB gzip).
+- `pnpm verify` → exit 0: **218 unit tests**, build, **34 E2E passed / 10 skipped**.
+- `pnpm test:isolation` → `ISOLATION SKIP - DATABASE_URL is not set` (not a pass).
+
+**Limits / untested:**
+- Real authenticated save/open was **not run**: no Neon Auth session/credentials in this
+  runtime. The signed-out panel and the pure snapshot round-trip are proven.
+- The original engine still has no in-app login form; it links to `/modern.html#/login` and
+  returns to `/`.
+- Boards with a `legacy` payload show as empty in the modern Konva renderer; only the
+  original engine reads them. A cross-engine adapter is not implemented.
+- The API body cap is 2 MB; large PDFs/images in the snapshot may be rejected and are not
+  offloaded to object storage yet.
+
 ## 3.12 Agent productization on the original engine (2026-12-27)
 
 **Implemented:**

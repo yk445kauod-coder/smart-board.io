@@ -34,8 +34,15 @@
 - [~] **AGENT-LIVE-01** Live provider calls and Gemini TTS are **not tested** in this session:
   the runtime has no `OPENROUTER_API_KEY`, `POLLINATIONS_API_KEY`, `GEMINI_API_KEY`, or
   `CLOUDFLARE_API_TOKEN`. Offline fallback is tested.
-- [ ] **AGENT-ACCOUNT-SYNC-01** Cloud save/open of original-engine boards into Neon remains
-  pending; the account button links to the existing modern shell.
+- [x] **AGENT-ACCOUNT-SYNC-01** Cloud save/open of original-engine boards into Neon.
+  - Evidence: `components/CloudBoardModal.tsx`, `services/cloudBoards.ts`,
+    `shared/board/model.ts` (`BoardDoc.legacy`), `tests/unit/legacy-cloud.test.ts`,
+    `tests/e2e/legacy-cloud.spec.ts`.
+  - Acceptance: signed-in users can save a React Flow snapshot, open it on another device,
+    create a new cloud board, and see the saved state after reload. Auth still lives in the
+    modern account shell; the panel links to it and returns to `/` after login.
+  - Limit: real save/open needs a Neon Auth session and a verified account; this session has
+    no credentials, so only the signed-out panel and the payload round-trip are proven.
 
 ## Original engine restoration (2026-12-07)
 
@@ -51,8 +58,14 @@
 - [ ] **ENGINE-DELETE-01** الحذف الفعلي للمحرك الحديث والوكيل (`src/board`, `src/ai`, ومسارات
   الحسابات الحديثة) **مؤجل**. السبب: هذه الملفات ما زالت تملك الحسابات و`/admin`؛ الحذف الآن
   يكسر وظائف شغالة. يحتاج قرار المالك بعد نقل الحسابات إلى المحرك الأصلي.
-- [ ] **ENGINE-DATA-01** ربط سبورة المحرك الأصلي بـ Neon (حفظ/فتح/تعدد سبورات) بدلاً من
-  `localStorage` فقط. **غير مختبر**.
+- [x] **ENGINE-DATA-01** ربط سبورة المحرك الأصلي بـ Neon (حفظ/فتح/تعدد سبورات) بدلاً من
+  `localStorage` فقط.
+  - دليل: `BoardDoc.legacy` + `components/CloudBoardModal.tsx` + `services/cloudBoards.ts`؛
+    حفظ/فتح/تحديث تلقائي بعد 4 ثوانٍ، وقائمة سبورات المشروع.
+  - القبول: بعد تسجيل الدخول يظهر زر «السحابة» في الشريط العلوي؛ الحفظ ينشئ مشروع
+    `TAB — سبورات المحرك الأصلي` عند الحاجة، والفتح يعيد nodes/edges/settings/slides/chat.
+  - **غير مختبر:** حفظ/فتح حقيقي بجلسة Neon Auth (لا توجد بيانات حساب في الجلسة)؛
+    الاختبارات تغطي الواجهة غير المسجلة وذهاب/عودة snapshot.
 - [x] **ENGINE-E2E-01** تشغيل `pnpm e2e` بعد إعادة توجيه الاختبارات إلى `/modern.html#/...`.
   - دليل: 33 passed / 10 skipped، ومنها `legacy-primary.spec.ts` و`offline-shell.spec.ts`.
 

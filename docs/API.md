@@ -43,6 +43,10 @@
 | GET | `/api/orgs/:orgId/files` | عضو | قائمة الملفات؛ مع `?key=` تنزيل |
 | DELETE | `/api/orgs/:orgId/files?key=` | `storage.write` | حذف ملف |
 | GET | `/api/orgs/:orgId/files?key=` | عضو | تنزيل موقّع قصير العمر |
+
+`doc` is `BoardDoc`. The original React Flow engine stores its exact snapshot in the optional
+`doc.legacy` object; the modern Konva renderer ignores it. The legacy cloud panel uses the same
+project/board endpoints and creates the project `TAB — سبورات المحرك الأصلي` on first save.
 | POST | `/api/orgs/:orgId/ai/lesson` | `board.write` | توليد درس JSON والتحقق منه؛ يحجز حصة يومية أولاً |
 | POST | `/api/orgs/:orgId/ai/lesson/stream` | `board.write` | نفس الدرس عبر SSE مع `step`/`done`/`error` |
 | POST | `/api/orgs/:orgId/ai/search` | `board.read` | بحث Wikipedia بمصادر |

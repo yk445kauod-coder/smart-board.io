@@ -133,6 +133,9 @@ export const BoardSlide = z.object({
 
 export type BoardSlide = z.infer<typeof BoardSlide>;
 
+/** Optional payload for the original React Flow engine. The modern renderer ignores it. */
+export const LegacySnapshot = z.record(z.string(), z.unknown());
+
 export const BoardDoc = z.object({
   version: z.literal(BOARD_VERSION),
   title: z.string().max(200),
@@ -143,6 +146,8 @@ export const BoardDoc = z.object({
   /** Canonical slide deck. Empty means a legacy single-page board. */
   slides: z.array(BoardSlide).max(100).default([]),
   activeSlide: z.number().int().min(0).max(99).default(0),
+  /** Exact original-engine snapshot (nodes/edges/settings/slides/chat). */
+  legacy: LegacySnapshot.optional(),
 });
 
 export type BoardDoc = z.infer<typeof BoardDoc>;

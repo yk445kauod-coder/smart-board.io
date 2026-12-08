@@ -10,9 +10,11 @@ import SmartOnboarding from './components/SmartOnboarding';
 import HomeScreen from './components/HomeScreen';
 import BottomToolbar from './components/BottomToolbar';
 import AISheet from './components/AISheet';
+import { CloudBoardModal } from './components/CloudBoardModal';
+import { readCloudToken, saveLegacyBoard, type CloudBinding } from './services/cloudBoards';
 import SlideRail from './components/SlideRail';
 import TopBar from './components/TopBar';
-import { TeacherPersona, ToolType, ElementData, LessonDetail, ToolbarPosition, ChatMessage, KnowledgeDoc, LessonMode, TeachingMode, BoardMode, BoardTheme, SearchSource, aiLangOf } from './types';
+import { TeacherPersona, ToolType, ElementData, LessonDetail, ToolbarPosition, ChatMessage, KnowledgeDoc, LessonMode, TeachingMode, BoardMode, BoardTheme, SearchSource, aiLangOf, ProjectData } from './types';
 import AtlasPanel from './components/AtlasPanel';
 import SmartLabPanel from './components/SmartLabPanel';
 import StudentPickerModal from './components/StudentPickerModal';
@@ -66,6 +68,9 @@ const AppContent: React.FC = () => {
   const [isVisualizeModalOpen, setIsVisualizeModalOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isCloudOpen, setIsCloudOpen] = useState(false);
+  const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isRunning, setIsRunning] = useState(false);
 
   // Setup Screen State
@@ -782,6 +787,68 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     setChatMessages(prev => [...prev, { role: 'model', text: isAr ? 'فتحت سبورة جديدة جاهزة للدرس.' : 'A new board is ready for the lesson.', timestamp: Date.now() }]);
   }, [handleStopAI, isAr, setNodes, setEdges]);
 
+  const buildProjectSnapshot = useCallback((): ProjectData => ({
+    version: 1,
+    savedAt: Date.now(),
+    settings,
+    nodes,
+    edges,
+    chatMessages,
+    slides,
+    currentSlideIndex,
+    boardMode,
+    boardTheme,
+    penColor,
+    penSize,
+    activeShape,
+    knowledgeDocs,
+  }), [settings, nodes, edges, chatMessages, slides, currentSlideIndex, boardMode, boardTheme, penColor, penSize, activeShape, knowledgeDocs]);
+
+  useEffect(() => {
+    if (!cloudBinding) return;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const token = await readCloudToken();
+        if (!token) return;
+        setCloudStatus('saving');
+        try {
+          await saveLegacyBoard(
+            token,
+            cloudBinding.orgId,
+            cloudBinding.projectId,
+            buildProjectSnapshot(),
+            settings.topic || settings.subject || settings.name || 'سبورة TAB',
+            cloudBinding.boardId,
+          );
+          setCloudStatus('saved');
+        } catch {
+          setCloudStatus('error');
+        }
+      })();
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [cloudBinding, buildProjectSnapshot, settings.topic, settings.subject, settings.name]);
+
+  const handleLoadCloudSnapshot = useCallback((snapshot: ProjectData) => {
+    setNodes(Array.isArray(snapshot.nodes) ? snapshot.nodes as Node<ElementData>[] : []);
+    setEdges(Array.isArray(snapshot.edges) ? snapshot.edges as Edge[] : []);
+    if (snapshot.settings && typeof snapshot.settings === 'object') {
+      setSettings(prev => ({ ...prev, ...snapshot.settings }));
+    }
+    if (Array.isArray(snapshot.chatMessages)) setChatMessages(snapshot.chatMessages);
+    if (Array.isArray(snapshot.slides)) setSlides(snapshot.slides as Slide[]);
+    if (typeof snapshot.currentSlideIndex === 'number') setCurrentSlideIndex(snapshot.currentSlideIndex);
+    if (snapshot.boardMode === 'slides' || snapshot.boardMode === 'infinite') setBoardMode(snapshot.boardMode);
+    if (snapshot.boardTheme && THEME_IDS.includes(snapshot.boardTheme)) setBoardTheme(snapshot.boardTheme);
+    if (typeof snapshot.penColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(snapshot.penColor)) setPenColor(snapshot.penColor);
+    if (typeof snapshot.penSize === 'number' && snapshot.penSize >= 2 && snapshot.penSize <= 24) setPenSize(snapshot.penSize);
+    if (typeof snapshot.activeShape === 'string') setActiveShape(snapshot.activeShape);
+    if (Array.isArray(snapshot.knowledgeDocs)) setKnowledgeDocs(snapshot.knowledgeDocs);
+    setHistory([]);
+    setHistoryIndex(-1);
+    setView('board');
+  }, [setNodes, setEdges]);
+
   const handleContinue = useCallback(() => {
     submitPromptToAI(
       isAr ? 'أكمل الدرس من حالة السبورة الحالية، ولا تكرر ما هو موجود بالفعل.' : 'Continue the lesson from the current board state; do not repeat what is already there.',
@@ -889,6 +956,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           language={settings.language}
           onExportPdf={() => setIsPdfOpen(true)}
           onOpenBilling={() => setIsBillingOpen(true)}
+          onOpenCloud={() => setIsCloudOpen(true)}
+          cloudStatus={cloudStatus}
           onOpenAccount={() => { window.location.href = '/modern.html#/app/projects'; }}
         />
       )}
@@ -1093,6 +1162,16 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           onVisualize={handleVisualizeText}
         />
       )}
+
+      <CloudBoardModal
+        open={isCloudOpen}
+        onClose={() => setIsCloudOpen(false)}
+        language={settings.language}
+        getSnapshot={buildProjectSnapshot}
+        onLoad={handleLoadCloudSnapshot}
+        onNew={handleNewBoard}
+        onBind={(binding) => { setCloudBinding(binding); setCloudStatus('saved'); }}
+      />
 
       <PdfWorkspace
         isOpen={isPdfOpen}
