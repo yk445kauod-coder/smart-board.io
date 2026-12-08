@@ -25,6 +25,9 @@
 7. **Static framing header:** `public/_headers` changed from `X-Frame-Options: DENY` to
    `SAMEORIGIN`, because Pages would otherwise block the same-origin `/studio` iframe. A
    unit test (`tests/unit/static-headers.test.ts`) guards the change.
+8. **Admin preview flag:** `POST /api/admin/orgs/:orgId/preview` now also checks the
+   `admin_impersonation` feature flag; the preview stays read-only and audited, never a
+   substitute session.
 
 **Evidence (2026-11-27, local):**
 - `pnpm typecheck` → exit 0 (app, api, legacy, worker).
@@ -37,6 +40,8 @@
   org scoping, RLS read isolation and RLS write rejection.
 - `pnpm db:migrate` → migration `0013` applied; `pg_class` shows `relrowsecurity` and
   `relforcerowsecurity` true for all three tables.
+- GitHub Actions `verify` → success on `f0c2434`:
+  https://github.com/yk445kauod-coder/smart-board.io/actions/runs/48068729534
 - Browser checks at 390×844 and 1440×900: `/`, `/login`, `/studio` have
   `scrollWidth === innerWidth`; `/studio` iframe renders the original board.
 
