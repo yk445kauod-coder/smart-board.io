@@ -1904,7 +1904,7 @@ original engine the `/` entry and left accounts at `/modern.html#/`.
 **Decision:**
 - `index.html` loads `modern.tsx`; `/` is the account product.
 - The original engine remains `App.tsx` + React Flow and is hosted at `/studio` (guest) and
-  `/app/studio` (authenticated) via an isolated same-origin iframe (`StudioPage.tsx`).
+  `/app/studio` (authenticated) via a same-origin iframe (`StudioPage.tsx`).
 - The iframe shares Neon Auth cookies and `localStorage`; cloud links navigate the top window
   so authentication and return paths are not trapped inside the frame.
 - `legacy.html` remains a standalone entry; `modern.html` remains a compatibility entry.

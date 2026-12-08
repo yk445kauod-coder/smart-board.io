@@ -9,7 +9,7 @@
     checks the landing headline and studio link.
   - Acceptance: `/` is the account shell; the original engine is not required to sign up.
 - [x] **SHELL-STUDIO-01** Keep the original agent/board unchanged and expose it at `/studio`
-  (guest) and `/app/studio` (signed in) through an same-origin iframe.
+  (guest) and `/app/studio` (signed in) through a same-origin iframe.
   - Evidence: `src/app/pages/StudioPage.tsx`, `legacy.html?studio=1`, `App.tsx` initial view,
     E2E `legacy-primary.spec.ts` and `legacy-cloud.spec.ts`.
   - Acceptance: the original React Flow board renders; cloud/account buttons work; the iframe
