@@ -63,6 +63,12 @@ exhausted for the current UTC day.
 a full editable board from any of them (`src/board/templateGallery.ts`). The unit test parses
 every generated board with `BoardDoc`. No browser E2E because it needs an authenticated account.
 
+**Phase 2 — P2-RTR-06:** provider priority was restored to the mandated order (ADR-117):
+Workers AI → OpenRouter → Pollinations → BlockRun → OVHcloud → Free.ai → Kilo → FreeLLMAPI →
+CodeCraft. Keyless adapters are fallback layers again. `ai.test.ts` asserts the order in
+development and production. **Risk:** Workers AI is exhausted today, so the first call of a
+lesson fails before the fallback chain takes over.
+
 **Limits:**
 - Token counts are only present when a provider returns `usage`; some free/keyless providers do
   not. Streaming usage is captured only if the provider includes it in a chunk.
