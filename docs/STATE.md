@@ -1,5 +1,37 @@
 # STATE — TAB
 
+## 3.14 Completion pass: real cloud round-trip and agent controls (2026-11-27)
+
+**Implemented:**
+1. Cloud sign-in now returns to the board, not the landing page. The Cloud panel sets
+   `smartboard:return-to-board` before sending the user to Neon Auth; `App.tsx` consumes the
+   marker and mounts the board directly after `/modern.html#/login?return=%2F`.
+2. The agent protocol gained `duplicate { id, x?, y? }`, `update { ..., x?, y? }`,
+   `openPdf`, `openScience`, and `openAtlas`. `applyBoardCommands` preserves the source ID for
+   `duplicate` and gives control actions no coordinates. `App.tsx` clones nodes, moves nodes,
+   and opens the PDF/Science/Atlas panels.
+3. `tests/e2e/legacy-cloud-auth.spec.ts` drives the real flow: guest board → cloud sign-in →
+   save (201) → reload → reopen. It skips without `E2E_EMAIL`/`E2E_PASSWORD`.
+
+**Evidence (2026-11-27):**
+- `pnpm verify` → **exit 0**: lint (2 pre-existing warnings), typecheck, **219 unit tests**,
+  isolation skip, build, **34 E2E passed / 11 skipped** (45 tests).
+- `pnpm exec vitest run tests/unit/board-schema.test.ts` → **3 passed**.
+- Local preview built with `VITE_API_BASE=https://smartboard-ai-api.yk445kauod.workers.dev`
+  against the real Neon Auth/API, driven by Playwright:
+  `RETURNED_TO_BOARD http://127.0.0.1:3000/`, `SAVE_STATUS 201`, `SAVE_NOTICE_OK`,
+  `OPEN_OK http://127.0.0.1:3000/`.
+- Direct API proof against the deployed Worker: `POST /api/orgs/:orgId/boards` 201 and
+  `GET` returned `{ title: 'Cloud E2E 3', legacyNodes: 1, subject: 'Math' }`.
+- Production health: Pages `200`; `/api/health` `{"ok":true,"db":true,...}`; `/api/me`
+  unauth `401`.
+
+**Limits / untested:**
+- The cloud E2E ran on a desktop Chromium; no physical tablet/pen test.
+- `duplicate` clones the node, not its connected edges.
+- `openPdf` opens the PDF Lab; it does not import a specific PDF page.
+- Real TTS still needs `GEMINI_API_KEY`; not exercised in this pass.
+
 ## 3.13 Original board cloud save/open (2026-12-27)
 
 **Implemented:**
@@ -25,8 +57,8 @@
 - `pnpm test:isolation` → `ISOLATION SKIP - DATABASE_URL is not set` (not a pass).
 
 **Limits / untested:**
-- Real authenticated save/open was **not run**: no Neon Auth session/credentials in this
-  runtime. The signed-out panel and the pure snapshot round-trip are proven.
+- Real authenticated save/open was **not run in 3.13**; it was later proven in 3.14 with a
+  verified Neon Auth account and a local preview against the production API.
 - The original engine still has no in-app login form; it links to `/modern.html#/login` and
   returns to `/`.
 - Boards with a `legacy` payload show as empty in the modern Konva renderer; only the

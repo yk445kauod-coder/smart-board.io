@@ -25,6 +25,10 @@ const est = (cmd: BoardAction): number => {
     case 'connect': return 10;
     case 'update': return 0;
     case 'remove': return 0;
+    case 'duplicate': return 0;
+    case 'openPdf': return 0;
+    case 'openScience': return 0;
+    case 'openAtlas': return 0;
     case 'newBoard': return 0;
     case 'setTheme': return 0;
     default: return 300;
@@ -55,6 +59,10 @@ export const describeCommand = (cmd: BoardAction): string => {
     case 'connect': return 'connection';
     case 'update': return 'update: ' + String((cmd as any).text || (cmd as any).content || (cmd as any).title || '');
     case 'remove': return 'remove: ' + String((cmd as any).id || '');
+    case 'duplicate': return 'duplicate: ' + String((cmd as any).id || '');
+    case 'openPdf': return 'open PDF lab';
+    case 'openScience': return 'open science lab';
+    case 'openAtlas': return 'open atlas';
     case 'newBoard': return 'new board: ' + String((cmd as any).title || '');
     case 'setTheme': return 'theme: ' + String((cmd as any).theme || '');
     default: return (cmd as BoardAction).action;
@@ -110,7 +118,7 @@ export const layoutCommands = (commands: BoardAction[], options: { rtl?: boolean
     return pos;
   };
   return actions.map(cmd => {
-    if (cmd.action === 'update' || cmd.action === 'remove' || cmd.action === 'newBoard' || cmd.action === 'setTheme') return cmd;
+    if (cmd.action === 'update' || cmd.action === 'remove' || cmd.action === 'duplicate' || cmd.action === 'openPdf' || cmd.action === 'openScience' || cmd.action === 'openAtlas' || cmd.action === 'newBoard' || cmd.action === 'setTheme') return cmd;
     const pos = place(cmd);
     return {
       ...cmd,
@@ -150,8 +158,12 @@ parts.push('- addShape { shapeType: \"rectangle\"|\"circle\"|\"triangle\"|\"diam
   parts.push("- addAtlas { regionId: \"world\"|\"egypt\"|\"africa\"|\"n-america\"|\"s-america\"|\"asia\"|\"europe\"|\"oceania\"|\"middle-east\",, x?, y? } — place an atlas/map visual");
   parts.push('- addPeriodic { elementNumber?, symbol?, x?, y? } — place a periodic-element card (use elementNumber or symbol like "H", "O", "Fe")');
   parts.push("- connect { from,,to,, label? }");
-  parts.push("- update { id,, text? / content? / title?, color?, items? } — edit an existing element (use the ID from Selection/context);");
+  parts.push("- update { id,, text? / content? / title?, color?, items?, x?, y? } — edit or move an existing element (use the ID from Selection/context);");
   parts.push("- remove { id } — delete an existing element (use the ID from Selection/context);");
+  parts.push("- duplicate { id,, x?, y? } — copy an existing element next to it (use the ID from Selection/context);");
+  parts.push("- openPdf — open the PDF Lab for the teacher;");
+  parts.push("- openScience — open the Science Lab;");
+  parts.push("- openAtlas — open the Atlas panel;");
   parts.push('- newBoard { title? } — open a fresh board; use only when the teacher explicitly asks for a new board.');
   parts.push('- setTheme { theme: "white"|"chalk"|"black"|"cream" } — change the board background when requested.');
   parts.push("");
