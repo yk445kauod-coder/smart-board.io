@@ -118,7 +118,7 @@ export function OnboardingPage() {
           <p className="mt-1 text-sm text-slate-500">نضبط التجربة حسب دورك. يمكنك تغييرها لاحقاً.</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {ROLE_CARDS.map((card) => (
-              <button key={card.id} type="button" onClick={() => setRole(card.id)} className={`rounded-2xl border p-4 text-right transition ${role === card.id ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-slate-200 hover:border-emerald-200 hover:bg-slate-50'}`} aria-pressed={role === card.id}>
+              <button key={card.id} type="button" onClick={() => setRole(card.id)} className={`rounded-2xl border p-4 text-right transition ${role === card.id ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-slate-200 hover:border-emerald-200 hover:bg-[#f3efe6]'}`} aria-pressed={role === card.id}>
                 <span className="text-2xl" aria-hidden="true">{card.icon}</span>
                 <span className="mt-2 block font-bold text-slate-900">{card.title}</span>
                 <span className="mt-1 block text-xs leading-6 text-slate-500">{card.body}</span>
@@ -170,7 +170,7 @@ export function OnboardingPage() {
           </div>
           <ol className="mt-5 grid gap-3 md:grid-cols-3">
             {guide.map((item) => (
-              <li key={item.title} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+              <li key={item.title} className="rounded-2xl border border-slate-100 bg-[#f3efe6] p-4">
                 <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
                 <p className="mt-2 text-xs leading-6 text-slate-500">{item.body}</p>
               </li>
@@ -178,11 +178,11 @@ export function OnboardingPage() {
           </ol>
           <div className="mt-5 flex flex-wrap gap-2">
             {created ? (
-              <button type="button" onClick={() => navigate(`/app/boards/${created.board.id}`)} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">افتح سبورة الترحيب</button>
+              <button type="button" onClick={() => navigate('/app/studio')} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">افتح الاستوديو</button>
             ) : role === 'student' ? (
-              <button type="button" onClick={() => navigate('/app/study')} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">افتح سبورتي وذاكر</button>
+              <button type="button" onClick={() => navigate('/app/studio')} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">افتح الاستوديو وذاكر</button>
             ) : (
-              <button type="button" onClick={() => navigate('/app/projects')} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">اذهب إلى المشاريع</button>
+              <button type="button" onClick={() => navigate('/app/studio')} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">افتح الاستوديو</button>
             )}
             <Link to="/app/files" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700">ارفع موادك</Link>
             {role === 'center' && <Link to="/app/settings" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700">أضف المدرسين</Link>}

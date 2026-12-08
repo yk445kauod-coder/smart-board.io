@@ -5,16 +5,53 @@ import { Brand, ErrorNote } from '../components/Shell';
 import { OtpInput, OTP_LENGTH, extractOtpCode, formatOtpCountdown } from '../components/OtpInput';
 import { messageFromError } from '../../../shared/errors';
 
+function AuthAside() {
+  return (
+    <aside className="relative hidden overflow-hidden bg-[#0b1220] p-8 text-white lg:flex lg:flex-col lg:justify-between">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-amber-300/20 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-teal-400/20 blur-3xl" />
+      <div className="relative">
+        <div className="flex items-center gap-3">
+          <img src="/smartboard-logo.png" alt="" className="h-10 w-10 rounded-2xl object-cover ring-1 ring-white/15" />
+          <div>
+            <p className="font-display text-base font-bold">TAB</p>
+            <p className="text-[11px] text-slate-400">The AI Board</p>
+          </div>
+        </div>
+        <p className="mt-10 text-xs font-semibold tracking-[0.18em] text-amber-300">مساحة تعليم واحدة</p>
+        <h2 className="mt-3 font-display text-3xl font-bold leading-tight">
+          سبورة تُبنى معك،
+          <br />
+          لا أمامك.
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-slate-400">الوكيل يرسم ويشرح، وأنت تعدّل وتكمل. من أول حصة إلى آخر فصل.</p>
+        <ul className="mt-8 space-y-4 text-sm text-slate-300">
+          <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-amber-300/15 text-amber-300 ring-1 ring-amber-300/30">١</span> سبورة عربية أولاً مع أدوات كاملة</li>
+          <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-teal-400/15 text-teal-300 ring-1 ring-teal-400/30">٢</span> وكيل يشرح بالصوت ويعدّل السبورة</li>
+          <li className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/5 text-slate-300 ring-1 ring-white/10">٣</span> حسابات ومؤسسات ومساحات عمل</li>
+        </ul>
+      </div>
+      <p className="relative text-[11px] leading-5 text-slate-500">الخطة المجانية تبدأ بلا بطاقة. بيانات الطلاب محفوظة في مساحة مؤسستك.</p>
+    </aside>
+  );
+}
+
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-slate-50 p-4 sm:p-5">
-      <div className="w-full min-w-0 max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-elev-2 sm:p-8">
-        <div className="mb-6 flex flex-col gap-1">
-          <Brand />
-          <h1 className="mt-4 text-2xl font-bold text-slate-900">{title}</h1>
-          <p className="text-sm text-slate-500">{subtitle}</p>
-        </div>
-        {children}
+    <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#f3efe6] p-3 sm:p-6">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(232,180,90,0.18),transparent_38%),radial-gradient(circle_at_bottom_left,rgba(15,118,110,0.12),transparent_34%)]" />
+      <div className="relative grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-32px_rgba(15,23,42,0.35)] lg:grid-cols-[minmax(0,1fr)_380px]">
+        <main className="min-w-0 p-5 sm:p-8 lg:p-10">
+          <div className="mx-auto w-full max-w-md">
+            <div className="mb-6 flex flex-col gap-1">
+              <Brand />
+              <h1 className="mt-4 text-2xl font-bold text-slate-900">{title}</h1>
+              <p className="text-sm text-slate-500">{subtitle}</p>
+            </div>
+            {children}
+          </div>
+        </main>
+        <AuthAside />
       </div>
     </div>
   );
@@ -181,7 +218,7 @@ function ClipboardIcon({ className = 'h-4 w-4' }: { className?: string }) {
 
 function VerifyShell({ children }: { children: ReactNode }) {
   return (
-    <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-slate-50 px-4 py-6 sm:px-6">
+    <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#f3efe6] px-4 py-6 sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.16),transparent_38%),radial-gradient(circle_at_bottom_left,rgba(0,229,255,0.10),transparent_32%)]"
@@ -437,7 +474,7 @@ export function VerifyEmailPage() {
         )}
 
         {emailLocked ? (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
+          <div className="rounded-2xl border border-slate-200 bg-[#f3efe6]/70 p-3">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-emerald-600 shadow-elev-1">
                 <MailIcon />
@@ -539,7 +576,7 @@ export function VerifyEmailPage() {
         </div>
       </form>
 
-      <div className="mt-7 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs leading-6 text-slate-500">
+      <div className="mt-7 rounded-2xl border border-slate-200 bg-[#f3efe6] p-4 text-xs leading-6 text-slate-500">
         <p className="font-semibold text-slate-700">لم يصلك الرمز؟</p>
         <ul className="mt-2 list-disc space-y-1 pr-4">
           <li>راجع البريد المزعج أو مجلد العروض؛ قد يستغرق وصول الرمز دقيقة.</li>
@@ -593,12 +630,13 @@ export function SignupPage() {
         guardianConsent,
         guardianEmail: adult ? undefined : guardianEmail.trim(),
       });
+      const next = requestedReturn ?? '/app/onboarding';
       if (result.needsVerification) {
         // Neon Auth sends the signup OTP itself when sendVerificationEmailOnSignUp is enabled.
-        navigate(`/verify?email=${encodeURIComponent(email.trim())}${requestedReturn ? `&return=${encodeURIComponent(requestedReturn)}` : ''}`, { replace: true });
+        navigate(`/verify?email=${encodeURIComponent(email.trim())}&return=${encodeURIComponent(next)}`, { replace: true });
         return;
       }
-      afterAuth(requestedReturn ?? '/app/projects', (path) => navigate(path, { replace: true }));
+      afterAuth(next, (path) => navigate(path, { replace: true }));
     } catch (err) {
       setError(messageFromError(err, 'تعذّر إنشاء الحساب'));
     } finally {
