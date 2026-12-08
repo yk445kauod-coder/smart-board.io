@@ -24,6 +24,7 @@
 - `pnpm test:isolation` → `ISOLATION PASS`، ومنه عزل onboarding ورفض الكتابة عبر org أخرى.
 - فحص endpoints Neon Auth مباشرة: `request-password-reset` → 200، ورمز غير صالح →
   400 `INVALID_TOKEN`. **تسليم البريد الحقيقي وإعداد أصل `/reset-password` غير مختبرين.**
+- GitHub Actions `verify` → success على `f0c2434`: https://github.com/yk445kauod-coder/smart-board.io/actions/runs/48068729534
 
 **حالة بوابة الإطلاق بعد التحديث:**
 
