@@ -1942,3 +1942,82 @@ Symbols alongside Lucide (two visual languages).
 because they are board content, not chrome; the studio iframe still loads the legacy page's
 fonts. A future pass can remove the unused Material stylesheet once the legacy entry is
 retired.
+
+## ADR-108 — Clean BrowserRouter paths with a legacy hash bridge (2026-11-27)
+
+**Context:** The account shell used `HashRouter` so a static host needed no rewrites. The
+owner asked for a normal commercial product URL (`/login`, `/app/projects`, `/admin`) while
+old links in the legacy cloud panel, bookmarks and E2E fixtures still use `#/login`.
+
+**Decision:**
+- Use `BrowserRouter` for the account shell.
+- Before rendering, and on `hashchange`/`popstate`, rewrite any `#/...` fragment to the same
+  clean path with `history.replaceState`. Non-route anchors such as `#pricing` are untouched.
+- Keep `/modern.html` as a compatibility entry that redirects to `/`; keep `/legacy.html`
+  standalone.
+- Cloudflare Pages already has an SPA fallback (`public/_redirects`), and Vite preview serves
+  the same fallback.
+
+**Alternatives rejected:** hash-only URLs (poor sharing/SEO and a visible `#` on every link);
+dropping the bridge (breaks existing cloud-panel links and saved bookmarks).
+
+**Consequences/limits:** any future deployment host must preserve the SPA fallback; the
+service worker must keep serving `index.html` for navigation requests offline.
+
+## ADR-109 — Organisation-scoped onboarding profile (2026-11-27)
+
+**Context:** Onboarding was a local-only wizard (`localStorage`), so a second device or a
+returning teacher lost the chosen role, subject, grades and goal. The owner asked for the
+smart onboarding and customisation to be part of the account product.
+
+**Decision:**
+- Add `org_profiles` (one row per org, `org_id` primary key), `org_classes` and `org_subjects`
+  with `org_id`, RLS enabled and forced, and cascade delete from `orgs`.
+- Persist through `PUT /api/orgs/:orgId/onboarding` after the existing role check
+  (`project.write`); `GET` returns the profile and lists. Saves are idempotent upserts.
+- Keep the local draft as an offline fallback; never block onboarding if the API is older.
+- Log `org.onboarding` with only ids/counts, no student data.
+
+**Alternatives rejected:** a single JSON blob on `orgs` (harder to query/validate); a global
+user profile (breaks multi-org membership and RLS isolation).
+
+**Consequences/limits:** migration `0013` is additive; class/subject lists are replaced on
+each save (not append-only history). Existing local-only profiles are not migrated.
+
+## ADR-110 — Password recovery through Neon Auth endpoints (2026-11-27)
+
+**Context:** The login screen had no recovery path. Neon Auth exposes
+`POST /request-password-reset` and `POST /reset-password`; the client wrapper does not expose
+a typed reset method in this version.
+
+**Decision:**
+- Call the two documented Neon Auth endpoints from the browser with
+  `credentials: 'include'`; never put a service key in the client.
+- Always show the same success copy for a reset request, regardless of whether the email
+  exists, to prevent account enumeration.
+- Require at least 8 characters and a matching confirmation before posting the new password;
+  surface invalid/expired tokens with a link to request a new one.
+- `redirectTo` is `${origin}/reset-password`; the owner must allow that origin/path in the
+  Neon Auth project settings before production email delivery is considered tested.
+
+**Alternatives rejected:** building a custom reset-token table and email sender (duplicates
+Neon Auth, adds a paid email dependency); exposing the reset API through the Worker (extra
+hop and secret handling for no benefit).
+
+**Consequences/limits:** real inbox delivery and the allowed-redirect configuration are
+**untested** here; the E2E mocks the two endpoints. A leaked reset link is single-use and
+expires according to Neon Auth policy.
+
+## ADR-111 — “Launch ready” is an evidence gate, not a label (2026-11-27)
+
+**Context:** The owner asked for a commercially launchable product. Code polish can be
+completed locally, but live providers, legal review, production/staging separation and a
+restore drill cannot be proven in this runtime.
+
+**Decision:** Do not mark the product commercially launched until every item in
+`docs/PLAN.md` → `LAUNCH-GATE-01` has attached evidence. Keep working code-level items green
+and record the exact owner-only blockers in `STATE.md` and the PR body.
+
+**Consequences:** the PR may be mergeable as a launch-polish release while the product is
+still **not** certified for commercial launch. That distinction is intentional and must not
+be hidden in marketing copy.

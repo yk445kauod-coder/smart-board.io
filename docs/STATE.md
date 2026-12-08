@@ -1,5 +1,53 @@
 # STATE — TAB
 
+## 3.16 Launch polish: clean paths, durable onboarding, password recovery, social card (2026-11-27)
+
+**Implemented:**
+1. **Clean routes:** the account shell now uses `BrowserRouter` (`/login`, `/app/projects`,
+   `/admin`, `/studio`). A startup `hashchange`/`popstate` bridge rewrites legacy
+   `#/login`-style links (legacy cloud panel, bookmarks, old E2E fixtures) to clean paths, so
+   no existing link breaks. `/modern.html` redirects to `/`.
+2. **Durable smart onboarding:** `org_profiles`, `org_classes` and `org_subjects` store the
+   role, subject, grades, goal and skip state per organisation. The onboarding screen loads
+   and upserts that profile; it creates class/subject records additively and logs
+   `org.onboarding` in the audit log. Settings shows the saved teaching profile.
+3. **Password recovery:** `/forgot-password` and `/reset-password` use the Neon Auth
+   `request-password-reset` and `reset-password` endpoints. The request answer is generic so
+   it cannot enumerate accounts; reset validates length and confirmation. Login links to it.
+4. **Mobile navigation:** the phone bottom bar now exposes the Studio directly (Projects,
+   Studio, Library, Files, More); knowledge moved into the More sheet.
+5. **Social launch surface:** `public/og-tab.png` (1200×630) and Open Graph/Twitter/canonical
+   metadata were added to `index.html`. The landing hero no longer causes 4 px of horizontal
+   overflow at 390 px.
+6. **Migration:** additive `0013_skinny_maginty.sql` plus RLS policies for the three new
+   tables. `org_profiles` is keyed by `org_id`; all three force RLS through
+   `app.current_org_id`.
+7. **Static framing header:** `public/_headers` changed from `X-Frame-Options: DENY` to
+   `SAMEORIGIN`, because Pages would otherwise block the same-origin `/studio` iframe. A
+   unit test (`tests/unit/static-headers.test.ts`) guards the change.
+
+**Evidence (2026-11-27, local):**
+- `pnpm typecheck` → exit 0 (app, api, legacy, worker).
+- `pnpm lint` → exit 0 (2 pre-existing warnings only).
+- `pnpm test` → **227 passed / 41 files** (new onboarding contract tests).
+- `pnpm build` → exit 0.
+- `PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e` → **39 passed / 11 skipped**
+  (50 tests), including password reset and clean-route/hash-bridge coverage.
+- `pnpm test:isolation` against Neon → **ISOLATION PASS**, including onboarding persistence,
+  org scoping, RLS read isolation and RLS write rejection.
+- `pnpm db:migrate` → migration `0013` applied; `pg_class` shows `relrowsecurity` and
+  `relforcerowsecurity` true for all three tables.
+- Browser checks at 390×844 and 1440×900: `/`, `/login`, `/studio` have
+  `scrollWidth === innerWidth`; `/studio` iframe renders the original board.
+
+**Limits / untested:**
+- Real password-reset email delivery and the Neon Auth allowed-redirect configuration were
+  **not tested** (no mailbox in this runtime). The request/reset endpoints were probed
+  directly: request returned 200; an invalid token returned 400.
+- Live AI/TTS/search still need provider keys; legal/privacy text still needs human legal
+  review; physical tablet/pen and a restore drill remain owner gates. Commercial launch is
+  **not yet certified** by this document.
+
 ## 3.15 Unified product shell, original studio, and design refresh (2026-11-27)
 
 **Implemented:**

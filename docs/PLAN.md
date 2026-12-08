@@ -1,5 +1,47 @@
 # PLAN — TAB
 
+## Launch polish: clean paths, onboarding, recovery, mobile and social (2026-11-27)
+
+- [x] **SHELL-ROUTE-01** Replace hash routing with clean `BrowserRouter` paths while keeping
+  every legacy `#/...` link working through a startup + `hashchange` + `popstate` bridge.
+  - Evidence: `modern.tsx`, `src/app/App.tsx`, `tests/e2e/auth-verify-email.spec.ts`,
+    `legacy-primary.spec.ts`.
+  - Acceptance: `/login`, `/app/projects`, `/admin`, `/studio` are direct URLs;
+    `/modern.html#/verify?...` and `/#/studio` still reach the same screens.
+- [x] **ONBOARD-PERSIST-01** Persist the smart onboarding profile per organisation.
+  - Evidence: `shared/onboarding/model.ts`, `db/schema.ts` (`org_profiles`, `org_classes`,
+    `org_subjects`), `db/repo.ts` (`saveOrgOnboarding`, `getOrgOnboarding`),
+    `api/index.ts` (`GET/PUT /api/orgs/:orgId/onboarding`), `Onboarding.tsx`, `Settings.tsx`,
+    `tests/unit/onboarding.test.ts`, `tests/integration/isolation.ts`.
+  - Acceptance: reloading onboarding restores role/subject/grades/goal; repeated saves are
+    idempotent; another org cannot read the profile; RLS rejects writes from another org.
+- [x] **AUTH-RESET-01** Add forgot/reset password with Neon Auth, generic request response and
+  password confirmation validation.
+  - Evidence: `src/app/auth.tsx` (`requestPasswordReset`, `resetPassword`),
+    `src/app/pages/PasswordReset.tsx`, `src/app/pages/Auth.tsx` (login link),
+    `tests/e2e/password-reset.spec.ts` (3 passing).
+  - Acceptance: request posts email + redirect; unknown emails get the same success copy;
+    reset rejects mismatch/short passwords; invalid/missing token has a recovery path.
+- [x] **MOBILE-NAV-02** Expose Studio in the phone bottom bar and keep the More sheet for
+  knowledge/settings/account.
+  - Evidence: `src/app/components/Shell.tsx`, E2E `responsive.spec.ts` and
+    `legacy-primary.spec.ts` at 390 px.
+  - Acceptance: Projects, Studio, Library, Files and More are reachable one-handed; no
+    horizontal overflow.
+- [x] **SOCIAL-OG-01** Add a 1200×630 social card and Open Graph/Twitter/canonical metadata.
+  - Evidence: `public/og-tab.png`, `index.html`.
+- [x] **LANDING-OVERFLOW-01** Remove the 4 px horizontal overflow caused by decorative hero
+  glows at 390 px.
+  - Evidence: `src/app/pages/Landing.tsx`, `docs/evidence/2026-11-27/landing-mobile.png`.
+- [x] **VERIFY-3.16** Run the local gate and record exact counts.
+  - Evidence: `pnpm lint`, `pnpm typecheck`, `pnpm test` (227), `pnpm build`,
+    `pnpm e2e` (39 passed / 11 skipped), `pnpm test:isolation` (`ISOLATION PASS`).
+- [ ] **AUTH-RESET-02** Owner must allow the production `/reset-password` origin in Neon Auth
+  and send a real reset email; email delivery is **untested** here.
+- [ ] **LAUNCH-GATE-01** Commercial launch gate is **not** satisfied yet: live AI/TTS calls
+  need provider keys, staging/production DB separation and a tested restore need owner
+  action, and privacy/guardian documents still need human legal review. See `STATE.md`.
+
 ## Product shell unification and design refresh (2026-11-27)
 
 - [x] **SHELL-ENTRY-01** The account product is the primary entry at `/`: landing, login,
