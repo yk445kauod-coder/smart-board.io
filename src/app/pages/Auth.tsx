@@ -36,7 +36,7 @@ function AuthAside() {
   );
 }
 
-function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#f3efe6] p-3 sm:p-6">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(232,180,90,0.18),transparent_38%),radial-gradient(circle_at_bottom_left,rgba(15,118,110,0.12),transparent_34%)]" />
@@ -83,7 +83,7 @@ function afterAuth(target: string, navigate: (path: string) => void): void {
   navigate(target);
 }
 
-const inputClass =
+export const inputClass =
   'w-full min-w-0 rounded-xl border border-slate-200 px-3 py-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100';
 
 export function LoginPage() {
@@ -145,6 +145,9 @@ export function LoginPage() {
             placeholder="••••••••"
           />
         </label>
+        <div className="text-left">
+          <Link className="text-xs font-semibold text-emerald-700 hover:underline" to="/forgot-password">نسيت كلمة المرور؟</Link>
+        </div>
         <button
           className="mt-2 rounded-xl bg-emerald-600 px-4 py-3 font-semibold text-white disabled:opacity-60"
           type="submit"

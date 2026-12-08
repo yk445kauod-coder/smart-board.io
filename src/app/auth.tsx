@@ -38,6 +38,44 @@ const client = baseUrl ? (createAuthClient(baseUrl) as unknown as AuthClientLike
 
 export const authConfigured = Boolean(client);
 
+export const authBaseUrl = baseUrl;
+
+function authEndpoint(path: string): string {
+  return `${baseUrl.replace(/\/$/, '')}${path}`;
+}
+
+async function authJson(path: string, body: unknown): Promise<Record<string, unknown>> {
+  if (!baseUrl) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
+  const response = await fetch(authEndpoint(path), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => {
+    throw new Error('تعذّر الاتصال بخدمة الدخول. تحقق من الشبكة ثم أعد المحاولة.');
+  });
+  const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+  if (!response.ok) {
+    const message = typeof payload?.message === 'string' ? payload.message : '';
+    if (/invalid token|expired/i.test(message)) throw new Error('رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية.');
+    throw new Error('تعذّر إكمال العملية. حاول مرة أخرى.');
+  }
+  return payload ?? {};
+}
+
+/** Sends the Neon Auth reset email. The API intentionally answers the same
+ * way for unknown emails so the form cannot be used to enumerate accounts. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await authJson('/request-password-reset', {
+    email: email.trim(),
+    redirectTo: `${window.location.origin}/reset-password`,
+  });
+}
+
+export async function resetPassword(token: string, password: string): Promise<void> {
+  await authJson('/reset-password', { token, newPassword: password });
+}
+
 function readEmailVerified(user: Record<string, unknown>): boolean | null {
   if (typeof user.emailVerified === 'boolean') return user.emailVerified;
   if (typeof user.email_verified === 'boolean') return user.email_verified;
