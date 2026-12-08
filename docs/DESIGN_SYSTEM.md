@@ -35,8 +35,12 @@ break. New code uses `--sb-saffron`.
 ### Tailwind compatibility
 
 `src/app/styles.css` remaps the legacy `cyan-*` and `emerald-*` scales: `cyan` → saffron and
-`emerald` → teal. This lets the existing account/admin markup inherit the new brand without a
-risky class-by-class rewrite. New components should use the semantic tokens above.
+`emerald` → teal. It also replaces the cool `slate-*` scale with warm neutrals. On paper,
+`slate-500` is `#75685A` (AA for body copy); on dark chrome, use `slate-400` (`#A99A88`).
+Do not put `text-slate-400` on a white or paper card.
+
+This lets the existing account/admin markup inherit the new brand without a risky
+class-by-class rewrite. New components should use the semantic tokens above.
 
 ## 3. Typography
 
@@ -73,6 +77,9 @@ Arabic body line-height ≥ 1.75. Never all-caps Arabic. Numbers use tabular fig
 - **Empty states:** one sentence + one action; never a blank white page.
 - **Studio:** the original React Flow board is hosted at `/studio` (guest) and `/app/studio`
   (account) in an isolated iframe; its chrome uses the same saffron/teal tokens.
+- **Desktop shell nav:** six primary destinations (Studio, Projects, Library, Files,
+  Knowledge, Organisation) plus a «المزيد» disclosure for secondary/admin links. Do not
+  grow the primary row past six; at 1024px the five-tab mobile bar is the navigation.
 
 ## 7. Accessibility
 

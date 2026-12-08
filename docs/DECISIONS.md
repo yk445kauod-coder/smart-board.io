@@ -2050,3 +2050,59 @@ silently reintroduce `DENY`.
 
 **Alternatives rejected:** removing the header (clickjacking exposure); proxying the engine
 through a separate origin (extra deploy surface and cookie problems).
+
+## ADR-114 — The email-verification gate follows runtime config, not a client constant (2026-11-27)
+
+**Context:** The client always redirected unverified users to `/verify`, while the Worker
+gate was configurable and had been switched off to unblock signup when email delivery was not
+configured. That produced two sources of truth and could strand new accounts.
+
+**Decision:** expose `GET /api/config` with `verificationRequired` and `authConfigured`; the
+client follows it for sign-in and `/app`. Keep `REQUIRE_VERIFIED_EMAIL=0` in production and
+staging until a real Neon Auth verification email and the `/reset-password` allowlist are
+proven. The OTP screen and endpoints stay; enabling the gate is a one-variable change.
+
+**Alternatives rejected:** hard-coding `true` (locks every new account when email is not
+configured); hard-coding `false` (silently ignores the server gate); a client build flag
+(requires a redeploy to change policy).
+
+**Consequences/limits:** unverified accounts can use the app while the gate is off. This is a
+deliberate launch trade-off and must be revisited at `LAUNCH-GATE-01`. `GET /api/config` is
+public and exposes no secrets.
+
+## ADR-115 — Workspace kind is owner-editable, platform kind is not (2026-11-27)
+
+**Context:** Onboarding needs to create a shared/center workspace, and owners need to correct
+the workspace type later. The existing `ORG_KINDS` list also contains `platform`, which must
+never be selectable by a customer.
+
+**Decision:** `PATCH /api/orgs/:orgId` accepts only `school`, `center`, `independent` and
+`shared`, requires `org.manage`, and is audited. `platform` remains internal. The repository
+`updateOrg` is covered by the Neon isolation test.
+
+**Alternatives rejected:** allowing `ORG_KINDS` wholesale (a customer could claim platform
+status); a database-only edit (no audit, no UI, error-prone).
+
+**Consequences:** owners can rename and retype their workspace; platform provisioning stays
+with the platform owner. Kind changes do not migrate boards or billing automatically.
+
+
+## ADR-116 — Verification gate is 0 again until launch-gate email proof (2026-11-27)
+
+**Context:** ADR-078/079 recorded a 2026-12-06 switch to `REQUIRE_VERIFIED_EMAIL=1` after an
+SMTP test, but the runtime config in `wrangler-api.toml` and `.env.example` drifted back to
+`0`, and `account-deletion.spec.ts` was skipped in the regular suite. A new signup could be
+sent to `/verify` with no proven delivery path.
+
+**Decision:** the source of truth is `GET /api/config` → `verificationRequired`, and both
+production and staging set `REQUIRE_VERIFIED_EMAIL=0` until `LAUNCH-GATE-01` has evidence of
+real Neon Auth verification delivery and the `/reset-password` allowlist. The OTP screen,
+`sendVerificationOtp`, `verifyEmail`, and the server-side gate stay implemented; enabling the
+gate is one variable after the proof.
+
+**Alternatives rejected:** keeping `1` with untested delivery (locks every new account);
+removing the verification code (loses the path we will need).
+
+**Consequences:** unverified accounts can reach the app while the gate is off. This is a
+documented launch debt, not a claim that email verification is certified. The client must
+never hard-code the gate; it reads `/api/config`.

@@ -1,5 +1,61 @@
 # STATE — TAB
 
+## 3.17 Commercial polish: navigation, organisation editing, runtime auth config (2026-11-27)
+
+**Implemented:**
+1. **Desktop navigation no longer overflows.** The shell now shows six primary destinations
+   plus a keyboard-accessible «المزيد» disclosure; Atlas, Science Lab, Study, Pricing, quick
+   board and the admin console live there. At 1024 px the chrome uses the five-tab mobile
+   navigation instead of squeezing fourteen labels into one row. Verified with Playwright:
+   `scrollWidth === innerWidth` at 390, 1024, 1280 and 1440.
+2. **Organisation editing:** owners can rename a workspace and change its kind
+   (school / center / independent / shared) from Settings. `PATCH /api/orgs/:orgId` is
+   guarded by `org.manage`; `platform` cannot be selected through the API. The repository
+   update is covered by a real Neon isolation test (`owner can rename and retype a workspace`,
+   `workspace update is persisted`).
+3. **Shared-teacher onboarding:** choosing «حساب مشترك» now maps the pedagogical profile to
+   `teacher` while changing the workspace kind to `shared`; Settings shows «حساب مشترك» from
+   the workspace kind. Onboarding writes are resilient to an older API deployment: a failed
+   profile/kind write no longer strands the user before the guide step.
+4. **Runtime auth configuration:** new public `GET /api/config` returns
+   `verificationRequired` and `authConfigured`. The client no longer hard-codes the email gate;
+   it follows the API. `REQUIRE_VERIFIED_EMAIL` is **0** in production and staging until real
+   Neon Auth email delivery is proven, so a new account is not locked out. The verification
+   screen and OTP endpoints remain available and the gate can be switched back with one var.
+5. **Design/contrast pass:** the warm neutral scale replaces cool slate; `slate-500` was
+   darkened to `#75685A` for AA text on paper, and dark-surface secondary text uses
+   `slate-400`. Empty states and pricing rows now use Lucide icons; no new icon library.
+6. **E2E reality check:** `account-deletion.spec.ts` now handles the real signup destination
+   (`/app/onboarding`) and skips the guide before continuing. It passed end to end against a
+   local Wrangler API + real Neon Auth/database, including upload and deletion.
+
+**Evidence (2026-11-27, local):**
+```text
+pnpm typecheck                         → exit 0 (app, api, legacy, worker)
+pnpm lint                              → 0 errors, 2 pre-existing warnings
+pnpm test                              → 41 files, 229/229 passed
+pnpm test:isolation (Neon)             → ISOLATION PASS (incl. workspace update)
+pnpm build                             → exit 0 (~33 s)
+PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium pnpm e2e
+                                       → 39 passed / 11 skipped
+account-deletion.spec.ts (local API)   → 1 passed (signup → onboarding skip → upload → delete)
+GET /api/config (local Worker)         → {"verificationRequired":false,"authConfigured":true}
+GET /api/health (local Worker)         → {"ok":true,"db":true,...}
+```
+Browser screenshots at 1440, 1024 and 390 px show no horizontal overflow on `/`,
+`/app/projects`, `/app/onboarding` and `/app/settings`.
+
+**Limits / untested:**
+- The authenticated E2E suite still skips without `E2E_EMAIL`/`E2E_PASSWORD`; only the
+  disposable account-deletion flow was run against the real API in this session.
+- Real verification/reset email delivery and the Neon Auth `/reset-password` allowlist are
+  still **untested**; the gate is intentionally off until they are proven.
+- No deploy was run. `PATCH /api/orgs/:orgId` and `GET /api/config` reach production only
+  after merge + Worker deploy.
+- Legal/privacy copy still needs human legal review; staging/production database separation
+  and a restore drill remain owner gates.
+
+
 ## 3.16 Launch polish: clean paths, durable onboarding, password recovery, social card (2026-11-27)
 
 **Implemented:**
