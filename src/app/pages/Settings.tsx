@@ -6,6 +6,7 @@ import { useAuth } from '../auth';
 import { useWorkspace } from '../workspace';
 import type { AiUsageSnapshot, AuditEntry, Member, OrgSummary } from '../types';
 import type { BillingSnapshot } from '../../../shared/billing/model';
+import type { OrgOnboarding } from '../../../shared/onboarding/model';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 
@@ -34,6 +35,7 @@ export function SettingsPage() {
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSnapshot | null>(null);
   const [billing, setBilling] = useState<BillingSnapshot | null>(null);
+  const [onboarding, setOnboarding] = useState<OrgOnboarding | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +81,11 @@ export function SettingsPage() {
         setBilling(await apiFetch<BillingSnapshot>(`/api/orgs/${orgId}/billing`, { token }));
       } catch {
         setBilling(null);
+      }
+      try {
+        setOnboarding(await apiFetch<OrgOnboarding>(`/api/orgs/${orgId}/onboarding`, { token }));
+      } catch {
+        setOnboarding(null);
       }
     } catch (err) {
       setError(messageFromError(err, 'تعذّر تحميل إعدادات المؤسسة'));
@@ -228,6 +235,33 @@ export function SettingsPage() {
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">{members.length} عضو</span>
         </div>
       </section>
+
+      {onboarding?.profile && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">ملف التدريس</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {onboarding.profile.role === 'center' ? 'سنتر أو مدرسة' : onboarding.profile.role === 'student' ? 'طالب' : 'مدرّس'}
+                {onboarding.profile.subject ? ` · ${onboarding.profile.subject}` : ''}
+                {onboarding.profile.grades ? ` · ${onboarding.profile.grades}` : ''}
+              </p>
+              {onboarding.profile.goal && <p className="mt-1 max-w-2xl text-xs leading-6 text-slate-500">{onboarding.profile.goal}</p>}
+            </div>
+            <Link to="/app/onboarding" className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-[#f3efe6]">
+              تعديل المرشد
+            </Link>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {onboarding.subjects.map((item) => (
+              <span key={item.id} className="rounded-full bg-teal-50 px-3 py-1 text-xs text-teal-800">{item.name}</span>
+            ))}
+            {onboarding.classes.map((item) => (
+              <span key={item.id} className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">{item.name}</span>
+            ))}
+          </div>
+        </section>
+      )}
 
       {billing?.plan && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5" data-testid="billing-plan">
