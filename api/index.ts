@@ -466,6 +466,8 @@ app.post('/api/admin/payments', requireAuth, async (c) => {
 app.post('/api/admin/orgs/:orgId/preview', requireAuth, async (c) => {
   requirePlatformAdmin(c);
   limit(c, 'admin-preview', 30, 60_000);
+  const features = await featureMap(pool(c), c.get('user').id);
+  if (!features.admin_impersonation) throw new HTTPException(403, { message: 'admin_impersonation_disabled' });
   const orgId = z.string().uuid().parse(c.req.param('orgId'));
   return c.json({ preview: await adminOrgPreview(pool(c), c.get('user').id, orgId) });
 });
