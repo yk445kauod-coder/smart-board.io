@@ -49,6 +49,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'GET', path: '/api/orgs/:orgId/ai/search' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson/stream' },
+  { method: 'POST', path: '/api/orgs/:orgId/ai/transcribe' },
   { method: 'GET', path: '/api/orgs/:orgId/members' },
   { method: 'POST', path: '/api/orgs/:orgId/members' },
   { method: 'PATCH', path: '/api/orgs/:orgId/members/:memberId' },

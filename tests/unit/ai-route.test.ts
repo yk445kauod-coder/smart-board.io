@@ -112,6 +112,40 @@ describe('AI lesson quota integration at the route boundary', () => {
     expect(reserveAiQuota).not.toHaveBeenCalled();
   });
 
+  it('transcribes audio with Workers AI Whisper and records the reservation', async () => {
+    const run = vi.fn().mockResolvedValue({ text: 'اشرح دورة الماء' });
+    const response = await app.request('/api/orgs/org-1/ai/transcribe', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ audio: 'A'.repeat(200), language: 'ar' }),
+    }, { ...baseEnv, AI: { run } });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ text: 'اشرح دورة الماء' });
+    expect(run).toHaveBeenCalledWith('@cf/openai/whisper-large-v3-turbo', {
+      audio: 'A'.repeat(200),
+      language: 'ar',
+      task: 'transcribe',
+    });
+    expect(finishAiQuota).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      'reservation-1',
+      expect.objectContaining({ status: 'success', provider: 'workers-ai', model: '@cf/openai/whisper-large-v3-turbo' }),
+    );
+  });
+
+  it('returns 503 for transcription when the AI binding is absent', async () => {
+    const response = await app.request('/api/orgs/org-1/ai/transcribe', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ audio: 'A'.repeat(200), language: 'ar' }),
+    }, baseEnv);
+
+    expect(response.status).toBe(503);
+    expect(reserveAiQuota).not.toHaveBeenCalled();
+  });
+
   it('exposes usage and provider status without leaking provider keys', async () => {
     getAiQuotaSnapshot.mockResolvedValue({
       enabled: true,
