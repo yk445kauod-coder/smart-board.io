@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from './Icon';
 import { Sheet } from './ui';
 import { ComposableMap, Geographies, Geography, Graticule, Sphere, ZoomableGroup, Marker } from 'react-simple-maps';
 import { EGYPT, ATLAS_PRESETS, WORLD_PINS } from '../data/atlas';
@@ -54,7 +55,7 @@ const AtlasPanel: React.FC<AtlasPanelProps> = ({ open, onClose, language, onPlac
   return (
     <Sheet open={open} onClose={onClose} title={
       <span className="inline-flex items-center gap-2">
-        <span className="material-symbols-rounded text-primary">map</span>
+        <Icon name="map" className="text-primary" />
         {t('الأطلس التفاعلي', 'Interactive Atlas')}
       </span>
     } maxW="max-w-5xl">

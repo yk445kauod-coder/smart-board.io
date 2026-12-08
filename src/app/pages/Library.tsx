@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { BookOpen, Library } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api';
 import { useAuth } from '../auth';
@@ -85,7 +86,7 @@ export function LibraryPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">المكتبة</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><Library className="h-6 w-6 text-emerald-700" aria-hidden="true" />المكتبة</h1>
           <p className="text-sm text-slate-500">احفظ سبورتك كقالب وأعد استخدامها في أي مشروع.</p>
         </div>
         {canWrite && projects.length > 0 && (
@@ -104,7 +105,7 @@ export function LibraryPage() {
 
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="font-semibold text-slate-700">المكتبة فارغة</p>
+          <p className="flex items-center justify-center gap-2 font-semibold text-slate-700"><BookOpen className="h-5 w-5 text-emerald-700" aria-hidden="true" />المكتبة فارغة</p>
           <p className="mt-1 text-sm text-slate-500">من داخل أي سبورة اضغط أيقونة المكتبة لحفظ نسخة هنا.</p>
         </div>
       ) : (

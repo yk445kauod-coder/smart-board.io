@@ -38,6 +38,44 @@ const client = baseUrl ? (createAuthClient(baseUrl) as unknown as AuthClientLike
 
 export const authConfigured = Boolean(client);
 
+export const authBaseUrl = baseUrl;
+
+function authEndpoint(path: string): string {
+  return `${baseUrl.replace(/\/$/, '')}${path}`;
+}
+
+async function authJson(path: string, body: unknown): Promise<Record<string, unknown>> {
+  if (!baseUrl) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
+  const response = await fetch(authEndpoint(path), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => {
+    throw new Error('تعذّر الاتصال بخدمة الدخول. تحقق من الشبكة ثم أعد المحاولة.');
+  });
+  const payload = await response.json().catch(() => null) as Record<string, unknown> | null;
+  if (!response.ok) {
+    const message = typeof payload?.message === 'string' ? payload.message : '';
+    if (/invalid token|expired/i.test(message)) throw new Error('رابط استعادة كلمة المرور غير صالح أو منتهي الصلاحية.');
+    throw new Error('تعذّر إكمال العملية. حاول مرة أخرى.');
+  }
+  return payload ?? {};
+}
+
+/** Sends the Neon Auth reset email. The API intentionally answers the same
+ * way for unknown emails so the form cannot be used to enumerate accounts. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await authJson('/request-password-reset', {
+    email: email.trim(),
+    redirectTo: `${window.location.origin}/reset-password`,
+  });
+}
+
+export async function resetPassword(token: string, password: string): Promise<void> {
+  await authJson('/reset-password', { token, newPassword: password });
+}
+
 function readEmailVerified(user: Record<string, unknown>): boolean | null {
   if (typeof user.emailVerified === 'boolean') return user.emailVerified;
   if (typeof user.email_verified === 'boolean') return user.email_verified;
@@ -134,6 +172,7 @@ export interface SignupConsent {
 
 interface AuthContextValue {
   user: SessionUser | null;
+  verificationRequired: boolean;
   token: string | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
@@ -168,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const refreshing = useRef<Promise<string | null> | null>(null);
 
   const refreshToken = useCallback(async (): Promise<string | null> => {
@@ -241,6 +281,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token, refreshToken]);
 
   useEffect(() => {
+    void apiFetch<{ verificationRequired?: boolean }>('/api/config')
+      .then((config) => setVerificationRequired(Boolean(config.verificationRequired)))
+      .catch(() => { /* keep the permissive default; the API still enforces its own flag */ });
+  }, []);
+
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial async fetch
     void refresh();
   }, [refresh]);
@@ -265,13 +311,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw new Error(error);
       const session = await client.getSession().catch(() => null);
       const sessionUser = extractUser(session);
-      const needsVerification = needsEmailVerification(result) || (sessionUser ? !sessionUser.emailVerified : false);
+      const needsVerification = verificationRequired && (needsEmailVerification(result) || (sessionUser ? !sessionUser.emailVerified : false));
       await refresh();
       return { needsVerification };
     } catch (error) {
       throw authError(error);
     }
-  }, [refresh]);
+  }, [refresh, verificationRequired]);
 
   const signUp = useCallback(async (email: string, password: string, name: string, consent?: SignupConsent) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
@@ -283,7 +329,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await client.signUp.email({ email, password, name });
       const error = extractError(result);
       if (error) throw new Error(error);
-      const needsVerification = needsEmailVerification(result);
+      const needsVerification = verificationRequired && needsEmailVerification(result);
       if (consent) savePendingConsent(consent);
       await refresh();
       if (consent && !needsVerification) {
@@ -294,7 +340,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       throw authError(error);
     }
-  }, [refresh]);
+  }, [refresh, verificationRequired]);
 
   const sendVerificationEmail = useCallback(async (email: string) => {
     if (!client) throw new Error('إعداد المصادقة غير مكتمل (VITE_NEON_AUTH_BASE_URL)');
@@ -351,8 +397,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token]);
 
   const value = useMemo(
-    () => ({ user, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh }),
-    [user, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh],
+    () => ({ user, verificationRequired, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh }),
+    [user, verificationRequired, token, loading, signIn, signUp, sendVerificationEmail, verifyEmail, signOut, deleteAccount, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

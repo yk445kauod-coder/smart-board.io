@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { BoardDoc } from '../shared/board/model';
 import type { OrgKind, Role } from '../shared/auth/roles';
 import type { AdminBillingRow, AdminBillingUpdate, BillingSnapshot, Plan } from '../shared/billing/model';
+import { splitOnboardingValues, type OnboardingInput, type OrgOnboarding } from '../shared/onboarding/model';
 import {
   ActivationCodeSchema,
   ActivationRedeemResultSchema,
@@ -31,7 +32,10 @@ import {
   liveEvents,
   memberships,
   orgBilling,
+  orgClasses,
   organizations,
+  orgProfiles,
+  orgSubjects,
   plans,
   projects,
   storageBudget,
@@ -409,6 +413,132 @@ export async function createOrg(
     });
   });
   return { id: orgId, name: input.name, kind: input.kind, role: 'owner' };
+}
+
+/** Owners can rename a workspace or change its kind; the API restricts this to `org.manage`. */
+export async function updateOrg(
+  pool: Pool,
+  ctx: OrgContext,
+  input: { name?: string; kind?: OrgKind },
+): Promise<OrgSummary> {
+  return withOrg(pool, ctx, async (db) => {
+    const [row] = await db
+      .update(organizations)
+      .set({ ...input, updatedAt: new Date() })
+      .where(eq(organizations.id, ctx.orgId))
+      .returning();
+    if (!row) throw new RepoError(404, 'not_found', 'organisation not found');
+    await db.insert(auditLog).values({
+      orgId: ctx.orgId,
+      actorUserId: ctx.userId,
+      action: 'org.update',
+      target: ctx.orgId,
+      meta: { name: row.name, kind: row.kind },
+    });
+    return { id: row.id, name: row.name, kind: row.kind as OrgKind, role: ctx.role };
+  });
+}
+
+function toOnboardingProfile(row: {
+  orgId: string;
+  role: string;
+  subject: string;
+  grades: string;
+  goal: string;
+  skipped: boolean;
+  completedAt: Date | null;
+  updatedAt: Date;
+}): NonNullable<OrgOnboarding['profile']> {
+  return {
+    orgId: row.orgId,
+    role: row.role as NonNullable<OrgOnboarding['profile']>['role'],
+    subject: row.subject,
+    grades: row.grades,
+    goal: row.goal,
+    skipped: row.skipped,
+    completedAt: row.completedAt?.toISOString() ?? null,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function getOrgOnboarding(pool: Pool, ctx: OrgContext): Promise<OrgOnboarding> {
+  return withOrg(pool, ctx, async (db) => {
+    const [profile] = await db.select().from(orgProfiles).where(eq(orgProfiles.orgId, ctx.orgId)).limit(1);
+    const classes = await db
+      .select({ id: orgClasses.id, name: orgClasses.name })
+      .from(orgClasses)
+      .where(eq(orgClasses.orgId, ctx.orgId))
+      .orderBy(asc(orgClasses.name));
+    const subjects = await db
+      .select({ id: orgSubjects.id, name: orgSubjects.name })
+      .from(orgSubjects)
+      .where(eq(orgSubjects.orgId, ctx.orgId))
+      .orderBy(asc(orgSubjects.name));
+    return { profile: profile ? toOnboardingProfile(profile) : null, classes, subjects };
+  });
+}
+
+/** Idempotent onboarding upsert. Classes and subjects are additive so a
+ * later edit never removes records a school already started using. */
+export async function saveOrgOnboarding(pool: Pool, ctx: OrgContext, input: OnboardingInput): Promise<OrgOnboarding> {
+  return withOrg(pool, ctx, async (db) => {
+    const now = new Date();
+    const [profile] = await db
+      .insert(orgProfiles)
+      .values({
+        orgId: ctx.orgId,
+        role: input.role,
+        subject: input.subject,
+        grades: input.grades,
+        goal: input.goal,
+        skipped: input.skipped,
+        completedAt: now,
+        updatedBy: ctx.userId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: orgProfiles.orgId,
+        set: {
+          role: input.role,
+          subject: input.subject,
+          grades: input.grades,
+          goal: input.goal,
+          skipped: input.skipped,
+          completedAt: now,
+          updatedBy: ctx.userId,
+          updatedAt: now,
+        },
+      })
+      .returning();
+    if (!profile) throw new RepoError(500, 'onboarding_write_failed', 'onboarding could not be saved');
+
+    for (const name of splitOnboardingValues(input.grades)) {
+      await db.insert(orgClasses).values({ orgId: ctx.orgId, name, createdBy: ctx.userId }).onConflictDoNothing();
+    }
+    for (const name of splitOnboardingValues(input.subject, 6)) {
+      await db.insert(orgSubjects).values({ orgId: ctx.orgId, name, createdBy: ctx.userId }).onConflictDoNothing();
+    }
+
+    const classes = await db
+      .select({ id: orgClasses.id, name: orgClasses.name })
+      .from(orgClasses)
+      .where(eq(orgClasses.orgId, ctx.orgId))
+      .orderBy(asc(orgClasses.name));
+    const subjects = await db
+      .select({ id: orgSubjects.id, name: orgSubjects.name })
+      .from(orgSubjects)
+      .where(eq(orgSubjects.orgId, ctx.orgId))
+      .orderBy(asc(orgSubjects.name));
+
+    await db.insert(auditLog).values({
+      orgId: ctx.orgId,
+      actorUserId: ctx.userId,
+      action: 'org.onboarding',
+      target: ctx.orgId,
+      meta: { role: input.role, skipped: input.skipped, subject: input.subject, grades: input.grades },
+    });
+    return { profile: toOnboardingProfile(profile), classes, subjects };
+  });
 }
 
 export async function resolveUserId(pool: Pool, ctx: OrgContext, email: string): Promise<string | null> {

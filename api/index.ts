@@ -22,6 +22,7 @@ import {
   revokeBoardShares,
   createLibraryItem,
   createOrg,
+  updateOrg,
   createProject,
   deleteAccountData,
   deleteAuthUser,
@@ -32,6 +33,7 @@ import {
   getBoard,
   getConsent,
   getMembership,
+  getOrgOnboarding,
   getProject,
   healthCheck,
   listAudit,
@@ -80,6 +82,7 @@ import {
   removeMember,
   resolveUserId,
   saveConsent,
+  saveOrgOnboarding,
   updateBoard,
   updateMemberRole,
   updateProject,
@@ -113,6 +116,7 @@ import {
 import { hashActivationCode, randomActivationCode } from '../shared/admin/code';
 import type { ProviderOverrides } from '../shared/ai/provider-settings';
 import { isPlatformAdmin } from '../shared/auth/platform';
+import { OnboardingInput as OnboardingInputSchema } from '../shared/onboarding/model';
 import { streamSSE } from 'hono/streaming';
 import { codeForStatus, isDatabaseUnavailable, isKnownErrorCode } from '../shared/errors';
 
@@ -156,7 +160,7 @@ app.use('*', cors({
     return allowed.includes(origin) ? origin : undefined;
   },
   credentials: true,
-  allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization'],
   exposeHeaders: ['x-request-id'],
   maxAge: 86400,
@@ -216,6 +220,10 @@ function permit(action: Action): MiddlewareHandler<AppEnv> {
 }
 
 const OrgCreate = z.object({ name: z.string().trim().min(1).max(120), kind: z.enum(ORG_KINDS) });
+const OrgUpdate = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  kind: z.enum(['school', 'center', 'independent', 'shared']).optional(),
+}).refine((value) => Boolean(value.name || value.kind), 'at least one field is required');
 const MemberAdd = z.object({ email: z.string().trim().toLowerCase().email().max(254), role: z.enum(ROLES) });
 const MemberRole = z.object({ role: z.enum(ROLES) });
 const ProjectCreate = z.object({ title: z.string().trim().min(1).max(200), description: z.string().max(2000).default('') });
@@ -265,6 +273,11 @@ app.get('/health', async (c) => {
     return c.json({ ok: false, db: false, time: new Date().toISOString() }, 503);
   }
 });
+
+app.get('/api/config', (c) => c.json({
+  verificationRequired: c.env.REQUIRE_VERIFIED_EMAIL === '1',
+  authConfigured: Boolean(c.env.NEON_AUTH_BASE_URL && c.env.NEON_AUTH_JWKS_URL),
+}));
 
 app.get('/api/health', async (c) => {
   try {
@@ -463,6 +476,8 @@ app.post('/api/admin/payments', requireAuth, async (c) => {
 app.post('/api/admin/orgs/:orgId/preview', requireAuth, async (c) => {
   requirePlatformAdmin(c);
   limit(c, 'admin-preview', 30, 60_000);
+  const features = await featureMap(pool(c), c.get('user').id);
+  if (!features.admin_impersonation) throw new HTTPException(403, { message: 'admin_impersonation_disabled' });
   const orgId = z.string().uuid().parse(c.req.param('orgId'));
   return c.json({ preview: await adminOrgPreview(pool(c), c.get('user').id, orgId) });
 });
@@ -563,12 +578,25 @@ app.post('/api/orgs/:orgId/activate', permit('org.manage'), async (c) => {
 });
 
 
+app.patch('/api/orgs/:orgId', permit('org.manage'), async (c) => {
+  const body = await jsonBody(c, OrgUpdate);
+  return c.json({ org: await updateOrg(pool(c), c.get('org'), body) });
+});
+
 app.get('/api/orgs/:orgId', async (c) => {
   const org = c.get('org');
   const all = await listOrgs(pool(c), org.userId);
   const found = all.find((o) => o.id === org.orgId);
   if (!found) throw new HTTPException(404, { message: 'organisation not found' });
   return c.json({ org: found });
+});
+
+app.get('/api/orgs/:orgId/onboarding', async (c) => c.json(await getOrgOnboarding(pool(c), c.get('org'))));
+
+app.put('/api/orgs/:orgId/onboarding', permit('project.write'), async (c) => {
+  limit(c, 'onboarding', 30, 60_000, c.get('user').id);
+  const body = await jsonBody(c, OnboardingInputSchema);
+  return c.json(await saveOrgOnboarding(pool(c), c.get('org'), body));
 });
 
 async function requireAiEnabled(c: Context<AppEnv>): Promise<void> {

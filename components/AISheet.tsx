@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Icon } from './Icon';
 import { ChatMessage, LessonMode, KnowledgeDoc, SearchSource } from '../types';
 import { sanitizeHtml } from '../lib/sanitize';
 import { MButton, Spinner, IconBtn } from './ui';
@@ -115,28 +116,28 @@ const AISheet: React.FC<AISheetProps> = ({
     <div className="bg-white rounded-t-3xl shadow-elev-12 flex flex-col max-h-[72vh]" dir={isAr ? 'rtl' : 'ltr'}>
       {/* Header */}
       <div className="px-6 pt-5 pb-3 border-b border-slate-100 flex items-center gap-3 bg-gradient-to-r from-slate-900 via-[#080D1E] to-slate-950 text-white rounded-t-3xl">
-        <div className="w-11 h-11 rounded-2xl bg-[#00E5FF] text-slate-950 flex items-center justify-center shadow-lg relative">
-          <span className="material-symbols-rounded text-2xl ms-fill">smart_toy</span>
-          <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-[#00E5FF] rounded-full border-2 border-slate-900 animate-pulse" />
+        <div className="w-11 h-11 rounded-2xl bg-[#e8b45a] text-slate-950 flex items-center justify-center shadow-lg relative">
+          <Icon name="smart_toy" className="text-2xl ms-fill" />
+          <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-[#e8b45a] rounded-full border-2 border-slate-900 animate-pulse" />
         </div>
         <div className="flex-1">
           <h2 className={`font-bold text-lg leading-tight text-white flex items-center gap-2 ${isAr ? 'font-display-ar' : 'font-display'}`}>
             {isAr ? 'المعلم الذكي — المساعد التفاعلي' : 'AI Classroom Assistant'}
-            <span className="pixel-badge bg-[#00E5FF]/20 text-[#00E5FF] border-[#00E5FF]/40 text-[10px] px-2 py-0.5">LIVE</span>
+            <span className="pixel-badge bg-[#e8b45a]/20 text-[#e8b45a] border-[#e8b45a]/40 text-[10px] px-2 py-0.5">LIVE</span>
           </h2>
           <p className="text-xs text-cyan-200/80">
             {isAr ? 'يتحكم بالسبورة ويشرح ويبني الدروس تفاعليًا' : 'Controls whiteboard, explains & builds lessons interactively'}
           </p>
         </div>
         {docs.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00E5FF]/20 text-cyan-200 border border-[#00E5FF]/30 text-xs font-medium">
-            <span className="material-symbols-rounded text-sm">menu_book</span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e8b45a]/20 text-cyan-200 border border-[#e8b45a]/30 text-xs font-medium">
+            <Icon name="menu_book" className="text-sm" />
             {isAr ? `${docs.length} RAG` : `${docs.length} RAG`}
           </span>
         )}
         {loadVectorMemories().length > 0 && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#00E5FF]/20 text-cyan-200 border border-[#00E5FF]/30 text-xs font-medium" title="Forever Vector Memory">
-            <span className="material-symbols-rounded text-sm">memory</span>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#e8b45a]/20 text-cyan-200 border border-[#e8b45a]/30 text-xs font-medium" title="Forever Vector Memory">
+            <Icon name="memory" className="text-sm" />
             {isAr ? `${loadVectorMemories().length} ذاكرة` : `${loadVectorMemories().length} Mem`}
           </span>
         )}
@@ -160,7 +161,7 @@ const AISheet: React.FC<AISheetProps> = ({
         ))}
         {sources.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" dir="auto">
-            <span className="material-symbols-rounded text-sm text-primary">travel_explore</span>
+            <Icon name="travel_explore" className="text-sm text-primary" />
             {sources.map((source) => (
               <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="max-w-[220px] truncate rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] text-primary hover:bg-primary/10" title={source.snippet || source.title}>
                 {source.title}
@@ -189,7 +190,7 @@ const AISheet: React.FC<AISheetProps> = ({
               mode === qm.mode ? 'bg-primary text-white' : 'bg-surface-variant/60 text-on-surface/70 hover:bg-surface-variant'
             }`}
           >
-            <span className="material-symbols-rounded text-sm">{qm.icon}</span>
+            <Icon name={qm.icon} className="text-sm" />
             {qm.mode}
           </button>
         ))}
@@ -199,22 +200,22 @@ const AISheet: React.FC<AISheetProps> = ({
       <div className="px-4 pt-2 flex items-center gap-2 overflow-x-auto scroll-thin" dir={isAr ? 'rtl' : 'ltr'}>
         {onNewBoard && (
           <button onClick={onNewBoard} className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 whitespace-nowrap">
-            <span className="material-symbols-rounded text-sm">add_box</span>{isAr ? 'سبورة جديدة' : 'New board'}
+            <Icon name="add_box" className="text-sm" />{isAr ? 'سبورة جديدة' : 'New board'}
           </button>
         )}
         {onContinue && (
           <button onClick={onContinue} disabled={isLoading} className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 disabled:opacity-40 whitespace-nowrap">
-            <span className="material-symbols-rounded text-sm">play_circle</span>{isAr ? 'أكمل' : 'Continue'}
+            <Icon name="play_circle" className="text-sm" />{isAr ? 'أكمل' : 'Continue'}
           </button>
         )}
         {isLoading && onStop && (
           <button onClick={onStop} className="flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 whitespace-nowrap">
-            <span className="material-symbols-rounded text-sm">stop_circle</span>{isAr ? 'إيقاف' : 'Stop'}
+            <Icon name="stop_circle" className="text-sm" />{isAr ? 'إيقاف' : 'Stop'}
           </button>
         )}
         {onDurationChange && (
           <label className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 whitespace-nowrap">
-            <span className="material-symbols-rounded text-sm">timer</span>
+            <Icon name="timer" className="text-sm" />
             <select value={durationMinutes} onChange={(e) => onDurationChange(Number(e.target.value))} className="bg-transparent outline-none">
               {[5, 10, 15, 20, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} {isAr ? 'د' : 'min'}</option>)}
             </select>
@@ -222,7 +223,7 @@ const AISheet: React.FC<AISheetProps> = ({
         )}
         {onAudienceChange && (
           <button onClick={() => onAudienceChange(audience === 'class' ? 'student' : 'class')} className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 whitespace-nowrap">
-            <span className="material-symbols-rounded text-sm">{audience === 'class' ? 'groups' : 'person'}</span>
+            <Icon name={audience === 'class' ? 'groups' : 'person'} className="text-sm" />
             {audience === 'class' ? (isAr ? 'فصل' : 'Class') : (isAr ? 'طالب' : 'Student')}
           </button>
         )}
@@ -250,7 +251,7 @@ const AISheet: React.FC<AISheetProps> = ({
             aria-label="Send"
             className="mat-btn w-11 h-11 rounded-full bg-primary text-white shadow-elev-1 flex items-center justify-center disabled:opacity-40"
           >
-            <span className="material-symbols-rounded">arrow_upward</span>
+            <Icon name="arrow_upward" className="" />
           </button>
         </div>
       </div>

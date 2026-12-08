@@ -1893,3 +1893,216 @@ board after Neon Auth sign-in.
 **Consequences/limits:** `duplicate` copies only the node (not attached edges); panel actions
 open the existing workspaces rather than importing content. The marker is local-only and is
 cleared immediately.
+
+## ADR-106 — Account product at `/`, original agent inside `/studio` (2026-11-27)
+
+**Context:** The owner wants one commercial product with the modern landing, signup/login,
+OTP verification, smart onboarding, customisation, organisation accounts and `/admin`, while
+keeping the existing original-engine agent and board unchanged. The previous ADR made the
+original engine the `/` entry and left accounts at `/modern.html#/`.
+
+**Decision:**
+- `index.html` loads `modern.tsx`; `/` is the account product.
+- The original engine remains `App.tsx` + React Flow and is hosted at `/studio` (guest) and
+  `/app/studio` (authenticated) via a same-origin iframe (`StudioPage.tsx`).
+- The iframe shares Neon Auth cookies and `localStorage`; cloud links navigate the top window
+  so authentication and return paths are not trapped inside the frame.
+- `legacy.html` remains a standalone entry; `modern.html` remains a compatibility entry.
+
+**Alternatives rejected:** rewriting the board in the modern Konva renderer (changes the
+owner-approved agent UX and risks data loss); deleting the modern account app (loses
+org/admin); duplicating the landing/auth in the original engine (two sources of truth).
+
+**Consequences/limits:** the iframe adds a boundary that must be included in CSP and
+accessibility tests; the original board's mobile toolbar is still its own UI. No board or
+agent code was rewritten.
+
+## ADR-107 — Warm paper/teal/saffron design system with Lucide icons (2026-11-27)
+
+**Context:** The product mixed navy, cyan and emerald, used Material Symbols in the original
+chrome, and had no single design-token source. The owner asked for a new design system and
+new icons without changing the agent/board behaviour.
+
+**Decision:**
+- New tokens: paper `#F3EFE6`, board `#FBF8F1`, ink `#17202B`, teal `#0F766E`, saffron
+  `#E8B45A`, dark chrome `#0B1220`. Source: `brand-assets/design-tokens.*` and
+  `src/app/styles.css`.
+- Remap the legacy Tailwind `cyan-*` → saffron and `emerald-*` → teal so existing account
+  screens inherit the refresh without a high-risk class rewrite.
+- Replace Material Symbols with **Lucide** (`lucide-react`, ISC) through
+  `components/Icon.tsx`. No icon font is loaded by the new shell.
+- The studio keeps the original board's interaction model; only its chrome colours and icons
+  change.
+
+**Alternatives rejected:** adding another icon font (extra request, inconsistent metrics);
+rewriting every Tailwind class in one PR (large regression surface); keeping Material
+Symbols alongside Lucide (two visual languages).
+
+**Consequences/limits:** some original-engine drawing colours remain in `data/themes.ts`
+because they are board content, not chrome; the studio iframe still loads the legacy page's
+fonts. A future pass can remove the unused Material stylesheet once the legacy entry is
+retired.
+
+## ADR-108 — Clean BrowserRouter paths with a legacy hash bridge (2026-11-27)
+
+**Context:** The account shell used `HashRouter` so a static host needed no rewrites. The
+owner asked for a normal commercial product URL (`/login`, `/app/projects`, `/admin`) while
+old links in the legacy cloud panel, bookmarks and E2E fixtures still use `#/login`.
+
+**Decision:**
+- Use `BrowserRouter` for the account shell.
+- Before rendering, and on `hashchange`/`popstate`, rewrite any `#/...` fragment to the same
+  clean path with `history.replaceState`. Non-route anchors such as `#pricing` are untouched.
+- Keep `/modern.html` as a compatibility entry that redirects to `/`; keep `/legacy.html`
+  standalone.
+- Cloudflare Pages already has an SPA fallback (`public/_redirects`), and Vite preview serves
+  the same fallback.
+
+**Alternatives rejected:** hash-only URLs (poor sharing/SEO and a visible `#` on every link);
+dropping the bridge (breaks existing cloud-panel links and saved bookmarks).
+
+**Consequences/limits:** any future deployment host must preserve the SPA fallback; the
+service worker must keep serving `index.html` for navigation requests offline.
+
+## ADR-109 — Organisation-scoped onboarding profile (2026-11-27)
+
+**Context:** Onboarding was a local-only wizard (`localStorage`), so a second device or a
+returning teacher lost the chosen role, subject, grades and goal. The owner asked for the
+smart onboarding and customisation to be part of the account product.
+
+**Decision:**
+- Add `org_profiles` (one row per org, `org_id` primary key), `org_classes` and `org_subjects`
+  with `org_id`, RLS enabled and forced, and cascade delete from `orgs`.
+- Persist through `PUT /api/orgs/:orgId/onboarding` after the existing role check
+  (`project.write`); `GET` returns the profile and lists. Saves are idempotent upserts.
+- Keep the local draft as an offline fallback; never block onboarding if the API is older.
+- Log `org.onboarding` with only ids/counts, no student data.
+
+**Alternatives rejected:** a single JSON blob on `orgs` (harder to query/validate); a global
+user profile (breaks multi-org membership and RLS isolation).
+
+**Consequences/limits:** migration `0013` is additive; class/subject lists are replaced on
+each save (not append-only history). Existing local-only profiles are not migrated.
+
+## ADR-110 — Password recovery through Neon Auth endpoints (2026-11-27)
+
+**Context:** The login screen had no recovery path. Neon Auth exposes
+`POST /request-password-reset` and `POST /reset-password`; the client wrapper does not expose
+a typed reset method in this version.
+
+**Decision:**
+- Call the two documented Neon Auth endpoints from the browser with
+  `credentials: 'include'`; never put a service key in the client.
+- Always show the same success copy for a reset request, regardless of whether the email
+  exists, to prevent account enumeration.
+- Require at least 8 characters and a matching confirmation before posting the new password;
+  surface invalid/expired tokens with a link to request a new one.
+- `redirectTo` is `${origin}/reset-password`; the owner must allow that origin/path in the
+  Neon Auth project settings before production email delivery is considered tested.
+
+**Alternatives rejected:** building a custom reset-token table and email sender (duplicates
+Neon Auth, adds a paid email dependency); exposing the reset API through the Worker (extra
+hop and secret handling for no benefit).
+
+**Consequences/limits:** real inbox delivery and the allowed-redirect configuration are
+**untested** here; the E2E mocks the two endpoints. A leaked reset link is single-use and
+expires according to Neon Auth policy.
+
+## ADR-111 — “Launch ready” is an evidence gate, not a label (2026-11-27)
+
+**Context:** The owner asked for a commercially launchable product. Code polish can be
+completed locally, but live providers, legal review, production/staging separation and a
+restore drill cannot be proven in this runtime.
+
+**Decision:** Do not mark the product commercially launched until every item in
+`docs/PLAN.md` → `LAUNCH-GATE-01` has attached evidence. Keep working code-level items green
+and record the exact owner-only blockers in `STATE.md` and the PR body.
+
+**Consequences:** the PR may be mergeable as a launch-polish release while the product is
+still **not** certified for commercial launch. That distinction is intentional and must not
+be hidden in marketing copy.
+
+## ADR-112 — Admin impersonation is a read-only preview (2026-11-27)
+
+**Context:** The platform console offers an organisation preview for support. A true session
+takeover would expose student data and weaken account security.
+
+**Decision:** `POST /api/admin/orgs/:orgId/preview` returns aggregate counts and billing only,
+never a substitute session. It is platform-owner only, rate-limited, audited as
+`platform.org_preview`, and gated by the `admin_impersonation` feature flag.
+
+**Alternatives rejected:** minting a user session for the owner (irreversible audit and privacy
+risk); a hidden debug bypass (no audit trail).
+
+**Consequences:** support cannot act as the customer; they can inspect and then use the normal
+membership/invite path with the customer's consent.
+
+## ADR-113 — Same-origin framing for the studio iframe (2026-11-27)
+
+**Context:** `public/_headers` sent `X-Frame-Options: DENY` on every Pages response. The
+account shell embeds the original engine at `/legacy.html?studio=1` in a same-origin iframe,
+so Cloudflare Pages would have blocked the product's main studio surface even though local
+Vite preview does not apply `_headers`.
+
+**Decision:** send `X-Frame-Options: SAMEORIGIN`; keep `frame-ancestors` out of scope until a
+CSP is introduced. Add `tests/unit/static-headers.test.ts` so a future hardening pass cannot
+silently reintroduce `DENY`.
+
+**Alternatives rejected:** removing the header (clickjacking exposure); proxying the engine
+through a separate origin (extra deploy surface and cookie problems).
+
+## ADR-114 — The email-verification gate follows runtime config, not a client constant (2026-11-27)
+
+**Context:** The client always redirected unverified users to `/verify`, while the Worker
+gate was configurable and had been switched off to unblock signup when email delivery was not
+configured. That produced two sources of truth and could strand new accounts.
+
+**Decision:** expose `GET /api/config` with `verificationRequired` and `authConfigured`; the
+client follows it for sign-in and `/app`. Keep `REQUIRE_VERIFIED_EMAIL=0` in production and
+staging until a real Neon Auth verification email and the `/reset-password` allowlist are
+proven. The OTP screen and endpoints stay; enabling the gate is a one-variable change.
+
+**Alternatives rejected:** hard-coding `true` (locks every new account when email is not
+configured); hard-coding `false` (silently ignores the server gate); a client build flag
+(requires a redeploy to change policy).
+
+**Consequences/limits:** unverified accounts can use the app while the gate is off. This is a
+deliberate launch trade-off and must be revisited at `LAUNCH-GATE-01`. `GET /api/config` is
+public and exposes no secrets.
+
+## ADR-115 — Workspace kind is owner-editable, platform kind is not (2026-11-27)
+
+**Context:** Onboarding needs to create a shared/center workspace, and owners need to correct
+the workspace type later. The existing `ORG_KINDS` list also contains `platform`, which must
+never be selectable by a customer.
+
+**Decision:** `PATCH /api/orgs/:orgId` accepts only `school`, `center`, `independent` and
+`shared`, requires `org.manage`, and is audited. `platform` remains internal. The repository
+`updateOrg` is covered by the Neon isolation test.
+
+**Alternatives rejected:** allowing `ORG_KINDS` wholesale (a customer could claim platform
+status); a database-only edit (no audit, no UI, error-prone).
+
+**Consequences:** owners can rename and retype their workspace; platform provisioning stays
+with the platform owner. Kind changes do not migrate boards or billing automatically.
+
+
+## ADR-116 — Verification gate is 0 again until launch-gate email proof (2026-11-27)
+
+**Context:** ADR-078/079 recorded a 2026-12-06 switch to `REQUIRE_VERIFIED_EMAIL=1` after an
+SMTP test, but the runtime config in `wrangler-api.toml` and `.env.example` drifted back to
+`0`, and `account-deletion.spec.ts` was skipped in the regular suite. A new signup could be
+sent to `/verify` with no proven delivery path.
+
+**Decision:** the source of truth is `GET /api/config` → `verificationRequired`, and both
+production and staging set `REQUIRE_VERIFIED_EMAIL=0` until `LAUNCH-GATE-01` has evidence of
+real Neon Auth verification delivery and the `/reset-password` allowlist. The OTP screen,
+`sendVerificationOtp`, `verifyEmail`, and the server-side gate stay implemented; enabling the
+gate is one variable after the proof.
+
+**Alternatives rejected:** keeping `1` with untested delivery (locks every new account);
+removing the verification code (loses the path we will need).
+
+**Consequences:** unverified accounts can reach the app while the gate is off. This is a
+documented launch debt, not a claim that email verification is certified. The client must
+never hard-code the gate; it reads `/api/config`.
