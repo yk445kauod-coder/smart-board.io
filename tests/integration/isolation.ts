@@ -4,6 +4,7 @@ import {
   createBoard,
   createBoardShare,
   createProject,
+  updateOrg,
   ensureWorkspace,
   getConsent,
   getOrgOnboarding,
@@ -73,6 +74,10 @@ try {
 
   const ctxA = { orgId: orgA.id, userId: userA.id, role: 'owner' as const };
   const ctxB = { orgId: orgB.id, userId: userB.id, role: 'owner' as const };
+  const renamed = await updateOrg(pool, ctxA, { name: 'مساحة الاختبار', kind: 'shared' });
+  check('owner can rename and retype a workspace', renamed.name === 'مساحة الاختبار' && renamed.kind === 'shared');
+  const orgAfterUpdate = (await ensureWorkspace(pool, userA)).find((o) => o.id === orgA.id);
+  check('workspace update is persisted', orgAfterUpdate?.name === 'مساحة الاختبار' && orgAfterUpdate?.kind === 'shared');
   const freeBilling = await getBillingSnapshot(pool, ctxA);
   check('new org gets the free plan and an unlimited credit balance', freeBilling.plan?.id === 'free' && freeBilling.billing?.creditBalance === null);
   const unlimitedCharge = await consumeOrgCredit(pool, ctxA, 1, 'test_ai');

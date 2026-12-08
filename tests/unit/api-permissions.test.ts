@@ -39,6 +39,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
   { method: 'POST', path: '/api/orgs' },
   { method: 'POST', path: '/api/orgs/:orgId/activate' },
   { method: 'GET', path: '/api/orgs/:orgId' },
+  { method: 'PATCH', path: '/api/orgs/:orgId' },
   { method: 'GET', path: '/api/orgs/:orgId/onboarding' },
   { method: 'PUT', path: '/api/orgs/:orgId/onboarding' },
   { method: 'GET', path: '/api/orgs/:orgId/ai/providers' },
@@ -87,6 +88,7 @@ const PROTECTED: Array<{ method: string; path: string }> = [
 const PRIVILEGED: Array<{ method: string; path: string; action: string }> = [
   { method: 'GET', path: '/api/orgs/:orgId/billing', action: 'billing.read' },
   { method: 'PUT', path: '/api/orgs/:orgId/onboarding', action: 'project.write' },
+  { method: 'PATCH', path: '/api/orgs/:orgId', action: 'org.manage' },
   { method: 'GET', path: '/api/orgs/:orgId/members', action: 'members.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/activate', action: 'org.manage' },
   { method: 'POST', path: '/api/orgs/:orgId/ai/lesson', action: 'board.write' },
@@ -126,7 +128,7 @@ function declaredApiRoutes(): Array<{ method: string; path: string }> {
   for (const match of source.matchAll(/app\.(get|post|patch|put|delete)\(\s*'([^']+)'/g)) {
     const method = match[1]!.toUpperCase();
     const path = match[2]!;
-    if (!path.startsWith('/api') || path === '/api/health') continue;
+    if (!path.startsWith('/api') || path === '/api/health' || path === '/api/config') continue;
     routes.push({ method, path });
   }
   return routes;
@@ -155,7 +157,14 @@ describe('API permission gate', () => {
     }
   });
 
-  it('keeps public health out of the protected matrix', () => {
+  it('keeps public health and runtime config out of the protected matrix', () => {
     expect(PROTECTED.some((route) => route.path === '/api/health')).toBe(false);
+    expect(PROTECTED.some((route) => route.path === '/api/config')).toBe(false);
+  });
+
+  it('serves runtime config without a session', async () => {
+    const response = await app.request('/api/config', {}, env);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ verificationRequired: false, authConfigured: true });
   });
 });

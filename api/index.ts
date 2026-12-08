@@ -22,6 +22,7 @@ import {
   revokeBoardShares,
   createLibraryItem,
   createOrg,
+  updateOrg,
   createProject,
   deleteAccountData,
   deleteAuthUser,
@@ -219,6 +220,10 @@ function permit(action: Action): MiddlewareHandler<AppEnv> {
 }
 
 const OrgCreate = z.object({ name: z.string().trim().min(1).max(120), kind: z.enum(ORG_KINDS) });
+const OrgUpdate = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  kind: z.enum(['school', 'center', 'independent', 'shared']).optional(),
+}).refine((value) => Boolean(value.name || value.kind), 'at least one field is required');
 const MemberAdd = z.object({ email: z.string().trim().toLowerCase().email().max(254), role: z.enum(ROLES) });
 const MemberRole = z.object({ role: z.enum(ROLES) });
 const ProjectCreate = z.object({ title: z.string().trim().min(1).max(200), description: z.string().max(2000).default('') });
@@ -268,6 +273,11 @@ app.get('/health', async (c) => {
     return c.json({ ok: false, db: false, time: new Date().toISOString() }, 503);
   }
 });
+
+app.get('/api/config', (c) => c.json({
+  verificationRequired: c.env.REQUIRE_VERIFIED_EMAIL === '1',
+  authConfigured: Boolean(c.env.NEON_AUTH_BASE_URL && c.env.NEON_AUTH_JWKS_URL),
+}));
 
 app.get('/api/health', async (c) => {
   try {
@@ -567,6 +577,11 @@ app.post('/api/orgs/:orgId/activate', permit('org.manage'), async (c) => {
   return c.json(result);
 });
 
+
+app.patch('/api/orgs/:orgId', permit('org.manage'), async (c) => {
+  const body = await jsonBody(c, OrgUpdate);
+  return c.json({ org: await updateOrg(pool(c), c.get('org'), body) });
+});
 
 app.get('/api/orgs/:orgId', async (c) => {
   const org = c.get('org');
