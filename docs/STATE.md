@@ -47,10 +47,18 @@ sources to the server instead of the stale pre-search list.
 11 skipped; `db/extra.sql` applied to production successfully; Pages and Worker deployments
 completed.
 
+**Phase 2 — P2-RTR-04:** added `scripts/provider-benchmark.ts` and ran it against every
+configured provider. Only BlockRun produced a valid Arabic lesson (100/100, 12.3 s); Workers AI
+is out of its 10,000 daily neurons, OVH/OpenRouter returned 429, Kilo timed out, and
+Pollinations/Free.ai returned invalid lesson JSON. Report:
+`docs/benchmarks/providers-arabic-2026-12-08.md`.
+
 **Limits:**
 - Token counts are only present when a provider returns `usage`; some free/keyless providers do
   not. Streaming usage is captured only if the provider includes it in a chunk.
 - Browser TTS quality depends on installed device voices; no human Arabic voice evaluation yet.
+- Workers AI is exhausted for the current UTC day; production must rely on BlockRun until the
+  quota resets. This is a live availability risk, not a code bug.
 
 
 ## 3.17 Commercial polish: navigation, organisation editing, runtime auth config (2026-11-27)
