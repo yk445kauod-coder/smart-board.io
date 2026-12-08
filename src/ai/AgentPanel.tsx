@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardCommand, BoardDoc, BoardElement } from '../../shared/board/model';
 import { opsToCommands, type LessonScript, type LessonStep } from '../../shared/ai/protocol';
+import { citationCommands } from '../../shared/ai/citations';
 import { findFreeSpot } from '../../shared/board/geometry';
 import { diagramCommands, type DiagramKind, type RenderedDiagram } from '../board/diagrams';
 import { DiagramLab } from './DiagramLab';
@@ -273,12 +274,14 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     const controller = new AbortController();
     controllerRef.current = controller;
     setBusy(true);
+    let effectiveSources = sources;
     if (!pdfContext && sources.length === 0) {
       try {
         const found = await apiFetch<{ sources: Source[] }>(
           `/api/orgs/${orgId}/ai/search?q=${encodeURIComponent(effectivePrompt)}&lang=ar`,
           { token },
         );
+        effectiveSources = found.sources;
         setSources(found.sources);
         setSearchNotice(found.sources.length === 0 ? 'لم أجد مصادر كافية في ويكيبيديا. ارفع كتاب PDF أو أضف ملاحظاتك، وسأبني الدرس منها.' : null);
       } catch {
@@ -311,7 +314,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           doc: base,
           pdfText: pdfContext?.text,
           pdfPages: pdfContext?.pages,
-          sources: sources.map((source) => ({ title: source.title, url: source.url })),
+          sources: effectiveSources.map((source) => ({ title: source.title, url: source.url })),
         },
         onStep: (step, commands, stepIndex) => {
           setScript((previous) => ({
@@ -335,8 +338,14 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           setMeta({ provider: done.provider, model: done.model, latencyMs: done.latencyMs });
           if (agentControl) {
             void liveQueueRef.current
-              .then(() => diagramCommands(done.script, getDoc()))
-              .then((extras) => { if (extras.length > 0) onApply(extras); })
+              .then(async () => {
+                const extras = await diagramCommands(done.script, getDoc()).catch(() => []);
+                if (extras.length > 0) onApply(extras);
+                if (requested !== 'continue') {
+                  const citations = citationCommands(effectiveSources, getDoc());
+                  if (citations.length > 0) onApply(citations);
+                }
+              })
               .catch(() => undefined);
           }
         },
