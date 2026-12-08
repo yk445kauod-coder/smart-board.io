@@ -261,6 +261,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
 
   const generate = async (requested: GenerateMode = mode) => {
     if (!effectivePrompt || !token || busy) return;
+    const snapshot = getDoc();
     let replaceAll = false;
     if (requested === 'lesson' && getDoc().elements.length > 0) {
       replaceAll = window.confirm('السبورة فيها عناصر. اضغط «موافق» لمسح كل عناصر السبورة وبناء الدرس الجديد، أو «إلغاء» لإضافة الدرس فوقها.');
@@ -344,6 +345,10 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
       if (controller.signal.aborted) {
         setStopped(true);
       } else {
+        if (agentControl) {
+          await liveQueueRef.current.catch(() => undefined);
+          onApply([{ type: 'board.restore', doc: snapshot }]);
+        }
         setError(err instanceof ApiError
           ? errorMessage(err.code, err.detail, 'تعذّر توليد الدرس')
           : 'تعذّر توليد الدرس');

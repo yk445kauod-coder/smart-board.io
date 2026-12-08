@@ -25,7 +25,11 @@
 - `finish_ai_usage` now accepts `p_input_tokens`/`p_output_tokens` and writes them to
   `ai_usage`; absent values stay NULL. The old 5-argument function is dropped; defaults keep
   older callers working during rollout.
-- Evidence: `pnpm test` → 41 files / 233 tests passed; `pnpm typecheck` exit 0;
+- **P2-AGT-03 partial:** a failed stream now rolls the board back to the pre-generation snapshot.
+  New `board.restore` command carries a validated `BoardDoc`; the agent waits for the live-draw
+  queue before restoring, so no late step can overwrite the rollback. User-initiated stop still
+  keeps the partial board for «أكمل».
+- Evidence: `pnpm test` → 41 files / 234 tests passed; `pnpm typecheck` exit 0;
   `pnpm lint` 0 errors / 2 pre-existing warnings; `pnpm build` exit 0; `db/extra.sql` executed
   successfully inside a rolled-back production transaction.
 
