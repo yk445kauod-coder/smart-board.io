@@ -256,7 +256,7 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main>
+      <main className="overflow-x-hidden">
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 md:grid-cols-[1.05fr_.95fr] md:pb-24 md:pt-20">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/[0.07] px-3 py-1 text-[11px] font-medium text-cyan-200">

@@ -55,9 +55,9 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 
 const MOBILE_PRIMARY = [
   { to: '/app/projects', label: 'المشاريع' },
+  { to: '/app/studio', label: 'الاستوديو' },
   { to: '/app/library', label: 'المكتبة' },
   { to: '/app/files', label: 'الملفات' },
-  { to: '/app/knowledge', label: 'المعرفة' },
 ];
 
 interface MobileLink {
@@ -69,6 +69,7 @@ interface MobileLink {
 
 const MOBILE_MORE: MobileLink[] = [
   { to: '/app/studio', label: 'الاستوديو' },
+  { to: '/app/knowledge', label: 'قاعدة المعرفة' },
   { to: '/app/settings', label: 'المؤسسة' },
   { to: '/app/onboarding', label: 'المرشد' },
   { to: '/app/study', label: 'سبورتي' },

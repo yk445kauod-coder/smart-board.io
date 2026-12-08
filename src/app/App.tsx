@@ -5,6 +5,7 @@ import { AppLayout, RequireAuth } from './components/Shell';
 import { WorkspaceProvider } from './workspace';
 import { LandingPage } from './pages/Landing';
 import { LoginPage, SignupPage, VerifyEmailPage } from './pages/Auth';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordReset';
 import { ProjectsPage } from './pages/Projects';
 import { ProjectPage } from './pages/Project';
 import { LibraryPage } from './pages/Library';
@@ -51,9 +52,13 @@ export default function App() {
     <AuthProvider>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/modern.html" element={<Navigate to="/" replace />} />
+        <Route path="/index.html" element={<Navigate to="/" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/verify" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/board" element={<GuestBoardPage />} />
         <Route path="/studio" element={<StudioPage />} />
         <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
