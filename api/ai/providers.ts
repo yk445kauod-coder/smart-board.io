@@ -1,5 +1,5 @@
 import type { Env } from '../env';
-import type { AiTask, CompletionRequest, ProviderAdapter, ProviderCompletion } from '../../shared/ai/router';
+import type { AiTask, AiUsage, CompletionRequest, ProviderAdapter, ProviderCompletion } from '../../shared/ai/router';
 import { ModelRouter, ProviderError } from '../../shared/ai/router';
 import type { ProviderCatalogEntry, ProviderOverrides } from '../../shared/ai/provider-settings';
 import { isRetryableStatus } from '../../shared/errors';
@@ -27,6 +27,24 @@ function textFrom(payload: unknown): string {
     }
   }
   return '';
+}
+
+function tokenCount(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const count = Number(value);
+  return Number.isFinite(count) && count >= 0 ? Math.round(count) : undefined;
+}
+
+function usageFrom(payload: unknown): AiUsage | undefined {
+  if (!payload || typeof payload !== 'object') return undefined;
+  const record = payload as Record<string, unknown>;
+  const nested = record.result && typeof record.result === 'object' ? record.result as Record<string, unknown> : undefined;
+  const raw = (record.usage ?? nested?.usage) as Record<string, unknown> | undefined;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const inputTokens = tokenCount(raw.prompt_tokens ?? raw.input_tokens ?? raw.promptTokens ?? raw.inputTokens);
+  const outputTokens = tokenCount(raw.completion_tokens ?? raw.output_tokens ?? raw.completionTokens ?? raw.outputTokens);
+  if (inputTokens === undefined && outputTokens === undefined) return undefined;
+  return { inputTokens, outputTokens };
 }
 
 async function readSse(response: Response, onData: (data: string) => void): Promise<void> {
@@ -130,7 +148,7 @@ function workersAiAdapter(env: Env, modelOverride?: string): ProviderAdapter | n
         const result = await env.AI.run(model, body);
         const text = textFrom(result);
         if (!text) throw new ProviderError('Workers AI returned empty content', { code: 'empty_content', retryable: true });
-        return { text, provider: 'workers-ai', model };
+        return { text, provider: 'workers-ai', model, usage: usageFrom(result) };
       }
       const response = await providerFetch(
         'workers-ai',
@@ -149,7 +167,7 @@ function workersAiAdapter(env: Env, modelOverride?: string): ProviderAdapter | n
       if (!response.ok) throw providerFailure('workers-ai', response.status, payload);
       const text = textFrom(payload.result ?? payload);
       if (!text) throw new ProviderError('Workers AI returned empty content', { code: 'empty_content', retryable: true });
-      return { text, provider: 'workers-ai', model };
+      return { text, provider: 'workers-ai', model, usage: usageFrom(payload.result ?? payload) };
     },
   };
 }
@@ -224,7 +242,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
       if (!response.ok) throw providerFailure(config.id, response.status, payload);
       const text = textFrom(payload);
       if (!text) throw new ProviderError(`${config.id} returned empty content`, { code: 'empty_content', retryable: true });
-      return { text, provider: config.id, model: config.model };
+      return { text, provider: config.id, model: config.model, usage: usageFrom(payload) };
     },
     async stream(request: CompletionRequest, onDelta: (text: string) => void): Promise<ProviderCompletion> {
       const messages = config.compact && request.task === 'draw' ? compactLessonMessages(request.messages) : request.messages;
@@ -249,6 +267,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         throw providerFailure(config.id, response.status, payload);
       }
       let text = '';
+      let usage: AiUsage | undefined;
       await readSse(response, (data) => {
         let payload: Record<string, unknown> = {};
         try {
@@ -256,6 +275,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         } catch {
           return;
         }
+        usage = usageFrom(payload) ?? usage;
         const choices = payload.choices;
         if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== 'object') return;
         const delta = (choices[0] as Record<string, unknown>).delta;
@@ -267,7 +287,7 @@ function openAiCompatibleAdapter(config: OpenAiAdapterConfig): ProviderAdapter {
         }
       });
       if (!text) throw new ProviderError(`${config.id} returned empty stream`, { code: 'empty_stream', retryable: true });
-      return { text, provider: config.id, model: config.model };
+      return { text, provider: config.id, model: config.model, usage };
     },
   };
 }
@@ -314,7 +334,7 @@ function anthropicAdapter(config: { id: string; label: string; baseUrl: string; 
         : '';
       const text = anthropicText || textFrom(payload);
       if (!text) throw new ProviderError(`${config.id} returned empty content`, { code: 'empty_content', retryable: true });
-      return { text, provider: config.id, model: config.model };
+      return { text, provider: config.id, model: config.model, usage: usageFrom(payload) };
     },
   };
 }

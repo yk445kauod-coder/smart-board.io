@@ -1301,7 +1301,14 @@ export async function finishAiQuota(
   pool: Pool,
   ctx: OrgContext,
   id: string,
-  outcome: { status: 'success' | 'error'; provider: string; model: string; latencyMs: number },
+  outcome: {
+    status: 'success' | 'error';
+    provider: string;
+    model: string;
+    latencyMs: number;
+    inputTokens?: number;
+    outputTokens?: number;
+  },
 ): Promise<boolean> {
   return withOrg(pool, ctx, async (db) => {
     const result = await db.execute<{ finished: boolean }>(sql`
@@ -1310,7 +1317,9 @@ export async function finishAiQuota(
         ${outcome.status},
         ${outcome.provider},
         ${outcome.model},
-        ${Math.max(0, Math.round(outcome.latencyMs))}
+        ${Math.max(0, Math.round(outcome.latencyMs))},
+        ${outcome.inputTokens ?? null}::integer,
+        ${outcome.outputTokens ?? null}::integer
       ) as finished
     `);
     return result.rows[0]?.finished === true;

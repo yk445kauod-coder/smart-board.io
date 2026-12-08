@@ -559,7 +559,7 @@
 
 - [x] **P2-RTR-01** راوتر نماذج داخل Worker: adapter موحّد متوافق OpenAI، إضافة/إيقاف من الإعدادات. — `shared/ai/router.ts` + `api/ai/providers.ts` + **إدارة المنصة** `/app/admin/providers`: تفعيل/إيقاف، تغيير الموديل وBase URL والترتيب لكل المزودين، محفوظة في `ai_provider_config` (migration 0005) عبر security-definer functions. المفاتيح تبقى في Cloudflare secrets. production ما زال محكوماً بـ`AI_APPROVED_PROVIDERS`. اختبارات: 33 في `ai.test.ts` + 6 في `ai-route.test.ts` + auth matrix. (PR #48.)
 - [x] **P2-RTR-02** اختيار حسب المهمة + fallback على 429/5xx/رد غير صالح + circuit breaker. — 6 اختبارات Vitest للراوتر في `tests/unit/ai.test.ts` تغطي fallback، retry للتحقق، فتح الدائرة، وبوابة production.
-- [~] **P2-RTR-03** تتبع حصة كل مزود في Postgres (نجاح/فشل/توكنز/زمن). — جدول `ai_usage` + migration 0002 + RLS + عزل مختبر؛ التوكنز غير مسجلة بعد لأن الـ adapters لا تعيد `usage`.
+- [x] **P2-RTR-03** تتبع حصة كل مزود في Postgres (نجاح/فشل/توكنز/زمن). — جدول `ai_usage` + migration 0002 + RLS + عزل مختبر؛ المحولات تقرأ `usage` من OpenAI/Anthropic/Workers AI، والـ router يمرره، و`finish_ai_usage` يكتب `input_tokens`/`output_tokens` (NULL عند غيابها). اختبارات `ai.test.ts` 59 ناجحة (4 جديدة).
 - [ ] **P2-RTR-04** ترتيب الموديلات باختبار فعلي على دروس عربية وتوثيق النتائج. — لم يبدأ؛ لا مفاتيح في بيئة الاختبار.
 - [~] **P2-RTR-05** مراجعة شروط كل مزود (تجاري/أقل من 18/التدريب على البيانات) وتوثيقها؛ لا مزود غير واضح في production. — الجدول في `DECISIONS.md`؛ كل المزودين مقفولون في production حتى تعبئة `AI_APPROVED_PROVIDERS` بعد المراجعة.
 - [~] **P2-RTR-06** keyless adapters كطبقة احتياطية فقط. — **أُلغي بـADR-079**: صارت أساسية؛ اختبار Worker المنشور نجح (`blockrun`، 19.72s).

@@ -306,6 +306,8 @@ Set up this app on Neon.
 - البروتوكول: `shared/ai/protocol.ts` — `{title, say, ops}` على 1600×900 ثم `BoardCommand` واحد.
 - الواجهة: زر «المدرس الذكي» في `BoardEditor` → `src/ai/AgentPanel.tsx`؛ الصوت عبر `src/ai/speech.ts`.
 - الاستهلاك: جدول `ai_usage` + RLS + حدود يومية (300/مؤسسة، 60/مستخدم افتراضياً).
+  `input_tokens`/`output_tokens` تُكتب من `usage` الذي يعيده المزود (OpenAI/Anthropic/Workers AI)،
+  وتبقى NULL إذا لم يرسله المزود. `finish_ai_usage` الآن 7 وسائط مع defaults.
 - محلياً بلا مفاتيح: ضع `AI_MOCK=1` في `.dev.vars`. لا تضع مفاتيح في الريبو.
 - في production: `FEATURE_AI_AGENT=1` مطلوب، و`AI_APPROVED_PROVIDERS` بقائمة المزودين
   المراجَعين فقط؛ القائمة الفارغة تعني تعطيل الوكيل. لا `[ai]` binding في `wrangler-api.toml`

@@ -202,12 +202,16 @@ begin
 end;
 $$;
 
+drop function if exists public.finish_ai_usage(uuid, text, text, text, integer);
+
 create or replace function public.finish_ai_usage(
   p_id uuid,
   p_status text,
   p_provider text,
   p_model text,
-  p_latency integer
+  p_latency integer,
+  p_input_tokens integer default null,
+  p_output_tokens integer default null
 )
 returns boolean
 language plpgsql
@@ -239,7 +243,7 @@ begin
     where id = p_id and status = 'reserved';
   get diagnostics v_count = row_count;
   if v_count = 1 then
-    insert into ai_usage (org_id, user_id, provider, model, task, status, latency_ms)
+    insert into ai_usage (org_id, user_id, provider, model, task, status, latency_ms, input_tokens, output_tokens)
     values (
       v_org,
       v_user,
@@ -247,7 +251,9 @@ begin
       left(coalesce(p_model, 'none'), 160),
       v_task,
       p_status,
-      greatest(0, coalesce(p_latency, 0))
+      greatest(0, coalesce(p_latency, 0)),
+      case when p_input_tokens is null then null else greatest(0, p_input_tokens) end,
+      case when p_output_tokens is null then null else greatest(0, p_output_tokens) end
     );
   end if;
   return v_count = 1;
@@ -354,14 +360,14 @@ as $$
 $$;
 
 revoke all on function public.reserve_ai_usage(uuid, text, text, integer, integer, integer, integer) from public;
-revoke all on function public.finish_ai_usage(uuid, text, text, text, integer) from public;
+revoke all on function public.finish_ai_usage(uuid, text, text, text, integer, integer, integer) from public;
 revoke all on function public.release_ai_usage(uuid) from public;
 revoke all on function public.ai_quota_snapshot(uuid, text) from public;
 revoke all on function public.set_ai_enabled(boolean, text) from public;
 revoke all on function public.ai_is_enabled() from public;
 
 grant execute on function public.reserve_ai_usage(uuid, text, text, integer, integer, integer, integer) to app_user;
-grant execute on function public.finish_ai_usage(uuid, text, text, text, integer) to app_user;
+grant execute on function public.finish_ai_usage(uuid, text, text, text, integer, integer, integer) to app_user;
 grant execute on function public.release_ai_usage(uuid) to app_user;
 grant execute on function public.ai_quota_snapshot(uuid, text) to app_user;
 grant execute on function public.set_ai_enabled(boolean, text) to app_user;

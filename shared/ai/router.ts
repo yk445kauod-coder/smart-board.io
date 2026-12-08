@@ -17,17 +17,24 @@ export interface CompletionRequest {
   validate?: (text: string) => void;
 }
 
+export interface AiUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
 export interface CompletionResult {
   text: string;
   provider: string;
   model: string;
   latencyMs: number;
+  usage?: AiUsage;
 }
 
 export interface ProviderCompletion {
   text: string;
   provider: string;
   model: string;
+  usage?: AiUsage;
 }
 
 export interface ProviderAdapter {
