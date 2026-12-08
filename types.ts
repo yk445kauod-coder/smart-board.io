@@ -205,8 +205,12 @@ export type BoardAction =
   | { action: 'addSticky'; content: string; x?: number; y?: number; color?: string }
   | { action: 'addCode'; code: string; language?: string; x?: number; y?: number }
   | { action: 'connect'; from: string; to: string; label?: string }
-  | { action: 'update'; id: string; text?: string; content?: string; title?: string; color?: string; items?: string[] }
+  | { action: 'update'; id: string; text?: string; content?: string; title?: string; color?: string; items?: string[]; x?: number; y?: number }
   | { action: 'remove'; id: string }
+  | { action: 'duplicate'; id: string; x?: number; y?: number }
+  | { action: 'openPdf' }
+  | { action: 'openScience' }
+  | { action: 'openAtlas' }
   | { action: 'newBoard'; title?: string }
   | { action: 'setTheme'; theme: BoardTheme };
 

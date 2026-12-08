@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textToBoardCommands } from '../../services/ai/omnirouter/providers';
 import { BOARD_W, layoutCommands } from '../../services/ai/omnirouter/boardSchema';
+import type { BoardAction } from '../../types';
 
 describe('compact lesson protocol', () => {
   it('normalises short op names used by the compact prompt', () => {
@@ -17,6 +18,18 @@ describe('compact lesson protocol', () => {
     ]);
     expect((commands[0] as { text?: string }).text).toBe('دورة الماء');
     expect((commands[3] as { shapeType?: string }).shapeType).toBe('rectangle');
+  });
+
+  it('accepts copy and panel actions and leaves their positions alone', () => {
+    const commands = textToBoardCommands(JSON.stringify([
+      { action: 'duplicate', id: 'note-1', x: 120, y: 140 },
+      { action: 'openPdf' },
+      { action: 'openScience' },
+      { action: 'openAtlas' },
+    ]));
+    expect(commands.map((command) => command.action)).toEqual(['duplicate', 'openPdf', 'openScience', 'openAtlas']);
+    const laid = layoutCommands(commands as BoardAction[]);
+    expect(laid).toEqual(commands);
   });
 
   it('lays out Arabic content from the right edge', () => {

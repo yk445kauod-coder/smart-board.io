@@ -243,6 +243,14 @@ export const normalizeBoardCommand = (raw: unknown): BoardAction | null => {
     new_board: 'newBoard',
     setTheme: 'setTheme',
     set_theme: 'setTheme',
+    duplicate: 'duplicate',
+    copy: 'duplicate',
+    openPdf: 'openPdf',
+    open_pdf: 'openPdf',
+    openScience: 'openScience',
+    open_science: 'openScience',
+    openAtlas: 'openAtlas',
+    open_atlas: 'openAtlas',
   };
   const compactType = type;
   const canonical = aliases[type] || type;
@@ -327,7 +335,8 @@ export const textToBoardCommands = (text: string): BoardAction[] => {
     'addWordArt', 'addNote', 'addText', 'addList', 'addComparison', 'addEquation',
     'addTable', 'addImage', 'addShape', 'addSticky', 'addMindMap', 'addFlowchart',
     'addTimeline', 'addDiagram', 'addArrow', 'addLine', 'addCode', 'addAtlas',
-    'addPeriodic', 'connect', 'update', 'remove', 'newBoard', 'setTheme',
+    'addPeriodic', 'connect', 'update', 'remove', 'duplicate', 'openPdf', 'openScience',
+    'openAtlas', 'newBoard', 'setTheme',
   ]);
   return cmds
     .map(normalizeBoardCommand)
