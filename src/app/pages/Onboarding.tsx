@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { emptyDoc } from '../../../shared/board/model';
 import { can } from '../../../shared/auth/roles';
@@ -8,8 +8,9 @@ import { useWorkspace } from '../workspace';
 import { ErrorNote, Splash } from '../components/Shell';
 import { messageFromError } from '../../../shared/errors';
 import type { BoardSummary, Project } from '../types';
+import type { OrgOnboarding, OnboardingRole } from '../../../shared/onboarding/model';
 
-type RoleChoice = 'teacher' | 'center' | 'student';
+type RoleChoice = OnboardingRole;
 
 const ROLE_CARDS: Array<{ id: RoleChoice; title: string; body: string; icon: string }> = [
   { id: 'teacher', title: 'مدرّس', body: 'مساحة شخصية، موادك، صفوفك، وسبورة لكل درس.', icon: '✦' },
@@ -51,17 +52,41 @@ export function OnboardingPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ project: Project; board: BoardSummary } | null>(null);
+  const [saved, setSaved] = useState(false);
   const canCreate = org ? can(org.role, 'project.write') : false;
   const guide = GUIDES[role];
   const roleTitle = useMemo(() => ROLE_CARDS.find((item) => item.id === role)?.title ?? '', [role]);
 
-  const finish = (skip = false) => {
+  useEffect(() => {
+    if (!orgId || !token) return;
+    let cancelled = false;
+    void apiFetch<OrgOnboarding>(`/api/orgs/${orgId}/onboarding`, { token })
+      .then((data) => {
+        if (cancelled || !data.profile) return;
+        setRole(data.profile.role);
+        setSubject(data.profile.subject);
+        setGrades(data.profile.grades);
+        setGoal(data.profile.goal);
+        setSaved(true);
+      })
+      .catch(() => { /* an older API deployment must not block onboarding */ });
+    return () => { cancelled = true; };
+  }, [orgId, token]);
+
+  const finish = async (skip = false) => {
     if (orgId) localStorage.setItem(storageKey(orgId), JSON.stringify({ role, subject, grades, goal, skipped: skip, at: Date.now() }));
+    if (!orgId || !token || !canCreate) return;
+    await apiFetch(`/api/orgs/${orgId}/onboarding`, {
+      method: 'PUT',
+      token,
+      body: { role, subject, grades, goal, skipped: skip },
+    });
+    setSaved(true);
   };
 
   const createWorkspace = async () => {
     if (!orgId || !token || !canCreate || role === 'student') {
-      finish();
+      await finish();
       setStep(3);
       return;
     }
@@ -80,7 +105,7 @@ export function OnboardingPage() {
           method: 'POST', token, body: { projectId: project.id, title: 'سبورة الترحيب', doc: emptyDoc('سبورة الترحيب') },
         })).board;
       setCreated({ project, board });
-      finish();
+      await finish();
       setStep(3);
     } catch (err) {
       setError(messageFromError(err, 'تعذّر تجهيز مساحة العمل'));
@@ -127,7 +152,7 @@ export function OnboardingPage() {
           </div>
           {orgs.length > 1 && <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">لديك أكثر من مساحة عمل. المرشد يخص المساحة المختارة الآن: {org.name}.</p>}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={() => { finish(true); navigate('/app/projects'); }} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-600">تخطي المرشد</button>
+            <button type="button" onClick={() => { void finish(true).then(() => navigate('/app/projects')).catch((err: unknown) => setError(messageFromError(err, 'تعذّر حفظ إعدادات المرشد'))); }} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-600">تخطي المرشد</button>
             <button type="button" onClick={() => setStep(2)} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white">التالي</button>
           </div>
         </section>
@@ -166,7 +191,7 @@ export function OnboardingPage() {
               <h2 className="text-lg font-bold text-slate-900">دليلك السريع</h2>
               <p className="mt-1 text-sm text-slate-500">{roleTitle} · {subject || 'بدون مادة'} · {grades || 'كل الصفوف'}</p>
             </div>
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">جاهز</span>
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">{saved ? 'محفوظ في مساحة العمل' : 'جاهز'}</span>
           </div>
           <ol className="mt-5 grid gap-3 md:grid-cols-3">
             {guide.map((item) => (

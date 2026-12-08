@@ -32,6 +32,7 @@ import {
   getBoard,
   getConsent,
   getMembership,
+  getOrgOnboarding,
   getProject,
   healthCheck,
   listAudit,
@@ -80,6 +81,7 @@ import {
   removeMember,
   resolveUserId,
   saveConsent,
+  saveOrgOnboarding,
   updateBoard,
   updateMemberRole,
   updateProject,
@@ -113,6 +115,7 @@ import {
 import { hashActivationCode, randomActivationCode } from '../shared/admin/code';
 import type { ProviderOverrides } from '../shared/ai/provider-settings';
 import { isPlatformAdmin } from '../shared/auth/platform';
+import { OnboardingInput as OnboardingInputSchema } from '../shared/onboarding/model';
 import { streamSSE } from 'hono/streaming';
 import { codeForStatus, isDatabaseUnavailable, isKnownErrorCode } from '../shared/errors';
 
@@ -156,7 +159,7 @@ app.use('*', cors({
     return allowed.includes(origin) ? origin : undefined;
   },
   credentials: true,
-  allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization'],
   exposeHeaders: ['x-request-id'],
   maxAge: 86400,
@@ -569,6 +572,14 @@ app.get('/api/orgs/:orgId', async (c) => {
   const found = all.find((o) => o.id === org.orgId);
   if (!found) throw new HTTPException(404, { message: 'organisation not found' });
   return c.json({ org: found });
+});
+
+app.get('/api/orgs/:orgId/onboarding', async (c) => c.json(await getOrgOnboarding(pool(c), c.get('org'))));
+
+app.put('/api/orgs/:orgId/onboarding', permit('project.write'), async (c) => {
+  limit(c, 'onboarding', 30, 60_000, c.get('user').id);
+  const body = await jsonBody(c, OnboardingInputSchema);
+  return c.json(await saveOrgOnboarding(pool(c), c.get('org'), body));
 });
 
 async function requireAiEnabled(c: Context<AppEnv>): Promise<void> {
