@@ -40,7 +40,8 @@ export function pickArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesis
 
 const getAudioContext = (): AudioContext => {
   if (!audioContext || audioContext.state === 'closed') {
-    audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const webkit = (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    audioContext = new (window.AudioContext ?? webkit)();
   }
   return audioContext;
 };
