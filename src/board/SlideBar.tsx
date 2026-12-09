@@ -6,10 +6,11 @@ interface SlideBarProps {
   readOnly?: boolean;
   onExportPdf?: () => void;
   onExportImages?: () => void;
+  onExportSvg?: () => void;
   exporting?: boolean;
 }
 
-export function SlideBar({ doc, onCommand, readOnly = false, onExportPdf, onExportImages, exporting = false }: SlideBarProps) {
+export function SlideBar({ doc, onCommand, readOnly = false, onExportPdf, onExportImages, onExportSvg, exporting = false }: SlideBarProps) {
   const slides = doc.slides.length > 0 ? doc.slides : [{
     id: 'slide-1', title: '', background: doc.background, elements: doc.elements, document: doc.document, mode: 'canvas' as const,
   }];
@@ -50,6 +51,7 @@ export function SlideBar({ doc, onCommand, readOnly = false, onExportPdf, onExpo
 
       <div className="mr-auto flex items-center gap-1">
         <button type="button" className="slide-btn-wide" onClick={onExportImages} disabled={!onExportImages || exporting} aria-label="تصدير صور">صور</button>
+        <button type="button" className="slide-btn-wide" onClick={onExportSvg} disabled={!onExportSvg || exporting} aria-label="تصدير SVG">SVG</button>
         <button type="button" className="slide-btn-wide bg-slate-900 text-white hover:bg-slate-800" onClick={onExportPdf} disabled={!onExportPdf || exporting} aria-label="تصدير PDF">{exporting ? 'جارٍ…' : 'PDF'}</button>
       </div>
     </div>

@@ -1790,3 +1790,11 @@ GitHub CI     → android.yml run 47575434778 success (11m); artifact + release 
   AI neurons are exhausted for the current UTC day.
 - **P2-VIS-05, P2-LRN-01, P2-COL-01, P2-EXP-01:** not implemented in this session.
 - **Launch gate G-08/G-09:** physical pen/device and human legal review remain open.
+
+
+**Phase 2 — P2-EXP-01 (SVG part):** added a pure SVG exporter (`src/board/exportSvg.ts`) and wired
+«SVG» into the board toolbar and the slide bar. It renders strokes, text with RTL/wrapping,
+shapes, arrows, sticky notes, tool/interactive cards, and https/data images; `javascript:` image
+URLs fall back to a placeholder. `tests/unit/svg-export.test.ts` covers every element type and
+escaping; `tests/e2e/slides-export.spec.ts` downloads a real `.svg` and checks its contents.
+**Remaining:** a dedicated full-screen presentation mode is still not implemented.
