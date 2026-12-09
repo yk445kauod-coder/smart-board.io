@@ -281,6 +281,7 @@ export function BoardEditor({
   const editorInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [scale, setScale] = useState(1);
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
+  const [presenting, setPresenting] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const sizeRef = useRef(size);
   useEffect(() => { sizeRef.current = size; }, [size]);
@@ -766,6 +767,42 @@ export function BoardEditor({
     setStagePos({ x: (size.width - BOARD_WIDTH * nextScale) / 2, y: (size.height - BOARD_HEIGHT * nextScale) / 2 });
   };
 
+  const startPresenting = () => {
+    setPresenting(true);
+    requestAnimationFrame(fitToContent);
+    void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+
+  const stopPresenting = () => {
+    setPresenting(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  };
+
+  useEffect(() => {
+    if (!presenting) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        stopPresenting();
+        return;
+      }
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const total = Math.max(doc.slides.length, 1);
+      if (total < 2) return;
+      const direction = event.key === 'ArrowLeft' ? 1 : -1;
+      const next = Math.min(Math.max(doc.activeSlide + direction, 0), total - 1);
+      if (next !== doc.activeSlide) run({ type: 'board.slide.select', index: next });
+    };
+    const onFullscreen = () => {
+      if (!document.fullscreenElement) setPresenting(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onFullscreen);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFullscreen);
+    };
+  }, [presenting, doc.activeSlide, doc.slides.length, run]);
+
   const fitToContent = () => {
     if (doc.elements.length === 0) {
       fitBoard();
@@ -1155,7 +1192,7 @@ export function BoardEditor({
   );
 
   return (
-    <div className="board-shell bg-slate-100" data-element-count={doc.elements.length} data-scale={scale.toFixed(2)} data-mode={doc.mode} data-slide-count={doc.slides.length}>
+    <div className="board-shell bg-slate-100" data-element-count={doc.elements.length} data-scale={scale.toFixed(2)} data-mode={doc.mode} data-slide-count={doc.slides.length} data-presenting={presenting ? 'true' : undefined}>
       <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-2 py-1.5 sm:hidden">
         {onBack && (
           <button type="button" onClick={onBack} className="tool-btn shrink-0 !text-slate-700 hover:!bg-slate-100" aria-label="رجوع">
@@ -1251,6 +1288,11 @@ export function BoardEditor({
           <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={() => void exportDeck('svg')} disabled={exporting} aria-label="تنزيل SVG" title="تنزيل SVG">
             <Icon name="svg" className="h-5 w-5" />
           </button>
+          {!readOnly && (
+            <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={startPresenting} aria-label="وضع العرض" title="وضع العرض">
+              <Icon name="live" className="h-5 w-5" />
+            </button>
+          )}
           {!readOnly && onPdfOpen && (
             <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={onPdfOpen} aria-label="PDF Lab" title="PDF Lab">
               <Icon name="pdf" className="h-5 w-5" />
@@ -1383,6 +1425,34 @@ export function BoardEditor({
         )}
       </div>
 
+      {presenting && (
+        <div className="present-controls" dir="rtl" aria-label="أدوات العرض">
+          <button
+            type="button"
+            onClick={() => run({ type: 'board.slide.select', index: Math.max(0, doc.activeSlide - 1) })}
+            disabled={doc.slides.length < 2 || doc.activeSlide === 0}
+            className="rounded-full bg-white/90 px-4 py-2 text-lg font-bold text-slate-800 shadow-elev-3 disabled:opacity-40"
+            aria-label="الشريحة السابقة"
+          >
+            ›
+          </button>
+          <span className="rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-white" data-testid="present-counter">
+            {Math.min(doc.activeSlide + 1, Math.max(doc.slides.length, 1))} / {Math.max(doc.slides.length, 1)}
+          </span>
+          <button
+            type="button"
+            onClick={() => run({ type: 'board.slide.select', index: Math.min(Math.max(doc.slides.length, 1) - 1, doc.activeSlide + 1) })}
+            disabled={doc.slides.length < 2 || doc.activeSlide >= doc.slides.length - 1}
+            className="rounded-full bg-white/90 px-4 py-2 text-lg font-bold text-slate-800 shadow-elev-3 disabled:opacity-40"
+            aria-label="الشريحة التالية"
+          >
+            ‹
+          </button>
+          <button type="button" onClick={stopPresenting} className="rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-elev-3" aria-label="خروج من العرض">
+            خروج
+          </button>
+        </div>
+      )}
       {(doc.mode === 'slides' || doc.slides.length > 1) && (
         <SlideBar
           doc={doc}
@@ -1627,6 +1697,7 @@ export function BoardEditor({
                 {mobileAction('تصغير', 'zoom-out', () => zoomBy(1 / 1.2))}
                 {mobileAction('تكبير', 'zoom-in', () => zoomBy(1.2))}
                 {mobileAction('ملاءمة', 'fit', fitToContent)}
+                {!readOnly && mobileAction('عرض', 'live', startPresenting)}
               </div>
             )}
           </div>

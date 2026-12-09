@@ -120,6 +120,33 @@
   overflow: hidden;
 }
 
+.board-shell[data-presenting='true'] > :not(.board-canvas-wrap):not(.present-controls) {
+  display: none;
+}
+
+.board-shell[data-presenting='true'] .board-canvas-wrap {
+  position: fixed;
+  inset: 0;
+  padding-left: 0 !important;
+  background: #0b1220;
+}
+
+.present-controls {
+  position: fixed;
+  z-index: 60;
+  inset-inline: 0;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.present-controls > * {
+  pointer-events: auto;
+}
+
 .board-toolbar > * {
   flex-shrink: 0;
 }
