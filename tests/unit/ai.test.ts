@@ -502,6 +502,16 @@ describe('AI router', () => {
     expect(homework[0]?.content).toContain('الحلول والإرشادات');
   });
 
+  it('builds a diagnose-explain-practice cycle for the diagnose mode', () => {
+    const messages = buildLessonMessages({ prompt: 'الكسور', mode: 'diagnose' });
+    const system = messages[0]?.content ?? '';
+    expect(system).toContain('شخّص فهم الطالب');
+    expect(system).toContain('3 أسئلة قصيرة متدرجة');
+    expect(system).toContain('تمرين موجه');
+    expect(system).toContain('تمرين مستقل');
+    expect(system).toContain('الإجابات النموذجية');
+  });
+
   it('grounds a lesson in PDF page markers when PDF text is supplied', () => {
     const messages = buildLessonMessages({
       prompt: 'ابنِ درساً من الملف',

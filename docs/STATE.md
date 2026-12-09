@@ -1798,3 +1798,14 @@ shapes, arrows, sticky notes, tool/interactive cards, and https/data images; `ja
 URLs fall back to a placeholder. `tests/unit/svg-export.test.ts` covers every element type and
 escaping; `tests/e2e/slides-export.spec.ts` downloads a real `.svg` and checks its contents.
 **Remaining:** a dedicated full-screen presentation mode is still not implemented.
+
+
+**Phase 2 — P2-LRN-01 (diagnose + local progress):** added the `diagnose` lesson mode end to end:
+the shared prompt enforces a 6–8 step diagnose → gap → mini-explain → guided practice →
+independent practice → summary cycle, the API accepts `mode: "diagnose"`, and the agent panel
+exposes a «تشخيص» card. Lesson progress is saved after every streamed step in
+`localStorage` (`tab_lesson_progress_v1`); an incomplete lesson shows a resume banner with
+«أكمل» (calls the existing `continue` mode) and «تجاهل». Completed lessons are not offered as
+resumable. Unit tests cover the prompt and the progress store.
+**Remaining:** progress is local to the browser and keyed by board title; cross-device sync and a
+stable board id are still open.
