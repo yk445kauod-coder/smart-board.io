@@ -1809,3 +1809,10 @@ exposes a «تشخيص» card. Lesson progress is saved after every streamed ste
 resumable. Unit tests cover the prompt and the progress store.
 **Remaining:** progress is local to the browser and keyed by board title; cross-device sync and a
 stable board id are still open.
+
+
+**Phase 2 — P2-EXP-01 (presentation mode):** added a full-screen presentation state to
+`BoardEditor`. It hides the header, toolbars, and slide bar with a CSS `data-presenting` rule,
+expands the canvas to `inset: 0`, requests the Fullscreen API (CSS fallback when denied), and
+shows a floating RTL control bar with previous/next/exit. Arrow keys and Escape are handled.
+`tests/e2e/presentation.spec.ts` enters and exits the mode and checks the counter.
