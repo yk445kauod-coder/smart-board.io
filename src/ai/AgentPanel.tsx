@@ -14,6 +14,7 @@ import { streamLesson } from './stream';
 import { appendTranscript, createSpeechRecognizer, type SpeechRecognizer } from './recognition';
 import { createWhisperRecorder, type WhisperRecorder } from './transcribe';
 import { createLessonClock, formatLessonClock, type LessonClock } from './lessonClock';
+import { clearLessonProgress, loadLessonProgress, saveLessonProgress, type LessonProgress } from './lessonProgress';
 import type { PdfSelection } from '../pdf/PdfLab';
 
 interface AgentPanelProps {
@@ -45,7 +46,7 @@ interface Source {
   extract: string;
 }
 
-type TeacherMode = 'lesson' | 'document' | 'exam' | 'questions' | 'homework';
+type TeacherMode = 'lesson' | 'document' | 'exam' | 'questions' | 'homework' | 'diagnose';
 type GenerateMode = TeacherMode | 'continue';
 
 const TEACHER_MODES: Array<{ id: TeacherMode; label: string; action: string; placeholder: string }> = [
@@ -54,6 +55,7 @@ const TEACHER_MODES: Array<{ id: TeacherMode; label: string; action: string; pla
   { id: 'exam', label: 'امتحان', action: 'أنشئ الامتحان', placeholder: 'مثال: امتحان على الكسور للصف الخامس، 20 درجة' },
   { id: 'questions', label: 'أسئلة', action: 'ولّد الأسئلة', placeholder: 'مثال: 12 سؤالاً متدرجاً على دورة الماء' },
   { id: 'homework', label: 'واجب', action: 'حضّر الواجب', placeholder: 'مثال: واجب منزلي على جمع الكسور مع معايير التصحيح' },
+  { id: 'diagnose', label: 'تشخيص', action: 'ابدأ التشخيص', placeholder: 'مثال: شخّص فهم الطالب للكسور ثم علّمه الفرق بين البسط والمقام' },
 ];
 const MODE_META = Object.fromEntries(TEACHER_MODES.map((mode) => [mode.id, mode])) as Record<TeacherMode, (typeof TEACHER_MODES)[number]>;
 
@@ -82,6 +84,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   const [interim, setInterim] = useState('');
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [agentControl, setAgentControl] = useState(true);
+  const [resume, setResume] = useState<LessonProgress | null>(() => loadLessonProgress());
   const [useKnowledge, setUseKnowledge] = useState(true);
   const [agentLog, setAgentLog] = useState<AgentLogEntry[]>([]);
   const [diagramOpen, setDiagramOpen] = useState(false);
@@ -101,7 +104,9 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
         ? `ولّد أسئلة من محتوى ملف ${pdfContext.title}`
         : mode === 'homework'
           ? `حضّر واجباً من محتوى ملف ${pdfContext.title}`
-          : `اشرح محتوى ملف ${pdfContext.title}`
+          : mode === 'diagnose'
+            ? `شخّص فهم الطالب في محتوى ملف ${pdfContext.title}`
+            : `اشرح محتوى ملف ${pdfContext.title}`
     : '');
 
   useEffect(() => {
@@ -230,6 +235,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     setBusy(false);
     setStopped(true);
     stopSpeaking();
+    setResume(loadLessonProgress());
   };
 
   const applyLive = (commands: BoardCommand[], focusKey?: number) => {
@@ -287,8 +293,9 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     setDiagramOpen(false);
   };
 
-  const generate = async (requested: GenerateMode = mode) => {
-    if (!effectivePrompt || !token || busy) return;
+  const generate = async (requested: GenerateMode = mode, overridePrompt?: string) => {
+    const requestPrompt = overridePrompt ?? effectivePrompt;
+    if (!requestPrompt || !token || busy) return;
     const snapshot = getDoc();
     let replaceAll = false;
     if (requested === 'lesson' && getDoc().elements.length > 0) {
@@ -305,7 +312,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     if (!pdfContext && sources.length === 0) {
       try {
         const found = await apiFetch<{ sources: Source[] }>(
-          `/api/orgs/${orgId}/ai/search?q=${encodeURIComponent(effectivePrompt)}&lang=ar`,
+          `/api/orgs/${orgId}/ai/search?q=${encodeURIComponent(requestPrompt)}&lang=ar`,
           { token },
         );
         effectiveSources = found.sources;
@@ -323,6 +330,8 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     if (requested !== 'continue') {
       setScript(null);
       setAgentLog([]);
+      clearLessonProgress();
+      setResume(null);
     }
     try {
       await streamLesson({
@@ -330,7 +339,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
         token,
         signal: controller.signal,
         body: {
-          prompt: effectivePrompt,
+          prompt: requestPrompt,
           durationMinutes: duration,
           audience,
           language: 'ar',
@@ -358,11 +367,29 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
             stepIndex,
           }]);
           if (agentControl) applyLive(commands, stepIndex);
+          saveLessonProgress({
+            title: getDoc().title || requestPrompt.slice(0, 80),
+            stepIndex,
+            total: 0,
+            mode: requested,
+            updatedAt: Date.now(),
+          });
           speak(step.say, { interrupt: false });
         },
         onDone: (done) => {
           setScript(done.script);
           setMeta({ provider: done.provider, model: done.model, latencyMs: done.latencyMs });
+          if (done.script.steps.length > 0) {
+            const completed = done.script.steps.length - 1;
+            saveLessonProgress({
+              title: getDoc().title || requestPrompt.slice(0, 80),
+              stepIndex: completed,
+              total: done.script.steps.length,
+              mode: requested,
+              updatedAt: Date.now(),
+            });
+            setResume(null);
+          }
           if (agentControl) {
             void liveQueueRef.current
               .then(async () => {
@@ -392,6 +419,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
     } finally {
       if (controllerRef.current === controller) controllerRef.current = null;
       setBusy(false);
+      setResume(loadLessonProgress());
     }
   };
 
@@ -408,6 +436,39 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
           <button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100">×</button>
         </div>
       </div>
+
+      {resume && !busy && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+          <p className="font-semibold">درس غير مكتمل: {resume.title}</p>
+          <p className="mt-0.5 text-amber-700">
+            توقفت عند الخطوة {resume.stepIndex + 1}{resume.total > 0 ? ` من ${resume.total}` : ''}.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const title = resume.title;
+                setResume(null);
+                setMode('lesson');
+                void generate('continue', `أكمل درس ${title} من حيث توقفت`);
+              }}
+              className="rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white hover:bg-amber-700"
+            >
+              أكمل
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearLessonProgress();
+                setResume(null);
+              }}
+              className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-100"
+            >
+              تجاهل
+            </button>
+          </div>
+        </div>
+      )}
 
       {diagramOpen && <DiagramLab onAdd={addDiagram} onClose={() => setDiagramOpen(false)} />}
 
