@@ -27,6 +27,7 @@ import { SimulationGallery } from './SimulationGallery';
 import { SlideBar } from './SlideBar';
 import { SimulationLayer } from './SimulationLayer';
 import { exportSlides } from './exportSlides';
+import { exportSvgSlides } from './exportSvg';
 import type { SimulationPreset } from './simulationPresets';
 
 export type SaveState = 'saved' | 'saving' | 'dirty' | 'offline' | 'error';
@@ -937,12 +938,14 @@ export function BoardEditor({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const exportDeck = useCallback(async (format: 'png' | 'pdf') => {
+  const exportDeck = useCallback(async (format: 'png' | 'pdf' | 'svg') => {
     setExporting(true);
     setExportNotice(null);
     try {
-      await exportSlides(doc, format, { onProgress: (done, total) => setExportNotice(`جارٍ تجهيز ${done} / ${total}…`) });
-      setExportNotice(format === 'pdf' ? 'تم تنزيل ملف PDF' : 'تم تنزيل الصور');
+      const onProgress = (done: number, total: number) => setExportNotice(`جارٍ تجهيز ${done} / ${total}…`);
+      if (format === 'svg') exportSvgSlides(doc, { onProgress });
+      else await exportSlides(doc, format, { onProgress });
+      setExportNotice(format === 'pdf' ? 'تم تنزيل ملف PDF' : format === 'svg' ? 'تم تنزيل ملفات SVG' : 'تم تنزيل الصور');
     } catch (error) {
       setExportNotice(error instanceof Error ? error.message : 'تعذّر التصدير');
     } finally {
@@ -1245,6 +1248,9 @@ export function BoardEditor({
           <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={download} aria-label="تنزيل صورة" title="تنزيل PNG">
             <Icon name="download" className="h-5 w-5" />
           </button>
+          <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={() => void exportDeck('svg')} disabled={exporting} aria-label="تنزيل SVG" title="تنزيل SVG">
+            <Icon name="svg" className="h-5 w-5" />
+          </button>
           {!readOnly && onPdfOpen && (
             <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={onPdfOpen} aria-label="PDF Lab" title="PDF Lab">
               <Icon name="pdf" className="h-5 w-5" />
@@ -1385,6 +1391,7 @@ export function BoardEditor({
           exporting={exporting}
           onExportPdf={() => void exportDeck('pdf')}
           onExportImages={() => void exportDeck('png')}
+          onExportSvg={() => void exportDeck('svg')}
         />
       )}
       {exportNotice && (
