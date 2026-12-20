@@ -56,3 +56,7 @@ dist-android/
 *.keystore
 
 *.idsig
+
+.env
+.env.*
+!.env.example
