@@ -19,6 +19,12 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
+    // The auth forms need a build-time base URL; e2e specs intercept the calls,
+    // so a placeholder keeps the app configured without a real endpoint.
+    env: {
+      ...(process.env as Record<string, string>),
+      VITE_NEON_AUTH_BASE_URL: process.env.VITE_NEON_AUTH_BASE_URL ?? 'https://auth.e2e.test',
+    },
     command: 'corepack pnpm build && corepack pnpm preview --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
