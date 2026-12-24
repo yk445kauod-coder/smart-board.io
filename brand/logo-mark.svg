@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="SmartBoard">
+  <rect width="128" height="128" rx="26" fill="#0b0f14"/>
+  <rect x="20" y="28" width="88" height="60" rx="8" fill="none" stroke="#22d3ee" stroke-width="10"/>
+    <path d="M64 88 V104" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"/>
+    <path d="M40 100 H88" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"/>
+    <path d="M38 72 C50 44 62 76 76 46 C82 34 90 40 92 36" fill="none" stroke="#a5f3fc" stroke-width="6" stroke-linecap="round"/>
+</svg>
