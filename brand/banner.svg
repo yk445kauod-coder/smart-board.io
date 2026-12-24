@@ -11,10 +11,10 @@
     <path d="M320 0 V640 M640 0 V640 M960 0 V640"/>
   </g>
   <g transform="translate(88 128) scale(2.5)">
-    <rect x="20" y="28" width="88" height="60" rx="8" fill="none" stroke="#22d3ee" stroke-width="10"/>
-    <path d="M64 88 V104" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"/>
-    <path d="M40 100 H88" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"/>
-    <path d="M38 72 C50 44 62 76 76 46 C82 34 90 40 92 36" fill="none" stroke="#a5f3fc" stroke-width="6" stroke-linecap="round"/>
+    <rect x="18" y="24" width="92" height="58" rx="8" fill="none" stroke="#22d3ee" stroke-width="8"/>
+    <path d="M64 82 V102 M40 102 H88" stroke="#22d3ee" stroke-width="8" stroke-linecap="round"/>
+    <path d="M32 70 C44 42 56 74 70 44" fill="none" stroke="#a5f3fc" stroke-width="7" stroke-linecap="round"/>
+    <path d="M70 44 L84 38 L78 52 Z" fill="#a5f3fc"/>
   </g>
   <text x="432" y="300" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="92" font-weight="700" letter-spacing="-2" fill="#f8fafc">SmartBoard</text>
   <text x="436" y="356" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="26" fill="#22d3ee">a classroom board an agent can draw on</text>

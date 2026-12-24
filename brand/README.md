@@ -23,7 +23,7 @@ it is the identity layer.
 
 ## Mark
 
-A board with one live stroke: the surface and the hand that moves on it.
+Bespoke construction, drawn for this project only: A board with one live stroke that ends in an agent cursor: something is writing on it.
 
 ## Rules
 
