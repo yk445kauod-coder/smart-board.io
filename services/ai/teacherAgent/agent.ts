@@ -282,8 +282,8 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
   return {
     ok: true,
     explanation: isAr
-      ? `جهّزت درس "${plan.title}" في ${plan.pages.length} صفحات. يمكنك التنقل بينها، والتراجع يعيد اللوحة كما كانت قبل الطلب.`
-      : `I prepared the lesson "${plan.title}" on ${plan.pages.length} pages. You can move between them; undo brings the board back to how it was before this request.`,
+      ? `جهّزت درس "${plan.title}" في ${plan.pages.length} صفحات. يمكنك التنقل بينها. التراجع لا يحذف الصفحات التي أُضيفت، ويتراجع فقط عن التعديلات التي تليها في الصفحة الحالية.`
+      : `I prepared the lesson "${plan.title}" on ${plan.pages.length} pages. You can move between them. Undo does not remove the pages that were added; it only reverts later edits on the current page.`,
     board: working,
     applied,
     dropped: 0,
