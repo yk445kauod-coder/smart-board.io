@@ -31,11 +31,13 @@ import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgen
 import { generateImageWithPollinations } from './services/geminiService';
 import { generateLesson } from './services/ai/assistant';
 import { searchWikipedia } from './services/search';
+import { boardKey, canRedo, canUndo, emptyHistory, recordHistory, redoHistory, undoHistory, type BoardHistory } from './services/boardHistory';
 import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider } from 'reactflow';
 
 import type { Connection, Edge, Node } from 'reactflow';
 
 type Slide = SlideData<Node<ElementData>, Edge>;
+type BoardSnapshot = { nodes: Node<ElementData>[]; edges: Edge[] };
 
 const THEME_IDS = THEME_LIST.map(t => t.id);
 
@@ -133,12 +135,9 @@ const AppContent: React.FC = () => {
   const [isGeometryOpen, setIsGeometryOpen] = useState(false);
   const [isCalcOpen, setIsCalcOpen] = useState(false);
 
-  // Undo/Redo stacks
-  const [history, setHistory] = useState<Array<{ nodes: Node<ElementData>[]; edges: Edge[] }>>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  const historyLock = useRef(false);
-  const lastNodes = useRef<Node<ElementData>[]>([]);
-  const lastEdges = useRef<Edge[]>([]);
+  // Undo/Redo: one step per settled change to the board (see services/boardHistory.ts)
+  const [history, setHistory] = useState<BoardHistory<BoardSnapshot>>(emptyHistory);
+  const historyPending = history.present === null;
 
   // Slides / Board mode
   const [boardMode, setBoardMode] = useState<BoardMode>('infinite');
@@ -172,6 +171,8 @@ const AppContent: React.FC = () => {
         if (Array.isArray(snapshot.edges)) setEdges(snapshot.edges);
       }
     } catch (e) { console.warn('Offline board restore failed', e); }
+    // The restored board is the starting point, not something to undo back to.
+    setHistory(emptyHistory());
     boardHydrated.current = true;
   }, [setNodes, setEdges]);
 
@@ -181,46 +182,29 @@ const AppContent: React.FC = () => {
     catch (e) { console.warn('Offline board save failed', e); }
   }, [nodes, edges]);
 
-  // Snapshot board state for undo/redo
+  // Record each settled change to the board as one undo step. A drag in progress is
+  // recorded once, when it ends. Undo/redo set the board to a recorded state, which
+  // then matches `present` and is not recorded again.
   useEffect(() => {
-    if (historyLock.current) return;
-    // Skip the very first run and no-change updates
-    if (lastNodes.current.length === 0 && lastEdges.current.length === 0) {
-      lastNodes.current = nodes;
-      lastEdges.current = edges;
-      return;
-    }
-    const same = JSON.stringify(lastNodes.current) === JSON.stringify(nodes) && JSON.stringify(lastEdges.current) === JSON.stringify(edges);
-    if (same) return;
-    lastNodes.current = nodes;
-    lastEdges.current = edges;
-    setHistory((prev) => {
-      const next = [...prev.slice(0, historyIndex + 1), { nodes, edges }];
-      return next.slice(-50);
-    });
-    setHistoryIndex((i) => Math.min(i + 1, 49));
-  }, [nodes, edges, historyIndex]);
+    if (nodes.some((node) => node.dragging)) return;
+    setHistory((h) => recordHistory(h, { nodes, edges }, (a, b) => boardKey(a.nodes, a.edges) === boardKey(b.nodes, b.edges)));
+  }, [nodes, edges, historyPending]);
 
   const handleUndo = useCallback(() => {
-    if (historyIndex < 0) return;
-    historyLock.current = true;
-    const target = history[historyIndex];
-    setNodes(target.nodes);
-    setEdges(target.edges);
-    setHistoryIndex((i) => i - 1);
-    setTimeout(() => { historyLock.current = false; }, 0);
-  }, [historyIndex, history, setNodes, setEdges]);
+    const next = undoHistory(history);
+    if (next === history || next.present === null) return;
+    setHistory(next);
+    setNodes(next.present.nodes);
+    setEdges(next.present.edges);
+  }, [history, setNodes, setEdges]);
 
   const handleRedo = useCallback(() => {
-    const next = historyIndex + 1;
-    if (next >= history.length) return;
-    historyLock.current = true;
-    const target = history[next];
-    setNodes(target.nodes);
-    setEdges(target.edges);
-    setHistoryIndex(next);
-    setTimeout(() => { historyLock.current = false; }, 0);
-  }, [historyIndex, history, setNodes, setEdges]);
+    const next = redoHistory(history);
+    if (next === history || next.present === null) return;
+    setHistory(next);
+    setNodes(next.present.nodes);
+    setEdges(next.present.edges);
+  }, [history, setNodes, setEdges]);
   
   // Set language and direction on root element
   useEffect(() => {
@@ -330,8 +314,7 @@ const AppContent: React.FC = () => {
     setNodes(target.nodes);
     setEdges(target.edges);
     setCurrentSlideIndex(index);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setTimeout(() => { slideSyncLock.current = false; }, 0);
   }, [slides, setNodes, setEdges]);
 
@@ -347,8 +330,7 @@ const AppContent: React.FC = () => {
     setNodes([]);
     setEdges([]);
     setCurrentSlideIndex(next.length - 1);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setTimeout(() => { slideSyncLock.current = false; }, 0);
   }, [slides, setNodes, setEdges]);
 
@@ -366,8 +348,7 @@ const AppContent: React.FC = () => {
       setNodes(target.nodes);
       setEdges(target.edges);
       setCurrentSlideIndex(targetIndex);
-      setHistory([]);
-      setHistoryIndex(-1);
+      setHistory(emptyHistory());
       setTimeout(() => { slideSyncLock.current = false; }, 0);
     } else if (index < currentSlideIndex) {
       setCurrentSlideIndex(i => i - 1);
@@ -877,8 +858,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     setCurrentSlideIndex(next.active);
     setNodes(active.nodes as unknown as Node<ElementData>[]);
     setEdges(active.edges as unknown as Edge[]);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setTimeout(() => { slideSyncLock.current = false; }, 0);
   }, [boardMode, slides, setNodes, setEdges]);
 
@@ -999,8 +979,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     if (typeof snapshot.penSize === 'number' && snapshot.penSize >= 2 && snapshot.penSize <= 24) setPenSize(snapshot.penSize);
     if (typeof snapshot.activeShape === 'string') setActiveShape(snapshot.activeShape);
     if (Array.isArray(snapshot.knowledgeDocs)) setKnowledgeDocs(snapshot.knowledgeDocs);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setView('board');
   }, [setNodes, setEdges]);
 
@@ -1169,8 +1148,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
             onClearBoard={handleClearBoard}
             onUndo={handleUndo}
             onRedo={handleRedo}
-            canUndo={historyIndex >= 0}
-            canRedo={historyIndex + 1 < history.length}
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
             language={settings.language}
             isMuted={isMuted}
             onToggleMute={() => setIsMuted(m => !m)}

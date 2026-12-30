@@ -262,6 +262,25 @@ export interface BoardEditorProps {
   focusStep?: number | null;
 }
 
+const VIEW_KEY_PREFIX = 'smartboard_view:';
+
+type SavedView = { scale: number; x: number; y: number };
+
+/** The zoom and pan the board had last time, so a reload keeps the same view. */
+function readSavedView(key: string): SavedView | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const view = JSON.parse(raw) as Partial<SavedView>;
+    const valid = typeof view.scale === 'number' && typeof view.x === 'number' && typeof view.y === 'number'
+      && Number.isFinite(view.scale) && Number.isFinite(view.x) && Number.isFinite(view.y)
+      && view.scale > 0.05 && view.scale < 5;
+    return valid ? { scale: view.scale as number, x: view.x as number, y: view.y as number } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function BoardEditor({
   initialDoc,
   title,
@@ -296,6 +315,13 @@ export function BoardEditor({
   const editorInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [scale, setScale] = useState(1);
   const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
+  const viewKey = VIEW_KEY_PREFIX + ((doc as { id?: string }).id ?? 'current');
+  const [savedView] = useState(() => readSavedView(viewKey));
+  const pendingView = useRef<SavedView | null>(savedView);
+  useEffect(() => {
+    try { localStorage.setItem(viewKey, JSON.stringify({ scale, x: stagePos.x, y: stagePos.y })); }
+    catch { /* storage full or blocked: the view is just not remembered */ }
+  }, [viewKey, scale, stagePos]);
   const [presenting, setPresenting] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const sizeRef = useRef(size);
@@ -309,6 +335,23 @@ export function BoardEditor({
   const [interactive, setInteractive] = useState<Extract<BoardElement, { kind: 'interactive' }> | null>(null);
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    moreMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMoreOpen(false);
+        moreButtonRef.current?.focus();
+      } else if (event.key === 'Tab') {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
   const [exporting, setExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
@@ -843,6 +886,13 @@ export function BoardEditor({
 
   // Phones read a lesson by width, not by shrinking a 16:9 page to 4px text.
   const fitInitial = () => {
+    const view = pendingView.current;
+    if (view) {
+      pendingView.current = null;
+      setScale(view.scale);
+      setStagePos(clampPos({ x: view.x, y: view.y }, view.scale, size));
+      return;
+    }
     if (size.width >= 640) {
       fitToContent();
       return;
@@ -1292,6 +1342,7 @@ export function BoardEditor({
               <button
                 type="button"
                 className="tool-btn !text-slate-700 hover:!bg-slate-100"
+                ref={moreButtonRef}
                 onClick={() => setMoreOpen((open) => !open)}
                 aria-label="إجراءات أخرى"
                 aria-haspopup="menu"
@@ -1303,7 +1354,19 @@ export function BoardEditor({
               {moreOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} aria-hidden="true" />
-                  <div role="menu" aria-label="إجراءات السبورة" className="absolute end-0 top-full z-40 mt-1 flex min-w-56 flex-col gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-elev-3">
+                  <div
+                    ref={moreMenuRef}
+                    role="menu"
+                    aria-label="إجراءات السبورة"
+                    onKeyDown={(event) => {
+                      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                      event.preventDefault();
+                      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
+                      const index = items.indexOf(document.activeElement as HTMLButtonElement);
+                      const step = event.key === 'ArrowDown' ? 1 : -1;
+                      items[(index + step + items.length) % Math.max(items.length, 1)]?.focus();
+                    }}
+                    className="absolute end-0 top-full z-40 mt-1 flex min-w-56 flex-col gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-elev-3">
                     <MenuItem label="نسخ" icon="copy" disabled={!selectedId} onPick={() => { duplicateSelected(); setMoreOpen(false); }} />
                     <MenuItem label="حذف" icon="trash" disabled={!selectedId} onPick={() => { deleteSelected(); setMoreOpen(false); }} />
                     {onSaveToLibrary && (
