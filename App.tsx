@@ -32,10 +32,17 @@ import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
+import { imageLoads } from './services/ai/teacherAgent/images';
 import { generateLesson } from './services/ai/assistant';
 import { searchWikipedia } from './services/search';
 import { boardKey, canRedo, canUndo, emptyHistory, recordHistory, redoHistory, undoHistory, type BoardHistory } from './services/boardHistory';
 import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider } from 'reactflow';
+
+/** Picture for the AI Teacher: shown only when the address really loads; otherwise a placeholder is placed. */
+const resolveTeacherImage = async (description: string): Promise<string | null> => {
+  const url = generateImageWithPollinations(description);
+  return (await imageLoads(url)) ? url : null;
+};
 
 import type { Connection, Edge, Node } from 'reactflow';
 
@@ -878,9 +885,12 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           materialNames: knowledgeDocs.map((d) => d.name).slice(0, 3),
           durationMinutes,
           audience,
+          teachingMode: lessonMode,
         },
         board: buildAgentBoard(),
         signal: controller.signal,
+        knowledgeDocs,
+        resolveImage: resolveTeacherImage,
       };
       const result = kind === 'lesson'
         ? await runLessonPlan(input, (done, total) => {
@@ -905,7 +915,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setAiProgress('');
       }
     }
-  }, [aiLang, aiIsAr, settings, knowledgeDocs, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard]);
+  }, [aiLang, aiIsAr, settings, knowledgeDocs, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, lessonMode]);
 
   const handleNewBoard = useCallback(() => {
     handleStopAI();

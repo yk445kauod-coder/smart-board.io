@@ -1,8 +1,11 @@
 import { z } from 'zod';
-import type { LessonRequest } from '../../../types';
+import type { KnowledgeDoc, LessonRequest } from '../../../types';
 import { askApiChat, askApiChatStream } from '../assistant';
 import { parseAgentReply, extractJsonObject } from './schema';
 import { applyAgentActions, type AgentBoard, type AgentNode } from './executor';
+import { buildTeacherMaterial } from './material';
+import { capBudget, checkDestructive, isExplicitClearRequest } from './guards';
+import { resolveImages, type ImageResolver } from './images';
 
 /**
  * The one central AI Teacher agent. It reads a compact summary of the board,
@@ -22,6 +25,8 @@ export interface AgentContext {
   materialNames?: string[];
   durationMinutes?: number;
   audience?: 'student' | 'class';
+  /** Lesson mode from onboarding (for example full lesson or quick explanation). */
+  teachingMode?: string;
 }
 
 export interface AgentTurnInput {
@@ -30,6 +35,10 @@ export interface AgentTurnInput {
   board: AgentBoard;
   signal?: AbortSignal;
   onProgress?: (text: string) => void;
+  /** The teacher's uploaded files. Relevant passages are added to the request. */
+  knowledgeDocs?: KnowledgeDoc[];
+  /** Turns a picture description into a loadable address, or null when it fails. */
+  resolveImage?: ImageResolver;
 }
 
 export interface AgentTurnResult {
@@ -39,6 +48,10 @@ export interface AgentTurnResult {
   applied: number;
   dropped: number;
   skipped: number;
+  /** Set when a destructive batch was held back until the teacher confirms. */
+  blocked?: 'destructive';
+  /** Teacher file names that were used for this reply. */
+  sources?: string[];
 }
 
 export const AGENT_TIMEOUT_MS = 50_000;
@@ -62,7 +75,8 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60):
   ];
   page.nodes.slice(0, maxItems).forEach((node) => {
     const text = elementText(node);
-    lines.push(`- id=${node.id} type=${node.type ?? 'unknown'} x=${Math.round(node.position.x)} y=${Math.round(node.position.y)}${text ? ` text="${text}"` : ''}`);
+    const group = typeof node.data.groupId === 'string' ? ' group=yes' : '';
+    lines.push(`- id=${node.id} type=${node.type ?? 'unknown'} x=${Math.round(node.position.x)} y=${Math.round(node.position.y)}${group}${text ? ` text="${text}"` : ''}`);
   });
   if (page.nodes.length > maxItems) lines.push(`... ${page.nodes.length - maxItems} more elements`);
   return lines.join('\n');
@@ -86,10 +100,12 @@ export function buildOnboardingLines(context: AgentContext): string[] {
   return lines;
 }
 
-export function buildAgentSystem(context: AgentContext): string {
+export type MaterialState = 'none' | 'matched' | 'nomatch';
+
+export function buildAgentSystem(context: AgentContext, material: MaterialState = 'none'): string {
   const isAr = isArabic(context.language);
   const replyLanguage = isAr ? 'Arabic (Modern Standard, classroom-friendly)' : 'English';
-  return [
+  const lines = [
     'You are the AI Teacher working as an operator of a classroom whiteboard.',
     `Teaching subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
     ...buildOnboardingLines(context),
@@ -106,18 +122,41 @@ export function buildAgentSystem(context: AgentContext): string {
     '{"type":"move","id":"<existing id>","dx":0,"dy":0}',
     '{"type":"delete","id":"<existing id>"}',
     '{"type":"arrange","ids":["<id>","<id>"],"direction":"row|column","gap":40}',
+    '{"type":"align","ids":["<id>","<id>"],"axis":"left|center|right|top|middle|bottom"}',
     '{"type":"addPage","title":"..."}',
+    'Diagrams (the board lays them out; give content only, never coordinates unless the teacher asked for a place):',
+    '{"type":"mindMap","center":"...","branches":[{"label":"...","children":["..."]}]}',
+    '{"type":"process","steps":["...","..."]}',
+    '{"type":"timeline","events":["...","..."]}',
+    '{"type":"comparison","headers":["...","..."],"rows":[["...","..."]]}',
+    '{"type":"numberLine","min":0,"max":10,"step":1}',
+    '{"type":"graph","xRange":[0,10],"yRange":[0,100],"xLabel":"...","yLabel":"...","points":[{"x":2,"y":4,"label":"..."}]}',
+    '{"type":"venn","first":{"label":"...","items":["..."]},"second":{"label":"...","items":["..."]},"both":["..."]}',
+    '{"type":"cycle","steps":["...","...","..."]}',
+    '{"type":"image","description":"short English description of a clear educational picture"}',
     'Rules:',
     '- To change, move or remove something already on the board, use its id from the board summary. Never duplicate it.',
+    '- An element marked group=yes belongs to a diagram; moving or deleting one of its parts moves or deletes the whole diagram.',
     '- Ids you invent for new elements are optional; flow node ids are local labels only.',
-    '- A lesson is not a poster: teach concrete ideas (definitions, facts, worked examples, questions). Use a flow or shapes when there are steps, causes or parts.',
+    '- A lesson is not a poster: teach concrete ideas (definitions, facts, worked examples, questions). Pick the diagram that fits: steps as process, parts or ideas as mindMap, sequence of events as timeline, differences as comparison, similar and different as venn, a repeating loop as cycle.',
+    '- Use at most one diagram per idea and at most two pictures per reply.',
+    '- Never delete more than four elements in one reply. Deleting everything on the page is only done when the teacher writes it explicitly.',
     '- No placeholders, no generic encouragement, no repeated titles. At most 25 actions.',
     '- For a simple question with no board change, return "actions": [] and answer in explanation.',
-  ].join('\n');
+  ];
+  if (material === 'matched') {
+    lines.push('- A block of teacher files is included. Base the facts on it when it is relevant, and name the file in the explanation in plain words (for example "from your file ..."). Do not mention searching, chunks or retrieval.');
+  } else if (material === 'nomatch') {
+    lines.push('- The teacher has uploaded files, but none of them matched this request. Do not claim the files say anything about it; answer from general knowledge and say so briefly.');
+  }
+  return lines.filter(Boolean).join('\n');
 }
 
-export function buildAgentUser(message: string, summary: string): string {
-  return ['Board summary (active page):', summary, '', 'Teacher request:', message].join('\n');
+export function buildAgentUser(message: string, summary: string, materialBlock = ''): string {
+  const parts = ['Board summary (active page):', summary, ''];
+  if (materialBlock) parts.push(materialBlock, '');
+  parts.push('Teacher request:', message);
+  return parts.join('\n');
 }
 
 const abortError = (): Error => {
@@ -192,6 +231,10 @@ const failureText = (isAr: boolean, reason: 'unreachable' | 'malformed' | 'full'
     : 'This page is full and nothing more can be added. The board was not changed.';
 };
 
+const confirmText = (isAr: boolean, removed: number, total: number): string => (isAr
+  ? `هذا الطلب سيحذف ${removed} من أصل ${total} عنصراً في هذه الصفحة. لم تتغير اللوحة. إن كنت تريد فعلاً مسح الصفحة كلها فاكتب "امسح الكل".`
+  : `This would remove ${removed} of ${total} elements on this page. The board was not changed. If you really want to clear the page, write "delete all".`);
+
 /** One request from the teacher: ask the model, validate, apply the batch in memory. */
 export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResult> {
   const isAr = isArabic(input.context.language);
@@ -204,39 +247,65 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     skipped: 0,
   });
 
-  const system = buildAgentSystem(input.context);
-  const user = buildAgentUser(input.message, summarizeBoard(input.board, isAr));
+  const material = buildTeacherMaterial(input.message, input.knowledgeDocs);
+  const materialState: MaterialState = material === null ? 'none' : material.sources.length > 0 ? 'matched' : 'nomatch';
+  const system = buildAgentSystem(input.context, materialState);
+  const user = buildAgentUser(input.message, summarizeBoard(input.board, isAr), material?.block ?? '');
   const text = await requestWithRetry(input.context, system, user, input.signal, input.onProgress);
   if (!text) return unchanged('unreachable');
 
   const reply = parseAgentReply(text);
-  if (reply.malformed) return unchanged('malformed');
+  // Plain prose with no action envelope is not a usable answer either.
+  if (reply.malformed || extractJsonObject(text) === null) return unchanged('malformed');
 
-  let next: AgentBoard = input.board;
-  let applied = 0;
-  let skipped = 0;
-  if (reply.actions.length > 0) {
-    try {
-      const result = applyAgentActions(input.board, reply.actions, { isAr });
-      next = result.board;
-      applied = result.applied;
-      skipped = result.skipped.length;
-    } catch {
-      return unchanged('full', reply.dropped);
-    }
+  const budget = capBudget(reply.actions);
+  const actions = budget.actions;
+  const dropped = reply.dropped + budget.dropped;
+  const sources = material?.sources ?? [];
+
+  if (actions.length === 0) {
+    return {
+      ok: true,
+      explanation: reply.explanation || (isAr ? 'لا يوجد ما يُضاف إلى اللوحة.' : 'Nothing needed to change on the board.'),
+      board: input.board,
+      applied: 0,
+      dropped,
+      skipped: 0,
+      sources,
+    };
   }
 
-  const fallback = reply.actions.length > 0
-    ? (isAr ? 'تم تحديث اللوحة.' : 'The board has been updated.')
-    : (isAr ? 'لا يوجد ما يُضاف إلى اللوحة.' : 'Nothing needed to change on the board.');
-  return {
-    ok: true,
-    explanation: reply.explanation || fallback,
-    board: next,
-    applied,
-    dropped: reply.dropped,
-    skipped,
-  };
+  // All-or-nothing guard: a destructive batch without the teacher's own words changes nothing.
+  const check = checkDestructive(input.board, actions);
+  if (check.destructive && !isExplicitClearRequest(input.message)) {
+    return {
+      ok: true,
+      explanation: confirmText(isAr, check.removed, check.total),
+      board: input.board,
+      applied: 0,
+      dropped,
+      skipped: 0,
+      blocked: 'destructive',
+      sources,
+    };
+  }
+
+  const images = await resolveImages(actions, input.resolveImage, input.signal);
+  try {
+    const result = applyAgentActions(input.board, actions, { isAr, images });
+    const fallback = isAr ? 'تم تحديث اللوحة.' : 'The board has been updated.';
+    return {
+      ok: true,
+      explanation: reply.explanation || fallback,
+      board: result.board,
+      applied: result.applied,
+      dropped,
+      skipped: result.skipped.length,
+      sources,
+    };
+  } catch {
+    return unchanged('full', dropped);
+  }
 }
 
 const LessonPlan = z.object({
@@ -274,7 +343,13 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     'Use 3 to 6 pages. Each page has 2 to 6 concrete points (definitions, facts, examples, questions).',
     `Write in ${isAr ? 'Arabic' : 'English'}.`,
   ].join('\n');
-  const planUser = `Lesson request: ${input.message}\nSubject: ${input.context.subject || 'general'}\nDuration: ${input.context.durationMinutes ?? 10} minutes.`;
+  const planUser = [
+    `Lesson request: ${input.message}`,
+    `Subject: ${input.context.subject || 'general'}`,
+    input.context.topic ? `Topic: ${input.context.topic}` : '',
+    input.context.teachingMode ? `Lesson mode: ${input.context.teachingMode}` : '',
+    `Duration: ${input.context.durationMinutes ?? 10} minutes.`,
+  ].filter(Boolean).join('\n');
   const planText = await requestWithRetry(input.context, planSystem, planUser, input.signal, input.onProgress);
   if (!planText) return failed(isAr ? 'تعذّر تجهيز خطة الدرس' : 'Could not prepare the lesson outline');
   const planParsed = LessonPlan.safeParse(extractJsonObject(planText));
@@ -292,7 +367,7 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
       `Lesson "${plan.title}", page ${i + 1} of ${plan.pages.length}.`,
       `Start with an addPage action titled "${page.title}", then fill that new page only.`,
       `Cover these points: ${page.points.join('; ')}.`,
-      'Include a worked example or question, and a flow or shapes when the points describe steps or parts.',
+      'Include a worked example or question, and a diagram when the points describe steps, parts, a sequence or a comparison.',
     ].join(' ');
     const step = await runAgentTurn({ ...input, message: pageMessage, board: working });
     if (!step.ok) return failed(isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page', i + 1);
