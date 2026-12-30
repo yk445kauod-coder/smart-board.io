@@ -35,6 +35,7 @@ import { generateLesson } from './services/ai/assistant';
 import { searchWikipedia } from './services/search';
 import { boardKey, canRedo, canUndo, emptyHistory, recordHistory, redoHistory, undoHistory, type BoardHistory } from './services/boardHistory';
 import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider } from 'reactflow';
+import { useCursorSwarm, kindOf, nodeBoardRect, type SwarmItem } from './components/CursorSwarm';
 
 /** Picture for the AI Teacher: shown only when the address really loads; otherwise a placeholder is placed. */
 const resolveTeacherImage = async (description: string): Promise<string | null> => {
@@ -63,6 +64,8 @@ const AppContent: React.FC = () => {
     if (!rect || rect.width === 0) return undefined;
     return { viewport: getViewport(), screen: { w: rect.width, h: rect.height } };
   }, [getViewport]);
+  // Cursor swarm: an overlay that "draws" the AI Teacher's new elements. It only masks the DOM, never the state.
+  const { controller: swarm, canvasRef: swarmCanvasRef, containerRef: boardBoxRef } = useCursorSwarm(getViewport);
   // Camera moves are separate from board edits: they are not undo steps. Skipped while the member is moving the board.
   // A camera tour visits its steps one after another: each visit is an animated move, with a short pause.
   // A new tour cancels the one still running. Each visit is checked again, so a member's own move stops the tour.
@@ -879,14 +882,35 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     };
   }, [boardMode, slides, currentSlideIndex, nodes, edges, aiIsAr]);
 
+  // Latest board nodes for diffing a batch (the batch callbacks run between renders).
+  const agentNodesRef = useRef<Node<ElementData>[]>(nodes);
+  agentNodesRef.current = nodes;
+
+  // Cursor swarm for the nodes a batch added. Called after the state commit, so the nodes exist in the DOM by then.
+  const swarmBatch = useCallback((prevIds: Set<string>, pageNodes: Node<ElementData>[]) => {
+    if (settings.swarmEffect === false) return;
+    const added = pageNodes.filter((n) => !prevIds.has(n.id)).slice(0, 80);
+    if (added.length === 0) return;
+    const items: SwarmItem[] = added.map((n) => {
+      const kind = kindOf((n as { type?: string }).type);
+      const rect = nodeBoardRect(n as unknown as { position: { x: number; y: number }; width?: number | null; height?: number | null; data?: unknown });
+      const pts = (n.data as unknown as { points?: { x: number; y: number }[] }).points;
+      const path = kind === 'connector' && pts ? pts.map((p) => ({ x: n.position.x + p.x, y: n.position.y + p.y })) : null;
+      return { id: n.id, kind, rect, path };
+    });
+    requestAnimationFrame(() => requestAnimationFrame(() => swarm.build(items)));
+  }, [settings.swarmEffect, swarm]);
+
   // One batch = one setNodes + one setEdges in the same tick, so undo reverts the whole batch.
   // A batch that adds pages turns the board into slides; undo history restarts there (stated limitation).
   const applyAgentBoard = useCallback((next: AgentBoard) => {
     const active = next.pages[next.active];
     const previousPageCount = boardMode === 'slides' && slides.length > 0 ? slides.length : 1;
+    const prevIds = new Set(agentNodesRef.current.map((n) => n.id));
     if (next.pages.length === previousPageCount) {
       setNodes(active.nodes as unknown as Node<ElementData>[]);
       setEdges(active.edges as unknown as Edge[]);
+      swarmBatch(prevIds, active.nodes as unknown as Node<ElementData>[]);
       return;
     }
     slideSyncLock.current = true;
@@ -901,8 +925,9 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     setNodes(active.nodes as unknown as Node<ElementData>[]);
     setEdges(active.edges as unknown as Edge[]);
     setHistory(emptyHistory());
+    swarmBatch(prevIds, active.nodes as unknown as Node<ElementData>[]);
     setTimeout(() => { slideSyncLock.current = false; }, 0);
-  }, [boardMode, slides, setNodes, setEdges]);
+  }, [boardMode, slides, setNodes, setEdges, swarmBatch]);
 
   const submitAgentPrompt = useCallback(async (prompt: string, kind: 'chat' | 'lesson' = 'chat') => {
     cancelSpeech();
@@ -1151,7 +1176,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       )}
 
       {/* Board canvas */}
-      <div className="flex-1 min-h-0 relative">
+      <div ref={boardBoxRef} className="flex-1 min-h-0 relative" onPointerDownCapture={() => swarm.skip()}>
+        <canvas ref={swarmCanvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 60 }} />
         <SmartBoard
           nodes={nodes}
           edges={edges}
