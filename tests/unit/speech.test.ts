@@ -1,58 +1,41 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { pickArabicVoice, speak, stopSpeaking } from '../../src/ai/speech';
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { speak, stopSpeaking } from '../../src/ai/speech';
 
-function voice(name: string, lang: string): SpeechSynthesisVoice {
-  return { name, lang, default: false, localService: true, voiceURI: name } as SpeechSynthesisVoice;
-}
-
-describe('Arabic voice selection', () => {
-  it('prefers a calm female Arabic voice over a deep default male voice', () => {
-    const picked = pickArabicVoice([
-      voice('Majed', 'ar-SA'),
-      voice('Salma', 'ar-EG'),
-      voice('Google العربية', 'ar-EG'),
-    ]);
-    expect(picked?.name).toBe('Salma');
-  });
-
-  it('falls back to an Egyptian Arabic voice when no named female voice exists', () => {
-    const picked = pickArabicVoice([voice('Majed', 'ar-SA'), voice('Arabic', 'ar-EG')]);
-    expect(picked?.lang).toBe('ar-EG');
-  });
+afterEach(() => {
+  stopSpeaking();
+  vi.unstubAllGlobals();
 });
 
-describe('browser speech fallback', () => {
-  afterEach(() => {
-    stopSpeaking();
-    delete (globalThis as { window?: unknown }).window;
-    delete (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance;
+describe('teacher voice policy (AGENTS.md: no Web Speech API)', () => {
+  it('speech module never references the browser speech APIs', () => {
+    const source = readFileSync(new URL('../../src/ai/speech.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/speechSynthesis|SpeechSynthesisUtterance|SpeechRecognition|webkitSpeech/);
   });
 
-  it('speaks through the browser when the server TTS is unavailable', async () => {
-    const spoken: string[] = [];
-    class FakeUtterance {
-      lang = '';
-      rate = 1;
-      voice: SpeechSynthesisVoice | null = null;
-      onend: (() => void) | null = null;
-      onerror: ((event: { error: string }) => void) | null = null;
-      constructor(public text: string) {}
-    }
-    (globalThis as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance = FakeUtterance;
-    (globalThis as { window?: unknown }).window = {
-      speechSynthesis: {
-        getVoices: () => [voice('Salma', 'ar-EG')],
-        speak: (utterance: FakeUtterance) => {
-          spoken.push(utterance.text);
-          setTimeout(() => utterance.onend?.(), 0);
-        },
-        cancel: () => undefined,
-      },
-    };
+  it('sends speech to the server TTS route and never calls the browser voice', async () => {
+    const synthSpeak = vi.fn();
+    vi.stubGlobal('speechSynthesis', { speak: synthSpeak, cancel: vi.fn(), getVoices: () => [] });
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
 
     await new Promise<void>((resolve) => {
       speak('مرحباً', { onEnd: resolve });
     });
-    expect(spoken).toEqual(['مرحباً']);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/tts');
+    expect(synthSpeak).not.toHaveBeenCalled();
+  });
+
+  it('skips a failed line without falling back to a browser voice', async () => {
+    const synthSpeak = vi.fn();
+    vi.stubGlobal('speechSynthesis', { speak: synthSpeak, cancel: vi.fn(), getVoices: () => [] });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network')));
+
+    await new Promise<void>((resolve) => {
+      speak('سطر', { onEnd: resolve });
+    });
+    expect(synthSpeak).not.toHaveBeenCalled();
   });
 });

@@ -88,6 +88,27 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   const [useKnowledge, setUseKnowledge] = useState(true);
   const [agentLog, setAgentLog] = useState<AgentLogEntry[]>([]);
   const [diagramOpen, setDiagramOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+
+  // Closes like a temporary sheet: Escape anywhere, and a tap outside the panel on narrow screens (below xl).
+  // On wide screens the panel is docked, so board clicks never close it.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (!window.matchMedia('(max-width: 1279px)').matches) return;
+      if (panelRef.current?.contains(event.target as Node)) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [onClose]);
   const [logNotice, setLogNotice] = useState<string | null>(null);
   const logSeq = useRef(0);
   const liveQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -424,7 +445,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
   };
 
   return (
-    <aside className="fixed inset-x-0 bottom-0 z-40 flex max-h-[62dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-elev-3 sm:absolute sm:bottom-24 sm:left-3 sm:right-auto sm:max-h-[calc(100dvh-7rem)] sm:w-[min(22rem,calc(100%-1.5rem))] sm:rounded-2xl sm:border sm:pb-4" aria-label="المدرس الذكي">
+    <aside ref={panelRef} data-agent-panel data-collapsed={collapsed ? 'true' : 'false'} className={`fixed inset-x-0 bottom-[var(--board-bottom-bar,5.5rem)] z-40 flex w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-elev-3 xl:bottom-[var(--board-bottom-bar,5.5rem)] xl:left-auto xl:right-3 xl:top-20 xl:w-[min(22rem,calc(100%-1.5rem))] xl:rounded-2xl xl:border xl:pb-4 ${collapsed ? 'max-h-[5.5rem] overflow-hidden' : 'max-h-[min(60dvh,calc(100dvh-8rem))] xl:max-h-none'}`} aria-label="المدرس الذكي">
       <div className="mx-auto -mt-1 mb-1 h-1 w-10 shrink-0 rounded-full bg-slate-300 sm:hidden" />
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -433,6 +454,7 @@ export function AgentPanel({ orgId, token, getDoc, selection, pdfContext, onClea
         </div>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setDiagramOpen((open) => !open)} className="rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] font-medium text-violet-700 hover:bg-violet-100">مخطط</button>
+          <button type="button" onClick={() => setCollapsed((value) => !value)} aria-expanded={!collapsed} className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100">{collapsed ? 'فتح' : 'طيّ'}</button>
           <button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100">×</button>
         </div>
       </div>
