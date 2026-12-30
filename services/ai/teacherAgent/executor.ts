@@ -1,9 +1,5 @@
 import type { AgentAction } from './schema';
 import {
-  BOARD_H,
-  BOARD_MARGIN,
-  BOARD_W,
-  estimateTextHeight,
   layoutComparison,
   layoutCycle,
   layoutGraph,
@@ -15,11 +11,41 @@ import {
   type DiagramLayout,
   type DiagramShape,
 } from './diagrams';
+import {
+  SLIDE_FRAME,
+  FOLLOW_MAX_ZOOM,
+  type CameraStep,
+} from './camera';
+import {
+  SLIDE_H,
+  SLIDE_MARGIN,
+  SLIDE_W,
+  clampRect,
+  regionRect,
+  resolvePlacement,
+  unionRect,
+  type Rect,
+  type RegionName,
+} from './layout';
+import { cardWidth, layoutCard, type CardPiece } from './cards';
+import {
+  alignFor,
+  isolateLatinRuns,
+  lessonDir,
+  measureText,
+  normalizeArabicPunctuation,
+  textDir as directionOf,
+} from './rtl';
 
 /**
  * Pure board executor for the AI Teacher. It works on a deep copy of the board,
  * so a batch either applies completely (the caller then commits it in one state
  * update, which is one undo step) or throws and leaves the real board untouched.
+ *
+ * Placement is decided here, not by the model: every new element goes to a free
+ * spot inside the slide (see layout.ts). When a page is full the batch starts the
+ * next slide. Camera steps are returned for the App to animate; they are never
+ * part of the board state, so they are not in undo history.
  */
 
 export interface AgentNode {
@@ -64,15 +90,25 @@ export interface ApplyResult {
   applied: number;
   /** Actions that pointed at an element that no longer exists. They are skipped, not fatal. */
   skipped: string[];
+  /**
+   * Camera steps for the App to animate, in order. Explicit camera actions win;
+   * otherwise the camera follows the last thing written.
+   */
+  camera: CameraStep[];
+  /** Rectangle of the last thing written in this batch, on the active page. */
+  lastWritten: Rect | null;
+  /** How many new slides this batch started. */
+  newPages: number;
 }
 
 export const MAX_NODES_PER_PAGE = 400;
 const DEFAULT_NOTE_W = 260;
 const DEFAULT_TEXT_W = 420;
 const FLOW_BOX_W = 240;
-const FLOW_BOX_H = 110;
+const FLOW_BOX_H = 120;
 const FLOW_GAP = 90;
 const MAX_NUMBER_LINE_TICKS = 40;
+const SHAPE_LABEL_SIZE = 24;
 
 /** Default footprint for each diagram kind when the model gives no size. */
 const DIAGRAM_SIZE: Record<string, { w: number; h: number }> = {
@@ -99,81 +135,81 @@ const DIAGRAM_SHAPE_KIND: Record<DiagramShape, string> = {
   diamond: 'diamond',
 };
 
-export const textDir = (value: string): 'rtl' | 'ltr' => (/[؀-ۿ]/.test(value) ? 'rtl' : 'ltr');
+/** Direction of a piece of text (any Arabic makes it right-to-left). */
+export const textDir = (value: string): 'rtl' | 'ltr' => directionOf(value);
+
+/** Text as it is stored on the board: Arabic punctuation and Latin runs fixed. */
+export const cleanText = (value: string): string => {
+  const normal = normalizeArabicPunctuation(value);
+  return isolateLatinRuns(normal);
+};
 
 const defaultId = (): string => `ag-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
+const num = (value: unknown, fallback: number): number => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+
 const nodeSize = (node: AgentNode): { w: number; h: number } => {
-  const w = typeof node.data.width === 'number' ? node.data.width : node.type === 'text' ? DEFAULT_TEXT_W : 240;
-  const h = typeof node.data.height === 'number' ? node.data.height : node.type === 'text' ? 60 : 120;
+  const w = num(node.data.width, node.type === 'text' ? DEFAULT_TEXT_W : 240);
+  const h = num(node.data.height, node.type === 'text' ? 60 : 120);
   return { w, h };
 };
 
-/** Rectangle a node occupies on the board, used only for free-space search. */
-const occupiedRect = (node: AgentNode): { x: number; y: number; w: number; h: number } => {
-  if (node.type === 'arrow') {
-    const points = Array.isArray(node.data.points) ? (node.data.points as Array<{ x: number; y: number }>) : [];
-    const last = points[points.length - 1] ?? { x: 0, y: 0 };
-    return {
-      x: node.position.x + Math.min(0, last.x),
-      y: node.position.y + Math.min(0, last.y),
-      w: Math.abs(last.x),
-      h: Math.abs(last.y),
-    };
+/**
+ * Rectangle a node really takes up on the board: text is measured with its wrap,
+ * notes and cards with their text. Arrows are lines, not boxes, so they are not counted.
+ */
+export const nodeRect = (node: AgentNode): Rect | null => {
+  if (node.type === 'arrow') return null;
+  const x = node.position.x;
+  const y = node.position.y;
+  if (node.type === 'text') {
+    const w = num(node.data.width, DEFAULT_TEXT_W);
+    const fontSize = num(node.data.fontSize, 28);
+    const text = typeof node.data.text === 'string' ? node.data.text : '';
+    return { x, y, w, h: measureText(text, w, fontSize).height };
+  }
+  if (node.type === 'note') {
+    const w = num(node.data.width, DEFAULT_NOTE_W);
+    const content = typeof node.data.content === 'string' ? node.data.content : '';
+    const h = num(node.data.height, measureText(content, w - 24, 24).height + 24);
+    return { x, y, w, h };
   }
   const { w, h } = nodeSize(node);
-  if (node.type === 'text' && typeof node.data.text === 'string') {
-    const fontSize = typeof node.data.fontSize === 'number' ? node.data.fontSize : 28;
-    return { x: node.position.x, y: node.position.y, w, h: estimateTextHeight(node.data.text, w, fontSize) };
-  }
-  return { x: node.position.x, y: node.position.y, w, h };
-};
-
-const overlapArea = (
-  a: { x: number; y: number; w: number; h: number },
-  b: { x: number; y: number; w: number; h: number },
-): number => {
-  const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-  const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  return ox > 0 && oy > 0 ? ox * oy : 0;
+  return { x, y, w, h };
 };
 
 /**
- * Find a place for a w x h footprint inside the board that overlaps the fewest
- * existing elements. Tries full size first, then smaller, and prefers the
- * centre on ties. Smaller sizes are used only when full size cannot fit cleanly.
+ * Rectangles that are taken on the page. Members of one group (a diagram, a card,
+ * a flow) count as one box, so a card's own background does not block its text.
  */
-export function findFreeFootprint(
-  nodes: AgentNode[],
-  w: number,
-  h: number,
-): { x: number; y: number; w: number; h: number } {
-  const occupied = nodes.map(occupiedRect);
-  const centreX = (BOARD_W - w) / 2;
-  const centreY = (BOARD_H - h) / 2;
-  let best: { x: number; y: number; w: number; h: number; cost: number; distance: number } | null = null;
-  for (const scale of [1, 0.85, 0.7]) {
-    const sw = Math.round(w * scale);
-    const sh = Math.round(h * scale);
-    const maxX = BOARD_W - BOARD_MARGIN - sw;
-    const maxY = BOARD_H - BOARD_MARGIN - sh;
-    for (let y = BOARD_MARGIN; y <= maxY; y += 40) {
-      for (let x = BOARD_MARGIN; x <= maxX; x += 40) {
-        const rect = { x, y, w: sw, h: sh };
-        const cost = occupied.reduce((sum, r) => sum + overlapArea(rect, r), 0);
-        const distance = Math.abs(x - centreX) + Math.abs(y - centreY);
-        if (!best || cost < best.cost || (cost === best.cost && distance < best.distance)) {
-          best = { ...rect, cost, distance };
-        }
-      }
+export function occupiedRects(nodes: AgentNode[]): Rect[] {
+  const groups = new Map<string, Rect[]>();
+  const out: Rect[] = [];
+  for (const node of nodes) {
+    const rect = nodeRect(node);
+    if (!rect) continue;
+    const group = typeof node.data.groupId === 'string' ? node.data.groupId : null;
+    if (group) {
+      const list = groups.get(group) ?? [];
+      list.push(rect);
+      groups.set(group, list);
+    } else {
+      out.push(rect);
     }
-    // Full size is preferred; a smaller size is only used when it fits with no overlap.
-    if (best && best.cost === 0) break;
   }
-  if (!best) {
-    return { x: BOARD_MARGIN, y: BOARD_MARGIN, w: Math.min(w, BOARD_W - 2 * BOARD_MARGIN), h: Math.min(h, BOARD_H - 2 * BOARD_MARGIN) };
+  for (const list of groups.values()) {
+    const box = unionRect(list);
+    if (box) out.push(box);
   }
-  return { x: best.x, y: best.y, w: best.w, h: best.h };
+  return out;
+}
+
+/**
+ * First free footprint for a w x h box on the slide, in reading order.
+ * Kept for callers that only need a spot; the executor uses resolvePlacement directly.
+ */
+export function findFreeFootprint(nodes: AgentNode[], w: number, h: number): Rect {
+  return resolvePlacement(occupiedRects(nodes), { w, h }, false) ?? clampRect({ x: SLIDE_MARGIN, y: SLIDE_MARGIN, w, h });
 }
 
 const setNodeText = (node: AgentNode, value: string): void => {
@@ -189,6 +225,8 @@ const groupMembers = (nodes: AgentNode[], node: AgentNode): AgentNode[] => {
   return nodes.filter((n) => n.data.groupId === group);
 };
 
+type Placement = { x?: number; y?: number; region?: RegionName };
+
 export function applyAgentActions(
   input: AgentBoard,
   actions: AgentAction[],
@@ -198,7 +236,11 @@ export function applyAgentActions(
   const newId = options.idFactory ?? defaultId;
   const isAr = options.isAr ?? false;
   const skipped: string[] = [];
+  const camera: CameraStep[] = [];
+  let explicitCamera = false;
   let applied = 0;
+  let newPages = 0;
+  let lastWritten: Rect | null = null;
 
   if (board.pages.length === 0) {
     board.pages.push({ id: newId(), name: isAr ? 'الصفحة 1' : 'Page 1', nodes: [], edges: [] });
@@ -206,18 +248,39 @@ export function applyAgentActions(
   }
 
   const page = (): AgentPage => board.pages[board.active];
-
   const findIndex = (id: string): number => page().nodes.findIndex((n) => n.id === id);
 
-  const defaultSlot = (): { x: number; y: number } => {
-    const n = page().nodes.length;
-    return { x: 160 + (n % 4) * 340, y: 140 + Math.floor(n / 4) * 170 };
+  const startPage = (title?: string): void => {
+    const count = board.pages.length + 1;
+    board.pages.push({
+      id: newId(),
+      name: title || (isAr ? `الصفحة ${count}` : `Page ${count}`),
+      nodes: [],
+      edges: [],
+    });
+    board.active = board.pages.length - 1;
+    newPages += 1;
   };
 
   const pushNode = (node: AgentNode): AgentNode => {
-    if (page().nodes.length >= MAX_NODES_PER_PAGE) throw new Error('page_full');
     page().nodes.push(node);
     return node;
+  };
+
+  /**
+   * Find the rectangle for a box on the active page. When the page has no room
+   * (or is at its element cap) the batch starts the next slide and places it there.
+   */
+  const placeBox = (w: number, h: number, where: Placement): Rect => {
+    const request = { w, h, x: where.x, y: where.y, region: where.region };
+    if (page().nodes.length >= MAX_NODES_PER_PAGE) startPage();
+    let rect = resolvePlacement(occupiedRects(page().nodes), request, isAr);
+    if (!rect) {
+      startPage();
+      rect = resolvePlacement([], request, isAr) ?? clampRect({ x: SLIDE_MARGIN, y: SLIDE_MARGIN, w, h });
+    }
+    lastWritten = rect;
+    return rect;
   };
 
   const pushArrow = (x1: number, y1: number, x2: number, y2: number, color: string, groupId?: string): void => {
@@ -253,16 +316,18 @@ export function applyAgentActions(
         node.data.groupId = groupId;
         node.data.diagram = kind;
       } else {
+        const text = cleanText(piece.text);
         const node = pushNode({
           id: newId(),
           type: 'text',
           position: { x: origin.x + piece.x, y: origin.y + piece.y },
           data: {
-            text: piece.text,
+            text,
             color: piece.color,
             fontSize: piece.fontSize,
             width: piece.w,
-            dir: textDir(piece.text),
+            dir: directionOf(text),
+            align: alignFor(directionOf(text)),
             type: 'text',
           },
         });
@@ -272,48 +337,44 @@ export function applyAgentActions(
     }
   };
 
-  const footprintFor = (
-    kind: string,
-    request: { x?: number; y?: number; w?: number; h?: number },
-  ): { x: number; y: number; w: number; h: number } => {
-    const def = DIAGRAM_SIZE[kind] ?? { w: 1000, h: 600 };
-    const w = Math.min(request.w ?? def.w, BOARD_W - 2 * BOARD_MARGIN);
-    const h = Math.min(request.h ?? def.h, BOARD_H - 2 * BOARD_MARGIN);
-    if (request.x !== undefined && request.y !== undefined) {
-      const x = Math.min(Math.max(request.x, BOARD_MARGIN), BOARD_W - BOARD_MARGIN - w);
-      const y = Math.min(Math.max(request.y, BOARD_MARGIN), BOARD_H - BOARD_MARGIN - h);
-      return { x, y, w, h };
-    }
-    return findFreeFootprint(page().nodes, w, h);
-  };
-
   /** Shared path for every diagram action: fit, lay out, place as one group. */
   const placeDiagram = (
     kind: string,
-    request: { x?: number; y?: number; w?: number; h?: number },
+    request: { x?: number; y?: number; w?: number; h?: number; region?: RegionName },
     layoutFn: (w: number, h: number) => DiagramLayout,
   ): void => {
-    const box = footprintFor(kind, request);
+    const def = DIAGRAM_SIZE[kind] ?? { w: 1000, h: 600 };
+    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
+    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
+    const box = placeBox(w, h, request);
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
   };
 
   /** Placeholder box with a caption, used when the picture could not be loaded. */
-  const imageFallback = (description: string, x: number, y: number, w: number, h: number, groupId: string): void => {
-    const box = pushNode({
+  const imageFallback = (description: string, box: Rect, groupId: string): void => {
+    const shape = pushNode({
       id: newId(),
       type: 'shape',
-      position: { x, y },
-      data: { shapeType: 'rectangle', color: '#e2e8f0', width: w, height: h, label: '', type: 'shape' },
+      position: { x: box.x, y: box.y },
+      data: { shapeType: 'rectangle', color: '#e2e8f0', width: box.w, height: box.h, label: '', type: 'shape' },
     });
     const label = isAr ? `الصورة غير متاحة الآن: ${description}` : `Image unavailable for now: ${description}`;
     const caption = pushNode({
       id: newId(),
       type: 'text',
-      position: { x: x + 12, y: y + h / 2 - 20 },
-      data: { text: label, color: '#334155', fontSize: 22, width: w - 24, dir: textDir(label), type: 'text' },
+      position: { x: box.x + 12, y: box.y + box.h / 2 - 20 },
+      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 24, dir: directionOf(label), type: 'text' },
     });
-    box.data.groupId = groupId;
+    shape.data.groupId = groupId;
     caption.data.groupId = groupId;
+  };
+
+  /** Camera target for an element id: the union of its whole group. */
+  const frameForId = (id: string): Rect | null => {
+    const i = findIndex(id);
+    if (i < 0) return null;
+    const members = groupMembers(page().nodes, page().nodes[i]);
+    return unionRect(members.map((n) => nodeRect(n)).filter((r): r is Rect => r !== null));
   };
 
   actions.forEach((action, index) => {
@@ -322,86 +383,152 @@ export function applyAgentActions(
     let noEffect = false;
     switch (action.type) {
       case 'text': {
-        const slot = { x: action.x, y: action.y };
+        const fontSize = action.fontSize ?? 28;
+        const text = cleanText(action.text);
+        const dir = directionOf(text);
+        const h = measureText(text, DEFAULT_TEXT_W, fontSize).height;
+        const rect = placeBox(DEFAULT_TEXT_W, h, action);
         pushNode({
           id: action.id ?? newId(),
           type: 'text',
-          position: slot,
+          position: { x: rect.x, y: rect.y },
           data: {
-            text: action.text,
+            text,
             color: action.color ?? '#1f2937',
-            fontSize: action.fontSize ?? 28,
+            fontSize,
             width: DEFAULT_TEXT_W,
-            dir: textDir(action.text),
+            dir,
+            align: alignFor(dir),
             type: 'text',
           },
         });
         break;
       }
       case 'note': {
+        const w = action.w ?? DEFAULT_NOTE_W;
+        const text = cleanText(action.text);
+        const h = measureText(text, w - 24, 24).height + 24;
+        const rect = placeBox(w, h, action);
         pushNode({
           id: action.id ?? newId(),
           type: 'note',
-          position: { x: action.x, y: action.y },
+          position: { x: rect.x, y: rect.y },
           data: {
-            content: action.text,
+            content: text,
             color: action.color ?? '#fef08a',
-            width: action.w ?? DEFAULT_NOTE_W,
-            dir: textDir(action.text),
+            width: w,
+            dir: directionOf(text),
             type: 'note',
           },
         });
         break;
       }
       case 'shape': {
-        const shapeId = action.id ?? newId();
-        pushNode({
-          id: shapeId,
+        const rect = placeBox(action.w, action.h, action);
+        const groupId = newId();
+        const shape = pushNode({
+          id: action.id ?? newId(),
           type: 'shape',
-          position: { x: action.x, y: action.y },
+          position: { x: rect.x, y: rect.y },
           data: {
             shapeType: SHAPE_KIND[action.shape],
             color: action.color ?? '#0F766E',
             width: action.w,
             height: action.h,
-            label: action.label ?? '',
+            label: action.label ? cleanText(action.label) : '',
             type: 'shape',
           },
         });
+        shape.data.groupId = groupId;
         if (action.label) {
-          pushNode({
+          const label = cleanText(action.label);
+          const labelNode = pushNode({
             id: newId(),
             type: 'text',
-            position: { x: action.x + 12, y: action.y + action.h / 2 - 18 },
-            data: { text: action.label, color: '#ffffff', fontSize: 24, width: action.w - 24, dir: textDir(action.label), type: 'text' },
+            position: { x: rect.x + 12, y: rect.y + action.h / 2 - SHAPE_LABEL_SIZE },
+            data: { text: label, color: '#ffffff', fontSize: SHAPE_LABEL_SIZE, width: action.w - 24, dir: directionOf(label), align: 'center', type: 'text' },
           });
+          labelNode.data.groupId = groupId;
         }
         break;
       }
       case 'arrow': {
         pushArrow(action.x1, action.y1, action.x2, action.y2, action.color ?? '#334155');
+        lastWritten = clampRect({
+          x: Math.min(action.x1, action.x2),
+          y: Math.min(action.y1, action.y2),
+          w: Math.max(1, Math.abs(action.x2 - action.x1)),
+          h: Math.max(1, Math.abs(action.y2 - action.y1)),
+        });
+        break;
+      }
+      case 'card': {
+        const width = action.w ?? cardWidth(action.kind);
+        const layout = layoutCard({
+          kind: action.kind,
+          title: action.title ? cleanText(action.title) : undefined,
+          body: action.body ? cleanText(action.body) : undefined,
+          items: (action.items ?? []).map((item) => cleanText(item)),
+          accent: action.accent,
+        }, isAr, width);
+        const rect = placeBox(layout.w, layout.h, action);
+        const groupId = newId();
+        layout.pieces.forEach((piece: CardPiece, i: number) => {
+          const common = { x: rect.x + piece.x, y: rect.y + piece.y };
+          const node = piece.kind === 'rect'
+            ? pushNode({
+              id: i === 0 && action.id ? action.id : newId(),
+              type: 'shape',
+              position: common,
+              data: { shapeType: 'rectangle', color: piece.color, width: piece.w, height: piece.h, label: '', type: 'shape' },
+            })
+            : pushNode({
+              id: newId(),
+              type: 'text',
+              position: common,
+              data: {
+                text: piece.text,
+                color: piece.color,
+                fontSize: piece.fontSize,
+                width: piece.w,
+                bold: piece.bold,
+                dir: piece.dir,
+                align: piece.align,
+                type: 'text',
+              },
+            });
+          node.data.groupId = groupId;
+          node.data.card = action.kind;
+        });
         break;
       }
       case 'flow': {
-        const origin = action.x !== undefined && action.y !== undefined ? { x: action.x, y: action.y } : defaultSlot();
+        const count = action.nodes.length;
+        const horizontal = action.direction === 'row';
+        const boxW = horizontal ? count * FLOW_BOX_W + (count - 1) * FLOW_GAP : FLOW_BOX_W;
+        const boxH = horizontal ? FLOW_BOX_H : count * FLOW_BOX_H + (count - 1) * FLOW_GAP;
+        const origin = placeBox(boxW, boxH, action);
+        const groupId = newId();
         const boxes = new Map<string, { x: number; y: number; w: number; h: number; id: string }>();
         action.nodes.forEach((item, i) => {
-          const x = action.direction === 'row' ? origin.x + i * (FLOW_BOX_W + FLOW_GAP) : origin.x;
-          const y = action.direction === 'row' ? origin.y : origin.y + i * (FLOW_BOX_H + FLOW_GAP);
+          const x = horizontal ? origin.x + i * (FLOW_BOX_W + FLOW_GAP) : origin.x;
+          const y = horizontal ? origin.y : origin.y + i * (FLOW_BOX_H + FLOW_GAP);
           const realId = newId();
+          const label = cleanText(item.label);
           boxes.set(item.id, { x, y, w: FLOW_BOX_W, h: FLOW_BOX_H, id: realId });
-          pushNode({
+          const node = pushNode({
             id: realId,
             type: 'note',
             position: { x, y },
             data: {
-              content: item.label,
+              content: label,
               color: '#e0f2f1',
               width: FLOW_BOX_W,
-              dir: textDir(item.label),
+              dir: directionOf(label),
               type: 'note',
             },
           });
+          node.data.groupId = groupId;
         });
         for (const link of action.edges) {
           const from = boxes.get(link.from);
@@ -410,10 +537,10 @@ export function applyAgentActions(
             skipped.push(`flow:${link.from}->${link.to}`);
             continue;
           }
-          if (action.direction === 'row') {
-            pushArrow(from.x + from.w, from.y + from.h / 2, to.x, to.y + to.h / 2, '#334155');
+          if (horizontal) {
+            pushArrow(from.x + from.w, from.y + from.h / 2, to.x, to.y + to.h / 2, '#334155', groupId);
           } else {
-            pushArrow(from.x + from.w / 2, from.y + from.h, to.x + to.w / 2, to.y, '#334155');
+            pushArrow(from.x + from.w / 2, from.y + from.h, to.x + to.w / 2, to.y, '#334155', groupId);
           }
         }
         break;
@@ -425,11 +552,15 @@ export function applyAgentActions(
           break;
         }
         const node = page().nodes[i];
-        if (action.text !== undefined) setNodeText(node, action.text);
+        if (action.text !== undefined) {
+          const text = cleanText(action.text);
+          setNodeText(node, text);
+          node.data.dir = directionOf(text);
+          if (node.type === 'text') node.data.align = alignFor(directionOf(text));
+        }
         if (action.color !== undefined) node.data.color = action.color;
         if (action.x !== undefined) node.position = { ...node.position, x: action.x };
         if (action.y !== undefined) node.position = { ...node.position, y: action.y };
-        if (action.text !== undefined) node.data.dir = textDir(action.text);
         break;
       }
       case 'move': {
@@ -438,7 +569,7 @@ export function applyAgentActions(
           skipped.push(action.id);
           break;
         }
-        // A diagram or image group moves as one piece.
+        // A diagram, card or image group moves as one piece.
         for (const node of groupMembers(page().nodes, page().nodes[i])) {
           node.position = { x: node.position.x + action.dx, y: node.position.y + action.dy };
         }
@@ -486,7 +617,7 @@ export function applyAgentActions(
           else found.push(page().nodes[i]);
         }
         if (found.length < 2) break;
-        const rects = found.map((n) => ({ node: n, ...occupiedRect(n) }));
+        const rects = found.map((n) => ({ node: n, ...(nodeRect(n) ?? nodeSize(n) as Rect) }));
         const minX = Math.min(...rects.map((r) => r.x));
         const maxX = Math.max(...rects.map((r) => r.x + r.w));
         const minY = Math.min(...rects.map((r) => r.y));
@@ -503,14 +634,13 @@ export function applyAgentActions(
         break;
       }
       case 'addPage': {
-        const count = board.pages.length + 1;
-        board.pages.push({
-          id: newId(),
-          name: action.title || (isAr ? `الصفحة ${count}` : `Page ${count}`),
-          nodes: [],
-          edges: [],
-        });
-        board.active = board.pages.length - 1;
+        const empty = board.pages.length === 1 && page().nodes.length === 0 && page().edges.length === 0;
+        // The untouched first slide becomes the new page instead of leaving an empty slide behind.
+        if (empty) {
+          if (action.title) page().name = action.title;
+        } else {
+          startPage(action.title);
+        }
         break;
       }
       case 'mindMap': {
@@ -559,11 +689,7 @@ export function applyAgentActions(
         break;
       }
       case 'image': {
-        const w = action.w ?? 480;
-        const h = action.h ?? 320;
-        const box = action.x !== undefined && action.y !== undefined
-          ? footprintFor('image', { x: action.x, y: action.y, w, h })
-          : findFreeFootprint(page().nodes, w, h);
+        const box = placeBox(action.w ?? 480, action.h ?? 320, action);
         const url = options.images?.[index];
         const groupId = newId();
         if (typeof url === 'string' && url.length > 0) {
@@ -575,13 +701,62 @@ export function applyAgentActions(
           });
           node.data.groupId = groupId;
         } else {
-          imageFallback(action.description, box.x, box.y, box.w, box.h, groupId);
+          imageFallback(action.description, box, groupId);
         }
+        break;
+      }
+      case 'camera.focus': {
+        explicitCamera = true;
+        if (action.id) {
+          const rect = frameForId(action.id);
+          if (rect) camera.push({ kind: 'frame', rect, maxZoom: FOLLOW_MAX_ZOOM });
+          else skipped.push(action.id);
+        } else if (action.region) {
+          camera.push({ kind: 'frame', rect: regionRect(action.region, occupiedRects(page().nodes)), maxZoom: FOLLOW_MAX_ZOOM });
+        } else if (lastWritten) {
+          camera.push({ kind: 'frame', rect: lastWritten, maxZoom: FOLLOW_MAX_ZOOM });
+        }
+        noEffect = true;
+        break;
+      }
+      case 'camera.zoom': {
+        explicitCamera = true;
+        camera.push({ kind: 'zoom', zoom: action.zoom });
+        noEffect = true;
+        break;
+      }
+      case 'camera.pan': {
+        explicitCamera = true;
+        camera.push({ kind: 'pan', dx: action.dx, dy: action.dy });
+        noEffect = true;
+        break;
+      }
+      case 'camera.fit': {
+        explicitCamera = true;
+        const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : SLIDE_FRAME;
+        camera.push({ kind: 'frame', rect });
+        noEffect = true;
         break;
       }
     }
     if (!noEffect) applied += 1;
   });
 
-  return { board, applied, skipped };
+  // Without an explicit camera action the view follows what was written last.
+  const followCamera: CameraStep[] = !explicitCamera && lastWritten
+    ? [{ kind: 'frame', rect: lastWritten, maxZoom: FOLLOW_MAX_ZOOM }]
+    : [];
+  return {
+    board,
+    applied,
+    skipped,
+    camera: explicitCamera ? camera : followCamera,
+    lastWritten,
+    newPages,
+  };
 }
+
+/** Language used for a lesson card label, exported for the lesson flow. */
+export const lessonTextDir = (value: string, isAr: boolean): 'rtl' | 'ltr' => lessonDir(value, isAr);
+
+export { SLIDE_H, SLIDE_W, SLIDE_MARGIN };

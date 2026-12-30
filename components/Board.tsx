@@ -78,6 +78,8 @@ interface SmartBoardProps {
   activeShape?: string;
   /** Whether to auto-correct freehand into neat shapes */
   smartShapes?: boolean;
+  /** Called when the member moves the board by hand (drag, scroll, zoom). The camera holds still for a few seconds after it. */
+  onUserViewportMove?: () => void;
 }
 
 const BOARD_WIDTH = 1600;
@@ -193,7 +195,8 @@ const detectNeatShape = (
   return null;
 };
 
-const SmartBoard: React.FC<SmartBoardProps> = ({ 
+const SmartBoard: React.FC<SmartBoardProps> = ({
+  onUserViewportMove,
   nodes, 
   edges, 
   onNodesChange, 
@@ -509,6 +512,7 @@ const SmartBoard: React.FC<SmartBoardProps> = ({
                 onConnect={onConnect}
                 nodeTypes={nodeTypes}
                 connectionMode={ConnectionMode.Loose}
+                onMoveStart={(event: unknown) => { if (event) onUserViewportMove?.(); }}
                 minZoom={0.5}
                 maxZoom={3}
                 translateExtent={isSlides ? [[0, 0], [BOARD_WIDTH, BOARD_HEIGHT]] : [[-20000, -20000], [20000, 20000]]}

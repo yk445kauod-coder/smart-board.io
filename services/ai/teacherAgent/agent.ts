@@ -2,10 +2,12 @@ import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
 import { askApiChat, askApiChatStream } from '../assistant';
 import { parseAgentReply, extractJsonObject } from './schema';
-import { applyAgentActions, type AgentBoard, type AgentNode } from './executor';
+import { applyAgentActions, nodeRect, type AgentBoard, type AgentNode, type ApplyResult } from './executor';
 import { buildTeacherMaterial } from './material';
 import { capBudget, checkDestructive, isExplicitClearRequest } from './guards';
 import { resolveImages, type ImageResolver } from './images';
+import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
+import type { CameraStep, ScreenSize, Viewport } from './camera';
 
 /**
  * The one central AI Teacher agent. It reads a compact summary of the board,
@@ -24,6 +26,12 @@ export interface AgentContext {
   teachingMode?: string;
 }
 
+/** What the member currently sees: the React Flow viewport and the screen size in pixels. */
+export interface AgentView {
+  viewport: Viewport;
+  screen: ScreenSize;
+}
+
 export interface AgentTurnInput {
   message: string;
   context: AgentContext;
@@ -34,6 +42,8 @@ export interface AgentTurnInput {
   knowledgeDocs?: KnowledgeDoc[];
   /** Turns a picture description into a loadable address, or null when it fails. */
   resolveImage?: ImageResolver;
+  /** Current view, so the model knows which part of the slide is on screen. */
+  view?: AgentView;
 }
 
 export interface AgentTurnResult {
@@ -47,33 +57,79 @@ export interface AgentTurnResult {
   blocked?: 'destructive';
   /** Teacher file names that were used for this reply. */
   sources?: string[];
+  /**
+   * Camera steps for the App to animate after the board is committed. They are
+   * not board state: they never enter undo history.
+   */
+  camera?: CameraStep[];
 }
 
 export const AGENT_TIMEOUT_MS = 50_000;
 const AGENT_ATTEMPTS = 2;
 const LESSON_BUDGET_MS = 6 * 60_000;
+/** Regions the model is told about when it asks where free space is. */
+const FREE_REGION_CANDIDATES: RegionName[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
 
 const isArabic = (language: string): boolean => language.toLowerCase().startsWith('ar');
 
 const elementText = (node: AgentNode): string => {
   const d = node.data;
   const raw = d.text ?? d.content ?? d.label ?? d.title ?? '';
-  return String(raw).replace(/\s+/g, ' ').trim().slice(0, 80);
+  return String(raw).replace(/\s+/g, ' ').trim().slice(0, 60);
 };
 
-/** Compact, id-bearing view of the active page for the model. */
-export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60): string {
+/** The part of the slide the screen shows, in board units. */
+export function visibleBoardRect(view: AgentView): Rect {
+  const z = view.viewport.zoom || 1;
+  return {
+    x: -view.viewport.x / z,
+    y: -view.viewport.y / z,
+    w: view.screen.w / z,
+    h: view.screen.h / z,
+  };
+}
+
+/**
+ * Compact spatial context for the model: slide size, the visible rectangle, the boxes
+ * already taken (with their ids, which only the model sees) and the free named regions.
+ */
+export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60, view?: AgentView): string {
   const page = board.pages[board.active];
-  const lines = [
+  const lines: string[] = [
     isAr ? `عدد الصفحات: ${board.pages.length}. الصفحة الحالية ${board.active + 1}: "${page.name}"` : `Pages: ${board.pages.length}. Active page ${board.active + 1}: "${page.name}"`,
     isAr ? `عدد العناصر في الصفحة الحالية: ${page.nodes.length}` : `Elements on the active page: ${page.nodes.length}`,
+    isAr ? `حجم الشريحة ${SLIDE_W}x${SLIDE_H} (وحدات اللوحة).` : `Slide size ${SLIDE_W}x${SLIDE_H} (board units).`,
   ];
-  page.nodes.slice(0, maxItems).forEach((node) => {
+  if (view) {
+    const r = visibleBoardRect(view);
+    const box = `x=${Math.round(r.x)} y=${Math.round(r.y)} w=${Math.round(r.w)} h=${Math.round(r.h)}`;
+    lines.push(isAr
+      ? `المعروض الآن على الشاشة: ${box} (التكبير ${view.viewport.zoom.toFixed(2)}).`
+      : `Visible on screen now: ${box} (zoom ${view.viewport.zoom.toFixed(2)}).`);
+  }
+
+  const boxes: Array<{ node: AgentNode; rect: Rect }> = [];
+  for (const node of page.nodes) {
+    const rect = nodeRect(node);
+    if (rect) boxes.push({ node, rect });
+  }
+  lines.push(isAr ? 'المساحات المشغولة (id, النوع، المكان، النص):' : 'Occupied boxes (id, type, box, text):');
+  boxes.slice(0, maxItems).forEach(({ node, rect }) => {
     const text = elementText(node);
     const group = typeof node.data.groupId === 'string' ? ' group=yes' : '';
-    lines.push(`- id=${node.id} type=${node.type ?? 'unknown'} x=${Math.round(node.position.x)} y=${Math.round(node.position.y)}${group}${text ? ` text="${text}"` : ''}`);
+    lines.push(`- id=${node.id} type=${node.type ?? 'unknown'} box=${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.w)}x${Math.round(rect.h)}${group}${text ? ` text="${text}"` : ''}`);
   });
-  if (page.nodes.length > maxItems) lines.push(`... ${page.nodes.length - maxItems} more elements`);
+  if (boxes.length > maxItems) lines.push(`... ${boxes.length - maxItems} more boxes`);
+  if (boxes.length === 0) lines.push(isAr ? '- الصفحة فارغة' : '- The page is empty');
+
+  const rects = boxes.map((b) => b.rect);
+  const free = FREE_REGION_CANDIDATES.filter((name) => !rects.some((r) => collides(regionRect(name), r, 0)));
+  const below = regionRect('below', rects);
+  const parts = free.map((name) => name);
+  if (below.h >= 120) parts.push(`below (y from ${Math.round(below.y)})`);
+  lines.push(isAr
+    ? `مساحات فاضية: ${parts.length ? parts.join(', ') : 'لا يوجد'}.`
+    : `Free regions: ${parts.length ? parts.join(', ') : 'none'}.`);
   return lines.join('\n');
 }
 
@@ -89,18 +145,24 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     `Write all board text and the explanation in ${replyLanguage}. Arabic is RTL; English is LTR.`,
     'Reply with ONE JSON object and nothing else:',
     '{"explanation": "<one or two short sentences for the teacher>", "actions": [ ...actions ]}',
-    'Allowed actions (pixels, origin top-left, board about 1600x900; keep x in 80..1400 and y in 80..800):',
-    '{"type":"text","text":"...","x":0,"y":0,"fontSize":28,"color":"#1f2937"}',
-    '{"type":"note","text":"...","x":0,"y":0,"w":260,"color":"#fef08a"}',
-    '{"type":"shape","shape":"rect|ellipse|triangle|diamond","x":0,"y":0,"w":200,"h":120,"color":"#0F766E","label":"..."}',
+    'The slide is 1600x900. Place things by region and let the board find free space; x and y are optional hints only.',
+    'Regions: title, left, right, center, body, full, below, top-left, top-right, bottom-left, bottom-right. Add "region" to any element.',
+    'Allowed actions:',
+    '{"type":"text","text":"...","region":"left","fontSize":28,"color":"#1f2937"}',
+    '{"type":"note","text":"...","region":"right","w":260,"color":"#fef08a"}',
+    '{"type":"shape","shape":"rect|ellipse|triangle|diamond","region":"center","w":200,"h":120,"color":"#0F766E","label":"..."}',
     '{"type":"arrow","x1":0,"y1":0,"x2":100,"y2":0,"color":"#334155"}',
-    '{"type":"flow","direction":"row|column","x":0,"y":0,"nodes":[{"id":"a","label":"..."},{"id":"b","label":"..."}],"edges":[{"from":"a","to":"b"}]}',
+    '{"type":"card","kind":"title|concept|definition|example|steps|bullets|summary","title":"...","body":"...","items":["..."],"region":"left"}',
+    '{"type":"flow","direction":"row|column","region":"body","nodes":[{"id":"a","label":"..."},{"id":"b","label":"..."}],"edges":[{"from":"a","to":"b"}]}',
     '{"type":"update","id":"<existing id>","text":"...","color":"#..."}',
     '{"type":"move","id":"<existing id>","dx":0,"dy":0}',
     '{"type":"delete","id":"<existing id>"}',
     '{"type":"arrange","ids":["<id>","<id>"],"direction":"row|column","gap":40}',
     '{"type":"align","ids":["<id>","<id>"],"axis":"left|center|right|top|middle|bottom"}',
     '{"type":"addPage","title":"..."}',
+    'Camera (optional, only when useful):',
+    '{"type":"camera.focus","id":"<id>"} or {"type":"camera.focus","region":"right"} or {"type":"camera.focus","last":true}',
+    '{"type":"camera.fit","region":"full"}   {"type":"camera.zoom","zoom":1.2}   {"type":"camera.pan","dx":0,"dy":-200}',
     'Diagrams (the board lays them out; give content only, never coordinates unless the teacher asked for a place):',
     '{"type":"mindMap","center":"...","branches":[{"label":"...","children":["..."]}]}',
     '{"type":"process","steps":["...","..."]}',
@@ -113,10 +175,13 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     '{"type":"image","description":"short English description of a clear educational picture"}',
     'Rules:',
     '- To change, move or remove something already on the board, use its id from the board summary. Never duplicate it.',
-    '- An element marked group=yes belongs to a diagram; moving or deleting one of its parts moves or deletes the whole diagram.',
+    '- An element marked group=yes belongs to a diagram or card; moving or deleting one of its parts moves or deletes the whole group.',
     '- Ids you invent for new elements are optional; flow node ids are local labels only.',
+    '- Use the free regions listed in the board summary. If a page is full the board starts the next slide by itself; do not squeeze more in.',
+    '- Lesson content goes in cards: a title card, concept, definition, example, steps or bullets cards, and a summary card at the end. Keep each card short: at most 40 words in the body and 6 items.',
     '- A lesson is not a poster: teach concrete ideas (definitions, facts, worked examples, questions). Pick the diagram that fits: steps as process, parts or ideas as mindMap, sequence of events as timeline, differences as comparison, similar and different as venn, a repeating loop as cycle.',
     '- Use at most one diagram per idea and at most two pictures per reply.',
+    '- The camera follows what is written. Add camera actions only to point at something specific or to show a whole region.',
     '- Never delete more than four elements in one reply. Deleting everything on the page is only done when the teacher writes it explicitly.',
     '- No placeholders, no generic encouragement, no repeated titles. At most 25 actions.',
     '- For a simple question with no board change, return "actions": [] and answer in explanation.',
@@ -227,7 +292,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   const material = buildTeacherMaterial(input.message, input.knowledgeDocs);
   const materialState: MaterialState = material === null ? 'none' : material.sources.length > 0 ? 'matched' : 'nomatch';
   const system = buildAgentSystem(input.context, materialState);
-  const user = buildAgentUser(input.message, summarizeBoard(input.board, isAr), material?.block ?? '');
+  const user = buildAgentUser(input.message, summarizeBoard(input.board, isAr, 60, input.view), material?.block ?? '');
   const text = await requestWithRetry(input.context, system, user, input.signal, input.onProgress);
   if (!text) return unchanged('unreachable');
 
@@ -269,7 +334,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   const images = await resolveImages(actions, input.resolveImage, input.signal);
   try {
-    const result = applyAgentActions(input.board, actions, { isAr, images });
+    const result: ApplyResult = applyAgentActions(input.board, actions, { isAr, images });
     const fallback = isAr ? 'تم تحديث اللوحة.' : 'The board has been updated.';
     return {
       ok: true,
@@ -279,6 +344,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       dropped,
       skipped: result.skipped.length,
       sources,
+      camera: result.camera,
     };
   } catch {
     return unchanged('full', dropped);
@@ -356,6 +422,7 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
   let applied = 0;
   let skipped = 0;
   let builtPages = 0;
+  let camera: CameraStep[] = [];
   let stopped: { pageNo: number; reason: string } | null = null;
   for (let i = 0; i < plan.pages.length; i += 1) {
     if (Date.now() - started > LESSON_BUDGET_MS) {
@@ -364,12 +431,15 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     }
     const page = plan.pages[i];
     onStep?.(i, plan.pages.length);
+    const isLast = i === plan.pages.length - 1;
     const pageMessage = [
       `Lesson "${plan.title}", page ${i + 1} of ${plan.pages.length}.`,
-      `Start with an addPage action titled "${page.title}", then fill that new page only.`,
+      `Start with an addPage action titled "${page.title}", then build this page with cards:`,
+      'a title card for the page, then concept, definition, example, steps or bullets cards for these points, each as its own card.',
+      isLast ? 'End this page with a summary card that recaps the lesson.' : '',
       `Cover these points: ${page.points.join('; ')}.`,
-      'Include a worked example or question, and a diagram when the points describe steps, parts, a sequence or a comparison.',
-    ].join(' ');
+      'Include a worked example or question. Add a diagram only when the points describe steps, parts, a sequence or a comparison.',
+    ].filter(Boolean).join(' ');
     const step = await runAgentTurn({ ...input, message: pageMessage, board: working });
     if (!step.ok) {
       stopped = { pageNo: i + 1, reason: isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page' };
@@ -382,6 +452,7 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     working = step.board;
     applied += step.applied;
     skipped += step.skipped;
+    camera = step.camera ?? [];
     builtPages += 1;
   }
 
@@ -397,5 +468,6 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     applied,
     dropped: 0,
     skipped,
+    camera,
   };
 }
