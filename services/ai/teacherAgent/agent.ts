@@ -385,7 +385,15 @@ export function lessonDoneNote(
  * If page 1 fails nothing is committed. If a later page fails, the pages already
  * built are kept and the note says which page stopped the run.
  */
-export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: number, total: number) => void): Promise<AgentTurnResult> {
+/**
+ * Builds a whole lesson, one slide at a time. `onStep` reports progress; `onPage` receives each
+ * finished slide (its board and camera tour) so the App can show it while the next one is built.
+ */
+export async function runLessonPlan(
+  input: AgentTurnInput,
+  onStep?: (done: number, total: number) => void,
+  onPage?: (page: AgentTurnResult) => void,
+): Promise<AgentTurnResult> {
   const isAr = isArabic(input.context.language);
   const started = Date.now();
   const failed = (reason: string, pageNo?: number): AgentTurnResult => ({
@@ -454,6 +462,7 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     skipped += step.skipped;
     camera = step.camera ?? [];
     builtPages += 1;
+    onPage?.({ ...step, ok: true, explanation: '', board: working, camera });
   }
 
   // Page 1 failing leaves nothing usable: report it and change nothing.

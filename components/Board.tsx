@@ -512,7 +512,11 @@ const SmartBoard: React.FC<SmartBoardProps> = ({
                 onConnect={onConnect}
                 nodeTypes={nodeTypes}
                 connectionMode={ConnectionMode.Loose}
-                onMoveStart={(event: unknown) => { if (event) onUserViewportMove?.(); }}
+                onMoveStart={(event: unknown) => {
+                  // Only a real gesture (mouse, touch, wheel) carries a source event. The camera's own
+                  // programmatic moves do not, so they must not hold the camera still.
+                  if ((event as { sourceEvent?: unknown } | null)?.sourceEvent) onUserViewportMove?.();
+                }}
                 minZoom={0.5}
                 maxZoom={3}
                 translateExtent={isSlides ? [[0, 0], [BOARD_WIDTH, BOARD_HEIGHT]] : [[-20000, -20000], [20000, 20000]]}

@@ -84,6 +84,15 @@ const KIND_LABEL: Record<CardKind, { ar: string; en: string }> = {
 /** Default card width: the title band and summary use the full slide, the rest a half column. */
 export const cardWidth = (kind: CardKind): number => (kind === 'title' || kind === 'summary' ? 1520 : 700);
 
+/**
+ * Widths tried for a card, most comfortable first. When the slide has no room for the
+ * first one, a narrower card is measured again (its text wraps more, so it is taller),
+ * which keeps the lesson on one slide before a new slide is started.
+ */
+export const cardWidthOptions = (kind: CardKind): number[] => (
+  kind === 'title' ? [1520, 1200, 900] : kind === 'summary' ? [1520, 1200, 900, 700] : [700, 600, 520]
+);
+
 /** Background tint for each card kind (kept light so text stays readable). */
 const TINT: Record<CardKind, string> = {
   title: '#0F766E',

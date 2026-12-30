@@ -100,10 +100,24 @@ export function findSlot(occupied: Rect[], w: number, h: number, area: Rect, rtl
   const minX = area.x;
   const maxX = area.x + area.w - w;
   if (maxY < area.y || maxX < minX) return null;
-  for (let y = area.y; y <= maxY + 0.5; y += SCAN_STEP) {
-    const xs: number[] = [];
-    for (let x = minX; x <= maxX + 0.5; x += SCAN_STEP) xs.push(x);
-    if (rtl) xs.reverse();
+  // Candidate positions: a regular grid plus the exact edge just past each occupied rectangle,
+  // so a box that only just fits under a block is found (a grid alone can step over that spot).
+  const ySet = new Set<number>();
+  const xSet = new Set<number>();
+  for (let y = area.y; y <= maxY + 0.5; y += SCAN_STEP) ySet.add(y);
+  for (let x = minX; x <= maxX + 0.5; x += SCAN_STEP) xSet.add(x);
+  ySet.add(maxY);
+  xSet.add(maxX);
+  for (const o of occupied) {
+    const below = o.y + o.h + PLACE_GAP;
+    const beside = o.x + o.w + PLACE_GAP;
+    if (below >= area.y && below <= maxY + 0.5) ySet.add(below);
+    if (beside >= minX && beside <= maxX + 0.5) xSet.add(beside);
+  }
+  const ys = [...ySet].sort((a, b) => a - b);
+  const xs = [...xSet].sort((a, b) => a - b);
+  if (rtl) xs.reverse();
+  for (const y of ys) {
     for (const x of xs) {
       const rect = { x, y, w, h };
       if (!occupied.some((o) => collides(rect, o))) return rect;

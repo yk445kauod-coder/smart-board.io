@@ -10,9 +10,9 @@ const ARABIC_ALL_RE = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/g;
 const LATIN_LETTER_RE = /[A-Za-z]/;
 
 /** Line height used by the board text (matches the rendered node). */
-export const TEXT_LINE_HEIGHT = 1.5;
+export const TEXT_LINE_HEIGHT = 1.6;
 /** Average glyph width as a share of the font size. Deliberately a little wide, so boxes do not overflow. */
-export const GLYPH_WIDTH = 0.55;
+export const GLYPH_WIDTH = 0.62;
 
 export const hasArabic = (text: string): boolean => ARABIC_RE.test(text);
 

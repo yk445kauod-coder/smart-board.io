@@ -27,7 +27,7 @@ import {
   type Rect,
   type RegionName,
 } from './layout';
-import { cardWidth, layoutCard, type CardPiece } from './cards';
+import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
 import {
   alignFor,
   isolateLatinRuns,
@@ -109,6 +109,10 @@ const FLOW_BOX_H = 120;
 const FLOW_GAP = 90;
 const MAX_NUMBER_LINE_TICKS = 40;
 const SHAPE_LABEL_SIZE = 24;
+/** Diagram sizes tried in order when the full size does not fit the free room. */
+const DIAGRAM_SCALES = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
+/** Most camera visits for the blocks of one batch. */
+const MAX_FOLLOW_STEPS = 16;
 
 /** Default footprint for each diagram kind when the model gives no size. */
 const DIAGRAM_SIZE: Record<string, { w: number; h: number }> = {
@@ -162,17 +166,22 @@ export const nodeRect = (node: AgentNode): Rect | null => {
   if (node.type === 'arrow') return null;
   const x = node.position.x;
   const y = node.position.y;
+  // Legacy text can keep its words in text, content or label; any of them counts.
+  const words = [node.data.text, node.data.content, node.data.label].find((v): v is string => typeof v === 'string') ?? '';
   if (node.type === 'text') {
     const w = num(node.data.width, DEFAULT_TEXT_W);
     const fontSize = num(node.data.fontSize, 28);
-    const text = typeof node.data.text === 'string' ? node.data.text : '';
-    return { x, y, w, h: measureText(text, w, fontSize).height };
+    return { x, y, w, h: measureText(words, w, fontSize).height };
   }
   if (node.type === 'note') {
     const w = num(node.data.width, DEFAULT_NOTE_W);
-    const content = typeof node.data.content === 'string' ? node.data.content : '';
-    const h = num(node.data.height, measureText(content, w - 24, 24).height + 24);
+    const h = num(node.data.height, measureText(words, w - 24, 24).height + 24);
     return { x, y, w, h };
+  }
+  // Older elements of other kinds that carry words but no height: measure the words, so their text is not missed.
+  if (words && node.data.height === undefined) {
+    const w = num(node.data.width, DEFAULT_TEXT_W);
+    return { x, y, w, h: measureText(words, w, num(node.data.fontSize, 24)).height };
   }
   const { w, h } = nodeSize(node);
   return { x, y, w, h };
@@ -271,17 +280,36 @@ export function applyAgentActions(
    * Find the rectangle for a box on the active page. When the page has no room
    * (or is at its element cap) the batch starts the next slide and places it there.
    */
-  const placeBox = (w: number, h: number, where: Placement): Rect => {
-    const request = { w, h, x: where.x, y: where.y, region: where.region };
-    if (page().nodes.length >= MAX_NODES_PER_PAGE) startPage();
-    let rect = resolvePlacement(occupiedRects(page().nodes), request, isAr);
-    if (!rect) {
-      startPage();
-      rect = resolvePlacement([], request, isAr) ?? clampRect({ x: SLIDE_MARGIN, y: SLIDE_MARGIN, w, h });
-    }
+  /** Every block written in this batch, in writing order. The camera follows these when the model gives no camera action. */
+  const written: Rect[] = [];
+  const remember = (rect: Rect, index: number): { rect: Rect; index: number } => {
     lastWritten = rect;
-    return rect;
+    written.push(rect);
+    return { rect, index };
   };
+
+  /**
+   * Find room for a block that can come in several sizes (cards, diagrams). The sizes are
+   * tried in order, most comfortable first, on the current slide: the first one that fits
+   * wins, so a compact version is used before a new slide is started. Only when no size fits
+   * does the batch start the next slide, and then it takes the first size.
+   */
+  const placeFitting = (sizes: Array<{ w: number; h: number }>, where: Placement): { rect: Rect; index: number } => {
+    if (page().nodes.length >= MAX_NODES_PER_PAGE) startPage();
+    const occupied = occupiedRects(page().nodes);
+    for (let index = 0; index < sizes.length; index += 1) {
+      const rect = resolvePlacement(occupied, { ...sizes[index], x: where.x, y: where.y, region: where.region }, isAr);
+      if (rect) return remember(rect, index);
+    }
+    startPage();
+    const first = sizes[0];
+    const rect = resolvePlacement([], { ...first, x: where.x, y: where.y, region: where.region }, isAr)
+      ?? clampRect({ x: SLIDE_MARGIN, y: SLIDE_MARGIN, w: first.w, h: first.h });
+    return remember(rect, 0);
+  };
+
+  /** Find the rectangle for one box on the active page (a new slide when it does not fit). */
+  const placeBox = (w: number, h: number, where: Placement): Rect => placeFitting([{ w, h }], where).rect;
 
   const pushArrow = (x1: number, y1: number, x2: number, y2: number, color: string, groupId?: string): void => {
     const node = pushNode({
@@ -346,7 +374,9 @@ export function applyAgentActions(
     const def = DIAGRAM_SIZE[kind] ?? { w: 1000, h: 600 };
     const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
     const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
-    const box = placeBox(w, h, request);
+    // A diagram that does not fit the free room is scaled down (its layout is redrawn at the smaller size).
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const { rect: box } = placeFitting(sizes, request);
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
   };
 
@@ -454,24 +484,26 @@ export function applyAgentActions(
       }
       case 'arrow': {
         pushArrow(action.x1, action.y1, action.x2, action.y2, action.color ?? '#334155');
-        lastWritten = clampRect({
+        remember(clampRect({
           x: Math.min(action.x1, action.x2),
           y: Math.min(action.y1, action.y2),
           w: Math.max(1, Math.abs(action.x2 - action.x1)),
           h: Math.max(1, Math.abs(action.y2 - action.y1)),
-        });
+        }), 0);
         break;
       }
       case 'card': {
-        const width = action.w ?? cardWidth(action.kind);
-        const layout = layoutCard({
+        const widths = action.w ? [action.w] : cardWidthOptions(action.kind);
+        const options = widths.map((width) => layoutCard({
           kind: action.kind,
           title: action.title ? cleanText(action.title) : undefined,
           body: action.body ? cleanText(action.body) : undefined,
           items: (action.items ?? []).map((item) => cleanText(item)),
           accent: action.accent,
-        }, isAr, width);
-        const rect = placeBox(layout.w, layout.h, action);
+        }, isAr, width));
+        // Measured heights: the first (widest) width that fits the free room wins, else a compact one.
+        const { rect, index: pick } = placeFitting(options.map((o) => ({ w: o.w, h: o.h })), action);
+        const layout = options[pick];
         const groupId = newId();
         layout.pieces.forEach((piece: CardPiece, i: number) => {
           const common = { x: rect.x + piece.x, y: rect.y + piece.y };
@@ -710,7 +742,11 @@ export function applyAgentActions(
         if (action.id) {
           const rect = frameForId(action.id);
           if (rect) camera.push({ kind: 'frame', rect, maxZoom: FOLLOW_MAX_ZOOM });
-          else skipped.push(action.id);
+          else {
+            // The id is not on the board (the model made it up or it was never written): frame the last thing written instead.
+            skipped.push(action.id);
+            if (lastWritten) camera.push({ kind: 'frame', rect: lastWritten, maxZoom: FOLLOW_MAX_ZOOM });
+          }
         } else if (action.region) {
           camera.push({ kind: 'frame', rect: regionRect(action.region, occupiedRects(page().nodes)), maxZoom: FOLLOW_MAX_ZOOM });
         } else if (lastWritten) {
@@ -742,10 +778,18 @@ export function applyAgentActions(
     if (!noEffect) applied += 1;
   });
 
-  // Without an explicit camera action the view follows what was written last.
-  const followCamera: CameraStep[] = !explicitCamera && lastWritten
-    ? [{ kind: 'frame', rect: lastWritten, maxZoom: FOLLOW_MAX_ZOOM }]
-    : [];
+  // Without an explicit camera action the view visits each block written in this batch, in order
+  // (the most recent few, so a long batch does not make a long tour). Each visit is one animated step.
+  // The tour ends on the whole of what was written, so the member sees the complete page, not only its last block.
+  const visits: CameraStep[] = written.slice(-MAX_FOLLOW_STEPS).map((rect) => ({ kind: 'frame' as const, rect, maxZoom: FOLLOW_MAX_ZOOM }));
+  if (written.length > 1) {
+    const x0 = Math.min(...written.map((r) => r.x));
+    const y0 = Math.min(...written.map((r) => r.y));
+    const x1 = Math.max(...written.map((r) => r.x + r.w));
+    const y1 = Math.max(...written.map((r) => r.y + r.h));
+    visits.push({ kind: 'frame', rect: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, maxZoom: FOLLOW_MAX_ZOOM });
+  }
+  const followCamera: CameraStep[] = explicitCamera ? [] : visits;
   return {
     board,
     applied,

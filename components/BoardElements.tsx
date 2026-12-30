@@ -1,3 +1,4 @@
+import { toSafeBoardHtml } from './boardHtml';
 import React, { memo, useState, useEffect, useRef } from 'react';
 import { Icon } from './Icon';
 import { Handle, Position, NodeResizer } from 'reactflow';
@@ -193,7 +194,7 @@ export const NoteNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                     onBlur={handleBlur}
                     className={`note-content text-xl font-medium break-words w-full text-gray-800 ${fontClass} outline-none ${isEditing ? 'cursor-text' : 'cursor-pointer'}`}
                     dir="auto"
-                    dangerouslySetInnerHTML={{ __html: isEditing ? content : content.replace(/\n/g, '<br />') }}
+                    dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(content) : toSafeBoardHtml(content).replace(/\n/g, '<br />') }}
                 />
             </div>
             <Handle type="source" position={Position.Bottom} className="opacity-0" />
@@ -230,7 +231,7 @@ export const ListNode = memo(({ data, selected }: NodeProps<ElementData>) => {
             {data.items?.map((item, idx) => (
                 <li key={idx} className={`text-lg text-gray-600 flex items-start gap-3 ${fontClass}`} dir="auto">
                 <div className="mt-1.5 w-2 h-2 rounded-full bg-indigo-400 flex-shrink-0"></div>
-                <span className="leading-snug" dangerouslySetInnerHTML={{__html: item}}></span>
+                <span className="leading-snug" dangerouslySetInnerHTML={{__html: toSafeBoardHtml(item)}}></span>
                 </li>
             ))}
             </ul>
@@ -340,7 +341,6 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
     const fontPx = Math.max(22, extra.fontSize ?? 22);
     const dirAttr = extra.dir === 'rtl' || extra.dir === 'ltr' ? extra.dir : 'auto';
     // Text is escaped before it goes into the DOM, so a generated or pasted string cannot inject markup.
-    const escapeText = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     useEffect(() => { setText(data.text || 'Type something...'); }, [data.text]);
 
@@ -374,7 +374,7 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                 className={`text-content px-2 py-1 break-words w-full h-full outline-none border-l-4 border-transparent hover:border-gray-300 focus:border-indigo-500 transition-colors text-gray-700 ${fontClass} ${isEditing ? 'cursor-text bg-white/50 rounded-r' : 'cursor-pointer'}`}
                 style={{ fontSize: fontPx, lineHeight: 1.5, color: extra.color, fontWeight: extra.bold ? 700 : undefined, textAlign: extra.align }}
                 dir={dirAttr}
-                dangerouslySetInnerHTML={{ __html: isEditing ? escapeText(text) : escapeText(text).replace(/\n/g, '<br />') }}
+                dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(text) : toSafeBoardHtml(text).replace(/\n/g, '<br />') }}
             />
             <Handle type="source" position={Position.Bottom} className="opacity-0" />
         </div>
@@ -497,7 +497,7 @@ export const ComparisonNode = memo(({ data, selected }: NodeProps<ElementData>) 
                 {col.items?.map((item, itemIdx) => (
                   <li key={itemIdx} className={`text-base text-gray-600 flex items-start gap-3 ${fontClass}`} dir="auto">
                      <i className={`fa-solid ${colIdx === 0 ? 'fa-check text-[#e8b45a]' : 'fa-star text-orange-400'} mt-1 text-sm`}></i>
-                    <span className="leading-snug" dangerouslySetInnerHTML={{__html: item}}></span>
+                    <span className="leading-snug" dangerouslySetInnerHTML={{__html: toSafeBoardHtml(item)}}></span>
                   </li>
                 ))}
               </ul>
@@ -574,7 +574,7 @@ export const StickyNode = memo(({ id, data, selected }: NodeProps<ElementData>) 
           onBlur={handleBlur}
           className={`text-xl font-medium break-words w-full text-gray-800 ${fontClass} outline-none ${isEditing ? 'cursor-text' : 'cursor-pointer'}`}
           dir="auto"
-          dangerouslySetInnerHTML={{ __html: content.replace(/\n/g, '<br />') }}
+          dangerouslySetInnerHTML={{ __html: toSafeBoardHtml(content).replace(/\n/g, '<br />') }}
         />
       </div>
       <Handle type="source" position={Position.Bottom} className="opacity-0" />
@@ -604,7 +604,7 @@ export const TableNode = memo(({ data, selected }: NodeProps<ElementData>) => {
               <tr key={ri} className={ri % 2 ? 'bg-gray-50' : 'bg-white'}>
                 {row.slice(0, 6).map((cell, ci) => (
                   <td key={ci} className={`px-3 py-2 border border-gray-100 text-gray-700 max-w-[14rem] ${getFontClass(cell)}`} dir="auto"
-                    dangerouslySetInnerHTML={{ __html: cell || '\u00A0' }} />
+                    dangerouslySetInnerHTML={{ __html: toSafeBoardHtml(cell) || '\u00A0' }} />
                 ))}
               </tr>
             ))}
@@ -627,7 +627,7 @@ export const EquationNode = memo(({ data, selected }: NodeProps<ElementData>) =>
       <Handle type="target" position={Position.Top} className="opacity-0" />
       <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
       <div className={`px-5 py-4 bg-white rounded-xl shadow-xl border-2 border-indigo-200 min-w-[12rem] text-center transition-all ${selected ? 'ring-4 ring-indigo-300' : 'hover:shadow-2xl'}`} dir="auto">
-        <div className={`text-xl font-semibold text-indigo-800 ${fontClass}`} dangerouslySetInnerHTML={{ __html: display }} />
+        <div className={`text-xl font-semibold text-indigo-800 ${fontClass}`} dangerouslySetInnerHTML={{ __html: toSafeBoardHtml(display) }} />
         {data.title && <div className="mt-1 text-xs text-gray-400">{data.title}</div>}
       </div>
       <Handle type="source" position={Position.Bottom} className="opacity-0" />

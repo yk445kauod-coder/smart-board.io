@@ -24,6 +24,8 @@ export const FOLLOW_MAX_ZOOM = 1.1;
 /** A manual pan or zoom by the member blocks automatic camera moves for this long. */
 export const USER_PAN_HOLD_MS = 4000;
 export const ANIMATION_MS = 650;
+/** Pause between two camera visits in a tour, so the member sees each piece before the view moves on. */
+export const TOUR_PAUSE_MS = 900;
 const FRAME_PADDING = 60;
 
 /** One resolved camera step. The executor turns schema actions (id, region, last) into these. */
