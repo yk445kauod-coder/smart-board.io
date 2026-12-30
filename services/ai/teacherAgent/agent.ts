@@ -1,11 +1,15 @@
+import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
+import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
 import { askApiChat, askApiChatStream } from '../assistant';
 import { parseAgentReply, extractJsonObject } from './schema';
-import { applyAgentActions, type AgentBoard, type AgentNode } from './executor';
+import { applyAgentActions, nodeRect, type AgentBoard, type AgentNode, type ApplyResult } from './executor';
 import { buildTeacherMaterial } from './material';
 import { capBudget, checkDestructive, isExplicitClearRequest } from './guards';
 import { resolveImages, type ImageResolver } from './images';
+import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
+import type { CameraStep, ScreenSize, Viewport } from './camera';
 
 /**
  * The one central AI Teacher agent. It reads a compact summary of the board,
@@ -24,6 +28,12 @@ export interface AgentContext {
   teachingMode?: string;
 }
 
+/** What the member currently sees: the React Flow viewport and the screen size in pixels. */
+export interface AgentView {
+  viewport: Viewport;
+  screen: ScreenSize;
+}
+
 export interface AgentTurnInput {
   message: string;
   context: AgentContext;
@@ -34,6 +44,8 @@ export interface AgentTurnInput {
   knowledgeDocs?: KnowledgeDoc[];
   /** Turns a picture description into a loadable address, or null when it fails. */
   resolveImage?: ImageResolver;
+  /** Current view, so the model knows which part of the slide is on screen. */
+  view?: AgentView;
 }
 
 export interface AgentTurnResult {
@@ -47,33 +59,79 @@ export interface AgentTurnResult {
   blocked?: 'destructive';
   /** Teacher file names that were used for this reply. */
   sources?: string[];
+  /**
+   * Camera steps for the App to animate after the board is committed. They are
+   * not board state: they never enter undo history.
+   */
+  camera?: CameraStep[];
 }
 
 export const AGENT_TIMEOUT_MS = 50_000;
 const AGENT_ATTEMPTS = 2;
 const LESSON_BUDGET_MS = 6 * 60_000;
+/** Regions the model is told about when it asks where free space is. */
+const FREE_REGION_CANDIDATES: RegionName[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
 
 const isArabic = (language: string): boolean => language.toLowerCase().startsWith('ar');
 
 const elementText = (node: AgentNode): string => {
   const d = node.data;
   const raw = d.text ?? d.content ?? d.label ?? d.title ?? '';
-  return String(raw).replace(/\s+/g, ' ').trim().slice(0, 80);
+  return String(raw).replace(/\s+/g, ' ').trim().slice(0, 60);
 };
 
-/** Compact, id-bearing view of the active page for the model. */
-export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60): string {
+/** The part of the slide the screen shows, in board units. */
+export function visibleBoardRect(view: AgentView): Rect {
+  const z = view.viewport.zoom || 1;
+  return {
+    x: -view.viewport.x / z,
+    y: -view.viewport.y / z,
+    w: view.screen.w / z,
+    h: view.screen.h / z,
+  };
+}
+
+/**
+ * Compact spatial context for the model: slide size, the visible rectangle, the boxes
+ * already taken (with their ids, which only the model sees) and the free named regions.
+ */
+export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60, view?: AgentView): string {
   const page = board.pages[board.active];
-  const lines = [
+  const lines: string[] = [
     isAr ? `عدد الصفحات: ${board.pages.length}. الصفحة الحالية ${board.active + 1}: "${page.name}"` : `Pages: ${board.pages.length}. Active page ${board.active + 1}: "${page.name}"`,
     isAr ? `عدد العناصر في الصفحة الحالية: ${page.nodes.length}` : `Elements on the active page: ${page.nodes.length}`,
+    isAr ? `حجم الشريحة ${SLIDE_W}x${SLIDE_H} (وحدات اللوحة).` : `Slide size ${SLIDE_W}x${SLIDE_H} (board units).`,
   ];
-  page.nodes.slice(0, maxItems).forEach((node) => {
+  if (view) {
+    const r = visibleBoardRect(view);
+    const box = `x=${Math.round(r.x)} y=${Math.round(r.y)} w=${Math.round(r.w)} h=${Math.round(r.h)}`;
+    lines.push(isAr
+      ? `المعروض الآن على الشاشة: ${box} (التكبير ${view.viewport.zoom.toFixed(2)}).`
+      : `Visible on screen now: ${box} (zoom ${view.viewport.zoom.toFixed(2)}).`);
+  }
+
+  const boxes: Array<{ node: AgentNode; rect: Rect }> = [];
+  for (const node of page.nodes) {
+    const rect = nodeRect(node);
+    if (rect) boxes.push({ node, rect });
+  }
+  lines.push(isAr ? 'المساحات المشغولة (id, النوع، المكان، النص):' : 'Occupied boxes (id, type, box, text):');
+  boxes.slice(0, maxItems).forEach(({ node, rect }) => {
     const text = elementText(node);
     const group = typeof node.data.groupId === 'string' ? ' group=yes' : '';
-    lines.push(`- id=${node.id} type=${node.type ?? 'unknown'} x=${Math.round(node.position.x)} y=${Math.round(node.position.y)}${group}${text ? ` text="${text}"` : ''}`);
+    lines.push(`- id=${node.id} type=${node.type ?? 'unknown'} box=${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.w)}x${Math.round(rect.h)}${group}${text ? ` text="${text}"` : ''}`);
   });
-  if (page.nodes.length > maxItems) lines.push(`... ${page.nodes.length - maxItems} more elements`);
+  if (boxes.length > maxItems) lines.push(`... ${boxes.length - maxItems} more boxes`);
+  if (boxes.length === 0) lines.push(isAr ? '- الصفحة فارغة' : '- The page is empty');
+
+  const rects = boxes.map((b) => b.rect);
+  const free = FREE_REGION_CANDIDATES.filter((name) => !rects.some((r) => collides(regionRect(name), r, 0)));
+  const below = regionRect('below', rects);
+  const parts = free.map((name) => name);
+  if (below.h >= 120) parts.push(`below (y from ${Math.round(below.y)})`);
+  lines.push(isAr
+    ? `مساحات فاضية: ${parts.length ? parts.join(', ') : 'لا يوجد'}.`
+    : `Free regions: ${parts.length ? parts.join(', ') : 'none'}.`);
   return lines.join('\n');
 }
 
@@ -82,44 +140,29 @@ export type MaterialState = 'none' | 'matched' | 'nomatch';
 export function buildAgentSystem(context: AgentContext, material: MaterialState = 'none'): string {
   const isAr = isArabic(context.language);
   const replyLanguage = isAr ? 'Arabic (Modern Standard, classroom-friendly)' : 'English';
+  // Short on purpose: small models follow a compact list of names better than a long manual.
   const lines = [
-    'You are the AI Teacher working as an operator of a classroom whiteboard.',
-    `Teaching subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
+    `${AGENT_SYSTEM_START} of a classroom whiteboard.`,
+    `Subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
     context.teachingMode ? `Lesson mode: ${context.teachingMode}.` : '',
-    `Write all board text and the explanation in ${replyLanguage}. Arabic is RTL; English is LTR.`,
-    'Reply with ONE JSON object and nothing else:',
-    '{"explanation": "<one or two short sentences for the teacher>", "actions": [ ...actions ]}',
-    'Allowed actions (pixels, origin top-left, board about 1600x900; keep x in 80..1400 and y in 80..800):',
-    '{"type":"text","text":"...","x":0,"y":0,"fontSize":28,"color":"#1f2937"}',
-    '{"type":"note","text":"...","x":0,"y":0,"w":260,"color":"#fef08a"}',
-    '{"type":"shape","shape":"rect|ellipse|triangle|diamond","x":0,"y":0,"w":200,"h":120,"color":"#0F766E","label":"..."}',
-    '{"type":"arrow","x1":0,"y1":0,"x2":100,"y2":0,"color":"#334155"}',
-    '{"type":"flow","direction":"row|column","x":0,"y":0,"nodes":[{"id":"a","label":"..."},{"id":"b","label":"..."}],"edges":[{"from":"a","to":"b"}]}',
-    '{"type":"update","id":"<existing id>","text":"...","color":"#..."}',
-    '{"type":"move","id":"<existing id>","dx":0,"dy":0}',
-    '{"type":"delete","id":"<existing id>"}',
-    '{"type":"arrange","ids":["<id>","<id>"],"direction":"row|column","gap":40}',
-    '{"type":"align","ids":["<id>","<id>"],"axis":"left|center|right|top|middle|bottom"}',
-    '{"type":"addPage","title":"..."}',
-    'Diagrams (the board lays them out; give content only, never coordinates unless the teacher asked for a place):',
-    '{"type":"mindMap","center":"...","branches":[{"label":"...","children":["..."]}]}',
-    '{"type":"process","steps":["...","..."]}',
-    '{"type":"timeline","events":["...","..."]}',
-    '{"type":"comparison","headers":["...","..."],"rows":[["...","..."]]}',
-    '{"type":"numberLine","min":0,"max":10,"step":1}',
-    '{"type":"graph","xRange":[0,10],"yRange":[0,100],"xLabel":"...","yLabel":"...","points":[{"x":2,"y":4,"label":"..."}]}',
-    '{"type":"venn","first":{"label":"...","items":["..."]},"second":{"label":"...","items":["..."]},"both":["..."]}',
-    '{"type":"cycle","steps":["...","...","..."]}',
-    '{"type":"image","description":"short English description of a clear educational picture"}',
+    `Write board text and the explanation in ${replyLanguage}.`,
+    'Reply with ONE JSON object only: {"explanation": "one short sentence", "actions": [...]}',
+    'Action "type" names, use exactly these:',
+    'text {text, region} | note {text, region} | shape {shape: rect|ellipse|triangle|diamond, label, region}',
+    'arrow {x1, y1, x2, y2} | card {kind: title|concept|definition|example|steps|bullets|summary, title, body, items, region}',
+    'flow {nodes: [{id, label}], edges: [{from, to}]} | mindMap {center, branches: [{label, children}]}',
+    'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step}',
+    'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
+    'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
+    'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
+    'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
     'Rules:',
-    '- To change, move or remove something already on the board, use its id from the board summary. Never duplicate it.',
-    '- An element marked group=yes belongs to a diagram; moving or deleting one of its parts moves or deletes the whole diagram.',
-    '- Ids you invent for new elements are optional; flow node ids are local labels only.',
-    '- A lesson is not a poster: teach concrete ideas (definitions, facts, worked examples, questions). Pick the diagram that fits: steps as process, parts or ideas as mindMap, sequence of events as timeline, differences as comparison, similar and different as venn, a repeating loop as cycle.',
-    '- Use at most one diagram per idea and at most two pictures per reply.',
-    '- Never delete more than four elements in one reply. Deleting everything on the page is only done when the teacher writes it explicitly.',
-    '- No placeholders, no generic encouragement, no repeated titles. At most 25 actions.',
-    '- For a simple question with no board change, return "actions": [] and answer in explanation.',
+    '- A lesson page: a title card, then one card per point (concept, definition, example, steps or bullets), and a summary card on the last page. A card body is at most 40 words and at most 6 items.',
+    '- Teach concrete facts, definitions and worked examples, not general praise.',
+    '- To change or remove something already on the board, use its id from the board summary. Never duplicate it. An element marked group=yes moves or deletes with its group.',
+    '- Delete at most 4 elements in one reply. At most 25 actions. One diagram per idea, at most 2 pictures.',
+    '- Camera actions only to point at something specific.',
+    '- A simple question with no board change: "actions": [] and answer in explanation.',
   ];
   if (material === 'matched') {
     lines.push('- A block of teacher files is included. Base the facts on it when it is relevant, and name the file in the explanation in plain words (for example "from your file ..."). Do not mention searching, chunks or retrieval.');
@@ -227,7 +270,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   const material = buildTeacherMaterial(input.message, input.knowledgeDocs);
   const materialState: MaterialState = material === null ? 'none' : material.sources.length > 0 ? 'matched' : 'nomatch';
   const system = buildAgentSystem(input.context, materialState);
-  const user = buildAgentUser(input.message, summarizeBoard(input.board, isAr), material?.block ?? '');
+  const user = buildAgentUser(input.message, summarizeBoard(input.board, isAr, 60, input.view), material?.block ?? '');
   const text = await requestWithRetry(input.context, system, user, input.signal, input.onProgress);
   if (!text) return unchanged('unreachable');
 
@@ -269,7 +312,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   const images = await resolveImages(actions, input.resolveImage, input.signal);
   try {
-    const result = applyAgentActions(input.board, actions, { isAr, images });
+    const result: ApplyResult = applyAgentActions(input.board, actions, { isAr, images });
     const fallback = isAr ? 'تم تحديث اللوحة.' : 'The board has been updated.';
     return {
       ok: true,
@@ -279,6 +322,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       dropped,
       skipped: result.skipped.length,
       sources,
+      camera: result.camera,
     };
   } catch {
     return unchanged('full', dropped);
@@ -294,6 +338,12 @@ const LessonPlan = z.object({
 });
 
 export type LessonPlanShape = z.infer<typeof LessonPlan>;
+
+/** Read a lesson outline from a model reply; null when the reply is not usable. */
+export function parseLessonPlan(text: string): LessonPlanShape | null {
+  const parsed = LessonPlan.safeParse(normalizePlan(extractJsonObject(text)));
+  return parsed.success ? parsed.data : null;
+}
 
 /** Closing note for a lesson run. `stopped` is set when a later page could not be built. */
 export function lessonDoneNote(
@@ -319,7 +369,15 @@ export function lessonDoneNote(
  * If page 1 fails nothing is committed. If a later page fails, the pages already
  * built are kept and the note says which page stopped the run.
  */
-export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: number, total: number) => void): Promise<AgentTurnResult> {
+/**
+ * Builds a whole lesson, one slide at a time. `onStep` reports progress; `onPage` receives each
+ * finished slide (its board and camera tour) so the App can show it while the next one is built.
+ */
+export async function runLessonPlan(
+  input: AgentTurnInput,
+  onStep?: (done: number, total: number) => void,
+  onPage?: (page: AgentTurnResult) => void,
+): Promise<AgentTurnResult> {
   const isAr = isArabic(input.context.language);
   const started = Date.now();
   const failed = (reason: string, pageNo?: number): AgentTurnResult => ({
@@ -333,22 +391,11 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     skipped: 0,
   });
 
-  const planSystem = [
-    'You plan a classroom lesson. Reply with ONE JSON object and nothing else:',
-    '{"title": "...", "pages": [{"title": "...", "points": ["...", "..."]}]}',
-    'Use 3 to 6 pages. Each page has 2 to 6 concrete points (definitions, facts, examples, questions).',
-    `Write in ${isAr ? 'Arabic' : 'English'}.`,
-  ].join('\n');
-  const planUser = [
-    `Lesson request: ${input.message}`,
-    `Subject: ${input.context.subject || 'general'}`,
-    input.context.topic ? `Topic: ${input.context.topic}` : '',
-    input.context.teachingMode ? `Lesson mode: ${input.context.teachingMode}` : '',
-    `Duration: ${input.context.durationMinutes ?? 10} minutes.`,
-  ].filter(Boolean).join('\n');
+  const planSystem = buildPlanSystem(isAr);
+  const planUser = buildPlanUser(input.message, input.context);
   const planText = await requestWithRetry(input.context, planSystem, planUser, input.signal, input.onProgress);
   if (!planText) return failed(isAr ? 'تعذّر تجهيز خطة الدرس' : 'Could not prepare the lesson outline');
-  const planParsed = LessonPlan.safeParse(extractJsonObject(planText));
+  const planParsed = LessonPlan.safeParse(normalizePlan(extractJsonObject(planText)));
   if (!planParsed.success) return failed(isAr ? 'خطة الدرس جاءت بصيغة غير مفهومة' : 'The lesson outline came back in an unreadable form');
   const plan = planParsed.data;
 
@@ -356,6 +403,7 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
   let applied = 0;
   let skipped = 0;
   let builtPages = 0;
+  let camera: CameraStep[] = [];
   let stopped: { pageNo: number; reason: string } | null = null;
   for (let i = 0; i < plan.pages.length; i += 1) {
     if (Date.now() - started > LESSON_BUDGET_MS) {
@@ -364,12 +412,8 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     }
     const page = plan.pages[i];
     onStep?.(i, plan.pages.length);
-    const pageMessage = [
-      `Lesson "${plan.title}", page ${i + 1} of ${plan.pages.length}.`,
-      `Start with an addPage action titled "${page.title}", then fill that new page only.`,
-      `Cover these points: ${page.points.join('; ')}.`,
-      'Include a worked example or question, and a diagram when the points describe steps, parts, a sequence or a comparison.',
-    ].join(' ');
+    const isLast = i === plan.pages.length - 1;
+    const pageMessage = buildPageMessage(plan, i);
     const step = await runAgentTurn({ ...input, message: pageMessage, board: working });
     if (!step.ok) {
       stopped = { pageNo: i + 1, reason: isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page' };
@@ -382,7 +426,9 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     working = step.board;
     applied += step.applied;
     skipped += step.skipped;
+    camera = step.camera ?? [];
     builtPages += 1;
+    onPage?.({ ...step, ok: true, explanation: '', board: working, camera });
   }
 
   // Page 1 failing leaves nothing usable: report it and change nothing.
@@ -397,5 +443,6 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     applied,
     dropped: 0,
     skipped,
+    camera,
   };
 }

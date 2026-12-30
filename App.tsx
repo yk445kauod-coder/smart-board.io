@@ -27,6 +27,7 @@ import { defaultInk, THEME_LIST } from './data/themes';
 import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
+import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep } from './services/ai/teacherAgent/camera';
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { imageLoads } from './services/ai/teacherAgent/images';
@@ -51,7 +52,41 @@ const THEME_IDS = THEME_LIST.map(t => t.id);
 const AppContent: React.FC = () => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-  const { screenToFlowPosition, getNodes } = useReactFlow();
+  const { screenToFlowPosition, getNodes, getViewport, setViewport } = useReactFlow();
+  // Last time the member moved the board by hand. The camera stays still for a few seconds after that.
+  const lastUserMoveAt = useRef<number | null>(null);
+  const handleUserViewportMove = useCallback(() => { lastUserMoveAt.current = Date.now(); }, []);
+  // What the member sees now, in pixels and in board units (for the teacher's view of the slide).
+  const readView = useCallback(() => {
+    const el = document.querySelector('.react-flow') as HTMLElement | null;
+    const rect = el?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return undefined;
+    return { viewport: getViewport(), screen: { w: rect.width, h: rect.height } };
+  }, [getViewport]);
+  // Camera moves are separate from board edits: they are not undo steps. Skipped while the member is moving the board.
+  // A camera tour visits its steps one after another: each visit is an animated move, with a short pause.
+  // A new tour cancels the one still running. Each visit is checked again, so a member's own move stops the tour.
+  const tourTimers = useRef<number[]>([]);
+  const runCamera = useCallback((steps: CameraStep[]) => {
+    tourTimers.current.forEach((t) => window.clearTimeout(t));
+    tourTimers.current = [];
+    if (steps.length === 0 || userIsMoving(lastUserMoveAt.current, Date.now())) return;
+    const view = readView();
+    if (!view) return;
+    const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const duration = animationDuration(reduced);
+    let start = view.viewport;
+    steps.forEach((step, i) => {
+      start = applyCameraSteps(start, [step], view.screen);
+      const target = start;
+      const delay = i * (duration + TOUR_PAUSE_MS);
+      const timer = window.setTimeout(() => {
+        if (userIsMoving(lastUserMoveAt.current, Date.now())) return;
+        setViewport(target, { duration });
+      }, delay);
+      tourTimers.current.push(timer);
+    });
+  }, [readView, setViewport]);
 
   // App State
   const [activeTool, setActiveTool] = useState<ToolType>('pointer');
@@ -892,17 +927,26 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           teachingMode: lessonMode,
         },
         board: buildAgentBoard(),
+        view: readView(),
         signal: controller.signal,
         knowledgeDocs,
         resolveImage: resolveTeacherImage,
       };
+      // A lesson is applied page by page as each page finishes, so the member sees the board
+      // and the camera tour follow along; a single turn is applied once at the end.
       const result = kind === 'lesson'
         ? await runLessonPlan(input, (done, total) => {
           setAiProgress(aiIsAr ? `الصفحة ${Math.min(done + 1, total)} من ${total}` : `Page ${Math.min(done + 1, total)} of ${total}`);
+        }, (page) => {
+          if (page.applied > 0) applyAgentBoard(page.board);
+          if (page.camera?.length) runCamera(page.camera);
         })
         : await runAgentTurn(input);
 
-      if (result.ok && result.applied > 0) applyAgentBoard(result.board);
+      if (kind !== 'lesson') {
+        if (result.ok && result.applied > 0) applyAgentBoard(result.board);
+        if (result.ok && result.camera?.length) runCamera(result.camera);
+      }
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
       if (result.ok) speakText(text, aiLang, isMuted);
@@ -919,7 +963,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setAiProgress('');
       }
     }
-  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, knowledgeDocs, lessonMode]);
+  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, readView, runCamera, knowledgeDocs, lessonMode]);
 
   const handleNewBoard = useCallback(() => {
     handleStopAI();
@@ -1117,6 +1161,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           activeTool={activeTool}
           onAddSketch={onAddSketch}
           setNodes={setNodes}
+          onUserViewportMove={handleUserViewportMove}
           onPaneClick={handlePaneClick}
           penColor={penColor}
           penSize={penSize}

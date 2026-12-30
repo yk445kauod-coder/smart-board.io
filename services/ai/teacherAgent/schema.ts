@@ -1,14 +1,23 @@
 import { z } from 'zod';
 import { repairJsonDetailed } from './jsonRepair';
+import { isRegionName, sanitizeNumber, type RegionName } from './layout';
+import { normalizeAction, normalizeEnvelope } from './normalize';
 
 /**
  * Structured actions the AI Teacher may ask the board to perform.
  * The model only ever returns these; anything else is dropped before it
  * reaches the board (see parseAgentReply).
+ *
+ * Placement is decided by the board, not by the model. Coordinates are still
+ * accepted (they are a hint), but they are sanitized: numeric strings are read,
+ * NaN, Infinity and non-numbers are ignored, and out-of-range numbers are clamped.
+ * A bad coordinate never drops the whole action.
  */
 
 export const AGENT_MAX_ACTIONS = 40;
 const AGENT_MAX_EXPLANATION = 600;
+/** Smallest font the board will draw. Smaller requests are raised to this. */
+const MIN_TEXT_FONT = 22;
 
 const coord = z.number().finite().min(-4000).max(4000);
 const delta = z.number().finite().min(-4000).max(4000);
@@ -19,11 +28,20 @@ const text = z.string().trim().min(1).max(600);
 const shortText = z.string().trim().min(1).max(120);
 const direction = z.enum(['row', 'column']);
 const alignAxis = z.enum(['left', 'center', 'right', 'top', 'middle', 'bottom']);
+const cardKind = z.enum(['title', 'concept', 'definition', 'example', 'steps', 'bullets', 'summary']);
+
+/** A coordinate the model may send in any shape: sanitized to a number or dropped (undefined). */
+const looseCoord = z.unknown().optional().transform((value) => sanitizeNumber(value, -4000, 4000));
+/** A region name; an unknown name is dropped (undefined) so the board picks a place. */
+const looseRegion = z.unknown().optional().transform((value): RegionName | undefined => (isRegionName(value) ? value : undefined));
+/** A font size, raised to the readable minimum. */
+const fontSizeField = z.number().finite().min(8).max(96).transform((v) => Math.max(MIN_TEXT_FONT, v));
 
 /** Optional place and size for a diagram. Missing values mean "find free space". */
 const footprint = {
-  x: coord.optional(),
-  y: coord.optional(),
+  x: looseCoord,
+  y: looseCoord,
+  region: looseRegion,
   w: z.number().finite().min(200).max(1500).optional(),
   h: z.number().finite().min(200).max(900).optional(),
 };
@@ -32,17 +50,19 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('text'),
     text,
-    x: coord,
-    y: coord,
-    fontSize: z.number().min(12).max(96).optional(),
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
+    fontSize: fontSizeField.optional(),
     color: color.optional(),
     id: elementId.optional(),
   }),
   z.object({
     type: z.literal('note'),
     text,
-    x: coord,
-    y: coord,
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
     w: z.number().min(80).max(800).optional(),
     color: color.optional(),
     id: elementId.optional(),
@@ -50,8 +70,9 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('shape'),
     shape: z.enum(['rect', 'ellipse', 'triangle', 'diamond']),
-    x: coord,
-    y: coord,
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
     w: size,
     h: size,
     color: color.optional(),
@@ -67,11 +88,26 @@ export const AgentAction = z.discriminatedUnion('type', [
     color: color.optional(),
     id: elementId.optional(),
   }),
+  // A lesson card: a title band, a concept, definition, example, steps, bullets or summary box.
+  z.object({
+    type: z.literal('card'),
+    kind: cardKind,
+    title: text.optional(),
+    body: text.optional(),
+    items: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
+    accent: color.optional(),
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
+    w: z.number().finite().min(300).max(1520).optional(),
+    id: elementId.optional(),
+  }),
   z.object({
     type: z.literal('flow'),
     direction: direction.default('row'),
-    x: coord.optional(),
-    y: coord.optional(),
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
     nodes: z.array(z.object({ id: elementId, label: text })).min(2).max(12),
     edges: z.array(z.object({ from: elementId, to: elementId })).max(24).default([]),
   }),
@@ -80,8 +116,8 @@ export const AgentAction = z.discriminatedUnion('type', [
     id: elementId,
     text: text.optional(),
     color: color.optional(),
-    x: coord.optional(),
-    y: coord.optional(),
+    x: looseCoord,
+    y: looseCoord,
   }),
   z.object({ type: z.literal('move'), id: elementId, dx: delta, dy: delta }),
   z.object({ type: z.literal('delete'), id: elementId }),
@@ -89,8 +125,8 @@ export const AgentAction = z.discriminatedUnion('type', [
     type: z.literal('arrange'),
     ids: z.array(elementId).min(2).max(40),
     direction: direction.default('row'),
-    x: coord.optional(),
-    y: coord.optional(),
+    x: looseCoord,
+    y: looseCoord,
     gap: z.number().min(0).max(200).default(40),
   }),
   z.object({
@@ -164,12 +200,25 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('image'),
     description: z.string().trim().min(3).max(200),
-    x: coord.optional(),
-    y: coord.optional(),
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
     w: z.number().finite().min(80).max(800).optional(),
     h: z.number().finite().min(80).max(800).optional(),
     id: elementId.optional(),
   }),
+
+  // Camera actions. They move the view only; they are never part of the board or undo history.
+  // camera.focus: follow an element (by id), a named region, or the last thing written (default).
+  z.object({
+    type: z.literal('camera.focus'),
+    id: elementId.optional(),
+    region: looseRegion,
+    last: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal('camera.zoom'), zoom: z.number().finite().min(0.1).max(4) }),
+  z.object({ type: z.literal('camera.pan'), dx: delta, dy: delta }),
+  z.object({ type: z.literal('camera.fit'), region: looseRegion }),
 ]);
 
 export type AgentAction = z.infer<typeof AgentAction>;
@@ -232,7 +281,7 @@ export function parseAgentReply(raw: string): ParsedAgentReply {
   const looksStructured = /"actions"|"explanation"/.test(trimmed) || trimmed.startsWith('{');
   // A reply cut off mid-way is treated as malformed: its actions may be incomplete.
   const found = extractJsonDetailed(trimmed);
-  const envelope = found && !found.truncated ? found.value : null;
+  const envelope = found && !found.truncated ? normalizeEnvelope(found.value) : null;
 
   if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
     return {
@@ -255,7 +304,7 @@ export function parseAgentReply(raw: string): ParsedAgentReply {
       dropped += 1;
       continue;
     }
-    const parsed = AgentAction.safeParse(item);
+    const parsed = AgentAction.safeParse(normalizeAction(item));
     if (parsed.success) actions.push(parsed.data);
     else dropped += 1;
   }

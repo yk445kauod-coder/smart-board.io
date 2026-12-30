@@ -137,7 +137,11 @@ describe('applyAgentActions', () => {
       }],
     };
     const before = JSON.stringify(full);
-    expect(() => applyAgentActions(full, [{ type: 'text', text: 'one more', x: 1, y: 1 }], { idFactory: ids() })).toThrow('page_full');
+    // A full page no longer throws: the new box starts a fresh page, and the input board is not mutated.
+    const overflow = applyAgentActions(full, [{ type: 'text', text: 'one more', x: 1, y: 1 }], { idFactory: ids() });
+    expect(overflow.applied).toBe(1);
+    expect(overflow.board.pages.length).toBe(2);
+    expect(overflow.board.pages[1].nodes.length).toBeGreaterThan(0);
     expect(JSON.stringify(full)).toBe(before);
   });
 

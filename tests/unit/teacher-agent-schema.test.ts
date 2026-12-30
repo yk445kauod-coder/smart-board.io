@@ -24,7 +24,6 @@ describe('AgentAction schema', () => {
     const invalid = [
       { type: 'eval', code: 'alert(1)' },
       { type: 'text', text: 'x', x: 10, y: 10, color: 'red' },
-      { type: 'text', text: 'x', x: 99999, y: 10 },
       { type: 'text', text: '   ', x: 10, y: 10 },
       { type: 'shape', shape: 'hexagon', x: 0, y: 0, w: 100, h: 100 },
       { type: 'flow', nodes: [{ id: 'a', label: 'only one' }] },
@@ -83,5 +82,15 @@ describe('parseAgentReply', () => {
     const parsed = parseAgentReply('{"explanation": "x", "actions": [');
     expect(parsed.malformed).toBe(true);
     expect(parsed.actions).toEqual([]);
+  });
+});
+
+describe('AgentAction loose coordinates', () => {
+  it('clamps out-of-range and drops non-numeric coordinates instead of rejecting the action', () => {
+    const far = AgentAction.parse({ type: 'text', text: 'x', x: 99999, y: 10 });
+    expect(far).toMatchObject({ x: 4000, y: 10 });
+    const junk = AgentAction.parse({ type: 'text', text: 'x', x: 'abc', y: Number.NaN });
+    expect(junk.x).toBeUndefined();
+    expect(junk.y).toBeUndefined();
   });
 });
