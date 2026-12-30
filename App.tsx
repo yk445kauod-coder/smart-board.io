@@ -146,6 +146,13 @@ const AppContent: React.FC = () => {
   const boardHydrated = useRef(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
 
+  // Follow the chosen language: Arabic is RTL, English is LTR.
+  useEffect(() => {
+    const isArabic = (settings.language || '').toLowerCase().startsWith('ar');
+    document.documentElement.lang = isArabic ? 'ar' : 'en';
+    document.documentElement.dir = isArabic ? 'rtl' : 'ltr';
+  }, [settings.language]);
+
   useEffect(() => {
     const goOnline = () => setIsOffline(false);
     const goOffline = () => setIsOffline(true);
@@ -1034,17 +1041,22 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       {/* Bottom toolbar */}
       {!isRunning && (
         <div className="absolute bottom-0 left-0 right-0 z-50 pointer-events-none pb-3 px-2 flex flex-col items-center gap-2">
-          <SlideRail
-            mode={boardMode}
-            slides={slides}
-            currentIndex={currentSlideIndex}
-            onSwitchMode={switchBoardMode}
-            onSelect={loadSlide}
-            onAdd={addSlide}
-            onDelete={deleteSlide}
-            language={settings.language}
-          />
+          {boardMode === 'slides' && (
+            <SlideRail
+              mode={boardMode}
+              slides={slides}
+              currentIndex={currentSlideIndex}
+              onSwitchMode={switchBoardMode}
+              onSelect={loadSlide}
+              onAdd={addSlide}
+              onDelete={deleteSlide}
+              language={settings.language}
+            />
+          )}
           <BottomToolbar
+            onOpenBoards={() => setIsCloudOpen(true)}
+            boardMode={boardMode}
+            onSwitchBoardMode={switchBoardMode}
             activeTool={activeTool}
             setActiveTool={setActiveTool}
             isRunning={false}
