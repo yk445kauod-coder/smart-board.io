@@ -26,6 +26,7 @@ interface AISheetProps {
   audience?: 'student' | 'class';
   onAudienceChange?: (audience: 'student' | 'class') => void;
   progress?: string;
+  onPrepareLesson?: (topic: string) => void;
 }
 
 const QUICK_MODES: Array<{ mode: LessonMode; icon: string }> = [
@@ -59,6 +60,7 @@ const AISheet: React.FC<AISheetProps> = ({
   audience = 'class',
   onAudienceChange,
   progress = '',
+  onPrepareLesson,
 }) => {
   const isAr = language.toLowerCase().startsWith('ar');
   const [input, setInput] = useState('');
@@ -206,6 +208,16 @@ const AISheet: React.FC<AISheetProps> = ({
         {onContinue && (
           <button onClick={onContinue} disabled={isLoading} className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 disabled:opacity-40 whitespace-nowrap">
             <Icon name="play_circle" className="text-sm" />{isAr ? 'أكمل' : 'Continue'}
+          </button>
+        )}
+        {onPrepareLesson && (
+          <button
+            onClick={() => { if (input.trim() && !isLoading) { onPrepareLesson(input.trim()); setInput(''); } }}
+            disabled={isLoading || !input.trim()}
+            title={isAr ? 'اكتب موضوع الدرس في المربع ثم اضغط هنا' : 'Type the lesson topic in the box, then press here'}
+            className="flex items-center gap-1 rounded-full border border-black/10 px-2.5 py-1.5 text-[11px] text-on-surface/70 hover:bg-surface-variant/60 disabled:opacity-40 whitespace-nowrap"
+          >
+            <Icon name="menu_book" className="text-sm" />{isAr ? 'درس كامل' : 'Full lesson'}
           </button>
         )}
         {isLoading && onStop && (
