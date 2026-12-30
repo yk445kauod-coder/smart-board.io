@@ -15,6 +15,11 @@ export interface AgentContext {
   subject: string;
   language: string;
   topic?: string;
+  /** Onboarding details for this board; all optional and skippable. */
+  teacherName?: string;
+  teachingMode?: 'classroom' | 'online' | 'self-study';
+  /** Names of the source files the teacher attached (text only is sent, never file contents here). */
+  materialNames?: string[];
   durationMinutes?: number;
   audience?: 'student' | 'class';
 }
@@ -63,12 +68,31 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60):
   return lines.join('\n');
 }
 
+const TEACHING_MODE_TEXT: Record<NonNullable<AgentContext['teachingMode']>, string> = {
+  classroom: 'in a classroom',
+  online: 'as an online session',
+  'self-study': 'for self-study',
+};
+
+/** Short, optional lines from onboarding. Empty fields add nothing. */
+export function buildOnboardingLines(context: AgentContext): string[] {
+  const lines: string[] = [];
+  if (context.teacherName?.trim()) lines.push(`The teacher's name is ${context.teacherName.trim()}.`);
+  if (context.teachingMode) lines.push(`The lesson is taught ${TEACHING_MODE_TEXT[context.teachingMode]}.`);
+  const materials = (context.materialNames ?? []).map((n) => n.trim()).filter(Boolean);
+  if (materials.length) {
+    lines.push(`The teacher attached these source files: ${materials.join(', ')}. Use them when relevant and do not invent details beyond what the teacher gave.`);
+  }
+  return lines;
+}
+
 export function buildAgentSystem(context: AgentContext): string {
   const isAr = isArabic(context.language);
   const replyLanguage = isAr ? 'Arabic (Modern Standard, classroom-friendly)' : 'English';
   return [
     'You are the AI Teacher working as an operator of a classroom whiteboard.',
     `Teaching subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
+    ...buildOnboardingLines(context),
     `Write all board text and the explanation in ${replyLanguage}. Arabic is RTL; English is LTR.`,
     'Reply with ONE JSON object and nothing else:',
     '{"explanation": "<one or two short sentences for the teacher>", "actions": [ ...actions ]}',
