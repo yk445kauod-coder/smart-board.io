@@ -28,6 +28,8 @@ import {
   type RegionName,
 } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
+import { iconDataUrl } from './icons';
+import { chooseTemplate, regionForCard, type PageTemplate } from './templates';
 import {
   alignFor,
   isolateLatinRuns,
@@ -256,6 +258,20 @@ export function applyAgentActions(
     board.active = 0;
   }
 
+  // Each page gets its layout template from the cards it holds (chosen from content, not at random). A new page starts at addPage.
+  const templateOf = new Map<AgentAction, PageTemplate>();
+  let pageGroup: AgentAction[] = [];
+  const closePageGroup = (): void => {
+    const template = chooseTemplate(pageGroup.flatMap((a) => (a.type === 'card' ? [{ kind: a.kind, items: a.items?.length ?? 0 }] : [])));
+    for (const a of pageGroup) templateOf.set(a, template);
+    pageGroup = [];
+  };
+  for (const a of actions) {
+    if (a.type === 'addPage') closePageGroup();
+    pageGroup.push(a);
+  }
+  closePageGroup();
+
   const page = (): AgentPage => board.pages[board.active];
   const findIndex = (id: string): number => page().nodes.findIndex((n) => n.id === id);
 
@@ -339,6 +355,8 @@ export function applyAgentActions(
             height: piece.h,
             label: '',
             type: 'shape',
+            radius: DIAGRAM_SHAPE_KIND[piece.shape] === 'rectangle' ? 20 : undefined,
+            shadow: DIAGRAM_SHAPE_KIND[piece.shape] === 'rectangle',
           },
         });
         node.data.groupId = groupId;
@@ -382,20 +400,20 @@ export function applyAgentActions(
 
   /** Placeholder box with a caption, used when the picture could not be loaded. */
   const imageFallback = (description: string, box: Rect, groupId: string): void => {
-    const shape = pushNode({
+    const tile = pushNode({
       id: newId(),
       type: 'shape',
       position: { x: box.x, y: box.y },
-      data: { shapeType: 'rectangle', color: '#e2e8f0', width: box.w, height: box.h, label: '', type: 'shape' },
+      data: { shapeType: 'rectangle', color: '#F1F5F9', width: box.w, height: box.h, label: '', type: 'shape', radius: 24, shadow: true },
     });
     const label = isAr ? `الصورة غير متاحة الآن: ${description}` : `Image unavailable for now: ${description}`;
     const caption = pushNode({
       id: newId(),
       type: 'text',
-      position: { x: box.x + 12, y: box.y + box.h / 2 - 20 },
-      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 24, dir: directionOf(label), type: 'text' },
+      position: { x: box.x + 24, y: box.y + box.h / 2 - 24 },
+      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 48, align: 'center', dir: directionOf(label), type: 'text' },
     });
-    shape.data.groupId = groupId;
+    tile.data.groupId = groupId;
     caption.data.groupId = groupId;
   };
 
@@ -502,7 +520,8 @@ export function applyAgentActions(
           accent: action.accent,
         }, isAr, width));
         // Measured heights: the first (widest) width that fits the free room wins, else a compact one.
-        const { rect, index: pick } = placeFitting(options.map((o) => ({ w: o.w, h: o.h })), action);
+        const template = templateOf.get(action) ?? 'stacked';
+        const { rect, index: pick } = placeFitting(options.map((o) => ({ w: o.w, h: o.h })), { ...action, region: action.region ?? regionForCard(template, action.kind) });
         const layout = options[pick];
         const groupId = newId();
         layout.pieces.forEach((piece: CardPiece, i: number) => {
@@ -512,9 +531,16 @@ export function applyAgentActions(
               id: i === 0 && action.id ? action.id : newId(),
               type: 'shape',
               position: common,
-              data: { shapeType: 'rectangle', color: piece.color, width: piece.w, height: piece.h, label: '', type: 'shape' },
+              data: { shapeType: 'rectangle', color: piece.color, width: piece.w, height: piece.h, label: '', type: 'shape', radius: piece.radius, shadow: piece.shadow },
             })
-            : pushNode({
+            : piece.kind === 'icon'
+              ? pushNode({
+                id: newId(),
+                type: 'image',
+                position: common,
+                data: { type: 'image', url: iconDataUrl(piece.icon, piece.color), title: piece.icon, width: piece.w, height: piece.h, bare: true },
+              })
+              : pushNode({
               id: newId(),
               type: 'text',
               position: common,
