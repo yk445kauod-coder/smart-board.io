@@ -295,10 +295,29 @@ const LessonPlan = z.object({
 
 export type LessonPlanShape = z.infer<typeof LessonPlan>;
 
+/** Closing note for a lesson run. `stopped` is set when a later page could not be built. */
+export function lessonDoneNote(
+  isAr: boolean,
+  title: string,
+  builtPages: number,
+  total: number,
+  stopped: { pageNo: number; reason: string } | null,
+): string {
+  const partial = stopped
+    ? isAr
+      ? ` توقفت عند الصفحة ${stopped.pageNo} (${stopped.reason})، فالصفحات من ${stopped.pageNo} إلى ${total} لم تُضف.`
+      : ` It stopped at page ${stopped.pageNo} (${stopped.reason}), so pages ${stopped.pageNo} to ${total} were not added.`
+    : '';
+  return isAr
+    ? `جهّزت درس "${title}" في ${builtPages} من ${total} صفحات.${partial} يمكنك التنقل بين الصفحات التي اكتملت. التراجع لا يحذف الصفحات التي أُضيفت، ويتراجع فقط عن التعديلات التي تليها في الصفحة الحالية.`
+    : `I prepared the lesson "${title}" with ${builtPages} of ${total} pages.${partial} You can move between the pages that were completed. Undo does not remove the pages that were added; it only reverts later edits on the current page.`;
+}
+
 /**
  * Multi-step "prepare a complete lesson": outline first, then one page per step.
- * Every step works on the in-memory board, so the caller commits the whole lesson
- * once. If any step fails, nothing is committed.
+ * Every step works on the in-memory board, so the caller commits the lesson once.
+ * If page 1 fails nothing is committed. If a later page fails, the pages already
+ * built are kept and the note says which page stopped the run.
  */
 export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: number, total: number) => void): Promise<AgentTurnResult> {
   const isAr = isArabic(input.context.language);
@@ -336,8 +355,13 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
   let working = input.board;
   let applied = 0;
   let skipped = 0;
+  let builtPages = 0;
+  let stopped: { pageNo: number; reason: string } | null = null;
   for (let i = 0; i < plan.pages.length; i += 1) {
-    if (Date.now() - started > LESSON_BUDGET_MS) return failed(isAr ? 'استغرق تجهيز الدرس وقتاً طويلاً' : 'Preparing the lesson took too long', i + 1);
+    if (Date.now() - started > LESSON_BUDGET_MS) {
+      stopped = { pageNo: i + 1, reason: isAr ? 'استغرق تجهيز الدرس وقتاً طويلاً' : 'Preparing the lesson took too long' };
+      break;
+    }
     const page = plan.pages[i];
     onStep?.(i, plan.pages.length);
     const pageMessage = [
@@ -347,19 +371,28 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
       'Include a worked example or question, and a diagram when the points describe steps, parts, a sequence or a comparison.',
     ].join(' ');
     const step = await runAgentTurn({ ...input, message: pageMessage, board: working });
-    if (!step.ok) return failed(isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page', i + 1);
-    if (step.applied === 0) return failed(isAr ? 'لم يصل محتوى لهذه الصفحة' : 'No content came back for this page', i + 1);
+    if (!step.ok) {
+      stopped = { pageNo: i + 1, reason: isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page' };
+      break;
+    }
+    if (step.applied === 0) {
+      stopped = { pageNo: i + 1, reason: isAr ? 'لم يصل محتوى لهذه الصفحة' : 'No content came back for this page' };
+      break;
+    }
     working = step.board;
     applied += step.applied;
     skipped += step.skipped;
+    builtPages += 1;
   }
 
+  // Page 1 failing leaves nothing usable: report it and change nothing.
+  if (builtPages === 0 && stopped) return failed(stopped.reason, stopped.pageNo);
+
   onStep?.(plan.pages.length, plan.pages.length);
+  const explanation = lessonDoneNote(isAr, plan.title, builtPages, plan.pages.length, stopped);
   return {
     ok: true,
-    explanation: isAr
-      ? `جهّزت درس "${plan.title}" في ${plan.pages.length} صفحات. يمكنك التنقل بينها. التراجع لا يحذف الصفحات التي أُضيفت، ويتراجع فقط عن التعديلات التي تليها في الصفحة الحالية.`
-      : `I prepared the lesson "${plan.title}" on ${plan.pages.length} pages. You can move between them. Undo does not remove the pages that were added; it only reverts later edits on the current page.`,
+    explanation,
     board: working,
     applied,
     dropped: 0,
