@@ -78,7 +78,7 @@ export interface KnowledgeDoc {
 
 export interface PDFPageAnnotation {
   id: string;
-  kind: 'pen' | 'note' | 'eraser';
+  kind: 'pen' | 'highlight' | 'note' | 'text' | 'eraser';
   points?: { x: number; y: number }[];
   color?: string;
   strokeWidth?: number;
