@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { repairJsonDetailed } from './jsonRepair';
 
 /**
  * Structured actions the AI Teacher may ask the board to perform.
@@ -15,7 +16,17 @@ const size = z.number().finite().min(10).max(2000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected #rrggbb');
 const elementId = z.string().trim().min(1).max(64);
 const text = z.string().trim().min(1).max(600);
+const shortText = z.string().trim().min(1).max(120);
 const direction = z.enum(['row', 'column']);
+const alignAxis = z.enum(['left', 'center', 'right', 'top', 'middle', 'bottom']);
+
+/** Optional place and size for a diagram. Missing values mean "find free space". */
+const footprint = {
+  x: coord.optional(),
+  y: coord.optional(),
+  w: z.number().finite().min(200).max(1500).optional(),
+  h: z.number().finite().min(200).max(900).optional(),
+};
 
 export const AgentAction = z.discriminatedUnion('type', [
   z.object({
@@ -82,10 +93,97 @@ export const AgentAction = z.discriminatedUnion('type', [
     y: coord.optional(),
     gap: z.number().min(0).max(200).default(40),
   }),
+  z.object({
+    type: z.literal('align'),
+    ids: z.array(elementId).min(2).max(40),
+    axis: alignAxis,
+  }),
   z.object({ type: z.literal('addPage'), title: z.string().trim().max(120).optional() }),
+
+  // Educational diagrams. The executor lays these out; the model gives content only.
+  z.object({
+    type: z.literal('mindMap'),
+    center: shortText,
+    branches: z
+      .array(z.object({ label: shortText, children: z.array(shortText).max(4).optional() }))
+      .min(2)
+      .max(8),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('process'),
+    steps: z.array(shortText).min(2).max(10),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('timeline'),
+    events: z.array(shortText).min(2).max(8),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('comparison'),
+    headers: z.array(shortText).min(2).max(4),
+    rows: z.array(z.array(shortText).max(4)).min(1).max(6),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('numberLine'),
+    min: z.number().finite().min(-1000).max(1000),
+    max: z.number().finite().min(-1000).max(1000),
+    step: z.number().finite().min(0.01).max(1000),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('graph'),
+    xRange: z.tuple([z.number().finite().min(-1000).max(1000), z.number().finite().min(-1000).max(1000)]),
+    yRange: z.tuple([z.number().finite().min(-1000).max(1000), z.number().finite().min(-1000).max(1000)]),
+    xLabel: shortText.optional(),
+    yLabel: shortText.optional(),
+    points: z
+      .array(z.object({
+        x: z.number().finite().min(-1000).max(1000),
+        y: z.number().finite().min(-1000).max(1000),
+        label: shortText.optional(),
+      }))
+      .max(12)
+      .default([]),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('venn'),
+    first: z.object({ label: shortText, items: z.array(shortText).max(4).default([]) }),
+    second: z.object({ label: shortText, items: z.array(shortText).max(4).default([]) }),
+    both: z.array(shortText).max(3).default([]),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('cycle'),
+    steps: z.array(shortText).min(3).max(8),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('image'),
+    description: z.string().trim().min(3).max(200),
+    x: coord.optional(),
+    y: coord.optional(),
+    w: z.number().finite().min(80).max(800).optional(),
+    h: z.number().finite().min(80).max(800).optional(),
+    id: elementId.optional(),
+  }),
 ]);
 
 export type AgentAction = z.infer<typeof AgentAction>;
+
+export const DIAGRAM_TYPES = [
+  'mindMap',
+  'process',
+  'timeline',
+  'comparison',
+  'numberLine',
+  'graph',
+  'venn',
+  'cycle',
+] as const;
 
 export interface ParsedAgentReply {
   explanation: string;
@@ -96,17 +194,32 @@ export interface ParsedAgentReply {
   malformed: boolean;
 }
 
-/** Pull the first JSON object out of a model reply (handles code fences and stray prose). */
-export function extractJsonObject(raw: string): unknown | null {
+/**
+ * Pull the first JSON object out of a model reply. Handles code fences and stray
+ * prose, then retries once after repairing common damage (trailing commas,
+ * curly quotes, missing closing brackets).
+ */
+export function extractJsonDetailed(raw: string): { value: unknown; truncated: boolean } | null {
   const cleaned = raw.replace(/```(?:json)?/gi, '').trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
+  const slice = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned.slice(Math.max(0, start));
+  if (start < 0 || !slice) return null;
   try {
-    return JSON.parse(cleaned.slice(start, end + 1));
+    return { value: JSON.parse(slice), truncated: false };
+  } catch {
+    // Fall through to repair.
+  }
+  const repaired = repairJsonDetailed(slice);
+  try {
+    return { value: JSON.parse(repaired.text), truncated: repaired.truncated };
   } catch {
     return null;
   }
+}
+
+export function extractJsonObject(raw: string): unknown | null {
+  return extractJsonDetailed(raw)?.value ?? null;
 }
 
 /**
@@ -117,7 +230,9 @@ export function extractJsonObject(raw: string): unknown | null {
 export function parseAgentReply(raw: string): ParsedAgentReply {
   const trimmed = (raw || '').trim();
   const looksStructured = /"actions"|"explanation"/.test(trimmed) || trimmed.startsWith('{');
-  const envelope = extractJsonObject(trimmed);
+  // A reply cut off mid-way is treated as malformed: its actions may be incomplete.
+  const found = extractJsonDetailed(trimmed);
+  const envelope = found && !found.truncated ? found.value : null;
 
   if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
     return {
