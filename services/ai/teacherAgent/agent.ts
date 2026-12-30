@@ -25,8 +25,8 @@ export interface AgentContext {
   materialNames?: string[];
   durationMinutes?: number;
   audience?: 'student' | 'class';
-  /** Lesson mode from onboarding (for example full lesson or quick explanation). */
-  teachingMode?: string;
+  /** Lesson mode from the lesson picker (for example full lesson or quick explanation). */
+  lessonMode?: string;
 }
 
 export interface AgentTurnInput {
@@ -347,7 +347,7 @@ export async function runLessonPlan(input: AgentTurnInput, onStep?: (done: numbe
     `Lesson request: ${input.message}`,
     `Subject: ${input.context.subject || 'general'}`,
     input.context.topic ? `Topic: ${input.context.topic}` : '',
-    input.context.teachingMode ? `Lesson mode: ${input.context.teachingMode}` : '',
+    input.context.lessonMode ? `Lesson mode: ${input.context.lessonMode}` : '',
     `Duration: ${input.context.durationMinutes ?? 10} minutes.`,
   ].filter(Boolean).join('\n');
   const planText = await requestWithRetry(input.context, planSystem, planUser, input.signal, input.onProgress);

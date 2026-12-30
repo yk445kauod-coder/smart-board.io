@@ -885,7 +885,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           materialNames: knowledgeDocs.map((d) => d.name).slice(0, 3),
           durationMinutes,
           audience,
-          teachingMode: lessonMode,
+          lessonMode,
         },
         board: buildAgentBoard(),
         signal: controller.signal,
@@ -1235,8 +1235,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           onSelectTool={setActiveTool}
           onUndo={handleUndo}
           onRedo={handleRedo}
-          canUndo={historyIndex >= 0}
-          canRedo={historyIndex + 1 < history.length}
+          canUndo={canUndo(history)}
+          canRedo={canRedo(history)}
           slide={boardMode === 'slides' && slides.length > 1 ? {
             index: currentSlideIndex,
             total: slides.length,
