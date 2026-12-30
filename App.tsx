@@ -15,6 +15,9 @@ import { CloudBoardModal } from './components/CloudBoardModal';
 import { readCloudToken, saveLegacyBoard, type CloudBinding } from './services/cloudBoards';
 import SlideRail from './components/SlideRail';
 import TopBar from './components/TopBar';
+import RunModeToolbar from './components/RunModeToolbar';
+import { applyDocumentLocale, localeOf } from './services/locale';
+import { requestRunFullscreen, leaveNativeFullscreen, runLayoutOnEnter, shouldLeaveRunOnFullscreenChange, isExitKey, type RunLayout } from './services/runMode';
 import { TeacherPersona, ToolType, ElementData, LessonDetail, ToolbarPosition, ChatMessage, KnowledgeDoc, LessonMode, TeachingMode, BoardMode, BoardTheme, SearchSource, aiLangOf, ProjectData } from './types';
 import AtlasPanel from './components/AtlasPanel';
 import SmartLabPanel from './components/SmartLabPanel';
@@ -29,13 +32,22 @@ import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
+import { imageLoads } from './services/ai/teacherAgent/images';
 import { generateLesson } from './services/ai/assistant';
 import { searchWikipedia } from './services/search';
+import { boardKey, canRedo, canUndo, emptyHistory, recordHistory, redoHistory, undoHistory, type BoardHistory } from './services/boardHistory';
 import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider } from 'reactflow';
+
+/** Picture for the AI Teacher: shown only when the address really loads; otherwise a placeholder is placed. */
+const resolveTeacherImage = async (description: string): Promise<string | null> => {
+  const url = generateImageWithPollinations(description);
+  return (await imageLoads(url)) ? url : null;
+};
 
 import type { Connection, Edge, Node } from 'reactflow';
 
 type Slide = SlideData<Node<ElementData>, Edge>;
+type BoardSnapshot = { nodes: Node<ElementData>[]; edges: Edge[] };
 
 const THEME_IDS = THEME_LIST.map(t => t.id);
 
@@ -86,6 +98,10 @@ const AppContent: React.FC = () => {
   const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isRunning, setIsRunning] = useState(false);
+  // Run Board: CSS full-page fallback when the browser refuses native full screen.
+  const [runCssFullscreen, setRunCssFullscreen] = useState(false);
+  const runNativeRef = useRef(false);
+  const runLayoutRef = useRef<RunLayout | null>(null);
 
   // Setup Screen State
   const [customSubjects, setCustomSubjects] = useState<string[]>(['Mathematics', 'Physics', 'History', 'Biology', 'Literature', 'Programming']);
@@ -133,12 +149,9 @@ const AppContent: React.FC = () => {
   const [isGeometryOpen, setIsGeometryOpen] = useState(false);
   const [isCalcOpen, setIsCalcOpen] = useState(false);
 
-  // Undo/Redo stacks
-  const [history, setHistory] = useState<Array<{ nodes: Node<ElementData>[]; edges: Edge[] }>>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  const historyLock = useRef(false);
-  const lastNodes = useRef<Node<ElementData>[]>([]);
-  const lastEdges = useRef<Edge[]>([]);
+  // Undo/Redo: one step per settled change to the board (see services/boardHistory.ts)
+  const [history, setHistory] = useState<BoardHistory<BoardSnapshot>>(emptyHistory);
+  const historyPending = history.present === null;
 
   // Slides / Board mode
   const [boardMode, setBoardMode] = useState<BoardMode>('infinite');
@@ -148,11 +161,9 @@ const AppContent: React.FC = () => {
   const boardHydrated = useRef(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
 
-  // Follow the chosen language: Arabic is RTL, English is LTR.
+  // Follow the chosen language: Arabic is RTL, English is LTR (single source: services/locale).
   useEffect(() => {
-    const isArabic = (settings.language || '').toLowerCase().startsWith('ar');
-    document.documentElement.lang = isArabic ? 'ar' : 'en';
-    document.documentElement.dir = isArabic ? 'rtl' : 'ltr';
+    applyDocumentLocale(settings.language);
   }, [settings.language]);
 
   useEffect(() => {
@@ -172,6 +183,8 @@ const AppContent: React.FC = () => {
         if (Array.isArray(snapshot.edges)) setEdges(snapshot.edges);
       }
     } catch (e) { console.warn('Offline board restore failed', e); }
+    // The restored board is the starting point, not something to undo back to.
+    setHistory(emptyHistory());
     boardHydrated.current = true;
   }, [setNodes, setEdges]);
 
@@ -181,59 +194,30 @@ const AppContent: React.FC = () => {
     catch (e) { console.warn('Offline board save failed', e); }
   }, [nodes, edges]);
 
-  // Snapshot board state for undo/redo
+  // Record each settled change to the board as one undo step. A drag in progress is
+  // recorded once, when it ends. Undo/redo set the board to a recorded state, which
+  // then matches `present` and is not recorded again.
   useEffect(() => {
-    if (historyLock.current) return;
-    // Skip the very first run and no-change updates
-    if (lastNodes.current.length === 0 && lastEdges.current.length === 0) {
-      lastNodes.current = nodes;
-      lastEdges.current = edges;
-      return;
-    }
-    const same = JSON.stringify(lastNodes.current) === JSON.stringify(nodes) && JSON.stringify(lastEdges.current) === JSON.stringify(edges);
-    if (same) return;
-    lastNodes.current = nodes;
-    lastEdges.current = edges;
-    setHistory((prev) => {
-      const next = [...prev.slice(0, historyIndex + 1), { nodes, edges }];
-      return next.slice(-50);
-    });
-    setHistoryIndex((i) => Math.min(i + 1, 49));
-  }, [nodes, edges, historyIndex]);
+    if (nodes.some((node) => node.dragging)) return;
+    setHistory((h) => recordHistory(h, { nodes, edges }, (a, b) => boardKey(a.nodes, a.edges) === boardKey(b.nodes, b.edges)));
+  }, [nodes, edges, historyPending]);
 
   const handleUndo = useCallback(() => {
-    if (historyIndex < 0) return;
-    historyLock.current = true;
-    const target = history[historyIndex];
-    setNodes(target.nodes);
-    setEdges(target.edges);
-    setHistoryIndex((i) => i - 1);
-    setTimeout(() => { historyLock.current = false; }, 0);
-  }, [historyIndex, history, setNodes, setEdges]);
+    const next = undoHistory(history);
+    if (next === history || next.present === null) return;
+    setHistory(next);
+    setNodes(next.present.nodes);
+    setEdges(next.present.edges);
+  }, [history, setNodes, setEdges]);
 
   const handleRedo = useCallback(() => {
-    const next = historyIndex + 1;
-    if (next >= history.length) return;
-    historyLock.current = true;
-    const target = history[next];
-    setNodes(target.nodes);
-    setEdges(target.edges);
-    setHistoryIndex(next);
-    setTimeout(() => { historyLock.current = false; }, 0);
-  }, [historyIndex, history, setNodes, setEdges]);
+    const next = redoHistory(history);
+    if (next === history || next.present === null) return;
+    setHistory(next);
+    setNodes(next.present.nodes);
+    setEdges(next.present.edges);
+  }, [history, setNodes, setEdges]);
   
-  // Set language and direction on root element
-  useEffect(() => {
-    const lang = settings.language.toLowerCase();
-    if (lang.startsWith('ar')) {
-        document.documentElement.lang = 'ar';
-        document.documentElement.dir = 'rtl';
-    } else {
-        document.documentElement.lang = lang;
-        document.documentElement.dir = 'ltr';
-    }
-  }, [settings.language]);
-
   // Load board preferences (theme, shape) from LocalStorage
   useEffect(() => {
     try {
@@ -330,8 +314,7 @@ const AppContent: React.FC = () => {
     setNodes(target.nodes);
     setEdges(target.edges);
     setCurrentSlideIndex(index);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setTimeout(() => { slideSyncLock.current = false; }, 0);
   }, [slides, setNodes, setEdges]);
 
@@ -347,8 +330,7 @@ const AppContent: React.FC = () => {
     setNodes([]);
     setEdges([]);
     setCurrentSlideIndex(next.length - 1);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setTimeout(() => { slideSyncLock.current = false; }, 0);
   }, [slides, setNodes, setEdges]);
 
@@ -366,8 +348,7 @@ const AppContent: React.FC = () => {
       setNodes(target.nodes);
       setEdges(target.edges);
       setCurrentSlideIndex(targetIndex);
-      setHistory([]);
-      setHistoryIndex(-1);
+      setHistory(emptyHistory());
       setTimeout(() => { slideSyncLock.current = false; }, 0);
     } else if (index < currentSlideIndex) {
       setCurrentSlideIndex(i => i - 1);
@@ -877,8 +858,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     setCurrentSlideIndex(next.active);
     setNodes(active.nodes as unknown as Node<ElementData>[]);
     setEdges(active.edges as unknown as Edge[]);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setTimeout(() => { slideSyncLock.current = false; }, 0);
   }, [boardMode, slides, setNodes, setEdges]);
 
@@ -900,11 +880,17 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           subject: settings.subject || '',
           language: aiLang,
           topic: settings.topic || undefined,
+          teacherName: settings.name || undefined,
+          teachingMode: settings.mode,
+          materialNames: knowledgeDocs.map((d) => d.name).slice(0, 3),
           durationMinutes,
           audience,
+          lessonMode,
         },
         board: buildAgentBoard(),
         signal: controller.signal,
+        knowledgeDocs,
+        resolveImage: resolveTeacherImage,
       };
       const result = kind === 'lesson'
         ? await runLessonPlan(input, (done, total) => {
@@ -929,7 +915,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setAiProgress('');
       }
     }
-  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard]);
+  }, [aiLang, aiIsAr, settings, knowledgeDocs, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, lessonMode]);
 
   const handleNewBoard = useCallback(() => {
     handleStopAI();
@@ -999,8 +985,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     if (typeof snapshot.penSize === 'number' && snapshot.penSize >= 2 && snapshot.penSize <= 24) setPenSize(snapshot.penSize);
     if (typeof snapshot.activeShape === 'string') setActiveShape(snapshot.activeShape);
     if (Array.isArray(snapshot.knowledgeDocs)) setKnowledgeDocs(snapshot.knowledgeDocs);
-    setHistory([]);
-    setHistoryIndex(-1);
+    setHistory(emptyHistory());
     setView('board');
   }, [setNodes, setEdges]);
 
@@ -1063,15 +1048,64 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
   }, [submitPromptToAI]);
 
 
+  // --- Run Board: full-screen presentation mode ---
+  const enterRun = useCallback(() => {
+    if (isRunning) return;
+    const snapshot: RunLayout = { activeTool, chatOpen: isChatOpen };
+    runLayoutRef.current = snapshot;
+    // Asked synchronously inside the click that started it, as browsers require.
+    void requestRunFullscreen(document.documentElement).then((native) => {
+      if (!runLayoutRef.current) {
+        // The member already left Run mode; do not stay in full screen.
+        if (native) leaveNativeFullscreen();
+        return;
+      }
+      runNativeRef.current = native;
+      setRunCssFullscreen(!native);
+    });
+    setIsChatOpen(runLayoutOnEnter(snapshot).chatOpen);
+    setIsRunning(true);
+  }, [isRunning, activeTool, isChatOpen]);
+
+  const exitRun = useCallback(() => {
+    const snapshot = runLayoutRef.current;
+    runLayoutRef.current = null;
+    if (runNativeRef.current) leaveNativeFullscreen();
+    runNativeRef.current = false;
+    setRunCssFullscreen(false);
+    setIsRunning(false);
+    if (snapshot) {
+      setActiveTool(snapshot.activeTool as ToolType);
+      setIsChatOpen(snapshot.chatOpen);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    // Browser Escape or a window control leaves full screen: restore the layout.
+    const onFullscreenChange = () => {
+      if (shouldLeaveRunOnFullscreenChange(true, document.fullscreenElement, runNativeRef.current)) exitRun();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (isExitKey(e.key)) exitRun();
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isRunning, exitRun]);
+
   // --- RENDER LOGIC ---
 
   useEffect(() => {
     if (view !== 'board') {
+      exitRun();
       setIsChatOpen(false);
-      setIsRunning(false);
       setIsPdfOpen(false);
     }
-  }, [view]);
+  }, [view, exitRun]);
 
   if (view === 'home') {
     return <HomeScreen language={settings.language} onStart={() => setView('language-select')} />;
@@ -1101,7 +1135,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
   }
 
   return (
-    <div className="w-screen h-screen bg-board overflow-hidden flex flex-col">
+    <div className={`w-screen h-screen bg-board overflow-hidden flex flex-col ${isRunning && runCssFullscreen ? 'fixed inset-0 z-[300]' : ''}`}>
       {/* Clean Head Bar */}
       {!isRunning && (
         <TopBar
@@ -1162,15 +1196,15 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
             activeTool={activeTool}
             setActiveTool={setActiveTool}
             isRunning={false}
-            onToggleRun={() => setIsRunning(true)}
+            onToggleRun={enterRun}
             onToggleChat={() => setIsChatOpen(v => !v)}
             onTogglePdf={() => setIsPdfOpen(true)}
             onOpenSettings={() => setIsSettingsOpen(true)}
             onClearBoard={handleClearBoard}
             onUndo={handleUndo}
             onRedo={handleRedo}
-            canUndo={historyIndex >= 0}
-            canRedo={historyIndex + 1 < history.length}
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
             language={settings.language}
             isMuted={isMuted}
             onToggleMute={() => setIsMuted(m => !m)}
@@ -1193,55 +1227,25 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         </div>
       )}
 
-      {/* Run Board overlay controls */}
+      {/* Run Board: white board plus one auto-hiding mini toolbar */}
       {isRunning && (
-        <>
-          <div className="absolute top-4 left-4 z-50">
-            <div className="bg-white/90 backdrop-blur rounded-full shadow-elev-2 border border-black/5 px-4 py-2 flex items-center gap-3">
-              <Icon name="radio_button_checked" className="text-red-500 ms-fill" />
-              <span className="text-sm font-semibold text-on-surface">{settings.topic || settings.subject || 'Board'}</span>
-            </div>
-          </div>
-          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3">
-            {boardMode === 'slides' && slides.length > 1 && (
-              <div className="bg-white/90 backdrop-blur rounded-full shadow-elev-2 border border-black/10 px-2 py-1.5 flex items-center gap-1">
-                <button
-                  onClick={() => loadSlide(Math.max(currentSlideIndex - 1, 0))}
-                  disabled={currentSlideIndex <= 0}
-                  className="mat-btn p-1.5 rounded-full text-on-surface/80 hover:bg-surface-variant disabled:opacity-30"
-                  title={isAr ? 'الشريحة السابقة' : 'Previous slide'}
-                >
-                  <Icon name={isAr ? 'chevron_right' : 'chevron_left'} className="text-xl" />
-                </button>
-                <span className="text-xs font-semibold text-on-surface/80 tabular-nums min-w-[3rem] text-center">
-                  {currentSlideIndex + 1} / {slides.length}
-                </span>
-                <button
-                  onClick={() => loadSlide(Math.min(currentSlideIndex + 1, slides.length - 1))}
-                  disabled={currentSlideIndex >= slides.length - 1}
-                  className="mat-btn p-1.5 rounded-full text-on-surface/80 hover:bg-surface-variant disabled:opacity-30"
-                  title={isAr ? 'الشريحة التالية' : 'Next slide'}
-                >
-                  <Icon name={isAr ? 'chevron_left' : 'chevron_right'} className="text-xl" />
-                </button>
-              </div>
-            )}
-            <button
-              onClick={() => setIsRunning(false)}
-              className="mat-btn bg-white/90 backdrop-blur border border-black/10 rounded-full px-4 py-2 flex items-center gap-2 text-sm font-medium text-on-surface shadow-elev-2 hover:bg-white"
-            >
-              <Icon name="fullscreen_exit" className="" />
-              {isAr ? 'إنهاء العرض' : 'Exit run'}
-            </button>
-            <button
-              onClick={() => setIsChatOpen(v => !v)}
-              className="mat-btn bg-primary text-white rounded-full px-5 py-2 flex items-center gap-2 text-sm font-semibold shadow-elev-2"
-            >
-              <Icon name="smart_toy" className="ms-fill" />
-              {isAr ? 'المعلم الذكي' : 'AI Teacher'}
-            </button>
-          </div>
-        </>
+        <RunModeToolbar
+          locale={localeOf(settings.language)}
+          activeTool={activeTool}
+          onSelectTool={setActiveTool}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          canUndo={canUndo(history)}
+          canRedo={canRedo(history)}
+          slide={boardMode === 'slides' && slides.length > 1 ? {
+            index: currentSlideIndex,
+            total: slides.length,
+            onPrev: () => loadSlide(Math.max(currentSlideIndex - 1, 0)),
+            onNext: () => loadSlide(Math.min(currentSlideIndex + 1, slides.length - 1)),
+          } : null}
+          onAiTeacher={() => setIsChatOpen(v => !v)}
+          onExit={exitRun}
+        />
       )}
 
       {/* AI Teacher bottom sheet */}

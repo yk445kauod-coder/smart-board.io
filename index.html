@@ -28,10 +28,23 @@
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Cairo:wght@400;500;600;700;800&family=El+Messiri:wght@500;600;700&family=Kalam:wght@400;700&family=Playpen+Sans+Arabic:wght@400;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Cairo:wght@400;500;600;700;800&family=El+Messiri:wght@500;600;700&family=Kalam:wght@400;700&family=Playpen+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" /></noscript>
   </head>
   <body>
     <script>globalThis.__SMARTBOARD_API_BASE__ = '';</script>
+    <script>
+      // Set direction before first paint from the saved interface language (Arabic by default).
+      try {
+        var saved = JSON.parse(localStorage.getItem('smartboard_settings') || '{}');
+        var lng = String((saved && saved.language) || '').trim().toLowerCase();
+        var loc = !lng || lng.indexOf('ar') === 0 ? 'ar' : 'en';
+        document.documentElement.lang = loc;
+        document.documentElement.dir = loc === 'ar' ? 'rtl' : 'ltr';
+      } catch (e) { /* keep the Arabic defaults */ }
+    </script>
     <div id="root"></div>
     <script type="module" src="/modern.tsx"></script>
   </body>
