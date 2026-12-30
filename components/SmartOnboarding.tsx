@@ -253,17 +253,28 @@ const SmartOnboarding: React.FC<SmartOnboardingProps> = ({
             {t('السابق', 'Back')}
           </MButton>
 
-          {step < STEPS.length ? (
-            <MButton onClick={() => setStep((s) => s + 1)} disabled={!canNext}>
-              {t('التالي', 'Next')}
-              <Icon name="arrow_forward" className="text-base" />
-            </MButton>
-          ) : (
-            <MButton onClick={() => onStart({ name, mode, topic, file })} disabled={!canStart} className="!px-6">
-              <Icon name="rocket_launch" className="text-base ms-fill" />
-              {t('ابدأ التدريس', 'Start Teaching')}
-            </MButton>
-          )}
+          <div className="flex items-center gap-2">
+            {/* Skippable: every detail above is optional, so the member can start at any step. */}
+            <button
+              type="button"
+              onClick={() => onStart({ name, mode, topic, file })}
+              disabled={!canStart}
+              className="rounded-full px-3 py-2 text-sm font-medium text-on-surface/60 hover:bg-surface-variant disabled:opacity-40"
+            >
+              {t('تخطي الآن', 'Skip for now')}
+            </button>
+            {step < STEPS.length ? (
+              <MButton onClick={() => setStep((s) => s + 1)} disabled={!canNext}>
+                {t('التالي', 'Next')}
+                <Icon name="arrow_forward" className="text-base" />
+              </MButton>
+            ) : (
+              <MButton onClick={() => onStart({ name, mode, topic, file })} disabled={!canStart} className="!px-6">
+                <Icon name="rocket_launch" className="text-base ms-fill" />
+                {t('ابدأ التدريس', 'Start Teaching')}
+              </MButton>
+            )}
+          </div>
         </div>
       </div>
     </div>
