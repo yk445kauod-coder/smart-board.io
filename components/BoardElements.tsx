@@ -251,8 +251,8 @@ export const ImageNode = memo(({ data, selected }: NodeProps<ElementData>) => {
     <div className="relative group" style={{ transform: `rotate(${rotation}deg)` }}>
       <Handle type="target" position={Position.Top} className="opacity-0" />
       <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
-      <div className={`p-4 bg-white shadow-xl rounded-xl border border-gray-100 transition-all ${selected ? 'ring-4 ring-indigo-300 scale-105' : 'hover:shadow-2xl'}`}>
-        <div className="bg-gray-50 rounded-lg overflow-hidden relative flex items-center justify-center" style={{ width: data.width || 288, height: data.height || 256 }}>
+      <div className={`${data.bare ? '' : 'p-4 bg-white shadow-xl rounded-xl border border-gray-100'} transition-all ${selected ? 'ring-4 ring-indigo-300 scale-105' : 'hover:shadow-2xl'}`}>
+        <div className={`${data.bare ? '' : 'bg-gray-50 rounded-lg'} overflow-hidden relative flex items-center justify-center`} style={{ width: data.width || 288, height: data.height || 256 }}>
            {data.url && !error ? (
              <>
                 {loading && (
@@ -337,7 +337,7 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
     const [text, setText] = useState(data.text || 'Type something...');
     const fontClass = getFontClass(text);
     // Layout fields written by the AI Teacher (font size, colour, weight, alignment, direction).
-    const extra = data as unknown as { fontSize?: number; color?: string; bold?: boolean; align?: 'left' | 'right'; dir?: string };
+    const extra = data as unknown as { fontSize?: number; color?: string; bold?: boolean; align?: 'left' | 'right' | 'center'; dir?: string };
     const fontPx = Math.max(22, extra.fontSize ?? 22);
     const dirAttr = extra.dir === 'rtl' || extra.dir === 'ltr' ? extra.dir : 'auto';
     // Text is escaped before it goes into the DOM, so a generated or pasted string cannot inject markup.
@@ -372,7 +372,7 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                 onInput={handleInput}
                 onBlur={handleBlur}
                 className={`text-content px-2 py-1 break-words w-full h-full outline-none border-l-4 border-transparent hover:border-gray-300 focus:border-indigo-500 transition-colors text-gray-700 ${fontClass} ${isEditing ? 'cursor-text bg-white/50 rounded-r' : 'cursor-pointer'}`}
-                style={{ fontSize: fontPx, lineHeight: 1.5, color: extra.color, fontWeight: extra.bold ? 700 : undefined, textAlign: extra.align }}
+                style={{ fontSize: fontPx, lineHeight: 1.6, color: extra.color, fontWeight: extra.bold ? 700 : undefined, textAlign: extra.align }}
                 dir={dirAttr}
                 dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(text) : toSafeBoardHtml(text).replace(/\n/g, '<br />') }}
             />
@@ -393,7 +393,7 @@ export const ShapeNode = memo(({ data, selected }: NodeProps<ElementData>) => {
       <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
       <div className={`transition-transform duration-300 ${selected ? 'scale-105 drop-shadow-xl' : 'drop-shadow-md hover:scale-105'}`}>
       {data.shapeType === 'rectangle' && (
-        <div className="rounded-lg flex items-center justify-center" style={{ width: w, height: h, backgroundColor: bg, border: `2px solid ${border}` }}></div>
+        <div className="flex items-center justify-center" style={{ width: w, height: h, backgroundColor: bg, border: `2px solid ${border}`, borderRadius: data.radius ?? 8, boxShadow: data.shadow ? '0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.08)' : undefined }}></div>
       )}
       {data.shapeType === 'circle' && (
         <div className="rounded-full flex items-center justify-center" style={{ width: w, height: h, backgroundColor: bg, border: `2px solid ${border}` }}></div>
@@ -656,7 +656,10 @@ export const ArrowNode = memo(({ data, selected }: NodeProps<ElementData>) => {
         <line x1={to.x} y1={to.y} x2={p1.x} y2={p1.y} stroke={color} strokeWidth={2.5} />
         <line x1={to.x} y1={to.y} x2={p2.x} y2={p2.y} stroke={color} strokeWidth={2.5} />
         {data.label && (
-          <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2 - 6} textAnchor="middle" fontSize="13" fill="#333" className={`${getFontClass(data.label)} select-none`}>{data.label}</text>
+          <g>
+            <rect x={(from.x + to.x) / 2 - (data.label.length * 22 * 0.62 + 24) / 2} y={(from.y + to.y) / 2 - 36} width={data.label.length * 22 * 0.62 + 24} height={40} rx={20} fill="#ffffff" stroke="#CBD5E1" strokeWidth={2} />
+            <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2 - 7} textAnchor="middle" fontSize="22" fill="#1F2937" className={`${getFontClass(data.label)} select-none`}>{data.label}</text>
+          </g>
         )}
       </svg>
     </div>
