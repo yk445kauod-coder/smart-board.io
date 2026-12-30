@@ -204,7 +204,11 @@ const COMPACT_LESSON_PROMPT = `أنت SmartBoard AI. أعد JSON فقط بلا �
 كل خطوة يجب أن تحتوي معلومة أو تعريفًا أو مثالًا أو سؤالًا محددًا، لا كلامًا عامًا.
 لا تضع نصاً فوق نص، ولا إحداثيات خارج اللوحة. اجعل say جملة أو جملتين.`;
 
+const AGENT_SYSTEM_START = 'You are the AI Teacher working as an operator';
+
 function compactLessonMessages(messages: CompletionRequest['messages']): CompletionRequest['messages'] {
+  // Agent turns carry their own action schema; replacing it with the lesson prompt would drop it.
+  if (messages.some((message) => message.role === 'system' && message.content.startsWith(AGENT_SYSTEM_START))) return messages;
   const request = [...messages].reverse().find((message) => message.role === 'user');
   return [
     { role: 'system', content: COMPACT_LESSON_PROMPT },

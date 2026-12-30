@@ -3,6 +3,7 @@ import { buildOfflineLesson } from '../../services/ai/omnirouter/offlineLesson';
 import { textToBoardCommands } from '../../services/ai/omnirouter/providers';
 import { isPlainResponseMode } from '../../services/ai/omnirouter/validate';
 import { createRouter } from './providers';
+import { isAgentEnvelope } from '../../services/ai/teacherAgent/schema';
 
 export interface LegacyChatBody {
   req: LessonRequest;
@@ -63,7 +64,7 @@ export async function completeLegacyChat(
       signal,
       validate: (text) => {
         if (plain) return;
-        if (textToBoardCommands(text).length === 0) throw new Error('no executable board commands');
+        if (textToBoardCommands(text).length === 0 && !isAgentEnvelope(text)) throw new Error('no executable board commands');
       },
     });
     return { ...result, fallback: false };
@@ -92,7 +93,7 @@ export async function streamLegacyChat(
       onDelta: (text) => onDelta(text),
       validate: (text) => {
         if (plain) return;
-        if (textToBoardCommands(text).length === 0) throw new Error('no executable board commands');
+        if (textToBoardCommands(text).length === 0 && !isAgentEnvelope(text)) throw new Error('no executable board commands');
       },
     });
     return { ...result, fallback: false };

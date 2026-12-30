@@ -261,3 +261,13 @@ export function parseAgentReply(raw: string): ParsedAgentReply {
   }
   return { explanation, actions, dropped, malformed: false };
 }
+
+/**
+ * True when the reply is the agent's own envelope, {"explanation": ..., "actions": [...]}.
+ * The route validator used to accept only legacy command arrays, so valid agent replies
+ * were rejected and the request fell back to the offline builder.
+ */
+export function isAgentEnvelope(raw: string): boolean {
+  const value = extractJsonObject(raw);
+  return value !== null && typeof value === 'object' && Array.isArray((value as { actions?: unknown }).actions);
+}

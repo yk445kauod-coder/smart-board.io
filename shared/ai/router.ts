@@ -157,11 +157,13 @@ export interface ModelRouterOptions {
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Markers that open the teacher's own words. Everything before the last one (board, files) is dropped. */
+const TEACHER_REQUEST_MARKERS = ['طلب المدرس:', 'Teacher request:'];
+
 function promptOnlyMessages(messages: AiMessage[]): AiMessage[] {
   return messages.map((message) => {
     if (message.role !== 'user') return message;
-    const marker = 'طلب المدرس:';
-    const index = message.content.lastIndexOf(marker);
+    const index = Math.max(...TEACHER_REQUEST_MARKERS.map((marker) => message.content.lastIndexOf(marker)));
     return index < 0 ? message : { ...message, content: message.content.slice(index) };
   });
 }
