@@ -26,6 +26,8 @@ import { ElementInfo, ELEMENT_BY_SYMBOL, ELEMENT_BY_NUMBER } from './data/period
 import { defaultInk, THEME_LIST } from './data/themes';
 import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
+import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
+import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { generateLesson } from './services/ai/assistant';
 import { searchWikipedia } from './services/search';
@@ -829,6 +831,106 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     setAiProgress('');
   }, []);
 
+  // --- AI Teacher agent: board operator (see services/ai/teacherAgent) ---
+  const buildAgentBoard = useCallback((): AgentBoard => {
+    if (boardMode === 'slides' && slides.length > 0) {
+      const active = Math.min(Math.max(currentSlideIndex, 0), slides.length - 1);
+      return {
+        active,
+        pages: slides.map((s, i) => ({
+          id: s.id,
+          name: s.name,
+          nodes: (i === active ? nodes : s.nodes) as unknown as AgentNode[],
+          edges: (i === active ? edges : s.edges) as unknown as AgentEdge[],
+        })),
+      };
+    }
+    return {
+      active: 0,
+      pages: [{
+        id: 'page-1',
+        name: aiIsAr ? 'الصفحة 1' : 'Page 1',
+        nodes: nodes as unknown as AgentNode[],
+        edges: edges as unknown as AgentEdge[],
+      }],
+    };
+  }, [boardMode, slides, currentSlideIndex, nodes, edges, aiIsAr]);
+
+  // One batch = one setNodes + one setEdges in the same tick, so undo reverts the whole batch.
+  // A batch that adds pages turns the board into slides; undo history restarts there (stated limitation).
+  const applyAgentBoard = useCallback((next: AgentBoard) => {
+    const active = next.pages[next.active];
+    const previousPageCount = boardMode === 'slides' && slides.length > 0 ? slides.length : 1;
+    if (next.pages.length === previousPageCount) {
+      setNodes(active.nodes as unknown as Node<ElementData>[]);
+      setEdges(active.edges as unknown as Edge[]);
+      return;
+    }
+    slideSyncLock.current = true;
+    setSlides(next.pages.map((p) => ({
+      id: p.id,
+      name: p.name,
+      nodes: p.nodes as unknown as Node<ElementData>[],
+      edges: p.edges as unknown as Edge[],
+    })));
+    setBoardMode('slides');
+    setCurrentSlideIndex(next.active);
+    setNodes(active.nodes as unknown as Node<ElementData>[]);
+    setEdges(active.edges as unknown as Edge[]);
+    setHistory([]);
+    setHistoryIndex(-1);
+    setTimeout(() => { slideSyncLock.current = false; }, 0);
+  }, [boardMode, slides, setNodes, setEdges]);
+
+  const submitAgentPrompt = useCallback(async (prompt: string, kind: 'chat' | 'lesson' = 'chat') => {
+    cancelSpeech();
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+    setChatMessages(prev => [...prev, { role: 'user', text: prompt, timestamp: Date.now() }]);
+    setIsAiLoading(true);
+    setAiProgress(kind === 'lesson'
+      ? (aiIsAr ? 'جاري تجهيز الدرس...' : 'Preparing the lesson...')
+      : (aiIsAr ? 'المعلم يعمل على اللوحة...' : 'The AI Teacher is working on the board...'));
+
+    try {
+      const input: AgentTurnInput = {
+        message: prompt,
+        context: {
+          subject: settings.subject || '',
+          language: aiLang,
+          topic: settings.topic || undefined,
+          durationMinutes,
+          audience,
+        },
+        board: buildAgentBoard(),
+        signal: controller.signal,
+      };
+      const result = kind === 'lesson'
+        ? await runLessonPlan(input, (done, total) => {
+          setAiProgress(aiIsAr ? `الصفحة ${Math.min(done + 1, total)} من ${total}` : `Page ${Math.min(done + 1, total)} of ${total}`);
+        })
+        : await runAgentTurn(input);
+
+      if (result.ok && result.applied > 0) applyAgentBoard(result.board);
+      const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
+      setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
+      if (result.ok) speakText(text, aiLang, isMuted);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'تم إيقاف المعلم. ما تم رسمه قبل الإيقاف لم يُضف للوحة.' : 'Stopped. Nothing from this request was added to the board.', timestamp: Date.now() }]);
+        return;
+      }
+      setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'حدث خطأ، ولم تتغير اللوحة. حاول مرة أخرى.' : 'Something went wrong and the board was not changed. Please try again.', timestamp: Date.now() }]);
+    } finally {
+      if (aiAbortRef.current === controller) {
+        aiAbortRef.current = null;
+        setIsAiLoading(false);
+        setAiProgress('');
+      }
+    }
+  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard]);
+
   const handleNewBoard = useCallback(() => {
     handleStopAI();
     setNodes([]);
@@ -1148,7 +1250,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           <div className="w-full max-w-2xl mx-auto px-4 pb-4 animate-fade-in-down" onClick={(e) => e.stopPropagation()}>
             <AISheet
               messages={chatMessages}
-              onSendMessage={submitPromptToAI}
+              onSendMessage={(prompt, m) => (m ? submitPromptToAI(prompt, m) : submitAgentPrompt(prompt))}
+              onPrepareLesson={(topic) => submitAgentPrompt(topic, 'lesson')}
               isLoading={isAiLoading}
               prefill={chatPrefill}
               onPrefillConsumed={() => setChatPrefill('')}

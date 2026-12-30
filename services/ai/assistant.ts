@@ -140,9 +140,9 @@ await onToolCall('connect', { ...cmd, from: src, to: dst }, originalMessage);
 }
 }
 
-type ChatResult = { text: string; provider?: string; model?: string };
+export type ChatResult = { text: string; provider?: string; model?: string };
 
-async function askApiChat(req: LessonRequest, system: string, user: string, signal?: AbortSignal): Promise<ChatResult | null> {
+export async function askApiChat(req: LessonRequest, system: string, user: string, signal?: AbortSignal): Promise<ChatResult | null> {
   try {
     const apiBase = (globalThis as any).__SMARTBOARD_API_BASE__ || '';
     const res = await fetch(`${apiBase}/api/chat`, {
@@ -166,7 +166,7 @@ async function askApiChat(req: LessonRequest, system: string, user: string, sign
   }
 }
 
-async function askApiChatStream(
+export async function askApiChatStream(
   req: LessonRequest,
   system: string,
   user: string,
