@@ -173,6 +173,11 @@ export interface ElementData {
   // For arrow/labeled nodes
   label?: string;
 
+  // Lesson design fields (AI Teacher): corner radius, soft shadow, frameless picture or icon
+  radius?: number;
+  shadow?: boolean;
+  bare?: boolean;
+
   // For atlas/periodic nodes
   regionId?: string;
   pins?: Record<string, string>;
