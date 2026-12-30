@@ -137,7 +137,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
             {LANGUAGES.map((l) => (
               <button
                 key={l}
-                onClick={() => setLocal({ ...local, language: l })}
+                onClick={() => setLocal({ ...local, language: l, aiLanguage: l })}
                 className={`mat-btn px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${local.language === l ? 'bg-tonal border-primary text-[#4a3f9e]' : 'bg-surface-variant/40 border-black/10 text-on-surface/70'}`}
               >
                 {l}

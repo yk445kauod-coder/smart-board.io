@@ -35,6 +35,16 @@
   </head>
   <body>
     <script>globalThis.__SMARTBOARD_API_BASE__ = '';</script>
+    <script>
+      // Set direction before first paint from the saved interface language (Arabic by default).
+      try {
+        var saved = JSON.parse(localStorage.getItem('smartboard_settings') || '{}');
+        var lng = String((saved && saved.language) || '').trim().toLowerCase();
+        var loc = !lng || lng.indexOf('ar') === 0 ? 'ar' : 'en';
+        document.documentElement.lang = loc;
+        document.documentElement.dir = loc === 'ar' ? 'rtl' : 'ltr';
+      } catch (e) { /* keep the Arabic defaults */ }
+    </script>
     <div id="root"></div>
     <script type="module" src="/modern.tsx"></script>
   </body>
