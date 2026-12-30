@@ -140,7 +140,8 @@ export function layoutCard(input: CardInput, isAr: boolean, width = cardWidth(in
 
   const labelText = label;
   const labelH = textHeight(labelText, contentW, LABEL_SIZE);
-  stack.push(() => pieces.push({ kind: 'text', x: contentX, y, w: contentW, text: labelText, fontSize: LABEL_SIZE, color: accent, bold: true, dir, align }));
+  const labelY = y;
+  stack.push(() => pieces.push({ kind: 'text', x: contentX, y: labelY, w: contentW, text: labelText, fontSize: LABEL_SIZE, color: accent, bold: true, dir, align }));
   y += labelH + 4;
 
   if (input.title) {

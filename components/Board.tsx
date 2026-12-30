@@ -537,7 +537,7 @@ const SmartBoard: React.FC<SmartBoardProps> = ({
                 <Background gap={20} color={themeSpec.grid} />
                 <Controls />
                 {!themeSpec.dark && <MiniMap style={{ height: 100, width: 150 }} zoomable pannable />}
-                <Panel position="top-right" className={`${themeSpec.dark ? 'bg-black/40 text-white/80' : 'bg-white/80 text-gray-500'} p-2 rounded text-xs`}>
+                <Panel position="top-center" className={`${themeSpec.dark ? 'bg-black/40 text-white/80' : 'bg-white/80 text-gray-500'} p-2 rounded text-xs`}>
                     {BOARD_WIDTH}x{BOARD_HEIGHT} px
                 </Panel>
             </ReactFlow>

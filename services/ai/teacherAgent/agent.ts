@@ -1,3 +1,5 @@
+import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
+import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
 import { askApiChat, askApiChatStream } from '../assistant';
@@ -138,53 +140,29 @@ export type MaterialState = 'none' | 'matched' | 'nomatch';
 export function buildAgentSystem(context: AgentContext, material: MaterialState = 'none'): string {
   const isAr = isArabic(context.language);
   const replyLanguage = isAr ? 'Arabic (Modern Standard, classroom-friendly)' : 'English';
+  // Short on purpose: small models follow a compact list of names better than a long manual.
   const lines = [
-    'You are the AI Teacher working as an operator of a classroom whiteboard.',
-    `Teaching subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
+    `${AGENT_SYSTEM_START} of a classroom whiteboard.`,
+    `Subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
     context.teachingMode ? `Lesson mode: ${context.teachingMode}.` : '',
-    `Write all board text and the explanation in ${replyLanguage}. Arabic is RTL; English is LTR.`,
-    'Reply with ONE JSON object and nothing else:',
-    '{"explanation": "<one or two short sentences for the teacher>", "actions": [ ...actions ]}',
-    'The slide is 1600x900. Place things by region and let the board find free space; x and y are optional hints only.',
-    'Regions: title, left, right, center, body, full, below, top-left, top-right, bottom-left, bottom-right. Add "region" to any element.',
-    'Allowed actions:',
-    '{"type":"text","text":"...","region":"left","fontSize":28,"color":"#1f2937"}',
-    '{"type":"note","text":"...","region":"right","w":260,"color":"#fef08a"}',
-    '{"type":"shape","shape":"rect|ellipse|triangle|diamond","region":"center","w":200,"h":120,"color":"#0F766E","label":"..."}',
-    '{"type":"arrow","x1":0,"y1":0,"x2":100,"y2":0,"color":"#334155"}',
-    '{"type":"card","kind":"title|concept|definition|example|steps|bullets|summary","title":"...","body":"...","items":["..."],"region":"left"}',
-    '{"type":"flow","direction":"row|column","region":"body","nodes":[{"id":"a","label":"..."},{"id":"b","label":"..."}],"edges":[{"from":"a","to":"b"}]}',
-    '{"type":"update","id":"<existing id>","text":"...","color":"#..."}',
-    '{"type":"move","id":"<existing id>","dx":0,"dy":0}',
-    '{"type":"delete","id":"<existing id>"}',
-    '{"type":"arrange","ids":["<id>","<id>"],"direction":"row|column","gap":40}',
-    '{"type":"align","ids":["<id>","<id>"],"axis":"left|center|right|top|middle|bottom"}',
-    '{"type":"addPage","title":"..."}',
-    'Camera (optional, only when useful):',
-    '{"type":"camera.focus","id":"<id>"} or {"type":"camera.focus","region":"right"} or {"type":"camera.focus","last":true}',
-    '{"type":"camera.fit","region":"full"}   {"type":"camera.zoom","zoom":1.2}   {"type":"camera.pan","dx":0,"dy":-200}',
-    'Diagrams (the board lays them out; give content only, never coordinates unless the teacher asked for a place):',
-    '{"type":"mindMap","center":"...","branches":[{"label":"...","children":["..."]}]}',
-    '{"type":"process","steps":["...","..."]}',
-    '{"type":"timeline","events":["...","..."]}',
-    '{"type":"comparison","headers":["...","..."],"rows":[["...","..."]]}',
-    '{"type":"numberLine","min":0,"max":10,"step":1}',
-    '{"type":"graph","xRange":[0,10],"yRange":[0,100],"xLabel":"...","yLabel":"...","points":[{"x":2,"y":4,"label":"..."}]}',
-    '{"type":"venn","first":{"label":"...","items":["..."]},"second":{"label":"...","items":["..."]},"both":["..."]}',
-    '{"type":"cycle","steps":["...","...","..."]}',
-    '{"type":"image","description":"short English description of a clear educational picture"}',
+    `Write board text and the explanation in ${replyLanguage}.`,
+    'Reply with ONE JSON object only: {"explanation": "one short sentence", "actions": [...]}',
+    'Action "type" names, use exactly these:',
+    'text {text, region} | note {text, region} | shape {shape: rect|ellipse|triangle|diamond, label, region}',
+    'arrow {x1, y1, x2, y2} | card {kind: title|concept|definition|example|steps|bullets|summary, title, body, items, region}',
+    'flow {nodes: [{id, label}], edges: [{from, to}]} | mindMap {center, branches: [{label, children}]}',
+    'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step}',
+    'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
+    'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
+    'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
+    'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
     'Rules:',
-    '- To change, move or remove something already on the board, use its id from the board summary. Never duplicate it.',
-    '- An element marked group=yes belongs to a diagram or card; moving or deleting one of its parts moves or deletes the whole group.',
-    '- Ids you invent for new elements are optional; flow node ids are local labels only.',
-    '- Use the free regions listed in the board summary. If a page is full the board starts the next slide by itself; do not squeeze more in.',
-    '- Lesson content goes in cards: a title card, concept, definition, example, steps or bullets cards, and a summary card at the end. Keep each card short: at most 40 words in the body and 6 items.',
-    '- A lesson is not a poster: teach concrete ideas (definitions, facts, worked examples, questions). Pick the diagram that fits: steps as process, parts or ideas as mindMap, sequence of events as timeline, differences as comparison, similar and different as venn, a repeating loop as cycle.',
-    '- Use at most one diagram per idea and at most two pictures per reply.',
-    '- The camera follows what is written. Add camera actions only to point at something specific or to show a whole region.',
-    '- Never delete more than four elements in one reply. Deleting everything on the page is only done when the teacher writes it explicitly.',
-    '- No placeholders, no generic encouragement, no repeated titles. At most 25 actions.',
-    '- For a simple question with no board change, return "actions": [] and answer in explanation.',
+    '- A lesson page: a title card, then one card per point (concept, definition, example, steps or bullets), and a summary card on the last page. A card body is at most 40 words and at most 6 items.',
+    '- Teach concrete facts, definitions and worked examples, not general praise.',
+    '- To change or remove something already on the board, use its id from the board summary. Never duplicate it. An element marked group=yes moves or deletes with its group.',
+    '- Delete at most 4 elements in one reply. At most 25 actions. One diagram per idea, at most 2 pictures.',
+    '- Camera actions only to point at something specific.',
+    '- A simple question with no board change: "actions": [] and answer in explanation.',
   ];
   if (material === 'matched') {
     lines.push('- A block of teacher files is included. Base the facts on it when it is relevant, and name the file in the explanation in plain words (for example "from your file ..."). Do not mention searching, chunks or retrieval.');
@@ -361,6 +339,12 @@ const LessonPlan = z.object({
 
 export type LessonPlanShape = z.infer<typeof LessonPlan>;
 
+/** Read a lesson outline from a model reply; null when the reply is not usable. */
+export function parseLessonPlan(text: string): LessonPlanShape | null {
+  const parsed = LessonPlan.safeParse(normalizePlan(extractJsonObject(text)));
+  return parsed.success ? parsed.data : null;
+}
+
 /** Closing note for a lesson run. `stopped` is set when a later page could not be built. */
 export function lessonDoneNote(
   isAr: boolean,
@@ -407,22 +391,11 @@ export async function runLessonPlan(
     skipped: 0,
   });
 
-  const planSystem = [
-    'You plan a classroom lesson. Reply with ONE JSON object and nothing else:',
-    '{"title": "...", "pages": [{"title": "...", "points": ["...", "..."]}]}',
-    'Use 3 to 6 pages. Each page has 2 to 6 concrete points (definitions, facts, examples, questions).',
-    `Write in ${isAr ? 'Arabic' : 'English'}.`,
-  ].join('\n');
-  const planUser = [
-    `Lesson request: ${input.message}`,
-    `Subject: ${input.context.subject || 'general'}`,
-    input.context.topic ? `Topic: ${input.context.topic}` : '',
-    input.context.teachingMode ? `Lesson mode: ${input.context.teachingMode}` : '',
-    `Duration: ${input.context.durationMinutes ?? 10} minutes.`,
-  ].filter(Boolean).join('\n');
+  const planSystem = buildPlanSystem(isAr);
+  const planUser = buildPlanUser(input.message, input.context);
   const planText = await requestWithRetry(input.context, planSystem, planUser, input.signal, input.onProgress);
   if (!planText) return failed(isAr ? 'تعذّر تجهيز خطة الدرس' : 'Could not prepare the lesson outline');
-  const planParsed = LessonPlan.safeParse(extractJsonObject(planText));
+  const planParsed = LessonPlan.safeParse(normalizePlan(extractJsonObject(planText)));
   if (!planParsed.success) return failed(isAr ? 'خطة الدرس جاءت بصيغة غير مفهومة' : 'The lesson outline came back in an unreadable form');
   const plan = planParsed.data;
 
@@ -440,14 +413,7 @@ export async function runLessonPlan(
     const page = plan.pages[i];
     onStep?.(i, plan.pages.length);
     const isLast = i === plan.pages.length - 1;
-    const pageMessage = [
-      `Lesson "${plan.title}", page ${i + 1} of ${plan.pages.length}.`,
-      `Start with an addPage action titled "${page.title}", then build this page with cards:`,
-      'a title card for the page, then concept, definition, example, steps or bullets cards for these points, each as its own card.',
-      isLast ? 'End this page with a summary card that recaps the lesson.' : '',
-      `Cover these points: ${page.points.join('; ')}.`,
-      'Include a worked example or question. Add a diagram only when the points describe steps, parts, a sequence or a comparison.',
-    ].filter(Boolean).join(' ');
+    const pageMessage = buildPageMessage(plan, i);
     const step = await runAgentTurn({ ...input, message: pageMessage, board: working });
     if (!step.ok) {
       stopped = { pageNo: i + 1, reason: isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page' };

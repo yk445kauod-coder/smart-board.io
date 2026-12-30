@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { repairJsonDetailed } from './jsonRepair';
 import { isRegionName, sanitizeNumber, type RegionName } from './layout';
+import { normalizeAction, normalizeEnvelope } from './normalize';
 
 /**
  * Structured actions the AI Teacher may ask the board to perform.
@@ -280,7 +281,7 @@ export function parseAgentReply(raw: string): ParsedAgentReply {
   const looksStructured = /"actions"|"explanation"/.test(trimmed) || trimmed.startsWith('{');
   // A reply cut off mid-way is treated as malformed: its actions may be incomplete.
   const found = extractJsonDetailed(trimmed);
-  const envelope = found && !found.truncated ? found.value : null;
+  const envelope = found && !found.truncated ? normalizeEnvelope(found.value) : null;
 
   if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
     return {
@@ -303,7 +304,7 @@ export function parseAgentReply(raw: string): ParsedAgentReply {
       dropped += 1;
       continue;
     }
-    const parsed = AgentAction.safeParse(item);
+    const parsed = AgentAction.safeParse(normalizeAction(item));
     if (parsed.success) actions.push(parsed.data);
     else dropped += 1;
   }
