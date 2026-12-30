@@ -28,8 +28,44 @@ function apiBase(): string {
   return (import.meta.env.VITE_API_BASE as string | undefined) ?? '';
 }
 
-/** POST a lesson request and parse the server's SSE step stream. */
+/** Longest silence allowed between server events before the lesson is treated as stalled. */
+export const LESSON_IDLE_TIMEOUT_MS = 90_000;
+
+/**
+ * POST a lesson request and parse the server's SSE step stream.
+ * The stream has no overall time limit (long lessons are fine), but it aborts
+ * when the server goes silent for LESSON_IDLE_TIMEOUT_MS, so the panel never
+ * waits forever on a stalled connection.
+ */
 export async function streamLesson(options: StreamOptions): Promise<void> {
+  const controller = new AbortController();
+  const onCallerAbort = () => controller.abort();
+  if (options.signal.aborted) controller.abort();
+  else options.signal.addEventListener('abort', onCallerAbort, { once: true });
+
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const touch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, LESSON_IDLE_TIMEOUT_MS);
+  };
+
+  touch();
+  try {
+    await readLessonStream(options, controller.signal, touch);
+  } catch (error) {
+    if (timedOut && !options.signal.aborted) throw new ApiError(0, 'request_timeout');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    options.signal.removeEventListener('abort', onCallerAbort);
+  }
+}
+
+async function readLessonStream(options: StreamOptions, signal: AbortSignal, touch: () => void): Promise<void> {
   let response: Response;
   try {
     response = await fetch(`${apiBase()}/api/orgs/${options.orgId}/ai/lesson/stream`, {
@@ -40,10 +76,10 @@ export async function streamLesson(options: StreamOptions): Promise<void> {
         authorization: `Bearer ${options.token}`,
       },
       body: JSON.stringify(options.body),
-      signal: options.signal,
+      signal,
     });
   } catch {
-    if (options.signal.aborted) throw new ApiError(0, 'request_aborted');
+    if (signal.aborted) throw new ApiError(0, 'request_aborted');
     throw new ApiError(0, 'network_unavailable');
   }
   if (!response.ok) {
@@ -106,6 +142,7 @@ export async function streamLesson(options: StreamOptions): Promise<void> {
   while (true) {
     const { done: finished, value } = await reader.read();
     if (finished) break;
+    touch();
     buffer += decoder.decode(value, { stream: true });
     let newline = buffer.indexOf('\n');
     while (newline >= 0) {
@@ -117,5 +154,5 @@ export async function streamLesson(options: StreamOptions): Promise<void> {
   buffer += decoder.decode();
   if (buffer) consumeLine(buffer);
   dispatch();
-  if (!done && !options.signal.aborted) throw new ApiError(502, 'stream_interrupted');
+  if (!done && !signal.aborted) throw new ApiError(502, 'stream_interrupted');
 }
