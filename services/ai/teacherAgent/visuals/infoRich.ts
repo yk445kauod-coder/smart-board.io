@@ -148,8 +148,8 @@ export function compare(a: RichInput, box: Box): string {
       const cy = listTop + rowH * (j + 0.5);
       const bs = fitSize(b, cw - 130, rowH - 14, SIZES);
       const lines = wrapText(b, cw - 130, bs).slice(0, 2);
-      card += fade(ci(x + cw - 40, cy, 10, color)
-        + lines.map((l, k) => tx(x + cw - 66, cy + (k - (lines.length - 1) / 2) * bs * 1.3 + bs * 0.35, l, { size: bs, fill: C.ink, anchor: 'end', weight: 700 })).join(''), 0.9 + c * 0.35 + j * 0.22, 0.5);
+      card += fade(ci(x + 34, cy, 10, color)
+        + lines.map((l, k) => tx(x + cw / 2 + 18, cy + (k - (lines.length - 1) / 2) * bs * 1.3 + bs * 0.35, l, { size: bs, fill: C.ink, anchor: 'middle', weight: 700 })).join(''), 0.9 + c * 0.35 + j * 0.22, 0.5);
     });
     body += fade(card, 0.3 + c * 0.35, 0.6);
   }
