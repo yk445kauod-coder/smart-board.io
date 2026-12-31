@@ -3,8 +3,9 @@
  * thread in slices when workers are missing). Results are cached by key.
  */
 import { ByteLru, pruneOrder, sequenceKey } from './cache';
-import { AtlasMeta, SequenceJob, SequenceSpec, atlasMeta, encodeAtlas } from './pipeline';
-import { TIERS, Tier } from './lod';
+import { AtlasMeta, BoxMap, SequenceJob, SequenceSpec, atlasMeta, encodeAtlas } from './pipeline';
+import { TIERS, Tier, decodedBytes } from './lod';
+import { BakedEntry, bakedFileUrl, bakedKey, loadBakedManifest } from './baked';
 
 export interface LoadedSequence {
   bitmap: ImageBitmap;
@@ -125,6 +126,42 @@ function queueRender<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Uses a pre-rendered atlas from public/model3d when one exists for this model, clip and size. */
+async function loadBaked(spec: SequenceSpec): Promise<LoadedSequence | null> {
+  const manifest = await loadBakedManifest();
+  const entry: BakedEntry | undefined = manifest?.models[bakedKey(spec.modelId, spec.clip)];
+  const tier = TIERS[spec.tier];
+  const file = entry?.files[String(tier.width)];
+  if (!entry || !file || typeof fetch === 'undefined') return null;
+  try {
+    const res = await fetch(bakedFileUrl(file));
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const meta: AtlasMeta = {
+      key: sequenceKey(spec.modelId, spec.clip, spec.tier),
+      modelId: spec.modelId,
+      clip: spec.clip,
+      tier: tier.id,
+      cols: entry.cols,
+      rows: entry.rows,
+      n: entry.n,
+      width: tier.width,
+      height: tier.height,
+      boxes: entry.boxes.map((frame) => {
+        const out: BoxMap = {};
+        for (const [id, b] of Object.entries(frame)) {
+          out[id] = [b[0] * tier.width, b[1] * tier.height, b[2] * tier.width, b[3] * tier.height];
+        }
+        return out;
+      }),
+      decodedBytes: decodedBytes(tier),
+    };
+    return await toLoaded(blob, meta);
+  } catch {
+    return null;
+  }
+}
+
 export function loadSequence(spec: SequenceSpec, onProgress: (p: number) => void = () => {}): Promise<LoadedSequence> {
   const key = sequenceKey(spec.modelId, spec.clip, spec.tier);
   const hit = memory.get(key);
@@ -132,6 +169,11 @@ export function loadSequence(spec: SequenceSpec, onProgress: (p: number) => void
   const running = inflight.get(key);
   if (running) return running;
   const run = (async () => {
+    const baked = await loadBaked(spec);
+    if (baked) {
+      memory.put(key, baked, baked.meta.decodedBytes);
+      return baked;
+    }
     const disk = await readDisk(key);
     let loaded: LoadedSequence;
     if (disk) {

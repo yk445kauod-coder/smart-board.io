@@ -4,7 +4,7 @@
  */
 
 /** Bump when the renderer or a model changes, so old atlases are never reused. */
-export const ENGINE_VERSION = 'm3d-1';
+export const ENGINE_VERSION = 'm3d-2';
 
 export function sequenceKey(modelId: string, clip: string | null, tier: string): string {
   return [ENGINE_VERSION, modelId, clip ?? 'turn', tier].join('|');

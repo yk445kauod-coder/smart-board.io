@@ -1,0 +1,9 @@
+{
+  "name": "model3d-bake",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "three": "0.188.0",
+    "playwright-core": "1.55.0"
+  }
+}
