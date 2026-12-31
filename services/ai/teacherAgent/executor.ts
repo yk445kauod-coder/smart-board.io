@@ -445,13 +445,25 @@ export function applyAgentActions(
   };
 
 
-  /** A scene or drawn figure: a hero box with an optional caption under it, scaled down until it fits the free room. */
-  const placeScene = (request: Placement & { w?: number; h?: number }, caption: string, data: Record<string, unknown>): void => {
+  /** Like placeFitting, but a scene never opens a new slide: null when no size fits the slide it is on. */
+  const placeOnPage = (sizes: Array<{ w: number; h: number }>, where: Placement): Rect | null => {
+    const occupied = occupiedRects(page().nodes);
+    for (const size of sizes) {
+      const rect = resolvePlacement(occupied, { ...size, x: where.x, y: where.y, region: where.region }, isAr);
+      if (rect) return remember(rect, 0).rect;
+    }
+    return null;
+  };
+
+  /** A scene or drawn figure: a hero box with an optional caption under it, scaled down until it fits the room left on this slide. */
+  const placeScene = (request: Placement & { w?: number; h?: number }, caption: string, data: Record<string, unknown>): boolean => {
     const captionH = caption ? 48 : 0;
     const w = Math.min(request.w ?? SCENE_W, SLIDE_W - 2 * SLIDE_MARGIN);
     const h = Math.min(request.h ?? SCENE_H, SLIDE_H - 2 * SLIDE_MARGIN);
-    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
-    const { rect: box } = placeFitting(sizes, request);
+    // Smaller sizes than diagrams: a scene on a card-heavy page must shrink, not move to a blank slide nobody sees.
+    const sizes = [...DIAGRAM_SCALES, 0.4, 0.3].map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
+    const box = placeOnPage(sizes, request);
+    if (!box) return false;
     const id = newId();
     pushNode({
       id,
@@ -459,6 +471,7 @@ export function applyAgentActions(
       position: { x: box.x, y: box.y },
       data: { ...data, type: 'scene', uid: id, caption, width: box.w, height: box.h },
     });
+    return true;
   };
 
   /** Placeholder box with a caption, used when the picture could not be loaded. */
@@ -853,7 +866,10 @@ export function applyAgentActions(
           noEffect = true;
           break;
         }
-        placeScene(action, action.caption ?? '', { sceneId: action.scene, params: parsed.params });
+        if (!placeScene(action, action.caption ?? '', { sceneId: action.scene, params: parsed.params })) {
+          skipped.push(action.scene);
+          noEffect = true;
+        }
         break;
       }
       case 'svg': {
@@ -863,7 +879,10 @@ export function applyAgentActions(
           noEffect = true;
           break;
         }
-        placeScene(action, action.caption ?? '', { svg: clean.markup });
+        if (!placeScene(action, action.caption ?? '', { svg: clean.markup })) {
+          skipped.push('svg');
+          noEffect = true;
+        }
         break;
       }
       case 'camera.focus': {

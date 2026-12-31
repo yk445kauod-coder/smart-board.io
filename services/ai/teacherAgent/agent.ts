@@ -11,6 +11,7 @@ import { resolveImages, type ImageResolver } from './images';
 import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
 import type { CameraStep, ScreenSize, Viewport } from './camera';
 import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
+import { fitPromptLines, normaliseVisualFirst, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
 
 /**
  * The one central AI Teacher agent. It reads a compact summary of the board,
@@ -47,6 +48,8 @@ export interface AgentTurnInput {
   resolveImage?: ImageResolver;
   /** Current view, so the model knows which part of the slide is on screen. */
   view?: AgentView;
+  /** A lesson page: pictures first, cards only as a takeaway, and a scene is always added. */
+  visualPage?: boolean;
 }
 
 export interface AgentTurnResult {
@@ -138,6 +141,9 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60, 
 
 export type MaterialState = 'none' | 'matched' | 'nomatch';
 
+/** Character budget for the agent system prompt (about 1000 tokens), so small-context models still fit. */
+export const SYSTEM_PROMPT_BUDGET_CHARS = 4200;
+
 export function buildAgentSystem(context: AgentContext, material: MaterialState = 'none'): string {
   const isAr = isArabic(context.language);
   const replyLanguage = isAr ? 'Arabic (Modern Standard, classroom-friendly)' : 'English';
@@ -159,7 +165,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
     'Rules:',
-    '- A lesson page: a title card, then one card per point (concept, definition, example, steps or bullets), and a summary card on the last page. A card body is at most 40 words and at most 6 items.',
+    '- Lesson pages are pictures first: one scene, flow, mindMap, graph or diagram per idea, with short labels (max 6 words each). Cards only for the page title and one takeaway strip. Body text on a page: at most 25 words in total.',
     '- Teach concrete facts, definitions and worked examples, not general praise.',
     '- Text and notes can use Markdown and LaTeX: **bold**, lists, $x^2$, $$\\frac{a}{b}$$, \\ce{H2O}.',
     '- To change or remove something already on the board, use its id from the board summary. Never duplicate it. An element marked group=yes moves or deletes with its group.',
@@ -172,7 +178,8 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
   } else if (material === 'nomatch') {
     lines.push('- The teacher has uploaded files, but none of them matched this request. Do not claim the files say anything about it; answer from general knowledge and say so briefly.');
   }
-  return lines.filter(Boolean).join('\n');
+  // The whole system prompt has a character budget; the core rules come first and are kept.
+  return fitPromptLines(lines.filter(Boolean), SYSTEM_PROMPT_BUDGET_CHARS).join('\n');
 }
 
 export function buildAgentUser(message: string, summary: string, materialBlock = ''): string {
@@ -282,8 +289,10 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   if (reply.malformed || extractJsonObject(text) === null) return unchanged('malformed');
 
   const budget = capBudget(reply.actions);
-  // When the model drew no picture, a scene that matches the lesson words is added so the page is never bare text.
-  const actions = fallbackSceneAction(budget.actions, `${input.message} ${reply.explanation}`, isArabic(input.context.language));
+  // Lesson pages are reshaped first: cards become a process or mind map, body text is cut to one page budget.
+  const shaped = input.visualPage ? normaliseVisualFirst(budget.actions, isAr) : budget.actions;
+  // When the model drew no picture, a scene that matches the lesson words is added (a generic one on lesson pages), so the page is never bare text.
+  const actions = fallbackSceneAction(shaped, `${input.message} ${reply.explanation}`, isAr, input.visualPage === true);
   const dropped = reply.dropped + budget.dropped;
   const sources = material?.sources ?? [];
 
@@ -418,7 +427,13 @@ export async function runLessonPlan(
     onStep?.(i, plan.pages.length);
     const isLast = i === plan.pages.length - 1;
     const pageMessage = buildPageMessage(plan, i);
-    const step = await runAgentTurn({ ...input, message: pageMessage, board: working });
+    let step = await runAgentTurn({ ...input, message: pageMessage, board: working, visualPage: true });
+    // One repair for a text-only page: the same page is asked again, with the picture rule repeated.
+    if (step.ok && step.applied > 0 && !scorePageVisuals(step.board.pages[step.board.active]).pass) {
+      const retry = await runAgentTurn({ ...input, message: `${pageMessage} ${VISUAL_REPAIR_LINE}`, board: working, visualPage: true });
+      const before = scorePageVisuals(step.board.pages[step.board.active]).visualShare;
+      if (retry.ok && retry.applied > 0 && scorePageVisuals(retry.board.pages[retry.board.active]).visualShare > before) step = retry;
+    }
     if (!step.ok) {
       stopped = { pageNo: i + 1, reason: isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page' };
       break;
