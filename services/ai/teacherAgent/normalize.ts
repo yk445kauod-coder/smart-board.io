@@ -55,6 +55,7 @@ const TYPE_MAP: Record<string, string> = {
   camerazoom: 'camera.zoom', zoom: 'camera.zoom',
   camerapan: 'camera.pan', pan: 'camera.pan',
   motion: 'motion', animate: 'motion', animation: 'motion',
+  model3d: 'model3d', model: 'model3d', threed: 'model3d', '3dmodel': 'model3d', threedmodel: 'model3d', animatedmodel: 'model3d',
 };
 
 const SHAPES: Record<string, string> = {
