@@ -9,15 +9,15 @@
 
 import { buildMotion, type BuiltMotion } from './index';
 import { LIMITS, normalizeSpec, type MotionSpec } from './spec';
-import { PRESET_NAMES } from './presets';
+import { PRESET_NAMES, presetByName } from './presets';
 
 /** Overlay presets and the effect each one uses on a board element. */
 export const OVERLAY_PRESET_EFFECTS: Readonly<Record<string, string>> = {
   pop: 'pop',
   callout: 'pop',
   pulse: 'pulse',
-  highlight: 'pulse',
-  sweep: 'pulse',
+  highlight: 'sweep',
+  sweep: 'sweep',
   shake: 'shake',
   fade: 'fade',
   reveal: 'reveal',
@@ -64,6 +64,38 @@ const cleanId = (v: unknown): string | null => {
 
 const isStagePreset = (name: string): boolean => PRESET_NAMES.includes(name);
 
+const EFFECT_NAMES = Object.keys(OVERLAY_PRESET_EFFECTS);
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur: number[] = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+/** Overlay effect for a preset name, tolerant of near misses ("callouts", "highlights", "shakes"). */
+export function overlayEffectFor(name: string): string | undefined {
+  const key = name.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (!key) return undefined;
+  if (Object.prototype.hasOwnProperty.call(OVERLAY_PRESET_EFFECTS, key)) return OVERLAY_PRESET_EFFECTS[key];
+  const stem = key.replace(/(ings|ing|ed|es|s)$/, '');
+  let best: string | undefined;
+  let bestD = 2;
+  for (const n of EFFECT_NAMES) {
+    const d = Math.min(editDistance(n, key), editDistance(n, stem));
+    if (d < bestD && n.length >= 3) {
+      best = n;
+      bestD = d;
+    }
+  }
+  return best ? OVERLAY_PRESET_EFFECTS[best] : undefined;
+}
+
 /** Decide how a motion runs. Stage presets win; then overlay on targets; then a stage over a region. */
 export function planMotion(req: MotionRequest): MotionPlan {
   const preset = typeof req.preset === 'string' ? req.preset.trim().toLowerCase() : '';
@@ -84,7 +116,7 @@ export function planMotion(req: MotionRequest): MotionPlan {
       const p = typeof s.preset === 'string' ? s.preset.trim().toLowerCase() : preset;
       steps.push({
         target,
-        effect: OVERLAY_PRESET_EFFECTS[p] ?? OVERLAY_PRESET_EFFECTS[preset] ?? 'pop',
+        effect: overlayEffectFor(p) ?? overlayEffectFor(preset) ?? 'pop',
         at: delay + clampNum(s.delay, 0, MOTION_LIMITS.delay[1], i * stagger),
       });
     });
@@ -93,7 +125,7 @@ export function planMotion(req: MotionRequest): MotionPlan {
       .map(cleanId)
       .filter((v): v is string => v !== null)
       .slice(0, LIMITS.targets);
-    const effect = OVERLAY_PRESET_EFFECTS[preset] ?? 'pop';
+    const effect = overlayEffectFor(preset) ?? 'pop';
     ids.forEach((target, i) => steps.push({ target, effect, at: delay + i * stagger }));
   }
 
@@ -112,6 +144,10 @@ export function planMotion(req: MotionRequest): MotionPlan {
     return { mode: 'overlay', spec: parsed.spec, warnings: parsed.warnings, targets: layers.map((l) => l.target) };
   }
 
+  if (preset && !overlayEffectFor(preset)) {
+    const near = presetByName(preset);
+    if (near && isStagePreset(near)) return stagePlan(near, req);
+  }
   if (req.region !== undefined && req.region !== null) {
     return stagePlan(DEFAULT_STAGE_PRESET, req);
   }

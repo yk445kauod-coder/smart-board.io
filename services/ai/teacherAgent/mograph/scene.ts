@@ -47,6 +47,7 @@ interface Ctx {
   overlayRoot: HTMLElement | null;
   quality: () => QualityLevel;
   touched: HTMLElement[];
+  sweeps: HTMLElement[];
 }
 
 const FONT = "'IBM Plex Sans Arabic', Cairo, sans-serif";
@@ -492,6 +493,23 @@ function buildParticles(l: ParticleLayer, ctx: Ctx): Renderer {
   };
 }
 
+/** A light band that crosses a node once (highlight sweep). A separate element, moved with transform only. */
+function makeSweepBar(node: HTMLElement, root: HTMLElement, ctx: Ctx): HTMLElement {
+  const r = node.getBoundingClientRect();
+  const base = root.getBoundingClientRect();
+  const bar = document.createElement('div');
+  bar.setAttribute('data-mograph-sweep', '');
+  bar.setAttribute('aria-hidden', 'true');
+  bar.style.cssText =
+    'position:absolute;pointer-events:none;border-radius:12px;opacity:0;will-change:transform,opacity;' +
+    `left:${r3(r.left - base.left)}px;top:${r3(r.top - base.top)}px;width:${r3(r.width)}px;height:${r3(r.height)}px;` +
+    'background:linear-gradient(100deg,rgba(250,204,21,0) 35%,rgba(250,204,21,0.55) 50%,rgba(250,204,21,0) 65%);' +
+    'transform:translateX(-100%);';
+  root.appendChild(bar);
+  ctx.sweeps.push(bar);
+  return bar;
+}
+
 function buildOverlay(l: OverlayLayer, ctx: Ctx): Renderer | null {
   const root = ctx.overlayRoot;
   if (!root) return null;
@@ -506,10 +524,16 @@ function buildOverlay(l: OverlayLayer, ctx: Ctx): Renderer | null {
     : root.querySelector<HTMLElement>(`.react-flow__node[data-id="${safe}"]`)) as unknown as HTMLElement | null;
   if (!node) return null;
   const effect = l.effect === 'draw' && drawLen === 0 ? 'pop' : l.effect;
+  const bar = effect === 'sweep' ? makeSweepBar(node, root, ctx) : null;
   ctx.touched.push(node);
   ctx.tl.tween(l.id, 'p', 0, 1, l.at, l.dur, 'linear');
   return (_local, m) => {
     const p = clamp01(val(m, `${l.id}.p`, 0));
+    if (bar) {
+      ctx.w.style(bar, 'transform', `translateX(${r3(-100 + 200 * p)}%)`);
+      ctx.w.style(bar, 'opacity', r3(Math.sin(Math.PI * p)));
+      return;
+    }
     if (drawLen > 0) {
       ctx.w.style(node, 'stroke-dasharray', `${r3(drawLen)}`);
       ctx.w.style(node, 'stroke-dashoffset', p >= 1 ? '' : `${r3(drawLen * (1 - p))}`);
@@ -581,6 +605,7 @@ export function mountScene(host: HTMLElement, spec: MotionSpec, opts: MountOptio
     overlayRoot: overlay ? (opts.overlayRoot ?? null) : null,
     quality: () => scaler.current(),
     touched: [],
+    sweeps: [],
   };
   const renderers: Renderer[] = [];
   for (const l of spec.layers) {
@@ -717,6 +742,7 @@ export function mountScene(host: HTMLElement, spec: MotionSpec, opts: MountOptio
         n.style.removeProperty('stroke-dasharray');
         n.style.removeProperty('stroke-dashoffset');
       }
+      for (const b of ctx.sweeps) b.remove();
       stage.remove();
     },
   };
