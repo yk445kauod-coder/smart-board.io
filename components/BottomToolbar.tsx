@@ -3,7 +3,7 @@ import { Icon } from './Icon';
 import { ToolType, BoardTheme, BoardMode } from '../types';
 import { IconBtn, ToolSeparator } from './ui';
 import { THEME_LIST } from '../data/themes';
-import { MoreSheet, ComingSoonSheet } from './ClassroomSheets';
+import { MoreSheet } from './ClassroomSheets';
 
 export const SHAPES: { id: string; icon: string; labelAr: string; labelEn: string }[] = [
   { id: 'rectangle', icon: 'crop_square', labelAr: 'مستطيل', labelEn: 'Rectangle' },
@@ -97,7 +97,6 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
   const shapeLabel = SHAPES.find(s => s.id === activeShape);
   const [shapeMenuOpen, setShapeMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [comingSoon, setComingSoon] = useState<string | null>(null);
 
   return (
     <>
@@ -105,7 +104,7 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
         <div
           role="toolbar"
           aria-label={L('شريط الأدوات', 'Toolbar')}
-          className="bg-white rounded-2xl shadow-elev-2 border border-black/5 px-2 py-1.5 flex items-center gap-0.5 flex-nowrap justify-center max-w-[calc(100vw-1rem)]"
+          className="sb-toolbar flex items-center gap-0.5 flex-nowrap justify-start max-w-[calc(100vw-1rem)] overflow-x-auto"
         >
           {/* Drawing tools */}
           {toolBtn('pen', 'edit', L('القلم', 'Pen'))}
@@ -157,7 +156,6 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
           <IconBtn label={L('السبورات', 'Boards')} icon="cloud" onClick={() => onOpenBoards?.()} />
           <IconBtn label="PDF" icon="picture_as_pdf" onClick={onTogglePdf} />
           <IconBtn label={L('المعلم الذكي', 'AI Teacher')} icon="smart_toy" onClick={onToggleChat} className="text-primary" />
-          <IconBtn label={L('المحادثة', 'Chat')} icon="edit_note" onClick={() => setComingSoon(L('المحادثة', 'Chat'))} />
           <IconBtn
             label={L(isMuted ? 'تشغيل الصوت' : 'كتم الصوت', isMuted ? 'Turn voice on' : 'Mute voice')}
             icon="volume_up" className={isMuted ? 'opacity-40' : ''}
@@ -202,13 +200,6 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
         boardMode={boardMode}
         onSwitchBoardMode={onSwitchBoardMode}
         onClearBoard={onClearBoard}
-      />
-
-      <ComingSoonSheet
-        open={comingSoon !== null}
-        onClose={() => setComingSoon(null)}
-        language={language}
-        featureName={comingSoon ?? ''}
       />
     </>
   );
