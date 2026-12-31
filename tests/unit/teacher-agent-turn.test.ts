@@ -58,8 +58,9 @@ describe('runAgentTurn with a mocked model reply', () => {
     }));
     await runAgentTurn({ message: 'Explain', context, board: board() });
     const body = JSON.parse(sentBody) as { system: string; user: string; req: { subject: string } };
-    expect(body.user).toContain('id=n1');
-    expect(body.user).toContain('text="Plants"');
+    // The digest lists each element as: id kind x,y,w,h label (see teacherAgent/world.ts).
+    expect(body.user).toContain('n1 note');
+    expect(body.user).toContain('"Plants"');
     expect(body.system).toContain('Science');
     expect(body.req.subject).toBe('Science');
   });
