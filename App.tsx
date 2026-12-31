@@ -346,6 +346,10 @@ const AppContent: React.FC = () => {
   const [isVisualizeModalOpen, setIsVisualizeModalOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  // While a whole lesson is built the chat folds to a strip (desktop) or a low peek (phone), so the board gets the height.
+  const [isLessonBuilding, setIsLessonBuilding] = useState(false);
+  const [chatExpanded, setChatExpanded] = useState(false);
+  const chatCollapsed = isChatOpen && isLessonBuilding && !chatExpanded;
   aiOpenRef.current = isChatOpen;
   const [isStudioOpen, setIsStudioOpen] = useState(false);
   const closeChat = useCallback(() => setIsChatOpen(false), []);
@@ -358,15 +362,16 @@ const AppContent: React.FC = () => {
     return () => mq.removeEventListener('change', onChange);
   }, []);
   // A docked panel takes its width from the board box; on phones the panel is a bottom sheet over the board.
-  const sideWidth = isChatOpen && !isPhone ? agentWidth : 0;
+  const sideWidth = isChatOpen && !isPhone && !chatCollapsed ? agentWidth : 0;
   useEffect(() => {
     setShellLayout({
       rtl: settings.language !== 'English',
-      agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : 'side',
+      agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : chatCollapsed ? 'hidden' : 'side',
       agentSize: agentWidth,
       sheetHeight: Math.round(window.innerHeight * 0.8),
+      sheetPeek: chatCollapsed,
     });
-  }, [isChatOpen, isPhone, agentWidth, settings.language]);
+  }, [isChatOpen, isPhone, agentWidth, settings.language, chatCollapsed]);
   const [isCloudOpen, setIsCloudOpen] = useState(false);
   const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -1225,6 +1230,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     aiAbortRef.current = controller;
     setChatMessages(prev => [...prev, { role: 'user', text: prompt, timestamp: Date.now() }]);
     setIsAiLoading(true);
+    setIsLessonBuilding(kind === 'lesson');
+    setChatExpanded(false);
     setAiProgress(kind === 'lesson'
       ? (aiIsAr ? 'جاري تجهيز الدرس...' : 'Preparing the lesson...')
       : (aiIsAr ? 'المعلم يعمل على اللوحة...' : 'The AI Teacher is working on the board...'));
@@ -1274,6 +1281,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       if (aiAbortRef.current === controller) {
         aiAbortRef.current = null;
         setIsAiLoading(false);
+        setIsLessonBuilding(false);
         setAiProgress('');
       }
     }
@@ -1632,6 +1640,9 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         rtl={settings.language !== 'English'}
         phone={isPhone}
         title={settings.language !== 'English' ? 'المعلّم الذكي' : 'AI Teacher'}
+        collapsed={chatCollapsed}
+        onExpand={() => setChatExpanded(true)}
+        progress={aiProgress}
       >
             <AISheet
               variant={isPhone ? 'sheet' : 'panel'}

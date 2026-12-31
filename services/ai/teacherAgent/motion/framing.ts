@@ -20,6 +20,8 @@ export const TOOLBAR_TOP = 64;
 export const MIN_TEXT_PX = 20;
 /** Share of the screen height a phone bottom sheet covers. */
 export const SHEET_RATIO = 0.42;
+/** Share of the screen height the phone sheet covers while a lesson builds (a collapsed peek). */
+export const SHEET_PEEK_RATIO = 0.2;
 
 export interface Insets {
   top: number;
@@ -54,7 +56,8 @@ export function insetsFor(
   placement: AgentPlacement = getShellLayout().agentPlacement,
 ): Insets {
   if (!aiOpen || placement !== 'bottom') return { top: toolbarTop, right: 0, bottom: 0, left: 0 };
-  return { top: toolbarTop, right: 0, bottom: Math.round(screen.h * SHEET_RATIO), left: 0 };
+  const ratio = getShellLayout().sheetPeek ? SHEET_PEEK_RATIO : SHEET_RATIO;
+  return { top: toolbarTop, right: 0, bottom: Math.round(screen.h * ratio), left: 0 };
 }
 
 /** Effective on-screen text size of a world font size at a zoom, in screen pixels. */

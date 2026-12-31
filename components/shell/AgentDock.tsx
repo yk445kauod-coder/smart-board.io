@@ -11,6 +11,11 @@ interface AgentDockProps {
   phone: boolean;
   title: string;
   children: React.ReactNode;
+  /** While a lesson builds the chat folds: phone shows a low peek, desktop shows a slim pill. */
+  collapsed?: boolean;
+  onExpand?: () => void;
+  /** Live build status shown in the folded strip. */
+  progress?: string;
 }
 
 const FOCUSABLE =
@@ -22,7 +27,7 @@ const FOCUSABLE =
  * or moved with the arrow keys. On phones it is a modal bottom sheet with a focus trap.
  * Esc closes it in both forms, and focus goes back to the control that opened it.
  */
-export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWidthChange, rtl, phone, title, children }) => {
+export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWidthChange, rtl, phone, title, children, collapsed = false, onExpand, progress }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
 
@@ -49,6 +54,25 @@ export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWi
   if (!open) return null;
 
   const dir = rtl ? 'rtl' : 'ltr';
+  const stripLabel = progress || (rtl ? 'جاري بناء الدرس...' : 'Building the lesson...');
+  const expandLabel = rtl ? 'إظهار المعلّم' : 'Show teacher';
+
+  if (collapsed && !phone) {
+    // Desktop: the side panel is hidden while the lesson builds; a slim pill keeps the status visible.
+    return (
+      <button
+        type="button"
+        onClick={onExpand}
+        dir={dir}
+        aria-label={expandLabel}
+        className="fixed bottom-[84px] start-1/2 z-[150] flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-elev-12"
+      >
+        <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden="true" />
+        <span className="truncate">{stripLabel}</span>
+        <span className="shrink-0 text-primary">{expandLabel}</span>
+      </button>
+    );
+  }
 
   if (phone) {
     const trap = (e: React.KeyboardEvent) => {
@@ -78,12 +102,26 @@ export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWi
           tabIndex={-1}
           dir={dir}
           onKeyDown={trap}
-          className="sb-panel fixed inset-x-0 bottom-0 z-[210] flex w-screen max-w-[100vw] min-w-0 max-h-[80vh] flex-col overflow-hidden rounded-t-3xl shadow-elev-12 animate-fade-in-down"
+          className={`sb-panel fixed inset-x-0 bottom-0 z-[210] flex w-screen max-w-[100vw] min-w-0 flex-col overflow-hidden rounded-t-3xl shadow-elev-12 animate-fade-in-down ${collapsed ? 'h-[20vh]' : 'max-h-[80vh]'}`}
         >
-          <div className="flex shrink-0 justify-center pb-1 pt-2" aria-hidden="true">
-            <span className="h-1.5 w-12 rounded-full bg-slate-300" />
-          </div>
-          {children}
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={onExpand}
+              aria-label={expandLabel}
+              className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-2 text-sm font-semibold text-slate-800"
+            >
+              <span className="h-1.5 w-10 rounded-full bg-slate-300" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate text-start">{stripLabel}</span>
+              <span className="shrink-0 text-primary">{expandLabel}</span>
+            </button>
+          ) : (
+            <div className="flex shrink-0 justify-center pb-1 pt-2" aria-hidden="true">
+              <span className="h-1.5 w-12 rounded-full bg-slate-300" />
+            </div>
+          )}
+          {/* Kept mounted while folded, so the chat keeps its state; only hidden. */}
+          <div className={collapsed ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>{children}</div>
         </div>
       </>
     );
