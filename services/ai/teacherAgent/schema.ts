@@ -246,6 +246,23 @@ export const AgentAction = z.discriminatedUnion('type', [
     h: z.number().finite().min(80).max(800).optional(),
     id: elementId.optional(),
   }),
+  // Animated pseudo-3D model. model is a model id (near misses are fixed later); primitives is a small custom list
+  // checked in model3d/dsl.ts. Both are kept loose here so one bad field never drops the whole reply.
+  z.object({
+    type: z.literal('model3d'),
+    model: z.string().trim().max(80).optional(),
+    primitives: z.array(z.unknown()).max(60).optional(),
+    description: z.string().trim().max(200).optional(),
+    animation: z.string().trim().max(40).optional(),
+    highlight: z.string().trim().max(40).optional(),
+    labels: z.boolean().optional(),
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
+    w: z.number().finite().min(200).max(1200).optional(),
+    h: z.number().finite().min(200).max(900).optional(),
+    id: elementId.optional(),
+  }),
 
   // Visual teaching actions. Each renders as one picture on the board (see visuals/).
   z.object({ type: z.literal('formula'), tex: z.string().trim().min(1).max(160), caption: capText.optional(), ...footprint }),
