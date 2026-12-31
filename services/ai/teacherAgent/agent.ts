@@ -146,11 +146,14 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     '- Camera actions only to point at something specific.',
     '- A simple question with no board change: "actions": [] and answer in explanation.',
   ];
-  if (material === 'matched') {
-    lines.push('- A block of teacher files is included. Base the facts on it when it is relevant, and name the file in the explanation in plain words (for example "from your file ..."). Do not mention searching, chunks or retrieval.');
-  } else if (material === 'nomatch') {
-    lines.push('- The teacher has uploaded files, but none of them matched this request. Do not claim the files say anything about it; answer from general knowledge and say so briefly.');
-  }
+  // Placed right after the rules so the character budget below never drops it.
+  const materialLine =
+    material === 'matched'
+      ? '- A block of teacher files is included. Base the facts on it when it is relevant, and name the file in the explanation in plain words (for example "from your file ..."). Do not mention searching, chunks or retrieval.'
+      : material === 'nomatch'
+        ? '- The teacher has uploaded files, but none of them matched this request. Do not claim the files say anything about it; answer from general knowledge and say so briefly.'
+        : '';
+  if (materialLine) lines.splice(lines.indexOf('Rules:') + 1, 0, materialLine);
   // The whole system prompt has a character budget; the core rules come first and are kept.
   return fitPromptLines(lines.filter(Boolean), SYSTEM_PROMPT_BUDGET_CHARS).join('\n');
 }
