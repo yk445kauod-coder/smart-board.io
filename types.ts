@@ -116,7 +116,8 @@ export type ElementType =
   | 'timeline'
   | 'sticky'
   | 'atlas'
-  | 'periodic';
+  | 'periodic'
+  | 'simulation';
 
 // React Flow Data Interface
 export interface ElementData {
@@ -135,6 +136,10 @@ export interface ElementData {
   color?: string;
   borderColor?: string;
   rotation?: number;
+  simId?: string;
+  simParams?: Record<string, number | boolean>;
+  simAutoplay?: boolean;
+  simIsAr?: boolean;
   width?: number;
   height?: number;
 

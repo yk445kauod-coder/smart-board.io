@@ -324,6 +324,17 @@ export const AgentAction = z.discriminatedUnion('type', [
     preset: z.enum(SVG_PRESETS).optional(),
     caption: shortText.optional(),
     ...footprint,
+  }),
+  z.object({
+    type: z.literal('simulation'),
+    sim: z.string().trim().min(1).max(60),
+    params: z.record(z.string().max(40), z.union([z.number(), z.boolean(), z.string()])).optional(),
+    autoplay: z.boolean().optional(),
+    x: looseCoord,
+    y: looseCoord,
+    region: looseRegion,
+    w: z.number().finite().min(200).max(1000).optional(),
+    h: z.number().finite().min(160).max(800).optional(),
     id: elementId.optional(),
   }),
 

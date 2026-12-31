@@ -1,4 +1,5 @@
 import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
+import { promptIdsLine } from './simulations/registry';
 import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
@@ -126,6 +127,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step} | formula {tex} | solve {steps, notes} | plot {fns, xRange, yRange, points} | chart {kind, labels, values} | fraction {num, den} | geometry {kind, labels, angles} | infographic {kind, items, headers, rows} | quiz {question, choices, answer} | image {description, caption, frame}',
     'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
     ...scenePromptLines(),
+    promptIdsLine(),
     'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
     'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
     'Place with "at" instead of x,y: {"at": {"right_of": id}} or {"below": id} or {"inside": region} or {"between": [id, id]} or {"align": "left|center|right|top|middle|bottom"} or {"grid": {"cols": 3, "row": 0, "col": 1}} or {"near": id}.',

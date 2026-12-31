@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { Handle, Position, NodeResizer } from 'reactflow';
 import type { NodeProps } from 'reactflow';
 import { ElementData } from '../types';
+import SimulationView from '../services/ai/teacherAgent/simulations/SimulationView';
 import { WORLD, EGYPT, WORLD_PINS, PIN_BY_ID, AtlasRegion } from '../data/atlas';
 import { ELEMENT_BY_NUMBER, CATEGORY_COLOR } from '../data/periodic';
 
@@ -968,6 +969,19 @@ export const PeriodicNode = memo(({ data, selected }: NodeProps<ElementData>) =>
           </div>
         </div>
       </div>
+      <Handle type="source" position={Position.Bottom} className="opacity-0" />
+    </div>
+  );
+});
+
+export const SimulationNode = memo(({ data, selected }: NodeProps<ElementData>) => {
+  return (
+    <div className={`relative group rounded-xl ${selected ? 'ring-4 ring-indigo-300' : ''}`} style={{ width: data.width || 560, height: data.height || 420 }}>
+      <Handle type="target" position={Position.Top} className="opacity-0" />
+      <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
+      {data.simId && (
+        <SimulationView simId={data.simId} params={data.simParams} autoplay={data.simAutoplay} isAr={data.simIsAr ?? false} />
+      )}
       <Handle type="source" position={Position.Bottom} className="opacity-0" />
     </div>
   );
