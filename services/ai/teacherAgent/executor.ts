@@ -453,7 +453,12 @@ export function applyAgentActions(
   /** Like placeFitting, but a scene never opens a new slide: null when no size fits the slide it is on. */
   const placeOnPage = (sizes: Array<{ w: number; h: number }>, where: Placement): Rect | null => {
     const occupied = occupiedRects(page().nodes);
-    for (const size of sizes) {
+    // Sizes that fit the named region go first, so a half-slide scene steps down inside its half
+    // instead of taking the full-size spot that would cover the other half.
+    const area = regionRect(where.region ?? 'auto', occupied);
+    const fits = (s: { w: number; h: number }): boolean => s.w <= area.w && s.h <= area.h;
+    const ordered = [...sizes].sort((a, b) => Number(fits(b)) - Number(fits(a)));
+    for (const size of ordered) {
       const rect = resolvePlacement(occupied, { ...size, x: where.x, y: where.y, region: where.region }, isAr);
       if (rect) return remember(rect, 0).rect;
     }
@@ -469,7 +474,8 @@ export function applyAgentActions(
     const scale = Math.max(1, want / SCENE_W);
     const w = Math.round(SCENE_W * scale);
     const h = Math.round(SCENE_H * scale);
-    const sizes = [{ w, h: h + captionH }];
+    // Two scenes side by side need a 10% step down (labels scale with the box, 0.9 keeps them near 25 units).
+    const sizes = [1, 0.9].map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
     const box = placeOnPage(sizes, request);
     if (!box) return false;
     const id = newId();
@@ -863,7 +869,9 @@ export function applyAgentActions(
       case 'quiz': {
         const visual: VisualAction = action.type === 'quiz'
           ? { type: 'quiz', question: action.question, choices: action.choices, answer: quizAnswerIndex(action.answer, action.choices) }
-          : action;
+          : action.type === 'solve'
+            ? { ...action, notes: action.notes ?? [] }
+            : (action as VisualAction);
         placeVisual(visual, action);
         break;
       }

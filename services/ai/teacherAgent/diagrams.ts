@@ -124,7 +124,8 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
   const band = h / rowsMax;
   const bw = Math.min(250, w * 0.19);
   const bh = Math.min(68, band * 0.6);
-  const cw = Math.min(200, w * 0.14);
+  // Child column: wide enough that a label at LABEL_MIN wraps to few lines on small boards (a narrow column stacks too tall).
+  const cw = Math.min(200, w * 0.24);
   // Keep the child column inside the footprint on small boards (no negative x).
   const offset = Math.min(w * 0.27, w / 2 - bw / 2 - 14 - cw);
   const maxChildren = band >= 150 ? 3 : band >= 90 ? 2 : 1;
@@ -145,14 +146,18 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
     pieces.push(box(bx, by, bw, bh, PALE));
     pieces.push(labelIn(bx, by, bw, bh, clampLabel(branch.label, 60), LABEL_MIN, INK));
 
-    const children = (branch.children ?? []).slice(0, maxChildren).map((child) => {
+    const measureChildren = (k: number) => (branch.children ?? []).slice(0, k).map((child) => {
       const text = clampLabel(child, 60);
-      return { text, th: estimateTextHeight(text, cw, 26) };
+      return { text, th: estimateTextHeight(text, cw, LABEL_MIN) };
     });
     // Stack child labels by their own measured heights (a wrapped label takes more room),
     // with a gap, centred on the branch so they never overlap each other.
     const gap = 8;
-    const total = children.reduce((sum, c) => sum + c.th, 0) + gap * Math.max(0, children.length - 1);
+    const stackHeight = (list: Array<{ th: number }>): number => list.reduce((sum, c) => sum + c.th, 0) + gap * Math.max(0, list.length - 1);
+    let children = measureChildren(maxChildren);
+    // Drop the last child labels rather than let the stack run off the board or into the next branch.
+    while (children.length > 0 && stackHeight(children) > band - 16) children = measureChildren(children.length - 1);
+    const total = stackHeight(children);
     let top = yc - total / 2;
     children.forEach((child) => {
       const cxk = dir === 1 ? xc + bw / 2 + 14 : xc - bw / 2 - 14 - cw;

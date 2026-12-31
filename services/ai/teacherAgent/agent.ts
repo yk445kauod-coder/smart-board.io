@@ -3,7 +3,7 @@ import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
 import { askApiChat, askApiChatStream } from '../assistant';
-import { parseAgentReply, extractJsonObject } from './schema';
+import { parseAgentReply, extractJsonObject, type AgentAction } from './schema';
 import { applyAgentActions, nodeRect, type AgentBoard, type AgentNode, type ApplyResult } from './executor';
 import { buildTeacherMaterial } from './material';
 import { capBudget, checkDestructive, isExplicitClearRequest } from './guards';
