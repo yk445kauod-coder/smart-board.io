@@ -413,7 +413,7 @@ function fractions(c: SceneCanvas): void {
   for (let i = 0; i <= d; i += 1) {
     const x = x0 + (w * i) / d;
     c.add(lin(x, ly - 14, x, ly + 14, PAL.ink, 3));
-    if (d <= 8) c.add(txt(x, ly + 44, `${i}/${d}`, { size: 20, fill: PAL.body }));
+    if (d <= 8) c.add(txt(x, ly + 44, `${i}/${d}`, { size: 26, fill: PAL.body }));
   }
   const mx = x0 + (w * n) / d;
   c.add(circ(mx, ly, 16, PAL.sunDeep, { class: 'pulse', stroke: PAL.white, 'stroke-width': 3 }));

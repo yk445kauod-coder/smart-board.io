@@ -82,7 +82,7 @@ export function txt(x: number, y: number, value: string, o: { size?: number; fil
   return el('text', {
     x,
     y,
-    'font-size': o.size ?? 24,
+    'font-size': o.size ?? 28,
     fill: o.fill ?? PAL.ink,
     'font-family': SCENE_FONT,
     'font-weight': o.weight ?? 700,
@@ -191,7 +191,7 @@ export class SceneCanvas {
 
   /** A rounded label. (cx, cy) is its centre. */
   pill(cx: number, cy: number, value: string, o: { size?: number; fill?: string; ink?: string; extra?: Attrs } = {}): string {
-    const size = o.size ?? 24;
+    const size = o.size ?? 28;
     const w = Math.round(value.length * size * 0.58 + 30);
     const h = Math.round(size * 1.9);
     const inner = rct(cx - w / 2, cy - h / 2, w, h, h / 2, o.fill ?? PAL.white, { filter: this.url('shadow') })
@@ -222,7 +222,7 @@ export class SceneCanvas {
     if (hot) this.add(circ(tx, ty, 22, '#fde047', { class: 'hl', filter: this.url('glow') }));
     this.add(circ(tx, ty, 6, color, { class: 'in', style: stagger(i, 0.15, 0.5) }));
     this.add(this.pill(cx, cy, this.label(key), {
-      size: o.size ?? 24,
+      size: o.size ?? 28,
       fill: hot ? '#fde047' : PAL.white,
       extra: { class: 'in', style: stagger(i, 0.15, 0.2), filter: this.url('shadow') },
     }));

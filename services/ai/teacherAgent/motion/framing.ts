@@ -18,6 +18,10 @@ export const WIDE_PAD = 12;
 export const TOOLBAR_TOP = 64;
 /** Smallest text a child should be able to read at fit zoom, in screen pixels. */
 export const MIN_TEXT_PX = 20;
+/** Phone close shot: body text is 24 world px, and it must read at 16 screen px. */
+export const PHONE_BODY_WORLD_PX = 24;
+export const PHONE_BODY_MIN_PX = 16;
+export const PHONE_CLOSE_MIN_ZOOM = PHONE_BODY_MIN_PX / PHONE_BODY_WORLD_PX;
 /** Share of the screen height a phone bottom sheet covers. */
 export const SHEET_RATIO = 0.42;
 /** Share of the screen height the phone sheet covers while a lesson builds (a collapsed peek). */

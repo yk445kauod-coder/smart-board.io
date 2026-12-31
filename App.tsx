@@ -29,7 +29,8 @@ import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, summarizeBoard, type AgentTurnInput } from './services/ai/teacherAgent/agent';
 import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep, type Viewport } from './services/ai/teacherAgent/camera';
 import { insetsFor, fitContentFrame } from './services/ai/teacherAgent/motion/framing';
-import { planTour } from './services/ai/teacherAgent/motion/shots';
+import { planTour, planSectionTour, sectionsOfPage } from './services/ai/teacherAgent/motion/shots';
+import { wideFrame } from './services/ai/teacherAgent/motion/framing';
 import { BoardTracker, runShots, type BatchInfo } from './services/ai/teacherAgent/motion/runner';
 import { planReplay, type ReplayPlan } from './services/ai/teacherAgent/motion/replay';
 import { hidePointer, markEntrance, movePointer, pulseNode, setSpotlight } from './services/ai/teacherAgent/motion/pointer';
@@ -204,6 +205,47 @@ const AppContent: React.FC = () => {
     if (shots.length === 0) return;
     cancelTourRef.current = runShots(shots, { ...tourHooks(), speed: 1 });
   }, [readView, pauseReplay, stopTour, tourHooks]);
+
+  // After a lesson is built: the camera visits each section in order, then a wide shot of the page.
+  // A press on the board, a scroll or Escape skips the rest and lands on the wide shot.
+  const startSectionTour = useCallback(() => {
+    const v = readView();
+    if (!v) return;
+    const rects = getNodes().map((n) => {
+      const style = (n.style ?? {}) as { width?: number; height?: number };
+      return { x: n.position.x, y: n.position.y, w: n.width ?? style.width ?? 200, h: n.height ?? style.height ?? 120 };
+    });
+    const rtl = /[\u0600-\u06FF]/.test(document.body.innerText || '');
+    const insets = insetsFor(v.screen, aiOpenRef.current);
+    const shots = planSectionTour({
+      sections: sectionsOfPage(rects, rtl),
+      start: v.viewport,
+      screen: v.screen,
+      insets,
+      reduced: prefersReducedMotion(),
+      narrow: insets.bottom > 0,
+    });
+    if (shots.length === 0) return;
+    stopTour();
+    const hooks = tourHooks();
+    const onPress = (): void => skipTour();
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') skipTour(); };
+    function finishTour(): void {
+      window.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('wheel', onPress, true);
+      window.removeEventListener('keydown', onKey, true);
+    }
+    function skipTour(): void {
+      cancelTourRef.current?.();
+      cancelTourRef.current = null;
+      finishTour();
+      hooks.apply(wideFrame(v.screen, insets));
+    }
+    window.addEventListener('pointerdown', onPress, true);
+    window.addEventListener('wheel', onPress, true);
+    window.addEventListener('keydown', onKey, true);
+    cancelTourRef.current = runShots(shots, { ...hooks, speed: 1, onEnd: finishTour });
+  }, [readView, getNodes, stopTour, tourHooks]);
 
   // Lesson replay (Run Board): the current page's cards, in card order, are replayed with the same camera.
   function loadPlan(plan: ReplayPlan, beat: number): void {
@@ -1268,6 +1310,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         if (result.ok && result.applied > 0) applyAgentBoard(result.board);
         if (result.ok && result.camera?.length) runCamera(result.camera);
       }
+      if (kind === 'lesson' && result.ok && result.applied > 0) startSectionTour();
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
       if (result.ok) speakText(text, aiLang, isMuted);

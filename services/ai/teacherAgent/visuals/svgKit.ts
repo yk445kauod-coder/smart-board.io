@@ -7,7 +7,7 @@ import { C, FONT_AR, FONT_LATIN, SERIES } from './palette';
  */
 
 /** Smallest font any visual draws, in board units (= on-screen pixels at 100%). */
-export const MIN_FONT = 22;
+export const MIN_FONT = 26;
 
 export const esc = (value: unknown): string => String(value ?? '')
   .replace(/&/g, '&amp;')
@@ -87,7 +87,7 @@ export interface TxOpt {
 export function tx(x: number, y: number, value: string, opt: TxOpt = {}): string {
   const rtl = hasAr(value);
   const font = rtl && !opt.latin ? FONT_AR : FONT_LATIN;
-  return `<text x="${num(x)}" y="${num(y)}" font-family="${esc(font)}" font-size="${fsz(opt.size ?? 24)}" font-weight="${opt.weight ?? 600}" fill="${opt.fill ?? C.ink}" text-anchor="${opt.anchor ?? 'middle'}"${rtl ? ' direction="rtl"' : ''}>${esc(value)}</text>`;
+  return `<text x="${num(x)}" y="${num(y)}" font-family="${esc(font)}" font-size="${fsz(opt.size ?? 28)}" font-weight="${opt.weight ?? 600}" fill="${opt.fill ?? C.ink}" text-anchor="${opt.anchor ?? 'middle'}"${rtl ? ' direction="rtl"' : ''}>${esc(value)}</text>`;
 }
 
 /** Greedy word wrap. Character width is estimated generously so lines never run past the box. */
@@ -121,7 +121,7 @@ export interface ParaOpt extends TxOpt {
 
 /** Wrapped text block whose top-left is (x, y) in a box of the given width. Returns its height. */
 export function para(x: number, y: number, value: string, width: number, opt: ParaOpt = {}): { svg: string; h: number; lines: number } {
-  const size = fsz(opt.size ?? 24);
+  const size = fsz(opt.size ?? 28);
   const lh = opt.lh ?? 1.4;
   const rtl = hasAr(value);
   const align = opt.align ?? (rtl ? 'end' : 'start');

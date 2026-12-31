@@ -121,7 +121,7 @@ const FLOW_BOX_W = 240;
 const FLOW_BOX_H = 120;
 const FLOW_GAP = 90;
 const MAX_NUMBER_LINE_TICKS = 40;
-const SHAPE_LABEL_SIZE = 24;
+const SHAPE_LABEL_SIZE = 28;
 /** Diagram sizes tried in order when the full size does not fit the free room. */
 const DIAGRAM_SCALES = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
 /** Most camera visits for the blocks of one batch. */
@@ -492,7 +492,7 @@ export function applyAgentActions(
       id: newId(),
       type: 'text',
       position: { x: box.x + 24, y: box.y + box.h / 2 - 24 },
-      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 48, align: 'center', dir: directionOf(label), type: 'text' },
+      data: { text: label, color: '#334155', fontSize: 26, width: box.w - 48, align: 'center', dir: directionOf(label), type: 'text' },
     });
     tile.data.groupId = groupId;
     caption.data.groupId = groupId;

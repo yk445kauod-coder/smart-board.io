@@ -140,11 +140,11 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
 
     pieces.push(arrow(cx + (dir * cW) / 2, cy, xc - (dir * bw) / 2, yc));
     pieces.push(box(bx, by, bw, bh, PALE));
-    pieces.push(labelIn(bx, by, bw, bh, clampLabel(branch.label, 60), 20, INK));
+    pieces.push(labelIn(bx, by, bw, bh, clampLabel(branch.label, 60), 26, INK));
 
     const children = (branch.children ?? []).slice(0, maxChildren).map((child) => {
       const text = clampLabel(child, 60);
-      return { text, th: estimateTextHeight(text, cw, 20) };
+      return { text, th: estimateTextHeight(text, cw, 26) };
     });
     // Stack child labels by their own measured heights (a wrapped label takes more room),
     // with a gap, centred on the branch so they never overlap each other.
@@ -153,7 +153,7 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
     let top = yc - total / 2;
     children.forEach((child) => {
       const cxk = dir === 1 ? xc + bw / 2 + 14 : xc - bw / 2 - 14 - cw;
-      pieces.push({ kind: 'text', x: cxk, y: top, w: cw, text: child.text, fontSize: 22, color: INK });
+      pieces.push({ kind: 'text', x: cxk, y: top, w: cw, text: child.text, fontSize: 26, color: INK });
       top += child.th + gap;
     });
   });
@@ -186,7 +186,7 @@ export function layoutProcess(steps: string[], w: number, h: number, rtl: boolea
 
   boxes.forEach((b) => {
     pieces.push(box(b.x, b.y, bw, bh, PALE));
-    pieces.push(labelIn(b.x, b.y, bw, bh, b.text, 22, INK));
+    pieces.push(labelIn(b.x, b.y, bw, bh, b.text, 26, INK));
   });
 
   for (let i = 0; i < n - 1; i += 1) {
@@ -223,7 +223,7 @@ export function layoutTimeline(events: string[], w: number, h: number, rtl: bool
     const th = estimateTextHeight(text, lw, 22);
     const above = i % 2 === 0;
     const ty = above ? y - 34 - th : y + 34;
-    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: ty, w: lw, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: ty, w: lw, text, fontSize: 26, color: INK });
   });
   return { pieces, w, h };
 }
@@ -249,7 +249,7 @@ export function layoutComparison(headers: string[], rows: string[][], w: number,
     row.forEach((text, c) => {
       const fill = r % 2 === 0 ? PAPER : STRIPE;
       pieces.push(box(cellX(c), cellY(r + 1), colW, rowH, fill));
-      pieces.push(labelIn(cellX(c), cellY(r + 1), colW, rowH, clampLabel(text, 60), 20, INK));
+      pieces.push(labelIn(cellX(c), cellY(r + 1), colW, rowH, clampLabel(text, 60), 26, INK));
     });
   });
   return { pieces, w, h };
@@ -273,7 +273,7 @@ export function layoutNumberLine(min: number, max: number, step: number, w: numb
     const px = x0 + ((v - min) / (max - min)) * (x1 - x0);
     pieces.push(box(px - 6, y - 6, 12, 12, LINE, 'ellipse'));
     const text = fmt(v);
-    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: y + 20, w: lw, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: y + 20, w: lw, text, fontSize: 26, color: INK });
   }
   return { pieces, w, h };
 }
@@ -303,16 +303,16 @@ export function layoutGraph(input: GraphInput, w: number, h: number): DiagramLay
   const [yr0, yr1] = input.yRange;
   if (input.xLabel) {
     const text = clampLabel(input.xLabel, 40);
-    pieces.push({ kind: 'text', x: clampX(px1 - 180, 180, w), y: oy + 34, w: 180, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: clampX(px1 - 180, 180, w), y: oy + 34, w: 180, text, fontSize: 26, color: INK });
   }
   if (input.yLabel) {
     const text = clampLabel(input.yLabel, 40);
-    pieces.push({ kind: 'text', x: ox + 14, y: yEnd, w: 180, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: ox + 14, y: yEnd, w: 180, text, fontSize: 26, color: INK });
   }
-  pieces.push({ kind: 'text', x: ox - 30, y: oy + 10, w: 60, text: fmt(xr0), fontSize: 22, color: INK });
-  pieces.push({ kind: 'text', x: px1 - 60, y: oy + 10, w: 60, text: fmt(xr1), fontSize: 22, color: INK });
-  pieces.push({ kind: 'text', x: ox - 64, y: oy - 26, w: 54, text: fmt(yr0), fontSize: 22, color: INK });
-  pieces.push({ kind: 'text', x: ox - 64, y: py1 - 6, w: 54, text: fmt(yr1), fontSize: 22, color: INK });
+  pieces.push({ kind: 'text', x: ox - 30, y: oy + 10, w: 60, text: fmt(xr0), fontSize: 26, color: INK });
+  pieces.push({ kind: 'text', x: px1 - 60, y: oy + 10, w: 60, text: fmt(xr1), fontSize: 26, color: INK });
+  pieces.push({ kind: 'text', x: ox - 64, y: oy - 26, w: 54, text: fmt(yr0), fontSize: 26, color: INK });
+  pieces.push({ kind: 'text', x: ox - 64, y: py1 - 6, w: 54, text: fmt(yr1), fontSize: 26, color: INK });
 
   for (const p of input.points ?? []) {
     if (p.x < xr0 || p.x > xr1 || p.y < yr0 || p.y > yr1) continue;
@@ -322,7 +322,7 @@ export function layoutGraph(input: GraphInput, w: number, h: number): DiagramLay
     if (p.label) {
       const text = clampLabel(p.label, 40);
       const lw = 170;
-      pieces.push({ kind: 'text', x: clampX(X + 10, lw, w), y: Math.max(0, Y - 34), w: lw, text, fontSize: 22, color: INK });
+      pieces.push({ kind: 'text', x: clampX(X + 10, lw, w), y: Math.max(0, Y - 34), w: lw, text, fontSize: 26, color: INK });
     }
   }
   return { pieces, w, h };
@@ -355,15 +355,15 @@ export function layoutVenn(
   pieces.push(box(aX - D / 2, cy - D / 2, D, D, PALE, 'ellipse'));
   pieces.push(box(bX - D / 2, cy - D / 2, D, D, '#fdf3dc', 'ellipse'));
   const headY = Math.max(0, cy - D / 2 - 44);
-  pieces.push({ kind: 'text', x: clampX(aX - D / 2, tw, w), y: headY, w: tw, text: clampLabel(first.label, 60), fontSize: 24, color: INK });
-  pieces.push({ kind: 'text', x: clampX(bX + D / 2 - tw, tw, w), y: headY, w: tw, text: clampLabel(second.label, 60), fontSize: 24, color: INK });
+  pieces.push({ kind: 'text', x: clampX(aX - D / 2, tw, w), y: headY, w: tw, text: clampLabel(first.label, 60), fontSize: 28, color: INK });
+  pieces.push({ kind: 'text', x: clampX(bX + D / 2 - tw, tw, w), y: headY, w: tw, text: clampLabel(second.label, 60), fontSize: 28, color: INK });
 
   const stack = (items: string[], centreX: number, width: number): void => {
     const shown = items.slice(0, 4).map((t) => clampLabel(t, 60));
     shown.forEach((text, k) => {
       const th = estimateTextHeight(text, width, 20);
       const y = cy + (k - (shown.length - 1) / 2) * 44 - th / 2;
-      pieces.push({ kind: 'text', x: clampX(centreX - width / 2, width, w), y, w: width, text, fontSize: 22, color: INK });
+      pieces.push({ kind: 'text', x: clampX(centreX - width / 2, width, w), y, w: width, text, fontSize: 26, color: INK });
     });
   };
   stack(first.items, aOnly, tw);
@@ -390,7 +390,7 @@ export function layoutCycle(steps: string[], w: number, h: number): DiagramLayou
   centres.forEach((c, i) => {
     const text = clampLabel(steps[i], 80);
     pieces.push(box(c.x - nw / 2, c.y - nh / 2, nw, nh, PALE));
-    pieces.push(labelIn(c.x - nw / 2, c.y - nh / 2, nw, nh, text, 20, INK));
+    pieces.push(labelIn(c.x - nw / 2, c.y - nh / 2, nw, nh, text, 26, INK));
   });
   for (let i = 0; i < n; i += 1) {
     const a = centres[i];

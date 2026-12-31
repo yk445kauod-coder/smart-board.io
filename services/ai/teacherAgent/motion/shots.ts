@@ -7,7 +7,7 @@
 import type { CameraStep } from '../camera';
 import { panBy, zoomAroundCentre, clampZoom, type ScreenSize, type Viewport } from '../camera';
 import type { Rect } from '../layout';
-import { CINEMA_MAX_ZOOM, CINEMA_MIN_ZOOM, frameRect, wideFrame, type Insets } from './framing';
+import { CINEMA_MAX_ZOOM, CINEMA_MIN_ZOOM, PHONE_CLOSE_MIN_ZOOM, frameRect, wideFrame, type Insets } from './framing';
 import type { EaseName } from './easing';
 
 export type ShotKind = 'establish' | 'push' | 'pan' | 'pullback';
@@ -47,6 +47,94 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number 
 
 const sameView = (a: Viewport, b: Viewport): boolean =>
   Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.zoom - b.zoom) < 0.001;
+
+/** Section tour: each section holds 1.5 to 2 seconds (move plus hold), then a wide shot of the whole page. */
+export const SECTION_MOVE_MS = 600;
+export const SECTION_HOLD_MS = 1200;
+export const SECTION_END_MS = { move: 700, hold: 1000 } as const;
+
+export interface SectionTourInput {
+  /** Section rectangles in the order they should be visited. */
+  sections: Rect[];
+  start: Viewport;
+  screen: ScreenSize;
+  insets: Insets;
+  reduced: boolean;
+  /** Phone-width screen: close shots keep body text at 16 screen px or more. */
+  narrow: boolean;
+}
+
+/**
+ * Camera tour of a built lesson page: one close shot per section, in order, then the wide shot.
+ * Every section is framed with the same rule as the rest of the camera, so nothing is cropped.
+ * Reduced motion gets no moves: just the wide shot, at once.
+ */
+export function planSectionTour(input: SectionTourInput): Shot[] {
+  const { screen, insets, reduced } = input;
+  const wide = wideFrame(screen, insets);
+  if (reduced) return [{ kind: 'establish', view: wide, moveMs: 0, holdMs: 0, ease: 'inOut', focus: null }];
+  const range = { min: input.narrow ? PHONE_CLOSE_MIN_ZOOM : CINEMA_MIN_ZOOM, max: CINEMA_MAX_ZOOM };
+  const shots: Shot[] = [];
+  for (const rect of input.sections) {
+    if (!(rect.w > 0 && rect.h > 0)) continue;
+    shots.push({
+      kind: 'push',
+      view: frameRect(rect, screen, insets, range),
+      moveMs: SECTION_MOVE_MS,
+      holdMs: SECTION_HOLD_MS,
+      ease: 'inOut',
+      focus: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 },
+    });
+  }
+  if (shots.length === 0) return [];
+  shots.push({ kind: 'pullback', view: wide, moveMs: SECTION_END_MS.move, holdMs: SECTION_END_MS.hold, ease: 'inOut', focus: null });
+  return shots;
+}
+
+/**
+ * Groups a page's board boxes into sections: boxes that touch or sit within `gap` units of each
+ * other form one section (a picture with its labels). Sections are ordered in rows, top to bottom,
+ * and inside a row from right to left for Arabic (left to right otherwise).
+ */
+export function sectionsOfPage(rects: Rect[], rtl = true, gap = 40): Rect[] {
+  const items = rects.filter((r) => r.w > 0 && r.h > 0);
+  const parent = items.map((_, i) => i);
+  const find = (i: number): number => {
+    let k = i;
+    while (parent[k] !== k) k = parent[k];
+    return k;
+  };
+  const touch = (a: Rect, b: Rect): boolean =>
+    a.x <= b.x + b.w + gap && b.x <= a.x + a.w + gap && a.y <= b.y + b.h + gap && b.y <= a.y + a.h + gap;
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      if (touch(items[i], items[j])) parent[find(j)] = find(i);
+    }
+  }
+  const groups = new Map<number, Rect>();
+  items.forEach((r, i) => {
+    const k = find(i);
+    const g = groups.get(k);
+    if (!g) {
+      groups.set(k, { ...r });
+      return;
+    }
+    const x = Math.min(g.x, r.x);
+    const y = Math.min(g.y, r.y);
+    const x2 = Math.max(g.x + g.w, r.x + r.w);
+    const y2 = Math.max(g.y + g.h, r.y + r.h);
+    groups.set(k, { x, y, w: x2 - x, h: y2 - y });
+  });
+  const out = [...groups.values()];
+  const row = (r: Rect): number => Math.round((r.y + r.h / 2) / 240);
+  out.sort((a, b) => {
+    if (row(a) !== row(b)) return row(a) - row(b);
+    const ca = a.x + a.w / 2;
+    const cb = b.x + b.w / 2;
+    return rtl ? cb - ca : ca - cb;
+  });
+  return out;
+}
 
 export function planTour(input: ShotInput): Shot[] {
   const { screen, insets, reduced } = input;
