@@ -1,4 +1,5 @@
 import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
+import { promptIdsLine } from './simulations/registry';
 import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
@@ -153,6 +154,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'flow {nodes: [{id, label}], edges: [{from, to}]} | mindMap {center, branches: [{label, children}]}',
     'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step}',
     'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
+    promptIdsLine(),
     'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
     'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',

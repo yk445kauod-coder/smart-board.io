@@ -1,4 +1,5 @@
 import type { AgentAction } from './schema';
+import { getMeta, prepareSim } from './simulations/registry';
 import {
   layoutComparison,
   layoutCycle,
@@ -735,6 +736,31 @@ export function applyAgentActions(
         } else {
           imageFallback(action.description, box, groupId);
         }
+        break;
+      }
+      case 'simulation': {
+        const prepared = prepareSim(action.sim, action.params ?? {});
+        if (!prepared) {
+          skipped.push(action.sim);
+          break;
+        }
+        const meta = getMeta(prepared.id);
+        const box = placeBox(action.w ?? 560, action.h ?? 420, action);
+        pushNode({
+          id: newId(),
+          type: 'simulation',
+          position: { x: box.x, y: box.y },
+          data: {
+            type: 'simulation',
+            simId: prepared.id,
+            simParams: prepared.params,
+            simAutoplay: action.autoplay ?? false,
+            simIsAr: isAr,
+            title: meta ? (isAr ? meta.title.ar : meta.title.en) : prepared.id,
+            width: box.w,
+            height: box.h,
+          },
+        });
         break;
       }
       case 'camera.focus': {

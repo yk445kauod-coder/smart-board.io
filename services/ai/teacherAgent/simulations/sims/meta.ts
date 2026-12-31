@@ -1,0 +1,180 @@
+import type { ParamDef, SimMeta } from '../types';
+
+const num = (
+  key: string,
+  en: string,
+  ar: string,
+  min: number,
+  max: number,
+  step: number,
+  def: number,
+  unit?: string,
+): ParamDef => ({
+  kind: 'number',
+  key,
+  label: { en, ar },
+  min,
+  max,
+  step,
+  default: def,
+  ...(unit ? { unit } : {}),
+});
+
+const flag = (key: string, en: string, ar: string, def: boolean): ParamDef => ({
+  kind: 'bool',
+  key,
+  label: { en, ar },
+  default: def,
+});
+
+/** Small metadata only. The drawing and physics live in sims/<id>.ts and load on demand. */
+export const SIM_META: SimMeta[] = [
+  {
+    id: 'projectile',
+    subject: 'physics',
+    title: { ar: 'حركة المقذوف', en: 'Projectile motion' },
+    summary: { ar: 'اضرب الكرة بسرعة وزاوية وشوف مسارها.', en: 'Launch a ball with a speed and angle and watch its path.' },
+    keywords: ['projectile', 'projectile motion', 'throw', 'launch', 'مقذوف', 'قذف', 'رمي', 'حركة المقذوف'],
+    params: [
+      num('v0', 'Launch speed', 'السرعة الابتدائية', 1, 60, 1, 20, 'm/s'),
+      num('angle', 'Launch angle', 'زاوية الإطلاق', 5, 85, 1, 45, '°'),
+      num('h0', 'Launch height', 'ارتفاع الإطلاق', 0, 50, 1, 0, 'm'),
+      num('g', 'Gravity', 'الجاذبية', 1, 25, 0.1, 9.8, 'm/s²'),
+      flag('trail', 'Show trail', 'إظهار المسار', true),
+    ],
+  },
+  {
+    id: 'pendulum',
+    subject: 'physics',
+    title: { ar: 'البندول البسيط', en: 'Simple pendulum' },
+    summary: { ar: 'غيّر الطول والزاوية وشوف الزمن الدوري والطاقة.', en: 'Change length and angle and see the period and energy.' },
+    keywords: ['pendulum', 'simple pendulum', 'بندول', 'البندول'],
+    params: [
+      num('length', 'Length', 'الطول', 0.5, 3, 0.1, 1.5, 'm'),
+      num('angle', 'Start angle', 'زاوية البداية', 5, 90, 1, 30, '°'),
+      num('g', 'Gravity', 'الجاذبية', 1, 25, 0.1, 9.8, 'm/s²'),
+      num('damping', 'Damping', 'التخميد', 0, 1, 0.05, 0),
+    ],
+  },
+  {
+    id: 'spring',
+    subject: 'physics',
+    title: { ar: 'الزنبرك والكتلة', en: 'Spring and mass' },
+    summary: { ar: 'اسحب الكتلة واتركها تتذبذب، وشوف تأثير الثابت والكتلة.', en: 'Pull the mass and let it oscillate; see the effect of stiffness and mass.' },
+    keywords: ['spring', 'hooke', 'oscillation', 'زنبرك', 'نابض', 'هوك', 'ذبذبة'],
+    params: [
+      num('k', 'Spring constant', 'ثابت الزنبرك', 1, 100, 1, 20, 'N/m'),
+      num('mass', 'Mass', 'الكتلة', 0.1, 10, 0.1, 1, 'kg'),
+      num('x0', 'Start stretch', 'الاستطالة الابتدائية', -0.8, 0.8, 0.02, 0.3, 'm'),
+      num('damping', 'Damping', 'التخميد', 0, 5, 0.1, 0),
+    ],
+  },
+  {
+    id: 'freefall',
+    subject: 'physics',
+    title: { ar: 'السقوط مع مقاومة الهواء', en: 'Fall with air drag' },
+    summary: { ar: 'شوف كيف تصل السرعة لحد ثابت بسبب مقاومة الهواء.', en: 'See how air drag makes the speed level off at a terminal value.' },
+    keywords: ['free fall', 'fall', 'drag', 'air resistance', 'terminal velocity', 'سقوط', 'سقوط حر', 'مقاومة الهواء', 'السرعة الحدية'],
+    params: [
+      num('mass', 'Mass', 'الكتلة', 1, 100, 1, 10, 'kg'),
+      num('drag', 'Drag coefficient', 'معامل مقاومة الهواء', 0.05, 2, 0.05, 0.5, 'kg/m'),
+      num('g', 'Gravity', 'الجاذبية', 1, 25, 0.1, 9.8, 'm/s²'),
+      num('height', 'Start height', 'ارتفاع السقوط', 10, 200, 5, 100, 'm'),
+    ],
+  },
+  {
+    id: 'incline',
+    subject: 'physics',
+    title: { ar: 'المستوى المائل والاحتكاك', en: 'Incline and friction' },
+    summary: { ar: 'غيّر زاوية المستوى ومعامل الاحتكاك وشوف الجسم ينزلق ولا يثبت.', en: 'Change the slope and friction and see whether the block slides or stays put.' },
+    keywords: ['incline', 'inclined plane', 'friction', 'slope', 'مستوى مائل', 'المستوى المائل', 'احتكاك', 'الاحتكاك'],
+    params: [
+      num('angle', 'Angle', 'الزاوية', 0, 60, 1, 30, '°'),
+      num('mu', 'Friction coefficient', 'معامل الاحتكاك', 0, 1, 0.05, 0.2),
+      num('mass', 'Mass', 'الكتلة', 1, 20, 1, 5, 'kg'),
+      num('g', 'Gravity', 'الجاذبية', 1, 25, 0.1, 9.8, 'm/s²'),
+    ],
+  },
+  {
+    id: 'collisions',
+    subject: 'physics',
+    title: { ar: 'التصادم في بعد واحد', en: '1D collisions' },
+    summary: { ar: 'اختار الكتل والسرعات والمرونة، وشوف كمية الحركة محفوظة.', en: 'Pick masses, speeds and bounciness and check that momentum is conserved.' },
+    keywords: ['collision', 'collisions', 'momentum', 'elastic', 'inelastic', 'تصادم', 'التصادم', 'زخم', 'كمية الحركة', 'مرن'],
+    params: [
+      num('m1', 'Mass 1', 'الكتلة 1', 1, 10, 0.5, 2, 'kg'),
+      num('m2', 'Mass 2', 'الكتلة 2', 1, 10, 0.5, 1, 'kg'),
+      num('v1', 'Speed 1', 'السرعة 1', -5, 5, 0.5, 3, 'm/s'),
+      num('v2', 'Speed 2', 'السرعة 2', -5, 5, 0.5, -1, 'm/s'),
+      num('restitution', 'Bounciness (e)', 'المرونة (e)', 0, 1, 0.05, 1),
+    ],
+  },
+  {
+    id: 'orbits',
+    subject: 'physics',
+    title: { ar: 'المدارات والجاذبية', en: 'Orbits and gravity' },
+    summary: { ar: 'غيّر السرعة ونصف القطر وشوف الجسم يدور أو يهرب.', en: 'Change speed and radius and see the body orbit or escape.' },
+    keywords: ['orbit', 'orbits', 'gravity', 'kepler', 'satellite', 'مدار', 'المدارات', 'جاذبية', 'الجاذبية', 'قمر صناعي'],
+    params: [
+      num('mass', 'Central mass', 'كتلة المركز', 1, 10, 0.5, 4),
+      num('speed', 'Speed factor', 'عامل السرعة', 0.3, 1.5, 0.05, 1),
+      num('radius', 'Start radius', 'نصف القطر الابتدائي', 1, 5, 0.1, 3),
+    ],
+  },
+  {
+    id: 'waves',
+    subject: 'physics',
+    title: { ar: 'تداخل الموجات', en: 'Wave interference' },
+    summary: { ar: 'مصدرين للموجات، وشوف مناطق التقوية والإلغاء.', en: 'Two wave sources and the regions where waves add or cancel.' },
+    keywords: ['wave', 'waves', 'interference', 'موجة', 'موجات', 'تداخل', 'تداخل الموجات'],
+    params: [
+      num('frequency', 'Frequency', 'التردد', 1, 5, 0.1, 1.5, 'Hz'),
+      num('separation', 'Distance between sources', 'المسافة بين المصدرين', 0.5, 6, 0.1, 2),
+    ],
+  },
+  {
+    id: 'circuit',
+    subject: 'physics',
+    title: { ar: 'الدائرة الكهربية وقانون أوم', en: 'DC circuit and Ohm\'s law' },
+    summary: { ar: 'غيّر الجهد والمقاومات، وقارن التوصيل على التوالي والتوازي.', en: 'Change voltage and resistors; compare series and parallel wiring.' },
+    keywords: ['circuit', 'ohm', 'ohms law', 'resistor', 'current', 'دائرة', 'الدائرة', 'أوم', 'قانون أوم', 'مقاومة كهربية', 'كهرباء', 'تيار'],
+    params: [
+      num('voltage', 'Voltage', 'الجهد', 1, 24, 0.5, 9, 'V'),
+      num('r1', 'Resistor 1', 'المقاومة 1', 1, 100, 1, 10, 'Ω'),
+      num('r2', 'Resistor 2', 'المقاومة 2', 1, 100, 1, 20, 'Ω'),
+      flag('parallel', 'Parallel wiring', 'توصيل على التوازي', false),
+    ],
+  },
+  {
+    id: 'gasLaw',
+    subject: 'chemistry',
+    title: { ar: 'الغاز المثالي PV=nRT', en: 'Ideal gas PV = nRT' },
+    summary: { ar: 'غيّر الحجم والحرارة وكمية الغاز وشوف الضغط.', en: 'Change volume, temperature and amount of gas and watch the pressure.' },
+    keywords: ['gas', 'ideal gas', 'pressure', 'boyle', 'charles', 'غاز', 'الغاز', 'ضغط', 'الضغط', 'بويل', 'شارل', 'الغاز المثالي'],
+    params: [
+      num('moles', 'Amount of gas', 'كمية الغاز', 0.1, 5, 0.1, 1, 'mol'),
+      num('temperature', 'Temperature', 'درجة الحرارة', 100, 600, 10, 300, 'K'),
+      num('volume', 'Volume', 'الحجم', 1, 50, 0.5, 10, 'L'),
+    ],
+  },
+  {
+    id: 'grapher',
+    subject: 'math',
+    title: { ar: 'رسم الدالة التربيعية', en: 'Quadratic grapher' },
+    summary: { ar: 'غيّر المعاملات وشوف القطع المكافئ وجذوره ورأسه.', en: 'Change the coefficients and see the parabola, its roots and vertex.' },
+    keywords: ['function', 'graph', 'quadratic', 'parabola', 'دالة', 'الدالة', 'رسم بياني', 'قطع مكافئ', 'تربيعية', 'الدالة التربيعية'],
+    params: [
+      num('a', 'a (x² coefficient)', 'معامل x²', -3, 3, 0.1, 1),
+      num('b', 'b (x coefficient)', 'معامل x', -5, 5, 0.1, 0),
+      num('c', 'c (constant)', 'الحد الثابت', -5, 5, 0.1, 0),
+    ],
+  },
+  {
+    id: 'unitCircle',
+    subject: 'math',
+    title: { ar: 'الدائرة المثلثية', en: 'Unit circle' },
+    summary: { ar: 'حرّك الزاوية وشوف الجيب وجيب التمام والظل.', en: 'Move the angle and see sine, cosine and tangent.' },
+    keywords: ['unit circle', 'sine', 'cosine', 'tangent', 'trigonometry', 'دائرة مثلثية', 'الدائرة المثلثية', 'جيب', 'جيب التمام', 'ظل', 'مثلثات', 'مثلثات'],
+    params: [num('angle', 'Angle', 'الزاوية', 0, 360, 1, 45, '°')],
+  },
+];
