@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { R3DFR_FRAMES } from '../../services/ai/teacherAgent/r3dfr/frames';
+import { R3DFR_FRAMES, R3DFR_TIER } from '../../services/ai/teacherAgent/r3dfr/frames';
 import { TIERS, atlasGrid, decodedBytes } from '../../services/ai/teacherAgent/model3d/lod';
 
 // Regression guard for the r3Dfr crash work: one decoded atlas must fit inside its tier's memory budget, otherwise
@@ -9,6 +9,10 @@ describe('r3Dfr memory budget', () => {
     for (const tier of Object.values(TIERS)) {
       expect(decodedBytes(tier)).toBeLessThanOrEqual(tier.memoryBytes);
     }
+  });
+
+  it('the r3Dfr default tier is low (mid and high were too slow on a throttled CPU)', () => {
+    expect(R3DFR_TIER).toBe('low');
   });
 
   it('the atlas grid holds all turntable frames and no empty rows', () => {

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TierId, chooseTier } from '../model3d/lod';
+import type { TierId } from '../model3d/lod';
 import { scrubFrame } from '../model3d/playback';
-import type { R3dfrSpec } from './frames';
+import { R3DFR_TIER, type R3dfrSpec } from './frames';
 import { R3dfrAtlas, loadR3dfr } from './loader';
 
 /** Turntable speed when auto-spin is on. */
@@ -17,13 +17,8 @@ export interface R3dfrPlayerProps {
   onFlat?: () => void;
 }
 
-type NavWithMemory = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-
 export function R3dfrPlayer({ spec, spin = false, title, onFlat }: R3dfrPlayerProps) {
-  const [tierId] = useState<TierId>(() => {
-    const nav = typeof navigator !== 'undefined' ? (navigator as NavWithMemory) : undefined;
-    return chooseTier({ cores: nav?.hardwareConcurrency, memoryGB: nav?.deviceMemory, saveData: nav?.connection?.saveData }).id;
-  });
+  const [tierId] = useState<TierId>(R3DFR_TIER);
   const specKey = JSON.stringify(spec);
   const [atlas, setAtlas] = useState<R3dfrAtlas | null>(null);
   const [progress, setProgress] = useState(0);

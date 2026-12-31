@@ -5,11 +5,17 @@
 import { IDENTITY, hexToRgb } from '../model3d/geom';
 import type { Scene } from '../model3d/geom';
 import { renderFrame } from '../model3d/raster';
-import type { Tier } from '../model3d/lod';
+import type { Tier, TierId } from '../model3d/lod';
 import { Pt, extrudeOutline } from './mesh';
 import { MaterialId, materialLook } from './materials';
 
 export const R3DFR_FRAMES = 24;
+/**
+ * Tier used for every r3Dfr element. Measured with a 6x CPU slowdown on the real board: mid took 6.7 to 8.3 s per
+ * element and high is the same render size, so low (256 px, 3.5 to 4.8 s) is the default. Shared model3d tier
+ * choice is unchanged.
+ */
+export const R3DFR_TIER: TierId = 'low';
 /** The camera looks slightly down so the thickness reads as 3D. */
 const PITCH = 0.22;
 /** Edge rounding as a share of the element size. */
