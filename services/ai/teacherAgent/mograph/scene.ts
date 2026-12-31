@@ -496,26 +496,42 @@ function buildOverlay(l: OverlayLayer, ctx: Ctx): Renderer | null {
   const root = ctx.overlayRoot;
   if (!root) return null;
   const safe = l.target.replace(/[^\w-]/g, '');
-  const node = root.querySelector<HTMLElement>(`.react-flow__node[data-id="${safe}"]`);
+  // Draw-on uses the path of a board edge (an arrow). Every other effect uses the node itself.
+  const edgePath = l.effect === 'draw'
+    ? root.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${safe}"] path`)
+    : null;
+  const drawLen = edgePath && typeof edgePath.getTotalLength === 'function' ? Math.max(1, edgePath.getTotalLength()) : 0;
+  const node = (drawLen > 0
+    ? edgePath
+    : root.querySelector<HTMLElement>(`.react-flow__node[data-id="${safe}"]`)) as unknown as HTMLElement | null;
   if (!node) return null;
+  const effect = l.effect === 'draw' && drawLen === 0 ? 'pop' : l.effect;
   ctx.touched.push(node);
   ctx.tl.tween(l.id, 'p', 0, 1, l.at, l.dur, 'linear');
   return (_local, m) => {
     const p = clamp01(val(m, `${l.id}.p`, 0));
+    if (drawLen > 0) {
+      ctx.w.style(node, 'stroke-dasharray', `${r3(drawLen)}`);
+      ctx.w.style(node, 'stroke-dashoffset', p >= 1 ? '' : `${r3(drawLen * (1 - p))}`);
+      return;
+    }
     let scale = 1;
     let rot = 0;
     let op = 1;
-    switch (l.effect) {
+    let clip = '';
+    switch (effect) {
       case 'pulse': scale = 1 + 0.06 * Math.sin(Math.PI * p); break;
       case 'pop': scale = 1 + 0.14 * Math.sin(Math.PI * p); break;
       case 'shake': rot = 4 * Math.sin(p * Math.PI * 8) * (1 - p); break;
       case 'fade': op = 1 - 0.6 * Math.sin(Math.PI * p); break;
+      case 'reveal': clip = p >= 1 ? '' : `inset(0 ${r3(100 * (1 - p))}% 0 0)`; break;
       default: break;
     }
     ctx.w.style(node, 'transform-origin', '50% 50%');
     ctx.w.style(node, 'scale', r3(scale));
     ctx.w.style(node, 'rotate', `${r3(rot)}deg`);
     ctx.w.style(node, 'opacity', op === 1 ? '' : r3(op));
+    ctx.w.style(node, 'clip-path', clip);
   };
 }
 
@@ -697,6 +713,9 @@ export function mountScene(host: HTMLElement, spec: MotionSpec, opts: MountOptio
         n.style.removeProperty('rotate');
         n.style.removeProperty('opacity');
         n.style.removeProperty('transform-origin');
+        n.style.removeProperty('clip-path');
+        n.style.removeProperty('stroke-dasharray');
+        n.style.removeProperty('stroke-dashoffset');
       }
       stage.remove();
     },

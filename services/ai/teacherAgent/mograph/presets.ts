@@ -137,6 +137,14 @@ function quizReveal(p: Params): Raw {
   return doc('اختبار', layers);
 }
 
+function counterPreset(p: Params): Raw {
+  const to = num(p.value, 100, 0, 1000000);
+  return doc(str(p.text, 'العدد'), [
+    { id: 'num', kind: 'counter', x: 640, y: 330, from: 0, to, size: 200, at: 200, dur: 1800, ease: 'outCubic', color: ACCENT, decimals: 0 },
+    { id: 'label', kind: 'text', text: str(p.text, 'العدد'), x: 640, y: 560, size: 40, reveal: 'fade', at: 0, dur: 500, color: '#334155' },
+  ]);
+}
+
 const BUILDERS: Record<string, (p: Params) => Raw> = {
   intro_title: introTitle,
   concept_reveal: conceptReveal,
@@ -147,6 +155,7 @@ const BUILDERS: Record<string, (p: Params) => Raw> = {
   countdown,
   recap_montage: recapMontage,
   quiz_reveal: quizReveal,
+  counter: counterPreset,
 };
 
 export const PRESET_NAMES = Object.keys(BUILDERS);

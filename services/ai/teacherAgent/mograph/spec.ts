@@ -31,7 +31,7 @@ export const LIMITS = {
 export const REVEALS = ['slide', 'scale', 'blur', 'typewriter', 'highlight', 'fade'] as const;
 export type Reveal = (typeof REVEALS)[number];
 const SHAPES = ['rect', 'circle', 'pill'] as const;
-const OVERLAY_EFFECTS = ['pulse', 'pop', 'shake', 'fade'] as const;
+const OVERLAY_EFFECTS = ['pulse', 'pop', 'shake', 'fade', 'reveal', 'draw'] as const;
 
 interface Base {
   id: string;
