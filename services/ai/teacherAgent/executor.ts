@@ -28,6 +28,7 @@ import {
   type RegionName,
 } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
+import { normaliseSpin, specForElement } from './r3dfr';
 import { resolveModel } from './model3d';
 import {
   alignFor,
@@ -763,6 +764,41 @@ export function applyAgentActions(
           },
         });
         node.data.groupId = groupId;
+        break;
+      }
+      case 'r3dfr': {
+        // The 3D look is an overlay node on top of the target; the target element is left as it was (undo removes the overlay).
+        const source = page().nodes.find((n) => n.id === action.target);
+        if (!source) {
+          skipped.push(action.target);
+          break;
+        }
+        const data = source.data as Record<string, unknown>;
+        const width = typeof data.width === 'number' ? data.width : 280;
+        const height = typeof data.height === 'number' ? data.height : 200;
+        const spec = specForElement({
+          type: typeof data.type === 'string' ? data.type : undefined,
+          width,
+          height,
+          points: data.points,
+          circle: data.shapeType === 'circle' || data.shapeType === 'ellipse',
+          color: data.color,
+          material: action.material,
+          depth: action.depth,
+        });
+        pushNode({
+          id: newId(),
+          type: 'r3dfr',
+          position: { x: source.position.x, y: source.position.y },
+          data: {
+            type: 'r3dfr',
+            width,
+            height,
+            title: typeof data.title === 'string' ? data.title : undefined,
+            sourceId: source.id,
+            r3dfr: { ...spec, spin: normaliseSpin(action.spin) },
+          },
+        });
         break;
       }
       case 'camera.focus': {

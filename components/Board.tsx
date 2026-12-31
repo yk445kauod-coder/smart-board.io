@@ -36,6 +36,7 @@ import {
   PeriodicNode,
   Model3DNode,
 } from './BoardElements';
+import { R3dfrNode } from './R3dfrNode';
 
 const nodeTypes = {
   note: NoteNode,
@@ -58,7 +59,8 @@ const nodeTypes = {
   timeline: TimelineNode,
   atlas: AtlasNode,
   periodic: PeriodicNode,
-  model3d: Model3DNode
+  model3d: Model3DNode,
+  r3dfr: R3dfrNode
 };
 
 interface SmartBoardProps {

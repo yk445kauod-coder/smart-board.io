@@ -26,6 +26,14 @@ export interface SceneObject {
   m: Mat4;
   /** Unlit parts (suns, glowing parts) keep their colour. */
   emissive: boolean;
+  /** Optional highlight for this object (r3Dfr materials). Defaults to the model's own. */
+  gloss?: Gloss;
+}
+
+/** Specular highlight: strength and sharpness (higher exponent = smaller highlight). */
+export interface Gloss {
+  amount: number;
+  exp: number;
 }
 
 export interface Scene {

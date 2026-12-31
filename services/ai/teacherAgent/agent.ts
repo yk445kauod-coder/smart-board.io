@@ -1,5 +1,6 @@
 import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
 import { modelPromptLine } from './model3d';
+import { r3dfrPromptLine } from './r3dfr';
 import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
@@ -148,6 +149,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     context.teachingMode ? `Lesson mode: ${context.teachingMode}.` : '',
     `Write board text and the explanation in ${replyLanguage}.`,
     modelPromptLine(),
+    r3dfrPromptLine(),
     'Reply with ONE JSON object only: {"explanation": "one short sentence", "actions": [...]}',
     'Action "type" names, use exactly these:',
     'text {text, region} | note {text, region} | shape {shape: rect|ellipse|triangle|diamond, label, region}',
