@@ -15,6 +15,8 @@ export interface Viewport {
 export interface ScreenSize {
   w: number;
   h: number;
+  /** Parts of the screen covered by overlays (bottom toolbar, agent sheet). The camera frames only what is left. */
+  insets?: { top?: number; right?: number; bottom?: number; left?: number };
 }
 
 export const MIN_ZOOM = 0.35;
@@ -36,23 +38,35 @@ export type CameraStep =
 
 const clampZoom = (zoom: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 
-/** Viewport that shows a board rectangle centred on the screen, zoomed to fit with padding. */
+/** The part of the screen the board can use, and its centre, in screen pixels. Without insets this is the whole screen. */
+function usableArea(screen: ScreenSize): { w: number; h: number; cx: number; cy: number } {
+  const i = screen.insets ?? {};
+  const x0 = i.left ?? 0;
+  const y0 = i.top ?? 0;
+  const w = Math.max(1, screen.w - x0 - (i.right ?? 0));
+  const h = Math.max(1, screen.h - y0 - (i.bottom ?? 0));
+  return { w, h, cx: x0 + w / 2, cy: y0 + h / 2 };
+}
+
+/** Viewport that shows a board rectangle centred on the visible part of the screen, zoomed to fit with padding. */
 export function viewportFor(rect: Rect, screen: ScreenSize, maxZoom: number = MAX_ZOOM): Viewport {
-  const availW = Math.max(1, screen.w - 2 * FRAME_PADDING);
-  const availH = Math.max(1, screen.h - 2 * FRAME_PADDING);
+  const area = usableArea(screen);
+  const availW = Math.max(1, area.w - 2 * FRAME_PADDING);
+  const availH = Math.max(1, area.h - 2 * FRAME_PADDING);
   const fit = Math.min(availW / Math.max(1, rect.w), availH / Math.max(1, rect.h));
   const zoom = Math.min(clampZoom(fit), Math.max(MIN_ZOOM, maxZoom));
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
-  return { x: screen.w / 2 - cx * zoom, y: screen.h / 2 - cy * zoom, zoom };
+  return { x: area.cx - cx * zoom, y: area.cy - cy * zoom, zoom };
 }
 
-/** Zoom while keeping the board point at the centre of the screen fixed on that point. */
+/** Zoom while keeping the board point at the centre of the visible area fixed on that point. */
 export function zoomAroundCentre(view: Viewport, zoom: number, screen: ScreenSize): Viewport {
   const nextZoom = clampZoom(zoom);
-  const cx = (screen.w / 2 - view.x) / view.zoom;
-  const cy = (screen.h / 2 - view.y) / view.zoom;
-  return { x: screen.w / 2 - cx * nextZoom, y: screen.h / 2 - cy * nextZoom, zoom: nextZoom };
+  const area = usableArea(screen);
+  const cx = (area.cx - view.x) / view.zoom;
+  const cy = (area.cy - view.y) / view.zoom;
+  return { x: area.cx - cx * nextZoom, y: area.cy - cy * nextZoom, zoom: nextZoom };
 }
 
 /** Pan by a distance in board units: the content moves the opposite way, as with a hand on the board. */
