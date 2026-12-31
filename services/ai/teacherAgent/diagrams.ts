@@ -108,10 +108,10 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
   const pieces: Piece[] = [];
   const cx = w / 2;
   const cy = h / 2;
-  const cW = Math.min(260, w * 0.22);
+  const cW = Math.min(320, w * 0.3);
   const cH = Math.min(120, h * 0.22);
   pieces.push(box(cx - cW / 2, cy - cH / 2, cW, cH, ACCENT, 'ellipse'));
-  pieces.push(labelIn(cx - cW / 2, cy - cH / 2, cW, cH, clampLabel(input.center, 60), 26, '#ffffff'));
+  pieces.push(labelIn(cx - cW / 2, cy - cH / 2, cW, cH, clampLabel(input.center, 60), 24, '#ffffff'));
 
   const branches = input.branches.slice(0, 8);
   const primary = rtl ? 1 : -1;
