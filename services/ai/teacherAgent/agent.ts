@@ -143,7 +143,6 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     ...scenePromptLines(),
     promptIdsLine(),
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
-    ARC_PROMPT_LINE,
     'Rules:',
     '- Lesson pages are pictures first: one scene, flow, mindMap, graph or diagram per idea, with short labels (max 6 words each). Cards only for the page title and one takeaway strip. Body text on a page: at most 25 words in total.',
     '- Teach concrete facts, definitions and worked examples, not general praise.',
@@ -152,6 +151,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     '- Delete at most 4 elements in one reply. At most 25 actions. One diagram per idea, at most 2 pictures.',
     '- Camera actions only to point at something specific.',
     '- A simple question with no board change: "actions": [] and answer in explanation.',
+    ARC_PROMPT_LINE,
   ];
   // Placed right after the rules so the character budget below never drops it.
   const materialLine =

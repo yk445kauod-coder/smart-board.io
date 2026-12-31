@@ -37,7 +37,7 @@ export const PICTURE_TYPES: ReadonlySet<string> = new Set([...ARC_TABLE.flatMap(
 export const PLAIN_SHARE_MAX = 0.5;
 
 /** Short line for the agent prompt: the arc, the subject hints, and the narrow and camera rules. */
-export const ARC_PROMPT_LINE = 'Lesson arc, one page each, in this order: hook (hero picture + one question) > concept (labelled scene) > process (steps) > worked example (formula or solve) > check (quiz or simulation) > recap (one takeaway line). Science: diagram and process. Math: formula and solve. Language: example cards. History: timeline. Geography: map scene. Narrow screen: picture above labels. Camera: focus each section.';
+export const ARC_PROMPT_LINE = 'Lesson arc per page: hook (picture + question) > concept (labelled scene) > steps (process) > worked example (formula, solve) > check (quiz, simulation) > recap (one line). Science: diagram. Math: formula. History: timeline. Narrow screen: picture above labels. Camera: focus each section.';
 
 type Obj = Record<string, unknown>;
 const obj = (a: AgentAction): Obj => a as unknown as Obj;
