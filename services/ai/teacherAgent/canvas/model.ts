@@ -6,8 +6,8 @@
 import { estimateLines } from '../diagrams';
 
 /** Smallest text the canvas draws. Matches the board rule: at least 22px at fit zoom. */
-export const CANVAS_FONT = 22;
-export const TITLE_FONT = 28;
+export const CANVAS_FONT = 30;
+export const TITLE_FONT = 34;
 export const HEADING_FONT = 40;
 export const LINE_HEIGHT = 1.6;
 /** Inner padding of a note or pill. */

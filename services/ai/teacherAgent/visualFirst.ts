@@ -45,9 +45,37 @@ function freeTextCard(a: Record<string, unknown>, title: string): AgentAction[] 
  * Reshape card-heavy actions: steps become a process, bullets become a mind map,
  * and card body text is cut to one page budget. Actions that do not validate are kept as they were.
  */
+export const TAKEAWAY_WORDS = 12;
+export const TAKEAWAY_SIZE = 34;
+export const CALLOUT_FIGURE_SIZE = 96;
+export const CALLOUT_LABEL_SIZE = 34;
+export const CALLOUT_MAX = 2;
+
+/** A number in page text becomes a big figure with a short label. Only whole number tokens the page already has are used. */
+const FIGURE_TOKEN = /^[0-9\u0660-\u0669]+(?:[.,][0-9\u0660-\u0669]+)?%?$|^[0-9\u0660-\u0669]+(?:[.,][0-9\u0660-\u0669]+)?\u066A?$/;
+export function calloutFrom(text: string): { figure: string; label: string } | null {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const at = words.findIndex((w, i) => i > 0 && FIGURE_TOKEN.test(w));
+  if (at < 0) return null;
+  const figure = words[at];
+  const label = firstWords(words.filter((_, i) => i !== at).join(' '), 5);
+  return label ? { figure, label } : null;
+}
+
+const takeawayLine = (a: Record<string, unknown>, items: string[], title: string): string => {
+  const body = typeof a.body === 'string' ? a.body.trim() : '';
+  const source = body || items.join('. ') || title;
+  return firstWords(source, TAKEAWAY_WORDS);
+};
+
 export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): AgentAction[] {
   const out: AgentAction[] = [];
+  const takeaways: string[] = [];
+  const numberSources: string[] = [];
   for (const action of actions) {
+    if (action.type === 'text' && typeof (action as unknown as Record<string, unknown>).text === 'string') {
+      numberSources.push(String((action as unknown as Record<string, unknown>).text));
+    }
     if (action.type !== 'card') {
       out.push(action);
       continue;
@@ -55,6 +83,14 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
     const a = action as unknown as Record<string, unknown>;
     const items = (Array.isArray(a.items) ? a.items : []).map(itemText).filter(Boolean);
     const title = typeof a.title === 'string' ? a.title : '';
+    if (a.kind === 'summary') {
+      // A summary card becomes the one-line takeaway strip at the foot of the page, with no box.
+      const line = takeawayLine(a, items, title.trim());
+      if (line) takeaways.push(line);
+      continue;
+    }
+    if (typeof a.body === 'string') numberSources.push(a.body);
+    numberSources.push(...items);
     let converted: AgentAction | null = null;
     // Any card that carries a list becomes a picture: steps become a process, other lists a mind map
     // with 3-5 labelled nodes joined by connectors. The title stays as large free text, no box.
@@ -63,7 +99,7 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
       converted = AgentAction.safeParse(candidate).success ? AgentAction.parse(candidate) : null;
     } else if (items.length >= 2) {
       const center = firstWords(title, 4) || (isAr ? 'الفكرة' : 'Idea');
-      const branches = items.slice(0, 5).map((x) => ({ label: firstWords(x, 5) }));
+      const branches = items.slice(0, 5).map((x) => ({ label: firstWords(x, 4) }));
       const candidate = { type: 'mindMap', center, branches };
       converted = AgentAction.safeParse(candidate).success ? AgentAction.parse(candidate) : null;
     }
@@ -104,7 +140,18 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
     const parsed = AgentAction.safeParse(next);
     kept.push(parsed.success ? parsed.data : action);
   }
-  return kept;
+  // Number callouts: up to two figures already on the page, each with its label, placed on the right.
+  const callouts: AgentAction[] = [];
+  for (const source of numberSources) {
+    if (callouts.length >= CALLOUT_MAX * 2) break;
+    const hit = calloutFrom(source);
+    if (!hit) continue;
+    const big = AgentAction.safeParse({ type: 'text', text: hit.figure, fontSize: CALLOUT_FIGURE_SIZE, region: 'right' });
+    const small = AgentAction.safeParse({ type: 'text', text: hit.label, fontSize: CALLOUT_LABEL_SIZE, region: 'right' });
+    if (big.success && small.success) callouts.push(big.data, small.data);
+  }
+  const strip = takeaways.length ? AgentAction.safeParse({ type: 'text', text: takeaways[0], fontSize: TAKEAWAY_SIZE, region: 'below' }) : null;
+  return [...kept, ...callouts, ...(strip?.success ? [strip.data] : [])];
 }
 
 export interface PageVisualScore {
