@@ -47,7 +47,7 @@ function freeTextCard(a: Record<string, unknown>, title: string): AgentAction[] 
  */
 export const TAKEAWAY_WORDS = 12;
 export const TAKEAWAY_SIZE = 34;
-export const CALLOUT_FIGURE_SIZE = 96;
+export const CALLOUT_FIGURE_SIZE = 64;
 export const CALLOUT_LABEL_SIZE = 34;
 export const CALLOUT_MAX = 2;
 

@@ -202,10 +202,10 @@ function groupsLayout(layout: CanvasLayout, groups: Group[], cols: number, box: 
 }
 
 function layoutMindMap(spec: CanvasSpec, box: Size, opts: LayoutOptions): Layout {
-  const ROOT_W = 320;
-  const BRANCH_W = 300;
-  const LEAF_W = 260;
-  const H_GAP = 56;
+  const ROOT_W = 300;
+  const BRANCH_W = 260;
+  const LEAF_W = 240;
+  const H_GAP = 48;
   const V_GAP = 18;
   const rootText = spec.title ?? opts.rootLabel;
   const rootH = textHeight(rootText, ROOT_W, TITLE_FONT);
