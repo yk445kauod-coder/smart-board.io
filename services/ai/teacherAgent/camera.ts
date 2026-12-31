@@ -29,6 +29,10 @@ export const ANIMATION_MS = 650;
 /** Pause between two camera visits in a tour, so the member sees each piece before the view moves on. */
 export const TOUR_PAUSE_MS = 900;
 const FRAME_PADDING = 60;
+/** Screens this narrow (phones) fit a page with a thin margin and may zoom below the desktop floor. */
+const PHONE_MAX_WIDTH = 640;
+const PHONE_FRAME_PADDING = 8;
+export const PHONE_MIN_ZOOM = 0.2;
 
 /** One resolved camera step. The executor turns schema actions (id, region, last) into these. */
 export type CameraStep =
@@ -51,10 +55,15 @@ function usableArea(screen: ScreenSize): { w: number; h: number; cx: number; cy:
 /** Viewport that shows a board rectangle centred on the visible part of the screen, zoomed to fit with padding. */
 export function viewportFor(rect: Rect, screen: ScreenSize, maxZoom: number = MAX_ZOOM): Viewport {
   const area = usableArea(screen);
-  const availW = Math.max(1, area.w - 2 * FRAME_PADDING);
-  const availH = Math.max(1, area.h - 2 * FRAME_PADDING);
+  // Phone: the whole page must fit the screen width. The desktop zoom floor (0.35) would make a
+  // 1520-wide page 530 px wide on a 390 px screen, so the phone floor is lower and the margin thinner.
+  const phone = screen.w <= PHONE_MAX_WIDTH;
+  const pad = phone ? PHONE_FRAME_PADDING : FRAME_PADDING;
+  const floor = phone ? PHONE_MIN_ZOOM : MIN_ZOOM;
+  const availW = Math.max(1, area.w - 2 * pad);
+  const availH = Math.max(1, area.h - 2 * pad);
   const fit = Math.min(availW / Math.max(1, rect.w), availH / Math.max(1, rect.h));
-  const zoom = Math.min(clampZoom(fit), Math.max(MIN_ZOOM, maxZoom));
+  const zoom = Math.min(Math.min(MAX_ZOOM, Math.max(floor, fit)), Math.max(floor, maxZoom));
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
   return { x: area.cx - cx * zoom, y: area.cy - cy * zoom, zoom };

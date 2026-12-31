@@ -5,7 +5,7 @@
  * with padding on every side. The zoom is kept in a readable range and a block is never cropped.
  */
 import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, type Rect } from '../layout';
-import { MAX_ZOOM, MIN_ZOOM, type ScreenSize, type Viewport } from '../camera';
+import { MAX_ZOOM, MIN_ZOOM, PHONE_MIN_ZOOM, type ScreenSize, type Viewport } from '../camera';
 import { getShellLayout, type AgentPlacement } from '../../../../components/shell/boardInsets';
 
 /** Readable range for a close shot on one block. */
@@ -99,7 +99,9 @@ export function frameRect(
   const box = usableBox(screen, insets, pad);
   const fit = Math.min(box.w / Math.max(1, rect.w), box.h / Math.max(1, rect.h));
   const wanted = fit < range.min ? fit : Math.min(fit, range.max);
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, wanted));
+  // On a phone the whole page must fit the screen width, so the desktop floor (0.35) is lowered.
+  const floor = screen.w <= 640 ? PHONE_MIN_ZOOM : MIN_ZOOM;
+  const zoom = Math.min(MAX_ZOOM, Math.max(floor, wanted));
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
   return {
