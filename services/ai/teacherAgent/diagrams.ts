@@ -119,10 +119,10 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
   const perSide = [1, -1].map((d) => branches.filter((_, i) => dirOf(i) === d).length);
   const rowsMax = Math.max(1, perSide[0], perSide[1]);
   const band = h / rowsMax;
-  const bw = Math.min(190, w * 0.16);
+  const bw = Math.min(250, w * 0.25);
   const bh = Math.min(68, band * 0.6);
   const cw = Math.min(200, w * 0.16);
-  const offset = w * 0.22;
+  const offset = w * 0.27;
   const maxChildren = band >= 150 ? 3 : band >= 90 ? 2 : 1;
   const seen = [0, 0];
 
@@ -139,7 +139,7 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
 
     pieces.push(arrow(cx + (dir * cW) / 2, cy, xc - (dir * bw) / 2, yc));
     pieces.push(box(bx, by, bw, bh, PALE));
-    pieces.push(labelIn(bx, by, bw, bh, clampLabel(branch.label, 60), 22, INK));
+    pieces.push(labelIn(bx, by, bw, bh, clampLabel(branch.label, 60), 20, INK));
 
     const children = (branch.children ?? []).slice(0, maxChildren).map((child) => {
       const text = clampLabel(child, 60);
