@@ -1,3 +1,4 @@
+import { resolveBoardFont } from '../../../shared/board/fonts';
 import { z } from 'zod';
 import { repairJsonDetailed } from './jsonRepair';
 import { isRegionName, sanitizeNumber, type RegionName } from './layout';
@@ -36,6 +37,8 @@ const looseCoord = z.unknown().optional().transform((value) => sanitizeNumber(va
 const looseRegion = z.unknown().optional().transform((value): RegionName | undefined => (isRegionName(value) ? value : undefined));
 /** A font size, raised to the readable minimum. */
 const fontSizeField = z.number().finite().min(8).max(96).transform((v) => Math.max(MIN_TEXT_FONT, v));
+/** A board font name: near-miss spellings are mapped to the catalogue, anything else is dropped. */
+const fontFamilyField = z.unknown().transform((value) => resolveBoardFont(value)).optional();
 
 /** Optional place and size for a diagram. Missing values mean "find free space". */
 const footprint = {
@@ -54,12 +57,14 @@ export const AgentAction = z.discriminatedUnion('type', [
     y: looseCoord,
     region: looseRegion,
     fontSize: fontSizeField.optional(),
+    fontFamily: fontFamilyField,
     color: color.optional(),
     id: elementId.optional(),
   }),
   z.object({
     type: z.literal('note'),
     text,
+    fontFamily: fontFamilyField,
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
