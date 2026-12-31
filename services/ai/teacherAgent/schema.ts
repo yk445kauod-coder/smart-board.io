@@ -46,10 +46,14 @@ const footprint = {
   h: z.number().finite().min(200).max(900).optional(),
 };
 
+// Optional: how the text is shown. Missing means the app detects it from the text.
+const richFormat = z.enum(['markdown', 'latex', 'plain']);
+
 export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('text'),
     text,
+    format: richFormat.optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
@@ -60,6 +64,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('note'),
     text,
+    format: richFormat.optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
@@ -92,6 +97,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('card'),
     kind: cardKind,
+    format: richFormat.optional(),
     title: text.optional(),
     body: text.optional(),
     items: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
@@ -115,6 +121,7 @@ export const AgentAction = z.discriminatedUnion('type', [
     type: z.literal('update'),
     id: elementId,
     text: text.optional(),
+    format: richFormat.optional(),
     color: color.optional(),
     x: looseCoord,
     y: looseCoord,
@@ -249,7 +256,8 @@ export interface ParsedAgentReply {
  * curly quotes, missing closing brackets).
  */
 export function extractJsonDetailed(raw: string): { value: unknown; truncated: boolean } | null {
-  const cleaned = raw.replace(/```(?:json)?/gi, '').trim();
+  // Fences are not removed here: the braces below already cut them off, and a fence inside a string (a code block) must survive.
+  const cleaned = raw.trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   const slice = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned.slice(Math.max(0, start));

@@ -1,4 +1,6 @@
 import { toSafeBoardHtml } from './boardHtml';
+import { useRichHtml } from '../services/ai/teacherAgent/richtext/useRichHtml';
+import '../services/ai/teacherAgent/richtext/rich.css';
 import React, { memo, useState, useEffect, useRef } from 'react';
 import { Icon } from './Icon';
 import { Handle, Position, NodeResizer } from 'reactflow';
@@ -133,6 +135,7 @@ export const RulerNode = memo(({ id, data, selected }: NodeProps<ElementData>) =
 
 export const NoteNode = memo(({ id, data, selected }: NodeProps<ElementData>) => {
     const [isEditing, setIsEditing] = useState(false);
+    const richNote = useRichHtml(data.content || '', (data as unknown as { format?: unknown }).format);
     const [content, setContent] = useState(data.content || '');
     const fontClass = getFontClass(content);
     const rotation = data.rotation || (Math.random() - 0.5) * 2; 
@@ -194,7 +197,7 @@ export const NoteNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                     onBlur={handleBlur}
                     className={`note-content text-xl font-medium break-words w-full text-gray-800 ${fontClass} outline-none ${isEditing ? 'cursor-text' : 'cursor-pointer'}`}
                     dir="auto"
-                    dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(content) : toSafeBoardHtml(content).replace(/\n/g, '<br />') }}
+                    dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(content) : (richNote ?? toSafeBoardHtml(content).replace(/\n/g, '<br />')) }}
                 />
             </div>
             <Handle type="source" position={Position.Bottom} className="opacity-0" />
@@ -336,6 +339,7 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
     const [isEditing, setIsEditing] = useState(false);
     const [text, setText] = useState(data.text || 'Type something...');
     const fontClass = getFontClass(text);
+    const richText = useRichHtml(text, (data as unknown as { format?: unknown }).format);
     // Layout fields written by the AI Teacher (font size, colour, weight, alignment, direction).
     const extra = data as unknown as { fontSize?: number; color?: string; bold?: boolean; align?: 'left' | 'right'; dir?: string };
     const fontPx = Math.max(22, extra.fontSize ?? 22);
@@ -374,7 +378,7 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                 className={`text-content px-2 py-1 break-words w-full h-full outline-none border-l-4 border-transparent hover:border-gray-300 focus:border-indigo-500 transition-colors text-gray-700 ${fontClass} ${isEditing ? 'cursor-text bg-white/50 rounded-r' : 'cursor-pointer'}`}
                 style={{ fontSize: fontPx, lineHeight: 1.5, color: extra.color, fontWeight: extra.bold ? 700 : undefined, textAlign: extra.align }}
                 dir={dirAttr}
-                dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(text) : toSafeBoardHtml(text).replace(/\n/g, '<br />') }}
+                dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(text) : (richText ?? toSafeBoardHtml(text).replace(/\n/g, '<br />')) }}
             />
             <Handle type="source" position={Position.Bottom} className="opacity-0" />
         </div>
@@ -545,6 +549,7 @@ export const StickyNode = memo(({ id, data, selected }: NodeProps<ElementData>) 
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState(data.content || '');
   const fontClass = getFontClass(content);
+  const richNote = useRichHtml(content, (data as unknown as { format?: unknown }).format);
   const rotation = data.rotation || (Math.random() - 0.5) * 2;
 
   useEffect(() => { setContent(data.content || ''); }, [data.content]);
@@ -574,7 +579,7 @@ export const StickyNode = memo(({ id, data, selected }: NodeProps<ElementData>) 
           onBlur={handleBlur}
           className={`text-xl font-medium break-words w-full text-gray-800 ${fontClass} outline-none ${isEditing ? 'cursor-text' : 'cursor-pointer'}`}
           dir="auto"
-          dangerouslySetInnerHTML={{ __html: toSafeBoardHtml(content).replace(/\n/g, '<br />') }}
+          dangerouslySetInnerHTML={{ __html: richNote ?? toSafeBoardHtml(content).replace(/\n/g, '<br />') }}
         />
       </div>
       <Handle type="source" position={Position.Bottom} className="opacity-0" />

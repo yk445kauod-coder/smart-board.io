@@ -1,4 +1,6 @@
 import type { AgentAction } from './schema';
+import { resolveFormat } from './richtext/format';
+import { normalizeRichSource } from './richtext/normalize';
 import {
   layoutComparison,
   layoutCycle,
@@ -414,7 +416,7 @@ export function applyAgentActions(
     switch (action.type) {
       case 'text': {
         const fontSize = action.fontSize ?? 28;
-        const text = cleanText(action.text);
+        const text = cleanText(normalizeRichSource(action.text));
         const dir = directionOf(text);
         const h = measureText(text, DEFAULT_TEXT_W, fontSize).height;
         const rect = placeBox(DEFAULT_TEXT_W, h, action);
@@ -428,6 +430,7 @@ export function applyAgentActions(
             fontSize,
             width: DEFAULT_TEXT_W,
             dir,
+            format: resolveFormat(text, action.format),
             align: alignFor(dir),
             type: 'text',
           },
@@ -436,7 +439,7 @@ export function applyAgentActions(
       }
       case 'note': {
         const w = action.w ?? DEFAULT_NOTE_W;
-        const text = cleanText(action.text);
+        const text = cleanText(normalizeRichSource(action.text));
         const h = measureText(text, w - 24, 24).height + 24;
         const rect = placeBox(w, h, action);
         pushNode({
@@ -448,6 +451,7 @@ export function applyAgentActions(
             color: action.color ?? '#fef08a',
             width: w,
             dir: directionOf(text),
+            format: resolveFormat(text, action.format),
             type: 'note',
           },
         });
@@ -525,6 +529,7 @@ export function applyAgentActions(
                 width: piece.w,
                 bold: piece.bold,
                 dir: piece.dir,
+                format: resolveFormat(piece.text, action.format),
                 align: piece.align,
                 type: 'text',
               },
@@ -585,9 +590,10 @@ export function applyAgentActions(
         }
         const node = page().nodes[i];
         if (action.text !== undefined) {
-          const text = cleanText(action.text);
+          const text = cleanText(normalizeRichSource(action.text));
           setNodeText(node, text);
           node.data.dir = directionOf(text);
+          node.data.format = resolveFormat(text, action.format);
           if (node.type === 'text') node.data.align = alignFor(directionOf(text));
         }
         if (action.color !== undefined) node.data.color = action.color;
