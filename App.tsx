@@ -49,6 +49,8 @@ import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider 
 import { useCursorSwarm, kindOf, nodeBoardRect, type SwarmItem } from './components/CursorSwarm';
 import { SwarmDirector, swarmFrame, pickFocus, centreDistance, viewsEqual, FAR_BLOCK, WIDE_AFTER_MS, REGROUP_MS } from './services/ai/teacherAgent/motion/swarmCamera';
 import type { Rect as BoardRect } from './services/ai/teacherAgent/layout';
+import { AgentDock } from './components/shell/AgentDock';
+import { AGENT_DEFAULT_WIDTH, getBoardSafeInsets, setShellLayout } from './components/shell/boardInsets';
 
 /** Picture for the AI Teacher: shown only when the address really loads; otherwise a placeholder is placed. */
 const resolveTeacherImage = async (description: string): Promise<string | null> => {
@@ -77,7 +79,7 @@ const AppContent: React.FC = () => {
     const el = document.querySelector('.react-flow') as HTMLElement | null;
     const rect = el?.getBoundingClientRect();
     if (!rect || rect.width === 0) return undefined;
-    return { viewport: getViewport(), screen: { w: rect.width, h: rect.height } };
+    return { viewport: getViewport(), screen: { w: rect.width, h: rect.height, insets: getBoardSafeInsets() } };
   }, [getViewport]);
   // Cursor swarm: an overlay that "draws" the AI Teacher's new elements. It only masks the DOM, never the state.
   const { controller: swarm, canvasRef: swarmCanvasRef, containerRef: boardBoxRef } = useCursorSwarm(getViewport);
@@ -346,6 +348,25 @@ const AppContent: React.FC = () => {
   const [isChatOpen, setIsChatOpen] = useState(false);
   aiOpenRef.current = isChatOpen;
   const [isStudioOpen, setIsStudioOpen] = useState(false);
+  const closeChat = useCallback(() => setIsChatOpen(false), []);
+  const [agentWidth, setAgentWidth] = useState(AGENT_DEFAULT_WIDTH);
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const onChange = () => setIsPhone(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  // A docked panel takes its width from the board box; on phones the panel is a bottom sheet over the board.
+  const sideWidth = isChatOpen && !isPhone ? agentWidth : 0;
+  useEffect(() => {
+    setShellLayout({
+      rtl: settings.language !== 'English',
+      agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : 'side',
+      agentSize: agentWidth,
+      sheetHeight: Math.round(window.innerHeight * 0.8),
+    });
+  }, [isChatOpen, isPhone, agentWidth, settings.language]);
   const [isCloudOpen, setIsCloudOpen] = useState(false);
   const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -1444,7 +1465,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       )}
 
       {/* Board canvas */}
-      <div ref={boardBoxRef} className="flex-1 min-h-0 relative" onPointerDownCapture={() => swarm.skip()}>
+      <div ref={boardBoxRef} className="flex-1 min-h-0 relative transition-[margin] duration-300 ease-out" style={{ marginInlineEnd: sideWidth }} onPointerDownCapture={() => swarm.skip()}>
         <canvas ref={swarmCanvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 60 }} />
         <SmartBoard
           nodes={nodes}
@@ -1470,7 +1491,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
 
       {/* Bottom toolbar */}
       {!isRunning && (
-        <div className="absolute bottom-0 left-0 right-0 z-50 pointer-events-none pb-3 px-2 flex flex-col items-center gap-2">
+        <div className="absolute bottom-0 z-50 pointer-events-none pb-3 px-2 flex flex-col items-center gap-2 transition-[inset] duration-300" style={{ insetInlineStart: 0, insetInlineEnd: sideWidth }}>
           {boardMode === 'slides' && (
             <SlideRail
               mode={boardMode}
@@ -1603,10 +1624,18 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       )}
 
       {/* AI Teacher bottom sheet */}
-      {isChatOpen && (
-        <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/20 animate-fade-in" onClick={() => setIsChatOpen(false)}>
-          <div className="w-full max-w-2xl mx-auto px-4 pb-4 animate-fade-in-down" onClick={(e) => e.stopPropagation()}>
+      <AgentDock
+        open={isChatOpen}
+        onClose={closeChat}
+        width={agentWidth}
+        onWidthChange={setAgentWidth}
+        rtl={settings.language !== 'English'}
+        phone={isPhone}
+        title={settings.language !== 'English' ? 'المعلّم الذكي' : 'AI Teacher'}
+      >
             <AISheet
+              variant={isPhone ? 'sheet' : 'panel'}
+              onClose={closeChat}
               messages={chatMessages}
               onSendMessage={(prompt, m) => (m ? submitPromptToAI(prompt, m) : submitAgentPrompt(prompt))}
               onPrepareLesson={(topic) => submitAgentPrompt(topic, 'lesson')}
@@ -1630,9 +1659,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               onAudienceChange={setAudience}
               progress={aiProgress}
             />
-          </div>
-        </div>
-      )}
+      </AgentDock>
 
       {/* Pen options */}
       {!isRunning && (activeTool === 'pen' || activeTool === 'highlighter') && (
