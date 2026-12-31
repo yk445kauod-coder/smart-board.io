@@ -1,3 +1,4 @@
+import { resolveBoardFont } from './fonts';
 import { z } from 'zod';
 
 export const BOARD_VERSION = 1 as const;
@@ -45,6 +46,7 @@ export const TextElement = z.object({
   fontSize: z.number().min(10).max(200),
   align: z.enum(['start', 'middle', 'end']).default('start'),
   bold: z.boolean().default(false),
+  fontFamily: z.unknown().transform((value) => resolveBoardFont(value)).optional(),
 });
 
 /** Shape library. The first three ids are the original shapes. */
@@ -104,6 +106,7 @@ export const StickyElement = z.object({
   color: BoardColor,
   textColor: BoardColor,
   fontSize: z.number().min(12).max(64).default(22),
+  fontFamily: z.unknown().transform((value) => resolveBoardFont(value)).optional(),
 });
 
 export const ToolElement = z.object({

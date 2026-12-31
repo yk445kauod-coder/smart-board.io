@@ -1,3 +1,4 @@
+import { boardFontStack } from '../shared/board/fonts';
 import { toSafeBoardHtml } from './boardHtml';
 import { useRichHtml } from '../services/ai/teacherAgent/richtext/useRichHtml';
 import '../services/ai/teacherAgent/richtext/rich.css';
@@ -341,7 +342,7 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
     const fontClass = getFontClass(text);
     const richText = useRichHtml(text, (data as unknown as { format?: unknown }).format);
     // Layout fields written by the AI Teacher (font size, colour, weight, alignment, direction).
-    const extra = data as unknown as { fontSize?: number; color?: string; bold?: boolean; align?: 'left' | 'right' | 'center'; dir?: string };
+    const extra = data as unknown as { fontSize?: number; color?: string; bold?: boolean; align?: 'left' | 'right' | 'center'; dir?: string; fontFamily?: string };
     const fontPx = Math.max(22, extra.fontSize ?? 22);
     const dirAttr = extra.dir === 'rtl' || extra.dir === 'ltr' ? extra.dir : 'auto';
     // Text is escaped before it goes into the DOM, so a generated or pasted string cannot inject markup.
@@ -376,7 +377,7 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                 onInput={handleInput}
                 onBlur={handleBlur}
                 className={`text-content px-2 py-1 break-words w-full h-full outline-none border-l-4 border-transparent hover:border-gray-300 focus:border-indigo-500 transition-colors text-gray-700 ${fontClass} ${isEditing ? 'cursor-text bg-white/50 rounded-r' : 'cursor-pointer'}`}
-                style={{ fontSize: fontPx, lineHeight: 1.6, color: extra.color, fontWeight: extra.bold ? 700 : undefined, textAlign: extra.align }}
+                style={{ fontSize: fontPx, lineHeight: 1.6, color: extra.color, fontWeight: extra.bold ? 700 : undefined, textAlign: extra.align, fontFamily: extra.fontFamily ? boardFontStack(extra.fontFamily) : undefined }}
                 dir={dirAttr}
                 dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(text) : (richText ?? toSafeBoardHtml(text).replace(/\n/g, '<br />')) }}
             />

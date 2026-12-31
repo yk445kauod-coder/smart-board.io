@@ -1,5 +1,6 @@
 import { preferredSize, quizAnswerIndex, renderHeroParts, renderVisual } from './visuals/index';
 import type { VisualAction } from './visuals/types';
+import { defaultBoardFont } from '../../../shared/board/fonts';
 import type { AgentAction } from './schema';
 import { applyCanvasAction } from './canvas/apply';
 import type { BuildStep } from './canvas/types';
@@ -562,6 +563,7 @@ export function applyAgentActions(
             text,
             color: action.color ?? '#1f2937',
             fontSize,
+            fontFamily: action.fontFamily ?? defaultBoardFont('body', text),
             width: DEFAULT_TEXT_W,
             dir,
             format: resolveFormat(text, action.format),
@@ -583,6 +585,7 @@ export function applyAgentActions(
           data: {
             content: text,
             color: action.color ?? '#fef08a',
+            fontFamily: action.fontFamily ?? defaultBoardFont('note', text),
             width: w,
             dir: directionOf(text),
             format: resolveFormat(text, action.format),

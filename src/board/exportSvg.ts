@@ -1,3 +1,4 @@
+import { boardFontStack } from '../../shared/board/fonts';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardDoc, type BoardElement, type BoardSlide } from '../../shared/board/model';
 import { slideFileName, slidePages } from './exportSlides';
 import { richToPlainText } from '../../services/ai/teacherAgent/richtext/plainText';
@@ -48,7 +49,7 @@ function textBlock(
   width: number,
   fontSize: number,
   color: string,
-  options: { bold?: boolean; align?: 'start' | 'middle' | 'end' } = {},
+  options: { bold?: boolean; align?: 'start' | 'middle' | 'end'; fontFamily?: string } = {},
 ): string {
   const lines = wrap(text, width, fontSize);
   const align = options.align ?? (isRtl(text) ? 'end' : 'start');
@@ -58,7 +59,7 @@ function textBlock(
   const tspans = lines
     .map((line, index) => `<tspan x="${num(textX)}" dy="${index === 0 ? 0 : num(fontSize * 1.35)}">${esc(line)}</tspan>`)
     .join('');
-  return `<text x="${num(textX)}" y="${num(y + fontSize)}" font-family="${FONT}" font-size="${num(fontSize)}" font-weight="${options.bold ? 700 : 400}" fill="${color}" text-anchor="${anchor}"${rtl ? ' direction="rtl" unicode-bidi="plaintext"' : ''}>${tspans}</text>`;
+  return `<text x="${num(textX)}" y="${num(y + fontSize)}" font-family="${esc(options.fontFamily ?? FONT)}" font-size="${num(fontSize)}" font-weight="${options.bold ? 700 : 400}" fill="${color}" text-anchor="${anchor}"${rtl ? ' direction="rtl" unicode-bidi="plaintext"' : ''}>${tspans}</text>`;
 }
 
 function card(x: number, y: number, w: number, h: number, fill: string, stroke: string, title: string, label: string): string {
@@ -96,6 +97,7 @@ function elementSvg(element: BoardElement): string {
     }
     case 'text':
       return textBlock(richToPlainText(element.text, (element as { format?: unknown }).format), element.x, element.y, element.w, element.fontSize, element.color, {
+        fontFamily: boardFontStack(element.fontFamily),
         bold: element.bold,
         align: element.align,
       });
@@ -122,7 +124,7 @@ function elementSvg(element: BoardElement): string {
     case 'sticky':
       return [
         `<rect x="${num(element.x)}" y="${num(element.y)}" width="${num(element.w)}" height="${num(element.h)}" rx="8" fill="${element.color}" stroke="#d6c98a" stroke-width="1" />`,
-        textBlock(richToPlainText(element.text, (element as { format?: unknown }).format), element.x + 14, element.y + 14, Math.max(20, element.w - 28), element.fontSize, element.textColor),
+        textBlock(richToPlainText(element.text, (element as { format?: unknown }).format), element.x + 14, element.y + 14, Math.max(20, element.w - 28), element.fontSize, element.textColor, { fontFamily: boardFontStack(element.fontFamily) }),
       ].join('');
     case 'tool':
       return card(element.x, element.y, element.w, element.h, '#ecfeff', '#0891b2', element.title, element.tool === 'atlas' ? 'أطلس' : 'مختبر العلوم');
