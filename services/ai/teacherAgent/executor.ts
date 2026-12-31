@@ -1,4 +1,6 @@
 import type { AgentAction } from './schema';
+import { applyCanvasAction } from './canvas/apply';
+import type { BuildStep } from './canvas/types';
 import {
   layoutComparison,
   layoutCycle,
@@ -99,6 +101,8 @@ export interface ApplyResult {
   lastWritten: Rect | null;
   /** How many new slides this batch started. */
   newPages: number;
+  /** Choreography: build order and boxes for canvas objects written in this batch (empty when none). */
+  build: BuildStep[];
 }
 
 export const MAX_NODES_PER_PAGE = 400;
@@ -249,6 +253,7 @@ export function applyAgentActions(
   let explicitCamera = false;
   let applied = 0;
   let newPages = 0;
+  const canvasBuild: BuildStep[] = [];
   let lastWritten: Rect | null = null;
 
   if (board.pages.length === 0) {
@@ -755,6 +760,26 @@ export function applyAgentActions(
         noEffect = true;
         break;
       }
+      case 'canvas': {
+        const r = applyCanvasAction(board, action, {
+          isAr,
+          idFactory: newId,
+          occupiedRects,
+          maxNodes: MAX_NODES_PER_PAGE,
+        });
+        if (!r.placed) {
+          skipped.push('canvas: no room on the slide');
+          noEffect = true;
+          break;
+        }
+        newPages += r.newPages;
+        canvasBuild.push(...r.build);
+        if (r.rect) {
+          written.push(r.rect);
+          lastWritten = r.rect;
+        }
+        break;
+      }
       case 'camera.zoom': {
         explicitCamera = true;
         camera.push({ kind: 'zoom', zoom: action.zoom });
@@ -797,6 +822,7 @@ export function applyAgentActions(
     camera: explicitCamera ? camera : followCamera,
     lastWritten,
     newPages,
+    build: canvasBuild,
   };
 }
 

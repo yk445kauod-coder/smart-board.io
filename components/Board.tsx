@@ -35,8 +35,10 @@ import {
   AtlasNode,
   PeriodicNode
 } from './BoardElements';
+import { canvasNodeTypes } from '../services/ai/teacherAgent/canvas/CanvasNodes';
 
 const nodeTypes = {
+  ...canvasNodeTypes,
   note: NoteNode,
   list: ListNode,
   image: ImageNode,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { repairJsonDetailed } from './jsonRepair';
 import { isRegionName, sanitizeNumber, type RegionName } from './layout';
 import { normalizeAction, normalizeEnvelope } from './normalize';
+import { CanvasActionSchema } from './canvas/schema';
 
 /**
  * Structured actions the AI Teacher may ask the board to perform.
@@ -47,6 +48,7 @@ const footprint = {
 };
 
 export const AgentAction = z.discriminatedUnion('type', [
+  // Canvas objects (frames, sticky notes, mind maps...). Parsed loosely; canvas/schema.ts normalises them.
   z.object({
     type: z.literal('text'),
     text,
@@ -219,6 +221,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('camera.zoom'), zoom: z.number().finite().min(0.1).max(4) }),
   z.object({ type: z.literal('camera.pan'), dx: delta, dy: delta }),
   z.object({ type: z.literal('camera.fit'), region: looseRegion }),
+  CanvasActionSchema,
 ]);
 
 export type AgentAction = z.infer<typeof AgentAction>;
