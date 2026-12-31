@@ -35,14 +35,20 @@ export function cleanMathSource(tex: string): string {
     .trim();
 }
 
+/** Money, not maths: starts with a digit and carries words (e.g. "5 و", "10 USD"), with no TeX markers. */
+const MONEY_TEXT = /^\d[\d.,]*(\s[^\\^_{}$]*)?$/;
+
 function inlineEnd(text: string, open: number): number {
   const first = text[open + 1];
   if (first === undefined || /\s/.test(first)) return -1;
   for (let j = open + 1; j < text.length; j += 1) {
     const char = text[j];
     if (char === '\n') return -1;
-    if (char === '$' && text[j - 1] !== '\\' && !/\s/.test(text[j - 1] ?? '')) {
-      return /\d/.test(text[j + 1] ?? '') ? -1 : j;
+    if (char === '$' && text[j - 1] !== '\\') {
+      // A closing dollar follows a non-space and is not followed by a digit. Any other unescaped dollar ends the search.
+      const closes = !/\s/.test(text[j - 1] ?? '') && !/\d/.test(text[j + 1] ?? '');
+      if (!closes || MONEY_TEXT.test(text.slice(open + 1, j))) return -1;
+      return j;
     }
   }
   return -1;

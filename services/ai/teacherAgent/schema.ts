@@ -256,7 +256,8 @@ export interface ParsedAgentReply {
  * curly quotes, missing closing brackets).
  */
 export function extractJsonDetailed(raw: string): { value: unknown; truncated: boolean } | null {
-  const cleaned = raw.replace(/```(?:json)?/gi, '').trim();
+  // Fences are not removed here: the braces below already cut them off, and a fence inside a string (a code block) must survive.
+  const cleaned = raw.trim();
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   const slice = start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned.slice(Math.max(0, start));

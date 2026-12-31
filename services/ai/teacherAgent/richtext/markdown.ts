@@ -101,7 +101,9 @@ export function markdownToHtml(source: string, katex: KatexLike, sanitize: (html
   const slots: string[] = [];
   const masked = maskMath(source, katex, slots);
   const raw = parser.parse(masked, { async: false }) as string;
-  const directed = raw.replace(/<(p|h[1-6]|li|blockquote|td|th)>/g, '<$1 dir="auto">');
+  // Task-list boxes become plain spans that CSS draws, so no form control reaches the board.
+  const boxed = raw.replace(/<input\b[^>]*type="checkbox"[^>]*>/g, (tag) => (/\bchecked\b/.test(tag) ? '<span class="tr-task tr-task-done"></span>' : '<span class="tr-task"></span>'));
+  const directed = boxed.replace(/<(p|h[1-6]|li|blockquote|td|th)>/g, '<$1 dir="auto">');
   const safe = sanitize(directed);
   return safe.replace(/QMATHQ(\d+)Q/g, (_whole, index: string) => slots[Number(index)] ?? '');
 }

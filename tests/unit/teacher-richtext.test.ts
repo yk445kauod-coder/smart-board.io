@@ -197,7 +197,8 @@ describe('Markdown and XSS', () => {
     const html = render('# عنوان\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- [x] تم\n\n```js\nconst a = "<b>";\n```');
     expect(html).toContain('<h1 dir="auto">');
     expect(html).toContain('<table>');
-    expect(html).toContain('type="checkbox"');
+    expect(html).not.toContain('<input');
+    expect(html).toContain('tr-task-done');
     expect(html).toContain('tok-kw');
     expect(html).not.toContain('<b>"');
   });

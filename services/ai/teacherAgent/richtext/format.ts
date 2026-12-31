@@ -7,7 +7,7 @@ const MARKDOWN_SYNTAX = /(^|\n)[ \t]{0,3}(#{1,6}[ \t]|[-*+][ \t]|\d{1,3}[.)][ \t
 
 // Math needs a delimiter: a bare "\frac" in ordinary text stays text.
 // A closing dollar must follow a non-space character and not precede a digit, so "$5 and $10" is money, not math.
-const MATH_DELIMITERS = /\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]*?[^\s$\\]\$(?!\d)|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/;
+const MATH_DELIMITERS = /\$\$[\s\S]+?\$\$|\$(?!\s)(?!\d[\d.,]*(?:\s[^\\^_{}$\n]*)?\$)[^$\n]*?[^\s$\\]\$(?!\d)|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/;
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
