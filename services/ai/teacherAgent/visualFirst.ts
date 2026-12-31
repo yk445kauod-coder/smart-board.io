@@ -76,22 +76,32 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
     else out.push(action);
   }
   // One page budget for body text, spent in order: the first cards keep their words.
+  // Body lines of free text (24pt) count against the same budget.
   let used = 0;
-  return out.map((action) => {
-    if (action.type !== 'card') return action;
+  const kept: AgentAction[] = [];
+  for (const action of out) {
     const a = action as unknown as Record<string, unknown>;
-    const body = typeof a.body === 'string' ? a.body : '';
-    if (!body) return action;
+    const key = action.type === 'card' ? 'body' : action.type === 'text' && a.fontSize === 24 ? 'text' : '';
+    const body = key && typeof a[key] === 'string' ? (a[key] as string) : '';
+    if (!key || !body) {
+      kept.push(action);
+      continue;
+    }
     const left = Math.max(0, BODY_WORD_BUDGET - used);
     const n = wordCount(body);
     used += Math.min(n, left);
-    if (n <= left) return action;
+    if (n <= left) {
+      kept.push(action);
+      continue;
+    }
+    if (left === 0 && action.type === 'text') continue;
     const cut = left === 0 ? undefined : firstWords(body, left);
-    const next = { ...a, body: cut };
-    if (cut === undefined) delete (next as Record<string, unknown>).body;
+    const next: Record<string, unknown> = { ...a, [key]: cut };
+    if (cut === undefined) delete next[key];
     const parsed = AgentAction.safeParse(next);
-    return parsed.success ? parsed.data : action;
-  });
+    kept.push(parsed.success ? parsed.data : action);
+  }
+  return kept;
 }
 
 export interface PageVisualScore {

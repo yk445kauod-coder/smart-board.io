@@ -38,8 +38,8 @@ describe('visual-first normaliser', () => {
   it('cuts card body text to one page budget', () => {
     const long = Array.from({ length: 20 }, (_, i) => `كلمة${i}`).join(' ');
     const out = normaliseVisualFirst([
-      card('concept', { body: long }),
-      card('concept', { body: long }),
+      card('concept', { title: undefined, body: long }),
+      card('concept', { title: undefined, body: long }),
     ], true);
     const total = out.reduce((sum, a) => { const o = a as unknown as Record<string, unknown>; return sum + wordCount(String(o.body ?? o.text ?? '')); }, 0);
     expect(total).toBeLessThanOrEqual(BODY_WORD_BUDGET);
