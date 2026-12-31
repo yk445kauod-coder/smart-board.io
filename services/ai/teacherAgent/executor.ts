@@ -36,6 +36,8 @@ import {
   normalizeArabicPunctuation,
   textDir as directionOf,
 } from './rtl';
+import { applyExtraAction, type ExtraAction, type ExtraContext } from './extraActions';
+import { resolveAt, resolveId, type AtSpec, type PlaceTarget } from './placement';
 
 /**
  * Pure board executor for the AI Teacher. It works on a deep copy of the board,
@@ -99,6 +101,8 @@ export interface ApplyResult {
   lastWritten: Rect | null;
   /** How many new slides this batch started. */
   newPages: number;
+  /** The batch asked to undo the last step. The App performs the undo on its own history. */
+  undoRequested: boolean;
 }
 
 export const MAX_NODES_PER_PAGE = 400;
@@ -234,7 +238,13 @@ const groupMembers = (nodes: AgentNode[], node: AgentNode): AgentNode[] => {
   return nodes.filter((n) => n.data.groupId === group);
 };
 
-type Placement = { x?: number; y?: number; region?: RegionName };
+type Placement = { x?: number; y?: number; region?: RegionName; at?: AtSpec };
+
+/** The text a person reads on an element; used to match a near-miss reference. */
+const labelText = (n: AgentNode): string | undefined => {
+  const raw = n.data.text ?? n.data.content ?? n.data.label;
+  return typeof raw === 'string' ? raw : undefined;
+};
 
 export function applyAgentActions(
   input: AgentBoard,
@@ -249,6 +259,7 @@ export function applyAgentActions(
   let explicitCamera = false;
   let applied = 0;
   let newPages = 0;
+  let undoRequested = false;
   let lastWritten: Rect | null = null;
 
   if (board.pages.length === 0) {
@@ -257,7 +268,18 @@ export function applyAgentActions(
   }
 
   const page = (): AgentPage => board.pages[board.active];
-  const findIndex = (id: string): number => page().nodes.findIndex((n) => n.id === id);
+  const findIndex = (id: string): number => {
+    const exact = page().nodes.findIndex((n) => n.id === id);
+    if (exact >= 0) return exact;
+    // Near miss: a normalised id, the element's label, or a close spelling.
+    const targets: PlaceTarget[] = page().nodes.map((n) => ({
+      id: n.id,
+      label: labelText(n),
+      rect: nodeRect(n) ?? { x: n.position.x, y: n.position.y, w: 1, h: 1 },
+    }));
+    const hit = resolveId(id, targets);
+    return hit ? page().nodes.findIndex((n) => n.id === hit.id) : -1;
+  };
 
   const startPage = (title?: string): void => {
     const count = board.pages.length + 1;
@@ -297,6 +319,14 @@ export function applyAgentActions(
   const placeFitting = (sizes: Array<{ w: number; h: number }>, where: Placement): { rect: Rect; index: number } => {
     if (page().nodes.length >= MAX_NODES_PER_PAGE) startPage();
     const occupied = occupiedRects(page().nodes);
+    if (where.at) {
+      const targets: PlaceTarget[] = page().nodes.flatMap((n) => {
+        const r = nodeRect(n);
+        return r ? [{ id: n.id, label: labelText(n), rect: r }] : [];
+      });
+      const hit = resolveAt(where.at, { targets, occupied, size: sizes[0], rtl: isAr });
+      if (hit.rect) return remember(hit.rect, 0);
+    }
     for (let index = 0; index < sizes.length; index += 1) {
       const rect = resolvePlacement(occupied, { ...sizes[index], x: where.x, y: where.y, region: where.region }, isAr);
       if (rect) return remember(rect, index);
@@ -310,6 +340,18 @@ export function applyAgentActions(
 
   /** Find the rectangle for one box on the active page (a new slide when it does not fit). */
   const placeBox = (w: number, h: number, where: Placement): Rect => placeFitting([{ w, h }], where).rect;
+
+  const extraCtx = (): ExtraContext => ({
+    page: page(),
+    isAr,
+    findIndex,
+    rectOf: (node) => nodeRect(node),
+    placeBox: (w, h, where) => placeBox(w, h, where),
+    newId,
+    skip: (reason) => {
+      skipped.push(reason);
+    },
+  });
 
   const pushArrow = (x1: number, y1: number, x2: number, y2: number, color: string, groupId?: string): void => {
     const node = pushNode({
@@ -774,6 +816,24 @@ export function applyAgentActions(
         noEffect = true;
         break;
       }
+      case 'undoLast': {
+        undoRequested = true;
+        noEffect = true;
+        break;
+      }
+      case 'resize':
+      case 'restyle':
+      case 'replaceText':
+      case 'duplicate':
+      case 'swap':
+      case 'group':
+      case 'layer':
+      case 'annotate':
+      case 'clearRegion': {
+        // A skipped extra action is not counted as applied; its reason is kept in skipped.
+        noEffect = !applyExtraAction(action as unknown as ExtraAction, extraCtx());
+        break;
+      }
     }
     if (!noEffect) applied += 1;
   });
@@ -797,6 +857,7 @@ export function applyAgentActions(
     camera: explicitCamera ? camera : followCamera,
     lastWritten,
     newPages,
+    undoRequested,
   };
 }
 
