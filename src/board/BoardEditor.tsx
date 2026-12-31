@@ -28,6 +28,9 @@ import { SlideBar } from './SlideBar';
 import { SimulationLayer } from './SimulationLayer';
 import { exportSlides } from './exportSlides';
 import { exportSvgSlides } from './exportSvg';
+import { boardFontStack, resolveBoardFont } from '../../shared/board/fonts';
+import { loadAllBoardFonts, preloadPrimaryBoardFont } from './boardFonts';
+import { BoardFontPicker } from './BoardFontPicker';
 import type { SimulationPreset } from './simulationPresets';
 
 export type SaveState = 'saved' | 'saving' | 'dirty' | 'offline' | 'error';
@@ -141,6 +144,7 @@ interface EditorState {
   h: number;
   value: string;
   fontSize: number;
+  fontFamily?: string;
 }
 
 const PALETTE = ['#0f172a', '#059669', '#2563eb', '#dc2626', '#f59e0b', '#7c3aed', '#0891b2', '#db2777'];
@@ -589,6 +593,14 @@ export function BoardEditor({
     return { x: (pointer.x - stage.x()) / stage.scaleX(), y: (pointer.y - stage.y()) / stage.scaleY() };
   }, []);
 
+  const [fontsTick, setFontsTick] = useState(0);
+  useEffect(() => {
+    preloadPrimaryBoardFont();
+    let alive = true;
+    void loadAllBoardFonts().then(() => { if (alive) setFontsTick((tick) => tick + 1); });
+    return () => { alive = false; };
+  }, []);
+
   const commitEditor = useCallback(() => {
     const current = editorRef.current;
     if (!current) return;
@@ -597,7 +609,7 @@ export function BoardEditor({
     if (current.id) {
       const existing = doc.elements.find((e) => e.id === current.id);
       if (existing && (existing.kind === 'sticky' || existing.kind === 'text')) {
-        run({ type: 'element.replace', element: { ...existing, text: current.value } });
+        run({ type: 'element.replace', element: { ...existing, text: current.value, fontFamily: current.fontFamily ?? existing.fontFamily } });
       }
       return;
     }
@@ -615,6 +627,7 @@ export function BoardEditor({
           text: current.value,
           color,
           fontSize: current.fontSize,
+          fontFamily: current.fontFamily,
           align: 'start',
           bold: false,
         },
@@ -634,6 +647,7 @@ export function BoardEditor({
           color: stickyColor,
           textColor: '#0f172a',
           fontSize: 22,
+          fontFamily: current.fontFamily ?? 'playpen-sans-arabic',
         },
       });
     }
@@ -649,9 +663,9 @@ export function BoardEditor({
 
   const openEditorFor = useCallback((element: BoardElement) => {
     if (element.kind === 'sticky') {
-      setEditor({ id: element.id, kind: 'sticky', x: element.x, y: element.y, w: element.w, h: element.h, value: element.text, fontSize: element.fontSize });
+      setEditor({ id: element.id, kind: 'sticky', x: element.x, y: element.y, w: element.w, h: element.h, value: element.text, fontSize: element.fontSize, fontFamily: element.fontFamily });
     } else if (element.kind === 'text') {
-      setEditor({ id: element.id, kind: 'text', x: element.x, y: element.y, w: Math.max(element.w, 220), h: Math.max(element.h, 60), value: element.text, fontSize: element.fontSize });
+      setEditor({ id: element.id, kind: 'text', x: element.x, y: element.y, w: Math.max(element.w, 220), h: Math.max(element.h, 60), value: element.text, fontSize: element.fontSize, fontFamily: element.fontFamily });
     }
   }, []);
 
@@ -670,11 +684,11 @@ export function BoardEditor({
     }
     if (tool === 'pan') return;
     if (tool === 'text') {
-      setEditor({ kind: 'text', x: point.x, y: point.y, w: 320, h: 70, value: '', fontSize: 26 });
+      setEditor({ kind: 'text', x: point.x, y: point.y, w: 320, h: 70, value: '', fontSize: 26, fontFamily: 'cairo' });
       return;
     }
     if (tool === 'sticky') {
-      setEditor({ kind: 'sticky', x: point.x, y: point.y, w: 220, h: 160, value: '', fontSize: 22 });
+      setEditor({ kind: 'sticky', x: point.x, y: point.y, w: 220, h: 160, value: '', fontSize: 22, fontFamily: 'playpen-sans-arabic' });
       return;
     }
     if (tool === 'eraser') {
@@ -1192,7 +1206,7 @@ export function BoardEditor({
               height={element.h - 28}
               text={element.text}
               fontSize={element.fontSize}
-              fontFamily="IBM Plex Sans Arabic, Cairo, sans-serif"
+              fontFamily={boardFontStack(element.fontFamily)} key={`${element.id}-f${fontsTick}`}
               fill={element.textColor}
               wrap="word"
               ellipsize
@@ -1220,7 +1234,7 @@ export function BoardEditor({
             height={element.h}
             text={element.text}
             fontSize={element.fontSize}
-            fontFamily="IBM Plex Sans Arabic, Cairo, sans-serif"
+            fontFamily={boardFontStack(element.fontFamily)} key={`${element.id}-f${fontsTick}`}
             fontStyle={element.bold ? 'bold' : 'normal'}
             fill={element.color}
             align={element.align === 'middle' ? 'center' : element.align === 'end' ? (isArabic(element.text) ? 'left' : 'right') : (isArabic(element.text) ? 'right' : 'left')}
@@ -1465,6 +1479,13 @@ export function BoardEditor({
         )}
 
         {!readOnly && editor && editorScreen && (
+          <BoardFontPicker
+            value={editor.fontFamily}
+            onPick={(id) => setEditor((current) => (current ? { ...current, fontFamily: resolveBoardFont(id) } : current))}
+            style={{ position: 'absolute', left: editorScreen.left, top: Math.max(0, editorScreen.top - 48) }}
+          />
+        )}
+        {!readOnly && editor && editorScreen && (
           <textarea
             ref={editorInputRef}
             dir="auto"
@@ -1476,6 +1497,7 @@ export function BoardEditor({
               height: Math.max(editorScreen.height, 96),
               background: editor.kind === 'sticky' ? stickyColor : 'rgba(255,255,255,.97)',
               fontSize: Math.max(14, Math.min(editor.fontSize * scale, 20)),
+              fontFamily: boardFontStack(editor.fontFamily),
             }}
             value={editor.value}
             onChange={(e) => setEditor((current) => (current ? { ...current, value: e.target.value } : current))}
