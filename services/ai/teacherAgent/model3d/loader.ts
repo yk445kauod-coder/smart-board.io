@@ -116,6 +116,15 @@ async function toLoaded(blob: Blob, meta: AtlasMeta): Promise<LoadedSequence> {
 }
 
 /** Returns a decoded atlas, from memory, disk or a fresh render. */
+let renderQueue: Promise<unknown> = Promise.resolve();
+
+/** One render at a time: cards that mount together would otherwise fight for the same CPU. */
+function queueRender<T>(fn: () => Promise<T>): Promise<T> {
+  const next = renderQueue.then(fn, fn);
+  renderQueue = next.catch(() => undefined);
+  return next;
+}
+
 export function loadSequence(spec: SequenceSpec, onProgress: (p: number) => void = () => {}): Promise<LoadedSequence> {
   const key = sequenceKey(spec.modelId, spec.clip, spec.tier);
   const hit = memory.get(key);
@@ -129,7 +138,7 @@ export function loadSequence(spec: SequenceSpec, onProgress: (p: number) => void
       loaded = await toLoaded(disk.blob, disk.meta);
     } else {
       const tier = TIERS[spec.tier];
-      const out = (await renderInWorker(spec, onProgress)) ?? (await renderOnMainThread(spec, tier, onProgress));
+      const out = await queueRender(async () => (await renderInWorker(spec, onProgress)) ?? (await renderOnMainThread(spec, tier, onProgress)));
       loaded = await toLoaded(out.blob, out.meta);
       void writeDisk({ key, blob: out.blob, meta: out.meta, lastUsed: Date.now(), bytes: out.blob.size }).catch(() => {});
     }
