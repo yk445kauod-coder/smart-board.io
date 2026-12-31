@@ -36,7 +36,7 @@ function freeTextCard(a: Record<string, unknown>, title: string): AgentAction[] 
   if (a.region !== undefined) pos.region = a.region;
   const parts: Record<string, unknown>[] = [];
   if (title) parts.push({ type: 'text', text: title, fontSize: a.kind === 'title' ? 44 : 34, ...pos });
-  if (body) parts.push({ type: 'text', text: body, fontSize: title ? 24 : 34, ...pos });
+  if (body) parts.push({ type: 'text', text: body, fontSize: 24, ...pos });
   const parsed = parts.map((p) => AgentAction.safeParse(p));
   return parsed.every((p) => p.success) ? parsed.map((p) => (p.success ? p.data : null)).filter((p): p is AgentAction => p !== null) : null;
 }
