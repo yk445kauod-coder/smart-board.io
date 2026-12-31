@@ -27,6 +27,10 @@ interface AISheetProps {
   onAudienceChange?: (audience: 'student' | 'class') => void;
   progress?: string;
   onPrepareLesson?: (topic: string) => void;
+  onOpenStudio?: () => void;
+  /** 'sheet' is the phone bottom sheet; 'panel' fills the docked side panel. */
+  variant?: 'sheet' | 'panel';
+  onClose?: () => void;
 }
 
 const QUICK_MODES: Array<{ mode: LessonMode; icon: string }> = [
@@ -40,6 +44,8 @@ const QUICK_MODES: Array<{ mode: LessonMode; icon: string }> = [
 ];
 
 const AISheet: React.FC<AISheetProps> = ({
+  variant = 'sheet',
+  onClose,
   messages,
   onSendMessage,
   isLoading,
@@ -61,6 +67,7 @@ const AISheet: React.FC<AISheetProps> = ({
   onAudienceChange,
   progress = '',
   onPrepareLesson,
+  onOpenStudio,
 }) => {
   const isAr = language.toLowerCase().startsWith('ar');
   const [input, setInput] = useState('');
@@ -115,9 +122,20 @@ const AISheet: React.FC<AISheetProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-t-3xl shadow-elev-12 flex flex-col max-h-[72vh]" dir={isAr ? 'rtl' : 'ltr'}>
+    <div className={`sb-panel shadow-elev-12 flex flex-col ${variant === 'panel' ? 'h-full min-h-0' : 'rounded-t-3xl max-h-[72vh]'}`} dir={isAr ? 'rtl' : 'ltr'}>
       {/* Header */}
-      <div className="px-6 pt-5 pb-3 border-b border-slate-100 flex items-center gap-3 bg-gradient-to-r from-slate-900 via-[#080D1E] to-slate-950 text-white rounded-t-3xl">
+      <div className="relative ps-6 pe-14 pt-5 pb-3 border-b border-slate-100 flex items-center gap-3 bg-gradient-to-r from-slate-900 via-[#080D1E] to-slate-950 text-white rounded-t-3xl">
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            title={isAr ? 'إغلاق' : 'Close'}
+            className="mat-btn absolute top-3 end-3 w-11 h-11 rounded-full flex items-center justify-center text-white/80 hover:bg-white/10"
+          >
+            <Icon name="close" />
+          </button>
+        )}
         <div className="w-11 h-11 rounded-2xl bg-[#e8b45a] text-slate-950 flex items-center justify-center shadow-lg relative">
           <Icon name="smart_toy" className="text-2xl ms-fill" />
           <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-[#e8b45a] rounded-full border-2 border-slate-900 animate-pulse" />
@@ -184,6 +202,15 @@ const AISheet: React.FC<AISheetProps> = ({
 
       {/* Quick modes */}
       <div className="px-4 pt-2.5 pb-1 flex items-center gap-2 overflow-x-auto scroll-thin">
+        {onOpenStudio && (
+          <button
+            onClick={onOpenStudio}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-primary/10 text-primary hover:bg-primary/15"
+          >
+            <Icon name="auto_stories" className="text-sm" />
+            {isAr ? 'الاستوديو' : 'Studio'}
+          </button>
+        )}
         {QUICK_MODES.map((qm) => (
           <button
             key={qm.mode}

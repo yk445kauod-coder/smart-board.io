@@ -48,10 +48,10 @@ export function buildPageMessage(plan: LessonOutline, index: number): string {
   const isLast = index === plan.pages.length - 1;
   return [
     `Lesson "${plan.title}", page ${index + 1} of ${plan.pages.length}.`,
-    `Start with an addPage action titled "${page.title}", then build this page with cards:`,
-    'a title card for the page, then concept, definition, example, steps or bullets cards for these points, each as its own card.',
-    isLast ? 'End this page with a summary card that recaps the lesson.' : '',
+    `Start with an addPage action titled "${page.title}". Then build this page as a picture: one scene, flow, mind map, graph or diagram for the main idea, with short labels only.`,
+    'A title card for the page is allowed, and one short takeaway card at most. At most 25 words of body text on the page.',
+    isLast ? 'On this last page, end with a short summary card that recaps the lesson.' : '',
     `Cover these points: ${page.points.join('; ')}.`,
-    'Include a worked example or question. Add a diagram only when the points describe steps, parts, a sequence or a comparison.',
+    'Steps become a process, parts become a labelled diagram, a set of ideas becomes a mind map, numbers become a graph or infographic.',
   ].filter(Boolean).join(' ');
 }

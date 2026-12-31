@@ -60,6 +60,8 @@ export interface TeacherPersona {
   ttsMode?: 'gemini' | 'browser' | 'off';
   mode?: TeachingMode;
   topic?: string;
+  /** Cursor swarm effect for AI Teacher edits. Undefined or true means on; manual drawing never uses it. */
+  swarmEffect?: boolean;
 }
 
 export const aiLangOf = (s: Pick<TeacherPersona, 'language' | 'aiLanguage'>): Language =>
@@ -172,6 +174,11 @@ export interface ElementData {
 
   // For arrow/labeled nodes
   label?: string;
+
+  // Lesson design fields (AI Teacher): corner radius, soft shadow, frameless picture or icon
+  radius?: number;
+  shadow?: boolean;
+  bare?: boolean;
 
   // For atlas/periodic nodes
   regionId?: string;

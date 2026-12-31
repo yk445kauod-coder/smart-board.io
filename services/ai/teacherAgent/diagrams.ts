@@ -37,6 +37,9 @@ export const PAPER = '#ffffff';
 export const STRIPE = '#f1f5f9';
 export const LINE = '#334155';
 
+/** Smallest label size in board units. Labels are never drawn smaller: wrap or enlarge the box instead (at zoom 0.65 this is 18 px on screen). */
+export const LABEL_MIN = 28;
+
 const LABEL_MAX = 120;
 
 export const clampLabel = (text: string, max = LABEL_MAX): string => {
@@ -104,14 +107,58 @@ export interface MindMapInput {
   branches: Array<{ label: string; children?: string[] }>;
 }
 
-export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: boolean): DiagramLayout {
+/**
+ * Narrow (phone) mind map: the centre label on top, then one row per branch: the branch label on
+ * the left and its children stacked on the right. Labels wrap inside the width and never shrink
+ * below LABEL_MIN. Children and branches that do not fit the height are dropped, last first.
+ */
+function layoutMindMapStacked(input: MindMapInput, w: number, h: number): DiagramLayout {
+  const pieces: Piece[] = [];
+  const pad = 8;
+  const gap = 10;
+  const innerW = w - 2 * pad;
+  const centre = clampLabel(input.center, 60);
+  const cH = estimateTextHeight(centre, innerW - 24, LABEL_MIN) + 24;
+  pieces.push(box(pad, pad, innerW, cH, ACCENT, 'ellipse'));
+  pieces.push(labelIn(pad, pad, innerW, cH, centre, LABEL_MIN, '#ffffff'));
+  const bw = Math.floor(innerW * 0.42);
+  const childX = pad + bw + 14;
+  const cw = w - pad - childX;
+  const stack = (list: Array<{ th: number }>): number => list.reduce((sum, c) => sum + c.th, 0) + gap * Math.max(0, list.length - 1);
+  let y = pad + cH + 18;
+  for (const branch of input.branches.slice(0, 8)) {
+    const label = clampLabel(branch.label, 60);
+    const bh = estimateTextHeight(label, bw - 24, LABEL_MIN) + 16;
+    let kids = (branch.children ?? []).slice(0, 3).map((child) => {
+      const text = clampLabel(child, 60);
+      return { text, th: estimateTextHeight(text, cw, LABEL_MIN) };
+    });
+    const rowHeight = (): number => Math.max(bh, stack(kids));
+    while (kids.length > 0 && y + rowHeight() > h - pad) kids = kids.slice(0, -1);
+    if (y + rowHeight() > h - pad) break;
+    const rh = rowHeight();
+    const by = y + (rh - bh) / 2;
+    pieces.push(box(pad, by, bw, bh, PALE));
+    pieces.push(labelIn(pad, by, bw, bh, label, LABEL_MIN, INK));
+    let top = y + (rh - stack(kids)) / 2;
+    for (const kid of kids) {
+      pieces.push({ kind: 'text', x: childX, y: top, w: cw, text: kid.text, fontSize: LABEL_MIN, color: INK });
+      top += kid.th + gap;
+    }
+    y += rh + gap;
+  }
+  return { pieces, w, h };
+}
+
+export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: boolean, narrow = false): DiagramLayout {
+  if (narrow) return layoutMindMapStacked(input, w, h);
   const pieces: Piece[] = [];
   const cx = w / 2;
   const cy = h / 2;
-  const cW = Math.min(260, w * 0.22);
+  const cW = Math.min(320, w * 0.22);
   const cH = Math.min(120, h * 0.22);
   pieces.push(box(cx - cW / 2, cy - cH / 2, cW, cH, ACCENT, 'ellipse'));
-  pieces.push(labelIn(cx - cW / 2, cy - cH / 2, cW, cH, clampLabel(input.center, 60), 26, '#ffffff'));
+  pieces.push(labelIn(cx - cW / 2, cy - cH / 2, cW, cH, clampLabel(input.center, 60), LABEL_MIN, '#ffffff'));
 
   const branches = input.branches.slice(0, 8);
   const primary = rtl ? 1 : -1;
@@ -119,10 +166,12 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
   const perSide = [1, -1].map((d) => branches.filter((_, i) => dirOf(i) === d).length);
   const rowsMax = Math.max(1, perSide[0], perSide[1]);
   const band = h / rowsMax;
-  const bw = Math.min(190, w * 0.16);
+  const bw = Math.min(250, w * 0.19);
   const bh = Math.min(68, band * 0.6);
-  const cw = Math.min(200, w * 0.16);
-  const offset = w * 0.22;
+  // Child column: wide enough that a label at LABEL_MIN wraps to few lines on small boards (a narrow column stacks too tall).
+  const cw = Math.min(200, w * 0.24);
+  // Keep the child column inside the footprint on small boards (no negative x).
+  const offset = Math.min(w * 0.27, w / 2 - bw / 2 - 14 - cw);
   const maxChildren = band >= 150 ? 3 : band >= 90 ? 2 : 1;
   const seen = [0, 0];
 
@@ -139,20 +188,24 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
 
     pieces.push(arrow(cx + (dir * cW) / 2, cy, xc - (dir * bw) / 2, yc));
     pieces.push(box(bx, by, bw, bh, PALE));
-    pieces.push(labelIn(bx, by, bw, bh, clampLabel(branch.label, 60), 22, INK));
+    pieces.push(labelIn(bx, by, bw, bh, clampLabel(branch.label, 60), LABEL_MIN, INK));
 
-    const children = (branch.children ?? []).slice(0, maxChildren).map((child) => {
+    const measureChildren = (k: number) => (branch.children ?? []).slice(0, k).map((child) => {
       const text = clampLabel(child, 60);
-      return { text, th: estimateTextHeight(text, cw, 20) };
+      return { text, th: estimateTextHeight(text, cw, LABEL_MIN) };
     });
     // Stack child labels by their own measured heights (a wrapped label takes more room),
     // with a gap, centred on the branch so they never overlap each other.
     const gap = 8;
-    const total = children.reduce((sum, c) => sum + c.th, 0) + gap * Math.max(0, children.length - 1);
+    const stackHeight = (list: Array<{ th: number }>): number => list.reduce((sum, c) => sum + c.th, 0) + gap * Math.max(0, list.length - 1);
+    let children = measureChildren(maxChildren);
+    // Drop the last child labels rather than let the stack run off the board or into the next branch.
+    while (children.length > 0 && stackHeight(children) > band - 16) children = measureChildren(children.length - 1);
+    const total = stackHeight(children);
     let top = yc - total / 2;
     children.forEach((child) => {
       const cxk = dir === 1 ? xc + bw / 2 + 14 : xc - bw / 2 - 14 - cw;
-      pieces.push({ kind: 'text', x: cxk, y: top, w: cw, text: child.text, fontSize: 20, color: INK });
+      pieces.push({ kind: 'text', x: cxk, y: top, w: cw, text: child.text, fontSize: LABEL_MIN, color: INK });
       top += child.th + gap;
     });
   });
@@ -185,7 +238,7 @@ export function layoutProcess(steps: string[], w: number, h: number, rtl: boolea
 
   boxes.forEach((b) => {
     pieces.push(box(b.x, b.y, bw, bh, PALE));
-    pieces.push(labelIn(b.x, b.y, bw, bh, b.text, 22, INK));
+    pieces.push(labelIn(b.x, b.y, bw, bh, b.text, LABEL_MIN, INK));
   });
 
   for (let i = 0; i < n - 1; i += 1) {
@@ -222,7 +275,7 @@ export function layoutTimeline(events: string[], w: number, h: number, rtl: bool
     const th = estimateTextHeight(text, lw, 22);
     const above = i % 2 === 0;
     const ty = above ? y - 34 - th : y + 34;
-    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: ty, w: lw, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: ty, w: lw, text, fontSize: LABEL_MIN, color: INK });
   });
   return { pieces, w, h };
 }
@@ -242,13 +295,13 @@ export function layoutComparison(headers: string[], rows: string[][], w: number,
 
   headers.forEach((text, c) => {
     pieces.push(box(cellX(c), cellY(0), colW, rowH, ACCENT));
-    pieces.push(labelIn(cellX(c), cellY(0), colW, rowH, clampLabel(text, 60), 22, '#ffffff'));
+    pieces.push(labelIn(cellX(c), cellY(0), colW, rowH, clampLabel(text, 60), LABEL_MIN, '#ffffff'));
   });
   rows.forEach((row, r) => {
     row.forEach((text, c) => {
       const fill = r % 2 === 0 ? PAPER : STRIPE;
       pieces.push(box(cellX(c), cellY(r + 1), colW, rowH, fill));
-      pieces.push(labelIn(cellX(c), cellY(r + 1), colW, rowH, clampLabel(text, 60), 20, INK));
+      pieces.push(labelIn(cellX(c), cellY(r + 1), colW, rowH, clampLabel(text, 60), LABEL_MIN, INK));
     });
   });
   return { pieces, w, h };
@@ -272,7 +325,7 @@ export function layoutNumberLine(min: number, max: number, step: number, w: numb
     const px = x0 + ((v - min) / (max - min)) * (x1 - x0);
     pieces.push(box(px - 6, y - 6, 12, 12, LINE, 'ellipse'));
     const text = fmt(v);
-    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: y + 20, w: lw, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: clampX(px - lw / 2, lw, w), y: y + 20, w: lw, text, fontSize: LABEL_MIN, color: INK });
   }
   return { pieces, w, h };
 }
@@ -302,16 +355,16 @@ export function layoutGraph(input: GraphInput, w: number, h: number): DiagramLay
   const [yr0, yr1] = input.yRange;
   if (input.xLabel) {
     const text = clampLabel(input.xLabel, 40);
-    pieces.push({ kind: 'text', x: clampX(px1 - 180, 180, w), y: oy + 34, w: 180, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: clampX(px1 - 180, 180, w), y: oy + 34, w: 180, text, fontSize: LABEL_MIN, color: INK });
   }
   if (input.yLabel) {
     const text = clampLabel(input.yLabel, 40);
-    pieces.push({ kind: 'text', x: ox + 14, y: yEnd, w: 180, text, fontSize: 22, color: INK });
+    pieces.push({ kind: 'text', x: ox + 14, y: yEnd, w: 180, text, fontSize: LABEL_MIN, color: INK });
   }
-  pieces.push({ kind: 'text', x: ox - 30, y: oy + 10, w: 60, text: fmt(xr0), fontSize: 18, color: INK });
-  pieces.push({ kind: 'text', x: px1 - 60, y: oy + 10, w: 60, text: fmt(xr1), fontSize: 18, color: INK });
-  pieces.push({ kind: 'text', x: ox - 64, y: oy - 26, w: 54, text: fmt(yr0), fontSize: 18, color: INK });
-  pieces.push({ kind: 'text', x: ox - 64, y: py1 - 6, w: 54, text: fmt(yr1), fontSize: 18, color: INK });
+  pieces.push({ kind: 'text', x: ox - 30, y: oy + 10, w: 60, text: fmt(xr0), fontSize: LABEL_MIN, color: INK });
+  pieces.push({ kind: 'text', x: px1 - 60, y: oy + 10, w: 60, text: fmt(xr1), fontSize: LABEL_MIN, color: INK });
+  pieces.push({ kind: 'text', x: ox - 64, y: oy - 26, w: 54, text: fmt(yr0), fontSize: LABEL_MIN, color: INK });
+  pieces.push({ kind: 'text', x: ox - 64, y: py1 - 6, w: 54, text: fmt(yr1), fontSize: LABEL_MIN, color: INK });
 
   for (const p of input.points ?? []) {
     if (p.x < xr0 || p.x > xr1 || p.y < yr0 || p.y > yr1) continue;
@@ -321,7 +374,7 @@ export function layoutGraph(input: GraphInput, w: number, h: number): DiagramLay
     if (p.label) {
       const text = clampLabel(p.label, 40);
       const lw = 170;
-      pieces.push({ kind: 'text', x: clampX(X + 10, lw, w), y: Math.max(0, Y - 34), w: lw, text, fontSize: 20, color: INK });
+      pieces.push({ kind: 'text', x: clampX(X + 10, lw, w), y: Math.max(0, Y - 34), w: lw, text, fontSize: LABEL_MIN, color: INK });
     }
   }
   return { pieces, w, h };
@@ -354,15 +407,15 @@ export function layoutVenn(
   pieces.push(box(aX - D / 2, cy - D / 2, D, D, PALE, 'ellipse'));
   pieces.push(box(bX - D / 2, cy - D / 2, D, D, '#fdf3dc', 'ellipse'));
   const headY = Math.max(0, cy - D / 2 - 44);
-  pieces.push({ kind: 'text', x: clampX(aX - D / 2, tw, w), y: headY, w: tw, text: clampLabel(first.label, 60), fontSize: 24, color: INK });
-  pieces.push({ kind: 'text', x: clampX(bX + D / 2 - tw, tw, w), y: headY, w: tw, text: clampLabel(second.label, 60), fontSize: 24, color: INK });
+  pieces.push({ kind: 'text', x: clampX(aX - D / 2, tw, w), y: headY, w: tw, text: clampLabel(first.label, 60), fontSize: LABEL_MIN, color: INK });
+  pieces.push({ kind: 'text', x: clampX(bX + D / 2 - tw, tw, w), y: headY, w: tw, text: clampLabel(second.label, 60), fontSize: LABEL_MIN, color: INK });
 
   const stack = (items: string[], centreX: number, width: number): void => {
     const shown = items.slice(0, 4).map((t) => clampLabel(t, 60));
     shown.forEach((text, k) => {
       const th = estimateTextHeight(text, width, 20);
       const y = cy + (k - (shown.length - 1) / 2) * 44 - th / 2;
-      pieces.push({ kind: 'text', x: clampX(centreX - width / 2, width, w), y, w: width, text, fontSize: 20, color: INK });
+      pieces.push({ kind: 'text', x: clampX(centreX - width / 2, width, w), y, w: width, text, fontSize: LABEL_MIN, color: INK });
     });
   };
   stack(first.items, aOnly, tw);
@@ -389,7 +442,7 @@ export function layoutCycle(steps: string[], w: number, h: number): DiagramLayou
   centres.forEach((c, i) => {
     const text = clampLabel(steps[i], 80);
     pieces.push(box(c.x - nw / 2, c.y - nh / 2, nw, nh, PALE));
-    pieces.push(labelIn(c.x - nw / 2, c.y - nh / 2, nw, nh, text, 20, INK));
+    pieces.push(labelIn(c.x - nw / 2, c.y - nh / 2, nw, nh, text, LABEL_MIN, INK));
   });
   for (let i = 0; i < n; i += 1) {
     const a = centres[i];

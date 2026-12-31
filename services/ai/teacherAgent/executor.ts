@@ -1,4 +1,10 @@
+import { preferredSize, quizAnswerIndex, renderHeroParts, renderVisual } from './visuals/index';
+import type { VisualAction } from './visuals/types';
 import type { AgentAction } from './schema';
+import { applyCanvasAction } from './canvas/apply';
+import type { BuildStep } from './canvas/types';
+import { resolveFormat } from './richtext/format';
+import { normalizeRichSource } from './richtext/normalize';
 import {
   layoutComparison,
   layoutCycle,
@@ -12,7 +18,7 @@ import {
   type DiagramShape,
 } from './diagrams';
 import {
-  SLIDE_FRAME,
+  currentSlideFrame,
   FOLLOW_MAX_ZOOM,
   type CameraStep,
 } from './camera';
@@ -27,7 +33,13 @@ import {
   type Rect,
   type RegionName,
 } from './layout';
+import { isNarrowBoard, slideMargin, slideSize } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
+import { iconDataUrl } from './icons';
+import { chooseTemplate, regionForCard, type PageTemplate } from './templates';
+import { SCENE_H, SCENE_W } from './scenes/svgKit';
+import { parseSceneParams } from './scenes/registry';
+import { sanitizeSvg } from './scenes/sanitize';
 import {
   alignFor,
   isolateLatinRuns,
@@ -99,6 +111,8 @@ export interface ApplyResult {
   lastWritten: Rect | null;
   /** How many new slides this batch started. */
   newPages: number;
+  /** Choreography: build order and boxes for canvas objects written in this batch (empty when none). */
+  build: BuildStep[];
 }
 
 export const MAX_NODES_PER_PAGE = 400;
@@ -108,7 +122,7 @@ const FLOW_BOX_W = 240;
 const FLOW_BOX_H = 120;
 const FLOW_GAP = 90;
 const MAX_NUMBER_LINE_TICKS = 40;
-const SHAPE_LABEL_SIZE = 24;
+const SHAPE_LABEL_SIZE = 28;
 /** Diagram sizes tried in order when the full size does not fit the free room. */
 const DIAGRAM_SCALES = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
 /** Most camera visits for the blocks of one batch. */
@@ -249,12 +263,27 @@ export function applyAgentActions(
   let explicitCamera = false;
   let applied = 0;
   let newPages = 0;
+  const canvasBuild: BuildStep[] = [];
   let lastWritten: Rect | null = null;
 
   if (board.pages.length === 0) {
     board.pages.push({ id: newId(), name: isAr ? 'الصفحة 1' : 'Page 1', nodes: [], edges: [] });
     board.active = 0;
   }
+
+  // Each page gets its layout template from the cards it holds (chosen from content, not at random). A new page starts at addPage.
+  const templateOf = new Map<AgentAction, PageTemplate>();
+  let pageGroup: AgentAction[] = [];
+  const closePageGroup = (): void => {
+    const template = chooseTemplate(pageGroup.flatMap((a) => (a.type === 'card' ? [{ kind: a.kind, items: a.items?.length ?? 0 }] : [])));
+    for (const a of pageGroup) templateOf.set(a, template);
+    pageGroup = [];
+  };
+  for (const a of actions) {
+    if (a.type === 'addPage') closePageGroup();
+    pageGroup.push(a);
+  }
+  closePageGroup();
 
   const page = (): AgentPage => board.pages[board.active];
   const findIndex = (id: string): number => page().nodes.findIndex((n) => n.id === id);
@@ -301,6 +330,11 @@ export function applyAgentActions(
       const rect = resolvePlacement(occupied, { ...sizes[index], x: where.x, y: where.y, region: where.region }, isAr);
       if (rect) return remember(rect, index);
     }
+    // The preferred region is full: try the whole free slide before a new slide starts.
+    for (let index = 0; index < sizes.length; index += 1) {
+      const rect = resolvePlacement(occupied, { ...sizes[index], x: undefined, y: undefined, region: 'auto' }, isAr);
+      if (rect) return remember(rect, index);
+    }
     startPage();
     const first = sizes[0];
     const rect = resolvePlacement([], { ...first, x: where.x, y: where.y, region: where.region }, isAr)
@@ -339,6 +373,8 @@ export function applyAgentActions(
             height: piece.h,
             label: '',
             type: 'shape',
+            radius: DIAGRAM_SHAPE_KIND[piece.shape] === 'rectangle' ? 20 : undefined,
+            shadow: DIAGRAM_SHAPE_KIND[piece.shape] === 'rectangle',
           },
         });
         node.data.groupId = groupId;
@@ -372,30 +408,110 @@ export function applyAgentActions(
     layoutFn: (w: number, h: number) => DiagramLayout,
   ): void => {
     const def = DIAGRAM_SIZE[kind] ?? { w: 1000, h: 600 };
-    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
-    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
+    const narrow = isNarrowBoard();
+    const page = slideSize();
+    const margin = slideMargin();
+    // On the narrow page a diagram takes the whole column width; only its height steps down.
+    const w = narrow ? page.w - 2 * margin : Math.min(request.w ?? def.w, page.w - 2 * margin);
+    const h = Math.min(request.h ?? def.h, page.h - 2 * margin);
     // A diagram that does not fit the free room is scaled down (its layout is redrawn at the smaller size).
-    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: narrow ? w : Math.round(w * s), h: Math.round(h * s) }));
     const { rect: box } = placeFitting(sizes, request);
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
   };
 
+  /** Visual teaching element: one SVG picture, shrunk in steps until it fits the free room. */
+  const placeVisual = (visual: VisualAction, request: { x?: number; y?: number; w?: number; h?: number; region?: RegionName }): void => {
+    const def = preferredSize(visual);
+    const narrow = isNarrowBoard();
+    const page = slideSize();
+    const margin = slideMargin();
+    const w = narrow ? page.w - 2 * margin : Math.min(request.w ?? def.w, page.w - 2 * margin);
+    const h = Math.min(request.h ?? def.h, page.h - 2 * margin);
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: narrow ? w : Math.round(w * s), h: Math.round(h * s) }));
+    const { rect: box } = placeFitting(sizes, request);
+    const node = pushNode({
+      id: newId(),
+      type: 'image',
+      position: { x: box.x, y: box.y },
+      data: { type: 'image', url: renderVisual(visual, box), title: visual.type, width: box.w, height: box.h },
+    });
+    node.data.groupId = newId();
+  };
+
+  /** Hero picture with a rounded frame and caption. If the picture fails, a vector scene is shown instead. */
+  const framedImage = (description: string, caption: string | undefined, box: Rect, url: string | null | undefined): void => {
+    const parts = renderHeroParts(description, caption, { w: box.w, h: box.h });
+    const groupId = newId();
+    const backdrop = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.backdrop, title: caption ?? description, width: box.w, height: box.h } });
+    backdrop.data.groupId = groupId;
+    if (typeof url === 'string' && url.length > 0) {
+      const r = parts.pictureRect;
+      const pic = pushNode({ id: newId(), type: 'image', position: { x: box.x + r.x, y: box.y + r.y }, data: { type: 'image', url, title: description, width: r.w, height: r.h } });
+      pic.data.groupId = groupId;
+      const overlay = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.overlay, title: '', width: box.w, height: box.h } });
+      overlay.data.groupId = groupId;
+    } else {
+      const fb = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.fallback, title: description, width: box.w, height: box.h } });
+      fb.data.groupId = groupId;
+    }
+  };
+
+
+  /** Like placeFitting, but a scene never opens a new slide: null when no size fits the slide it is on. */
+  const placeOnPage = (sizes: Array<{ w: number; h: number }>, where: Placement): Rect | null => {
+    const occupied = occupiedRects(page().nodes);
+    // Sizes that fit the named region go first, so a half-slide scene steps down inside its half
+    // instead of taking the full-size spot that would cover the other half.
+    const area = regionRect(where.region ?? 'auto', occupied);
+    const fits = (s: { w: number; h: number }): boolean => s.w <= area.w && s.h <= area.h;
+    const ordered = [...sizes].sort((a, b) => Number(fits(b)) - Number(fits(a)));
+    for (const size of ordered) {
+      const rect = resolvePlacement(occupied, { ...size, x: where.x, y: where.y, region: where.region }, isAr);
+      if (rect) return remember(rect, 0).rect;
+    }
+    return null;
+  };
+
+  /** A scene or drawn figure: a hero box with an optional caption under it, scaled down until it fits the room left on this slide. */
+  const placeScene = (request: Placement & { w?: number; h?: number }, caption: string, data: Record<string, unknown>): boolean => {
+    const captionH = caption ? 48 : 0;
+    // A scene is drawn in its own 800 x 500 units, so its labels scale with the box. Never shrink the box below
+    // the full size (labels would fall under 18 px); enlarge it when the request asks for more room instead.
+    const want = Math.max(request.w ?? SCENE_W, (request.h ?? SCENE_H) * (SCENE_W / SCENE_H));
+    const scale = Math.max(1, want / SCENE_W);
+    const w = Math.round(SCENE_W * scale);
+    const h = Math.round(SCENE_H * scale);
+    // Two scenes side by side need a 10% step down (labels scale with the box, 0.9 keeps them near 25 units).
+    const sizes = [1, 0.9].map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
+    const box = placeOnPage(sizes, request);
+    if (!box) return false;
+    const id = newId();
+    pushNode({
+      id,
+      type: 'scene',
+      position: { x: box.x, y: box.y },
+      data: { ...data, type: 'scene', uid: id, caption, width: box.w, height: box.h },
+    });
+    return true;
+  };
+
   /** Placeholder box with a caption, used when the picture could not be loaded. */
   const imageFallback = (description: string, box: Rect, groupId: string): void => {
-    const shape = pushNode({
+    const tile = pushNode({
       id: newId(),
       type: 'shape',
       position: { x: box.x, y: box.y },
-      data: { shapeType: 'rectangle', color: '#e2e8f0', width: box.w, height: box.h, label: '', type: 'shape' },
+      data: { shapeType: 'rectangle', color: '#F1F5F9', width: box.w, height: box.h, label: '', type: 'shape', radius: 24, shadow: true },
     });
     const label = isAr ? `الصورة غير متاحة الآن: ${description}` : `Image unavailable for now: ${description}`;
     const caption = pushNode({
       id: newId(),
       type: 'text',
-      position: { x: box.x + 12, y: box.y + box.h / 2 - 20 },
-      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 24, dir: directionOf(label), type: 'text' },
+      position: { x: box.x + 24, y: box.y + box.h / 2 - 24 },
+      data: { text: label, color: '#334155', fontSize: 26, width: box.w - 48, align: 'center', dir: directionOf(label), type: 'text' },
     });
-    shape.data.groupId = groupId;
+    tile.data.groupId = groupId;
     caption.data.groupId = groupId;
   };
 
@@ -414,7 +530,7 @@ export function applyAgentActions(
     switch (action.type) {
       case 'text': {
         const fontSize = action.fontSize ?? 28;
-        const text = cleanText(action.text);
+        const text = cleanText(normalizeRichSource(action.text));
         const dir = directionOf(text);
         const h = measureText(text, DEFAULT_TEXT_W, fontSize).height;
         const rect = placeBox(DEFAULT_TEXT_W, h, action);
@@ -428,6 +544,7 @@ export function applyAgentActions(
             fontSize,
             width: DEFAULT_TEXT_W,
             dir,
+            format: resolveFormat(text, action.format),
             align: alignFor(dir),
             type: 'text',
           },
@@ -436,7 +553,7 @@ export function applyAgentActions(
       }
       case 'note': {
         const w = action.w ?? DEFAULT_NOTE_W;
-        const text = cleanText(action.text);
+        const text = cleanText(normalizeRichSource(action.text));
         const h = measureText(text, w - 24, 24).height + 24;
         const rect = placeBox(w, h, action);
         pushNode({
@@ -448,6 +565,7 @@ export function applyAgentActions(
             color: action.color ?? '#fef08a',
             width: w,
             dir: directionOf(text),
+            format: resolveFormat(text, action.format),
             type: 'note',
           },
         });
@@ -502,7 +620,8 @@ export function applyAgentActions(
           accent: action.accent,
         }, isAr, width));
         // Measured heights: the first (widest) width that fits the free room wins, else a compact one.
-        const { rect, index: pick } = placeFitting(options.map((o) => ({ w: o.w, h: o.h })), action);
+        const template = templateOf.get(action) ?? 'stacked';
+        const { rect, index: pick } = placeFitting(options.map((o) => ({ w: o.w, h: o.h })), { ...action, region: action.region ?? regionForCard(template, action.kind) });
         const layout = options[pick];
         const groupId = newId();
         layout.pieces.forEach((piece: CardPiece, i: number) => {
@@ -512,9 +631,16 @@ export function applyAgentActions(
               id: i === 0 && action.id ? action.id : newId(),
               type: 'shape',
               position: common,
-              data: { shapeType: 'rectangle', color: piece.color, width: piece.w, height: piece.h, label: '', type: 'shape' },
+              data: { shapeType: 'rectangle', color: piece.color, width: piece.w, height: piece.h, label: '', type: 'shape', radius: piece.radius, shadow: piece.shadow },
             })
-            : pushNode({
+            : piece.kind === 'icon'
+              ? pushNode({
+                id: newId(),
+                type: 'image',
+                position: common,
+                data: { type: 'image', url: iconDataUrl(piece.icon, piece.color), title: piece.icon, width: piece.w, height: piece.h, bare: true },
+              })
+              : pushNode({
               id: newId(),
               type: 'text',
               position: common,
@@ -525,6 +651,7 @@ export function applyAgentActions(
                 width: piece.w,
                 bold: piece.bold,
                 dir: piece.dir,
+                format: resolveFormat(piece.text, action.format),
                 align: piece.align,
                 type: 'text',
               },
@@ -585,9 +712,10 @@ export function applyAgentActions(
         }
         const node = page().nodes[i];
         if (action.text !== undefined) {
-          const text = cleanText(action.text);
+          const text = cleanText(normalizeRichSource(action.text));
           setNodeText(node, text);
           node.data.dir = directionOf(text);
+          node.data.format = resolveFormat(text, action.format);
           if (node.type === 'text') node.data.align = alignFor(directionOf(text));
         }
         if (action.color !== undefined) node.data.color = action.color;
@@ -676,7 +804,7 @@ export function applyAgentActions(
         break;
       }
       case 'mindMap': {
-        placeDiagram('mindMap', action, (w, h) => layoutMindMap(action, w, h, isAr));
+        placeDiagram('mindMap', action, (w, h) => layoutMindMap(action, w, h, isAr, isNarrowBoard()));
         break;
       }
       case 'process': {
@@ -724,7 +852,9 @@ export function applyAgentActions(
         const box = placeBox(action.w ?? 480, action.h ?? 320, action);
         const url = options.images?.[index];
         const groupId = newId();
-        if (typeof url === 'string' && url.length > 0) {
+        if (action.caption || action.frame) {
+          framedImage(action.description, action.caption, box, url);
+        } else if (typeof url === 'string' && url.length > 0) {
           const node = pushNode({
             id: newId(),
             type: 'image',
@@ -734,6 +864,48 @@ export function applyAgentActions(
           node.data.groupId = groupId;
         } else {
           imageFallback(action.description, box, groupId);
+        }
+        break;
+      }
+      case 'formula':
+      case 'solve':
+      case 'plot':
+      case 'chart':
+      case 'fraction':
+      case 'geometry':
+      case 'infographic':
+      case 'quiz': {
+        const visual: VisualAction = action.type === 'quiz'
+          ? { type: 'quiz', question: action.question, choices: action.choices, answer: quizAnswerIndex(action.answer, action.choices) }
+          : action.type === 'solve'
+            ? { ...action, notes: action.notes ?? [] }
+            : (action as VisualAction);
+        placeVisual(visual, action);
+        break;
+      }
+      case 'scene': {
+        const parsed = parseSceneParams(action.scene, { lang: isAr ? 'ar' : 'en', ...(action.params ?? {}) });
+        if (!parsed.ok) {
+          skipped.push(action.scene);
+          noEffect = true;
+          break;
+        }
+        if (!placeScene(action, action.caption ?? '', { sceneId: action.scene, params: parsed.params })) {
+          skipped.push(action.scene);
+          noEffect = true;
+        }
+        break;
+      }
+      case 'svg': {
+        const clean = sanitizeSvg(action.svg, newId(), action.preset ?? 'none');
+        if (!clean.ok) {
+          skipped.push('svg');
+          noEffect = true;
+          break;
+        }
+        if (!placeScene(action, action.caption ?? '', { svg: clean.markup })) {
+          skipped.push('svg');
+          noEffect = true;
         }
         break;
       }
@@ -755,6 +927,26 @@ export function applyAgentActions(
         noEffect = true;
         break;
       }
+      case 'canvas': {
+        const r = applyCanvasAction(board, action, {
+          isAr,
+          idFactory: newId,
+          occupiedRects,
+          maxNodes: MAX_NODES_PER_PAGE,
+        });
+        if (!r.placed) {
+          skipped.push('canvas: no room on the slide');
+          noEffect = true;
+          break;
+        }
+        newPages += r.newPages;
+        canvasBuild.push(...r.build);
+        if (r.rect) {
+          written.push(r.rect);
+          lastWritten = r.rect;
+        }
+        break;
+      }
       case 'camera.zoom': {
         explicitCamera = true;
         camera.push({ kind: 'zoom', zoom: action.zoom });
@@ -769,7 +961,7 @@ export function applyAgentActions(
       }
       case 'camera.fit': {
         explicitCamera = true;
-        const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : SLIDE_FRAME;
+        const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : currentSlideFrame();
         camera.push({ kind: 'frame', rect });
         noEffect = true;
         break;
@@ -797,6 +989,7 @@ export function applyAgentActions(
     camera: explicitCamera ? camera : followCamera,
     lastWritten,
     newPages,
+    build: canvasBuild,
   };
 }
 

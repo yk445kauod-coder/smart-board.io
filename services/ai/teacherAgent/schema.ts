@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { repairJsonDetailed } from './jsonRepair';
 import { isRegionName, sanitizeNumber, type RegionName } from './layout';
 import { normalizeAction, normalizeEnvelope } from './normalize';
+import { sceneSpec } from './scenes/registry';
+import { SVG_MAX_CHARS, SVG_PRESETS, svgProblem } from './scenes/sanitize';
+import { CanvasActionSchema } from './canvas/schema';
 
 /**
  * Structured actions the AI Teacher may ask the board to perform.
@@ -37,6 +40,9 @@ const looseRegion = z.unknown().optional().transform((value): RegionName | undef
 /** A font size, raised to the readable minimum. */
 const fontSizeField = z.number().finite().min(8).max(96).transform((v) => Math.max(MIN_TEXT_FONT, v));
 
+/** Short label text for visuals. */
+const capText = z.string().trim().min(1).max(160);
+
 /** Optional place and size for a diagram. Missing values mean "find free space". */
 const footprint = {
   x: looseCoord,
@@ -46,10 +52,15 @@ const footprint = {
   h: z.number().finite().min(200).max(900).optional(),
 };
 
+// Optional: how the text is shown. Missing means the app detects it from the text.
+const richFormat = z.enum(['markdown', 'latex', 'plain']);
+
 export const AgentAction = z.discriminatedUnion('type', [
+  // Canvas objects (frames, sticky notes, mind maps...). Parsed loosely; canvas/schema.ts normalises them.
   z.object({
     type: z.literal('text'),
     text,
+    format: richFormat.optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
@@ -60,6 +71,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('note'),
     text,
+    format: richFormat.optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
@@ -92,6 +104,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('card'),
     kind: cardKind,
+    format: richFormat.optional(),
     title: text.optional(),
     body: text.optional(),
     items: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
@@ -115,6 +128,7 @@ export const AgentAction = z.discriminatedUnion('type', [
     type: z.literal('update'),
     id: elementId,
     text: text.optional(),
+    format: richFormat.optional(),
     color: color.optional(),
     x: looseCoord,
     y: looseCoord,
@@ -200,11 +214,93 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('image'),
     description: z.string().trim().min(3).max(200),
+    caption: capText.optional(),
+    frame: z.boolean().optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
     w: z.number().finite().min(80).max(800).optional(),
     h: z.number().finite().min(80).max(800).optional(),
+    id: elementId.optional(),
+  }),
+
+  // Visual teaching actions. Each renders as one picture on the board (see visuals/).
+  z.object({ type: z.literal('formula'), tex: z.string().trim().min(1).max(160), caption: capText.optional(), ...footprint }),
+  z.object({
+    type: z.literal('solve'),
+    title: capText.optional(),
+    steps: z.array(capText).min(2).max(8),
+    notes: z.array(capText).max(8).optional().transform((v) => v ?? []),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('plot'),
+    title: capText.optional(),
+    fns: z.array(z.string().trim().min(1).max(80)).min(1).max(4),
+    xRange: z.tuple([z.number().finite(), z.number().finite()]),
+    yRange: z.tuple([z.number().finite(), z.number().finite()]),
+    points: z.array(z.object({ x: z.number().finite(), y: z.number().finite(), label: capText.optional() })).max(12).optional().transform((v) => v ?? []),
+    xLabel: capText.optional(),
+    yLabel: capText.optional(),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('chart'),
+    kind: z.enum(['bar', 'pie', 'line']),
+    title: capText.optional(),
+    labels: z.array(capText).min(1).max(12),
+    values: z.array(z.number().finite()).min(1).max(12),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('fraction'),
+    num: z.number().int().min(0).max(12),
+    den: z.number().int().min(1).max(12),
+    style: z.enum(['bar', 'circle']).optional().transform((v) => v ?? 'bar'),
+    title: capText.optional(),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('geometry'),
+    kind: z.enum(['triangle', 'rectangle', 'circle', 'angle', 'cube', 'prism', 'cylinder']),
+    title: capText.optional(),
+    labels: z.array(capText).max(3).optional().transform((v) => v ?? []),
+    angles: z.array(z.number().finite().min(0).max(180)).max(3).optional().transform((v) => v ?? []),
+    right: z.boolean().optional(),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('infographic'),
+    kind: z.enum(['steps', 'cycle', 'vs', 'timeline', 'facts', 'stat', 'didYouKnow']),
+    title: capText.optional(),
+    items: z.array(capText).max(8).optional().transform((v) => v ?? []),
+    headers: z.array(capText).max(2).optional().transform((v) => v ?? []),
+    rows: z.array(z.array(capText).max(2)).max(6).optional().transform((v) => v ?? []),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('quiz'),
+    question: z.string().trim().min(3).max(200),
+    choices: z.array(capText).min(2).max(4),
+    answer: z.union([z.number().int().min(0).max(4), z.string().trim().min(1).max(40)]).optional(),
+    ...footprint,
+  }),
+  // An illustrated, animated scene from the library: a known id and simple parameters only.
+  z.object({
+    type: z.literal('scene'),
+    scene: z.string().trim().min(1).max(40).refine((id) => sceneSpec(id) !== undefined, 'unknown scene'),
+    params: z.record(z.string().max(40), z.union([z.string().max(600), z.number().finite(), z.boolean()])).optional(),
+    caption: shortText.optional(),
+    ...footprint,
+    id: elementId.optional(),
+  }),
+  // A small model-written svg. It must pass the strict sanitizer (shapes and text only, no scripts or links).
+  z.object({
+    type: z.literal('svg'),
+    svg: z.string().min(20).max(SVG_MAX_CHARS).refine((s) => svgProblem(s) === null, 'unsafe or invalid svg'),
+    preset: z.enum(SVG_PRESETS).optional(),
+    caption: shortText.optional(),
+    ...footprint,
     id: elementId.optional(),
   }),
 
@@ -219,6 +315,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('camera.zoom'), zoom: z.number().finite().min(0.1).max(4) }),
   z.object({ type: z.literal('camera.pan'), dx: delta, dy: delta }),
   z.object({ type: z.literal('camera.fit'), region: looseRegion }),
+  CanvasActionSchema,
 ]);
 
 export type AgentAction = z.infer<typeof AgentAction>;

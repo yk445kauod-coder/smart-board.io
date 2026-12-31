@@ -1,5 +1,6 @@
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardDoc, type BoardElement, type BoardSlide } from '../../shared/board/model';
 import { slideFileName, slidePages } from './exportSlides';
+import { richToPlainText } from '../../services/ai/teacherAgent/richtext/plainText';
 
 const FONT = 'IBM Plex Sans Arabic, Cairo, Tahoma, sans-serif';
 const XML: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
@@ -94,7 +95,7 @@ function elementSvg(element: BoardElement): string {
       return `<polyline points="${points}" fill="none" stroke="${element.color}" stroke-width="${num(element.width)}" stroke-linecap="round" stroke-linejoin="round"${opacity} />`;
     }
     case 'text':
-      return textBlock(element.text, element.x, element.y, element.w, element.fontSize, element.color, {
+      return textBlock(richToPlainText(element.text, (element as { format?: unknown }).format), element.x, element.y, element.w, element.fontSize, element.color, {
         bold: element.bold,
         align: element.align,
       });
@@ -121,7 +122,7 @@ function elementSvg(element: BoardElement): string {
     case 'sticky':
       return [
         `<rect x="${num(element.x)}" y="${num(element.y)}" width="${num(element.w)}" height="${num(element.h)}" rx="8" fill="${element.color}" stroke="#d6c98a" stroke-width="1" />`,
-        textBlock(element.text, element.x + 14, element.y + 14, Math.max(20, element.w - 28), element.fontSize, element.textColor),
+        textBlock(richToPlainText(element.text, (element as { format?: unknown }).format), element.x + 14, element.y + 14, Math.max(20, element.w - 28), element.fontSize, element.textColor),
       ].join('');
     case 'tool':
       return card(element.x, element.y, element.w, element.h, '#ecfeff', '#0891b2', element.title, element.tool === 'atlas' ? 'أطلس' : 'مختبر العلوم');

@@ -13,6 +13,7 @@ import type { Node, Edge } from 'reactflow';
 import { getStroke } from 'perfect-freehand';
 import { ToolType, ElementData, BoardTheme } from '../types';
 import { THEMES } from '../data/themes';
+import { SceneNode } from '../services/ai/teacherAgent/scenes/SceneNode';
 import { 
   NoteNode, 
   ListNode, 
@@ -35,11 +36,14 @@ import {
   AtlasNode,
   PeriodicNode
 } from './BoardElements';
+import { canvasNodeTypes } from '../services/ai/teacherAgent/canvas/CanvasNodes';
 
 const nodeTypes = {
+  ...canvasNodeTypes,
   note: NoteNode,
   list: ListNode,
   image: ImageNode,
+  scene: SceneNode,
   wordArt: WordArtNode,
   shape: ShapeNode,
   code: CodeNode,
@@ -82,8 +86,10 @@ interface SmartBoardProps {
   onUserViewportMove?: () => void;
 }
 
-const BOARD_WIDTH = 1600;
-const BOARD_HEIGHT = 900;
+import { slideSize } from '../services/ai/teacherAgent/layout';
+// The page on screen: the 1600x900 slide, or the one-column phone page (set once when the board loads).
+const BOARD_WIDTH = slideSize().w;
+const BOARD_HEIGHT = slideSize().h;
 
 // Helper: Convert stroke points to SVG path
 const getSvgPathFromStroke = (stroke: any[]) => {

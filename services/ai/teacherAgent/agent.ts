@@ -3,13 +3,15 @@ import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
 import { askApiChat, askApiChatStream } from '../assistant';
-import { parseAgentReply, extractJsonObject } from './schema';
+import { parseAgentReply, extractJsonObject, type AgentAction } from './schema';
 import { applyAgentActions, nodeRect, type AgentBoard, type AgentNode, type ApplyResult } from './executor';
 import { buildTeacherMaterial } from './material';
 import { capBudget, checkDestructive, isExplicitClearRequest } from './guards';
 import { resolveImages, type ImageResolver } from './images';
 import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
 import type { CameraStep, ScreenSize, Viewport } from './camera';
+import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
+import { fitLessonPages, fitPromptLines, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
 
 /**
  * The one central AI Teacher agent. It reads a compact summary of the board,
@@ -46,6 +48,8 @@ export interface AgentTurnInput {
   resolveImage?: ImageResolver;
   /** Current view, so the model knows which part of the slide is on screen. */
   view?: AgentView;
+  /** A lesson page: pictures first, cards only as a takeaway, and a scene is always added. */
+  visualPage?: boolean;
 }
 
 export interface AgentTurnResult {
@@ -64,6 +68,8 @@ export interface AgentTurnResult {
    * not board state: they never enter undo history.
    */
   camera?: CameraStep[];
+  /** Lesson pages only: the actions for new pages that the page caps pushed out, in order. */
+  overflow?: AgentAction[][];
 }
 
 export const AGENT_TIMEOUT_MS = 50_000;
@@ -127,7 +133,7 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60, 
   const rects = boxes.map((b) => b.rect);
   const free = FREE_REGION_CANDIDATES.filter((name) => !rects.some((r) => collides(regionRect(name), r, 0)));
   const below = regionRect('below', rects);
-  const parts = free.map((name) => name);
+  const parts: string[] = free.map((name) => name);
   if (below.h >= 120) parts.push(`below (y from ${Math.round(below.y)})`);
   lines.push(isAr
     ? `مساحات فاضية: ${parts.length ? parts.join(', ') : 'لا يوجد'}.`
@@ -136,6 +142,9 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60, 
 }
 
 export type MaterialState = 'none' | 'matched' | 'nomatch';
+
+/** Character budget for the agent system prompt (about 1000 tokens), so small-context models still fit. */
+export const SYSTEM_PROMPT_BUDGET_CHARS = 4200;
 
 export function buildAgentSystem(context: AgentContext, material: MaterialState = 'none'): string {
   const isAr = isArabic(context.language);
@@ -151,14 +160,16 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'text {text, region} | note {text, region} | shape {shape: rect|ellipse|triangle|diamond, label, region}',
     'arrow {x1, y1, x2, y2} | card {kind: title|concept|definition|example|steps|bullets|summary, title, body, items, region}',
     'flow {nodes: [{id, label}], edges: [{from, to}]} | mindMap {center, branches: [{label, children}]}',
-    'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step}',
+    'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step} | formula {tex} | solve {steps, notes} | plot {fns, xRange, yRange, points} | chart {kind, labels, values} | fraction {num, den} | geometry {kind, labels, angles} | infographic {kind, items, headers, rows} | quiz {question, choices, answer} | image {description, caption, frame}',
     'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
+    ...scenePromptLines(),
     'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
     'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
     'Rules:',
-    '- A lesson page: a title card, then one card per point (concept, definition, example, steps or bullets), and a summary card on the last page. A card body is at most 40 words and at most 6 items.',
+    '- Lesson pages are pictures first: one scene, flow, mindMap, graph or diagram per idea, with short labels (max 6 words each). Cards only for the page title and one takeaway strip. Body text on a page: at most 25 words in total.',
     '- Teach concrete facts, definitions and worked examples, not general praise.',
+    '- Text and notes can use Markdown and LaTeX: **bold**, lists, $x^2$, $$\\frac{a}{b}$$, \\ce{H2O}.',
     '- To change or remove something already on the board, use its id from the board summary. Never duplicate it. An element marked group=yes moves or deletes with its group.',
     '- Delete at most 4 elements in one reply. At most 25 actions. One diagram per idea, at most 2 pictures.',
     '- Camera actions only to point at something specific.',
@@ -169,7 +180,8 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
   } else if (material === 'nomatch') {
     lines.push('- The teacher has uploaded files, but none of them matched this request. Do not claim the files say anything about it; answer from general knowledge and say so briefly.');
   }
-  return lines.filter(Boolean).join('\n');
+  // The whole system prompt has a character budget; the core rules come first and are kept.
+  return fitPromptLines(lines.filter(Boolean), SYSTEM_PROMPT_BUDGET_CHARS).join('\n');
 }
 
 export function buildAgentUser(message: string, summary: string, materialBlock = ''): string {
@@ -279,7 +291,13 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   if (reply.malformed || extractJsonObject(text) === null) return unchanged('malformed');
 
   const budget = capBudget(reply.actions);
-  const actions = budget.actions;
+  // Lesson pages are reshaped first: cards become a process or mind map, body text is cut to one page budget.
+  // Over the page caps (pictures, body words), the extra actions go to new pages, never smaller type.
+  const shapedPages = input.visualPage ? fitLessonPages(budget.actions, isAr) : [budget.actions];
+  const shaped = shapedPages[0] ?? [];
+  // When the model drew no picture, a scene that matches the lesson words is added (a generic one on lesson pages), so the page is never bare text.
+  const actions = fallbackSceneAction(shaped, `${input.message} ${reply.explanation}`, isAr, input.visualPage === true);
+  const overflow = shapedPages.slice(1).map((p) => fallbackSceneAction(p, `${input.message} ${reply.explanation}`, isAr, true));
   const dropped = reply.dropped + budget.dropped;
   const sources = material?.sources ?? [];
 
@@ -323,6 +341,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       skipped: result.skipped.length,
       sources,
       camera: result.camera,
+      overflow,
     };
   } catch {
     return unchanged('full', dropped);
@@ -414,7 +433,13 @@ export async function runLessonPlan(
     onStep?.(i, plan.pages.length);
     const isLast = i === plan.pages.length - 1;
     const pageMessage = buildPageMessage(plan, i);
-    const step = await runAgentTurn({ ...input, message: pageMessage, board: working });
+    let step = await runAgentTurn({ ...input, message: pageMessage, board: working, visualPage: true });
+    // One repair for a text-only page: the same page is asked again, with the picture rule repeated.
+    if (step.ok && step.applied > 0 && !scorePageVisuals(step.board.pages[step.board.active]).pass) {
+      const retry = await runAgentTurn({ ...input, message: `${pageMessage} ${VISUAL_REPAIR_LINE}`, board: working, visualPage: true });
+      const before = scorePageVisuals(step.board.pages[step.board.active]).visualShare;
+      if (retry.ok && retry.applied > 0 && scorePageVisuals(retry.board.pages[retry.board.active]).visualShare > before) step = retry;
+    }
     if (!step.ok) {
       stopped = { pageNo: i + 1, reason: isAr ? 'تعذّر بناء هذه الصفحة' : 'Could not build this page' };
       break;
@@ -429,6 +454,16 @@ export async function runLessonPlan(
     camera = step.camera ?? [];
     builtPages += 1;
     onPage?.({ ...step, ok: true, explanation: '', board: working, camera });
+    // What the page caps pushed out is built on a new page right after, so nothing shrinks to fit.
+    for (const extra of step.overflow ?? []) {
+      if (extra.length === 0) continue;
+      const title = `${page.title} (${isAr ? 'تابع' : 'cont.'})`;
+      const next = applyAgentActions(working, [{ type: 'addPage', title } as AgentAction, ...extra], { isAr });
+      working = next.board;
+      applied += next.applied;
+      camera = next.camera ?? camera;
+      onPage?.({ ...step, ok: true, explanation: '', board: working, camera, overflow: [] });
+    }
   }
 
   // Page 1 failing leaves nothing usable: report it and change nothing.
