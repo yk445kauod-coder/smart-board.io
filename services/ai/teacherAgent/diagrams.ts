@@ -107,7 +107,51 @@ export interface MindMapInput {
   branches: Array<{ label: string; children?: string[] }>;
 }
 
-export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: boolean): DiagramLayout {
+/**
+ * Narrow (phone) mind map: the centre label on top, then one row per branch: the branch label on
+ * the left and its children stacked on the right. Labels wrap inside the width and never shrink
+ * below LABEL_MIN. Children and branches that do not fit the height are dropped, last first.
+ */
+function layoutMindMapStacked(input: MindMapInput, w: number, h: number): DiagramLayout {
+  const pieces: Piece[] = [];
+  const pad = 8;
+  const gap = 10;
+  const innerW = w - 2 * pad;
+  const centre = clampLabel(input.center, 60);
+  const cH = estimateTextHeight(centre, innerW - 24, LABEL_MIN) + 24;
+  pieces.push(box(pad, pad, innerW, cH, ACCENT, 'ellipse'));
+  pieces.push(labelIn(pad, pad, innerW, cH, centre, LABEL_MIN, '#ffffff'));
+  const bw = Math.floor(innerW * 0.42);
+  const childX = pad + bw + 14;
+  const cw = w - pad - childX;
+  const stack = (list: Array<{ th: number }>): number => list.reduce((sum, c) => sum + c.th, 0) + gap * Math.max(0, list.length - 1);
+  let y = pad + cH + 18;
+  for (const branch of input.branches.slice(0, 8)) {
+    const label = clampLabel(branch.label, 60);
+    const bh = estimateTextHeight(label, bw - 24, LABEL_MIN) + 16;
+    let kids = (branch.children ?? []).slice(0, 3).map((child) => {
+      const text = clampLabel(child, 60);
+      return { text, th: estimateTextHeight(text, cw, LABEL_MIN) };
+    });
+    const rowHeight = (): number => Math.max(bh, stack(kids));
+    while (kids.length > 0 && y + rowHeight() > h - pad) kids = kids.slice(0, -1);
+    if (y + rowHeight() > h - pad) break;
+    const rh = rowHeight();
+    const by = y + (rh - bh) / 2;
+    pieces.push(box(pad, by, bw, bh, PALE));
+    pieces.push(labelIn(pad, by, bw, bh, label, LABEL_MIN, INK));
+    let top = y + (rh - stack(kids)) / 2;
+    for (const kid of kids) {
+      pieces.push({ kind: 'text', x: childX, y: top, w: cw, text: kid.text, fontSize: LABEL_MIN, color: INK });
+      top += kid.th + gap;
+    }
+    y += rh + gap;
+  }
+  return { pieces, w, h };
+}
+
+export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: boolean, narrow = false): DiagramLayout {
+  if (narrow) return layoutMindMapStacked(input, w, h);
   const pieces: Piece[] = [];
   const cx = w / 2;
   const cy = h / 2;

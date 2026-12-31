@@ -33,6 +33,7 @@ import {
   type Rect,
   type RegionName,
 } from './layout';
+import { isNarrowBoard, slideMargin, slideSize } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
 import { iconDataUrl } from './icons';
 import { chooseTemplate, regionForCard, type PageTemplate } from './templates';
@@ -407,10 +408,14 @@ export function applyAgentActions(
     layoutFn: (w: number, h: number) => DiagramLayout,
   ): void => {
     const def = DIAGRAM_SIZE[kind] ?? { w: 1000, h: 600 };
-    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
-    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
+    const narrow = isNarrowBoard();
+    const page = slideSize();
+    const margin = slideMargin();
+    // On the narrow page a diagram takes the whole column width; only its height steps down.
+    const w = narrow ? page.w - 2 * margin : Math.min(request.w ?? def.w, page.w - 2 * margin);
+    const h = Math.min(request.h ?? def.h, page.h - 2 * margin);
     // A diagram that does not fit the free room is scaled down (its layout is redrawn at the smaller size).
-    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: narrow ? w : Math.round(w * s), h: Math.round(h * s) }));
     const { rect: box } = placeFitting(sizes, request);
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
   };
@@ -418,9 +423,12 @@ export function applyAgentActions(
   /** Visual teaching element: one SVG picture, shrunk in steps until it fits the free room. */
   const placeVisual = (visual: VisualAction, request: { x?: number; y?: number; w?: number; h?: number; region?: RegionName }): void => {
     const def = preferredSize(visual);
-    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
-    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
-    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const narrow = isNarrowBoard();
+    const page = slideSize();
+    const margin = slideMargin();
+    const w = narrow ? page.w - 2 * margin : Math.min(request.w ?? def.w, page.w - 2 * margin);
+    const h = Math.min(request.h ?? def.h, page.h - 2 * margin);
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: narrow ? w : Math.round(w * s), h: Math.round(h * s) }));
     const { rect: box } = placeFitting(sizes, request);
     const node = pushNode({
       id: newId(),
@@ -796,7 +804,7 @@ export function applyAgentActions(
         break;
       }
       case 'mindMap': {
-        placeDiagram('mindMap', action, (w, h) => layoutMindMap(action, w, h, isAr));
+        placeDiagram('mindMap', action, (w, h) => layoutMindMap(action, w, h, isAr, isNarrowBoard()));
         break;
       }
       case 'process': {

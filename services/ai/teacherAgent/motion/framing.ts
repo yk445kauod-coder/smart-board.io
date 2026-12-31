@@ -4,7 +4,7 @@
  * toolbar and the AI dock panel (right, from 1280px wide) or the bottom sheet (narrower screens),
  * with padding on every side. The zoom is kept in a readable range and a block is never cropped.
  */
-import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, type Rect } from '../layout';
+import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, slideMargin, slideSize, type Rect } from '../layout';
 import { MAX_ZOOM, MIN_ZOOM, PHONE_MIN_ZOOM, type ScreenSize, type Viewport } from '../camera';
 import { getShellLayout, type AgentPlacement } from '../../../../components/shell/boardInsets';
 
@@ -26,6 +26,13 @@ export const PHONE_CLOSE_MIN_ZOOM = PHONE_BODY_MIN_PX / PHONE_BODY_WORLD_PX;
 export const SHEET_RATIO = 0.42;
 /** Share of the screen height the phone sheet covers while a lesson builds (a collapsed peek). */
 export const SHEET_PEEK_RATIO = 0.2;
+
+/** The page frame of the board on screen: the desktop slide, or the narrow phone column. */
+export function slideFrame(): Rect {
+  const size = slideSize();
+  const m = slideMargin();
+  return { x: m, y: m, w: size.w - 2 * m, h: size.h - 2 * m };
+}
 
 export interface Insets {
   top: number;
@@ -113,7 +120,7 @@ export function frameRect(
 
 /** The establishing (wide) shot: the whole slide, fitted with the same insets. */
 export function wideFrame(screen: ScreenSize, insets: Insets): Viewport {
-  return frameRect(SLIDE_FRAME, screen, insets, { min: 0, max: MAX_ZOOM }, WIDE_PAD);
+  return frameRect(slideFrame(), screen, insets, { min: 0, max: MAX_ZOOM }, WIDE_PAD);
 }
 
 /** Zoom reading level of a shot: true when the block is shown at a readable close-up. */
