@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
 import { Icon } from './components/Icon';
 import SmartBoard from './components/Board';
 import Chat from './components/Chat';
@@ -27,7 +27,16 @@ import { defaultInk, THEME_LIST } from './data/themes';
 import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
-import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep } from './services/ai/teacherAgent/camera';
+import { userIsMoving, type CameraStep, type Viewport } from './services/ai/teacherAgent/camera';
+import { insetsFor } from './services/ai/teacherAgent/motion/framing';
+import { planTour } from './services/ai/teacherAgent/motion/shots';
+import { BoardTracker, runShots, type BatchInfo } from './services/ai/teacherAgent/motion/runner';
+import { planReplay, type ReplayPlan } from './services/ai/teacherAgent/motion/replay';
+import { hidePointer, markEntrance, movePointer, pulseNode, setSpotlight } from './services/ai/teacherAgent/motion/pointer';
+import { initialPlayer, nextSpeed, reducePlayer, type CameraMode } from './services/ai/teacherAgent/motion/playback';
+import { prefersReducedMotion } from './services/ai/teacherAgent/motion/entrance';
+import PlaybackBar from './services/ai/teacherAgent/motion/PlaybackBar';
+import './services/ai/teacherAgent/motion/motion.css';
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { imageLoads } from './services/ai/teacherAgent/images';
@@ -56,7 +65,9 @@ const AppContent: React.FC = () => {
   const { screenToFlowPosition, getNodes, getViewport, setViewport } = useReactFlow();
   // Last time the member moved the board by hand. The camera stays still for a few seconds after that.
   const lastUserMoveAt = useRef<number | null>(null);
-  const handleUserViewportMove = useCallback(() => { lastUserMoveAt.current = Date.now(); }, []);
+  // Set once the replay exists (below): a member's own move pauses a playing lesson.
+  const pauseReplayRef = useRef<() => void>(() => {});
+  const handleUserViewportMove = useCallback(() => { lastUserMoveAt.current = Date.now(); pauseReplayRef.current(); }, []);
   // What the member sees now, in pixels and in board units (for the teacher's view of the slide).
   const readView = useCallback(() => {
     const el = document.querySelector('.react-flow') as HTMLElement | null;
@@ -66,30 +77,173 @@ const AppContent: React.FC = () => {
   }, [getViewport]);
   // Cursor swarm: an overlay that "draws" the AI Teacher's new elements. It only masks the DOM, never the state.
   const { controller: swarm, canvasRef: swarmCanvasRef, containerRef: boardBoxRef } = useCursorSwarm(getViewport);
-  // Camera moves are separate from board edits: they are not undo steps. Skipped while the member is moving the board.
-  // A camera tour visits its steps one after another: each visit is an animated move, with a short pause.
-  // A new tour cancels the one still running. Each visit is checked again, so a member's own move stops the tour.
-  const tourTimers = useRef<number[]>([]);
+  // Camera direction. The AI Teacher's camera works like a film director: each batch becomes a shot list
+  // (a wide establishing shot, a push-in on what was written, an eased pan, a pull-back to the wide view).
+  // Full slide mode keeps the wide shot and moves only the pointer and the spotlight. Camera moves never touch
+  // board data or the undo history. A member's own move stops the tour at once.
+  const cameraModeRef = useRef<CameraMode>('cinematic');
+  const aiOpenRef = useRef(false);
+  const cancelTourRef = useRef<(() => void) | null>(null);
+  const lastBatchRef = useRef<BatchInfo | null>(null);
+  const boardTracker = useRef(new BoardTracker());
+  const [player, dispatchPlayer] = useReducer(reducePlayer, initialPlayer);
+  const playerRef = useRef(player);
+  playerRef.current = player;
+  const replayRef = useRef<ReplayPlan | null>(null);
+  const clockRef = useRef<{ startedAt: number; from: number; speed: number } | null>(null);
+  const resumeMsRef = useRef(0);
+
+  const boardRoot = (): HTMLElement | null => document.querySelector('.react-flow') as HTMLElement | null;
+  function replayPosition(): number {
+    const c = clockRef.current;
+    return c ? c.from + (performance.now() - c.startedAt) * c.speed : resumeMsRef.current;
+  }
+  const tourHooks = useCallback(() => ({
+    read: () => getViewport(),
+    apply: (v: Viewport) => setViewport(v, { duration: 0 }),
+    pointer: (f: { x: number; y: number }, v: Viewport, ms: number) => { const el = boardRoot(); if (el) movePointer(el, f, v, ms); },
+    pointerOff: () => { const el = boardRoot(); if (el) hidePointer(el); },
+    isBlocked: () => userIsMoving(lastUserMoveAt.current, Date.now()),
+  }), [getViewport, setViewport]);
+  const stopTour = useCallback(() => {
+    cancelTourRef.current?.();
+    cancelTourRef.current = null;
+    clockRef.current = null;
+    const el = boardRoot();
+    if (el) { setSpotlight(el, null); hidePointer(el); }
+  }, []);
+  const pauseReplay = useCallback(() => {
+    if (!clockRef.current) return;
+    resumeMsRef.current = replayPosition();
+    stopTour();
+    dispatchPlayer({ type: 'pause' });
+  }, [stopTour]);
+  pauseReplayRef.current = pauseReplay;
+
+  // After a chat turn or a lesson page is written: the camera tours what is new.
   const runCamera = useCallback((steps: CameraStep[]) => {
-    tourTimers.current.forEach((t) => window.clearTimeout(t));
-    tourTimers.current = [];
+    const batch = lastBatchRef.current;
+    lastBatchRef.current = null;
+    pauseReplay();
+    stopTour();
     if (steps.length === 0 || userIsMoving(lastUserMoveAt.current, Date.now())) return;
-    const view = readView();
-    if (!view) return;
-    const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const duration = animationDuration(reduced);
-    let start = view.viewport;
-    steps.forEach((step, i) => {
-      start = applyCameraSteps(start, [step], view.screen);
-      const target = start;
-      const delay = i * (duration + TOUR_PAUSE_MS);
-      const timer = window.setTimeout(() => {
-        if (userIsMoving(lastUserMoveAt.current, Date.now())) return;
-        setViewport(target, { duration });
-      }, delay);
-      tourTimers.current.push(timer);
+    const v = readView();
+    if (!v) return;
+    const shots = planTour({
+      steps,
+      start: v.viewport,
+      screen: v.screen,
+      insets: insetsFor(v.screen, aiOpenRef.current),
+      establish: !!batch?.startsPage,
+      cinematic: cameraModeRef.current === 'cinematic',
+      reduced: prefersReducedMotion(),
     });
-  }, [readView, setViewport]);
+    if (shots.length === 0) return;
+    cancelTourRef.current = runShots(shots, { ...tourHooks(), speed: 1 });
+  }, [readView, pauseReplay, stopTour, tourHooks]);
+
+  // Lesson replay (Run Board): the current page's cards, in card order, are replayed with the same camera.
+  function loadPlan(plan: ReplayPlan, beat: number): void {
+    replayRef.current = plan;
+    dispatchPlayer({ type: 'load', beatMs: plan.beatMs });
+    dispatchPlayer({ type: 'seek', beat });
+  }
+  const buildReplay = useCallback((): ReplayPlan | null => {
+    const v = readView();
+    if (!v) return null;
+    const items = getNodes().map((n) => {
+      const data = n.data as { type?: unknown } | undefined;
+      const style = (n.style ?? {}) as { width?: number; height?: number };
+      return {
+        id: n.id,
+        kind: typeof data?.type === 'string' ? data.type : undefined,
+        rect: { x: n.position.x, y: n.position.y, w: n.width ?? style.width ?? 200, h: n.height ?? style.height ?? 120 },
+      };
+    });
+    return planReplay({
+      items,
+      start: v.viewport,
+      screen: v.screen,
+      insets: insetsFor(v.screen, aiOpenRef.current),
+      cinematic: cameraModeRef.current === 'cinematic',
+      reduced: prefersReducedMotion(),
+    });
+  }, [readView, getNodes]);
+  const startReplay = useCallback((fromMs: number, speed: number) => {
+    const plan = replayRef.current;
+    if (!plan) return;
+    stopTour();
+    clockRef.current = { startedAt: performance.now(), from: fromMs, speed };
+    dispatchPlayer({ type: 'play' });
+    cancelTourRef.current = runShots(plan.shots, {
+      ...tourHooks(),
+      speed,
+      fromMs,
+      onShot: (index) => {
+        const beat = plan.shotBeat[index];
+        dispatchPlayer({ type: 'seek', beat });
+        const el = boardRoot();
+        if (el) {
+          setSpotlight(el, plan.beatIds[beat] ?? null);
+          const id = plan.shotId[index];
+          if (id) pulseNode(el, id);
+        }
+      },
+      onEnd: () => {
+        clockRef.current = null;
+        cancelTourRef.current = null;
+        resumeMsRef.current = 0;
+        const el = boardRoot();
+        if (el) { setSpotlight(el, null); hidePointer(el); }
+        dispatchPlayer({ type: 'end' });
+      },
+    });
+  }, [stopTour, tourHooks]);
+  const togglePlay = useCallback(() => {
+    const status = playerRef.current.status;
+    if (status === 'playing') { pauseReplay(); return; }
+    if (replayRef.current && status !== 'ended') { startReplay(resumeMsRef.current, playerRef.current.speed); return; }
+    const plan = buildReplay();
+    if (!plan || plan.shots.length === 0) return;
+    loadPlan(plan, 0);
+    resumeMsRef.current = 0;
+    startReplay(0, playerRef.current.speed);
+  }, [pauseReplay, startReplay, buildReplay]);
+  const skipBeat = useCallback((by: 1 | -1) => {
+    const plan = replayRef.current;
+    if (!plan) return;
+    const target = Math.min(plan.beatStart.length - 1, Math.max(0, playerRef.current.beat + by));
+    const at = plan.beatStart[target] ?? 0;
+    resumeMsRef.current = at;
+    if (playerRef.current.status === 'playing') startReplay(at, playerRef.current.speed);
+    else dispatchPlayer({ type: 'seek', beat: target });
+  }, [startReplay]);
+  const restartReplay = useCallback(() => {
+    const plan = buildReplay();
+    if (!plan || plan.shots.length === 0) return;
+    stopTour();
+    loadPlan(plan, 0);
+    resumeMsRef.current = 0;
+    startReplay(0, playerRef.current.speed);
+  }, [buildReplay, stopTour, startReplay]);
+  const setCameraMode = useCallback((mode: CameraMode) => {
+    cameraModeRef.current = mode;
+    dispatchPlayer({ type: 'setCamera', mode });
+    if (!replayRef.current) return;
+    const wasPlaying = playerRef.current.status === 'playing';
+    const beat = playerRef.current.beat;
+    const plan = buildReplay();
+    if (!plan) return;
+    pauseReplay();
+    loadPlan(plan, beat);
+    resumeMsRef.current = plan.beatStart[beat] ?? 0;
+    if (wasPlaying) startReplay(resumeMsRef.current, playerRef.current.speed);
+  }, [buildReplay, pauseReplay, startReplay]);
+  const cycleSpeed = useCallback(() => {
+    const next = nextSpeed(playerRef.current.speed);
+    dispatchPlayer({ type: 'setSpeed', speed: next });
+    if (clockRef.current) startReplay(replayPosition(), next);
+  }, [startReplay]);
 
   // App State
   const [activeTool, setActiveTool] = useState<ToolType>('pointer');
@@ -129,10 +283,15 @@ const AppContent: React.FC = () => {
   const [isVisualizeModalOpen, setIsVisualizeModalOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  aiOpenRef.current = isChatOpen;
   const [isCloudOpen, setIsCloudOpen] = useState(false);
   const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isRunning, setIsRunning] = useState(false);
+  // Leaving Run Board stops any lesson replay and clears the spotlight.
+  useEffect(() => {
+    if (!isRunning) { pauseReplayRef.current(); stopTour(); }
+  }, [isRunning, stopTour]);
 
   // Setup Screen State
   const [customSubjects, setCustomSubjects] = useState<string[]>(['Mathematics', 'Physics', 'History', 'Biology', 'Literature', 'Programming']);
@@ -904,6 +1063,10 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
   // One batch = one setNodes + one setEdges in the same tick, so undo reverts the whole batch.
   // A batch that adds pages turns the board into slides; undo history restarts there (stated limitation).
   const applyAgentBoard = useCallback((next: AgentBoard) => {
+    // What is new on this page animates in; the camera that follows opens on a wide shot when a page starts.
+    const batch = boardTracker.current.take(next, getNodes().map((n) => n.id));
+    lastBatchRef.current = batch;
+    requestAnimationFrame(() => { const el = boardRoot(); if (el && batch.fresh.length) markEntrance(el, batch.fresh); });
     const active = next.pages[next.active];
     const previousPageCount = boardMode === 'slides' && slides.length > 0 ? slides.length : 1;
     const prevIds = new Set(agentNodesRef.current.map((n) => n.id));
@@ -1261,6 +1424,21 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               <Icon name="radio_button_checked" className="text-red-500 ms-fill" />
               <span className="text-sm font-semibold text-on-surface">{settings.topic || settings.subject || 'Board'}</span>
             </div>
+          </div>
+          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50">
+            <PlaybackBar
+              status={player.status}
+              beat={player.beat}
+              beatCount={player.beatMs.length}
+              speed={player.speed}
+              camera={player.camera}
+              isAr={isAr}
+              onToggle={togglePlay}
+              onSkip={skipBeat}
+              onRestart={restartReplay}
+              onCycleSpeed={cycleSpeed}
+              onSetCamera={setCameraMode}
+            />
           </div>
           <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3">
             {boardMode === 'slides' && slides.length > 1 && (

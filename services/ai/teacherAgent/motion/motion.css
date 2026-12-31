@@ -1,0 +1,70 @@
+/* AI Teacher motion: entrances, pointer, spotlight, pulse. Animations use the individual
+   `translate` and `scale` properties, never `transform`, because React Flow positions nodes with transform. */
+
+.sb-teacher-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ef4444 0 38%, rgba(239, 68, 68, 0.35) 40% 100%);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 30;
+  transition-property: transform, opacity;
+  transition-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  transition-duration: 700ms;
+}
+.sb-teacher-pointer.is-on { opacity: 1; }
+
+.sb-spotlight .react-flow__node { transition: opacity 400ms ease; }
+.sb-spotlight .react-flow__node:not(.sb-focus) { opacity: 0.35; }
+.sb-spotlight .react-flow__node.sb-focus { opacity: 1; }
+
+.react-flow__node.sb-pulse::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 14px;
+  pointer-events: none;
+  animation: sb-pulse 900ms ease-out 2;
+}
+@keyframes sb-pulse {
+  from { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.85); }
+  to { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+}
+
+.react-flow__node.sb-enter-write {
+  animation: sb-write var(--sb-enter-ms, 520ms) cubic-bezier(0.45, 0, 0.55, 1) var(--sb-enter-delay, 0ms) both;
+}
+.react-flow__node.sb-enter-draw {
+  animation: sb-write var(--sb-enter-ms, 460ms) linear var(--sb-enter-delay, 0ms) both;
+}
+@keyframes sb-write {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.react-flow__node.sb-enter-slide {
+  animation: sb-slide var(--sb-enter-ms, 420ms) cubic-bezier(0.2, 0.7, 0.2, 1) var(--sb-enter-delay, 0ms) both;
+}
+@keyframes sb-slide {
+  from { opacity: 0; translate: 0 18px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.react-flow__node.sb-enter-scale {
+  animation: sb-scale var(--sb-enter-ms, 560ms) cubic-bezier(0.2, 0.7, 0.2, 1) var(--sb-enter-delay, 0ms) both;
+}
+@keyframes sb-scale {
+  from { opacity: 0; scale: 0.9; }
+  to { opacity: 1; scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-teacher-pointer { transition: none !important; }
+  .sb-spotlight .react-flow__node { transition: none !important; }
+  .react-flow__node.sb-pulse::after { animation: none !important; }
+  .react-flow__node[class*='sb-enter-'] { animation: none !important; }
+}
