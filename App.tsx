@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef, useReducer } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useReducer, useMemo } from 'react';
 import { Icon } from './components/Icon';
 import SmartBoard from './components/Board';
 import Chat from './components/Chat';
@@ -52,13 +52,8 @@ import { registerBoardSafeInsets } from './services/ai/teacherAgent/boardInsets'
 import { AgentFxLayer, AgentReturnChip } from './components/AgentFxLayer';
 import { playMotions } from './services/ai/teacherAgent/mograph/runner';
 import type { MotionRequest } from './services/ai/teacherAgent/mograph/motion';
+import { createEffectsScheduler } from './services/ai/teacherAgent/effectsScheduler';
 
-// Motion requests play over the board once its nodes are drawn: a short beat after the board is applied.
-const runMotions = (requests: MotionRequest[]): void => {
-  const board = document.querySelector('.react-flow') as HTMLElement | null;
-  if (!board) return;
-  window.setTimeout(() => playMotions(requests, board), 160);
-};
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { imageLoads } from './services/ai/teacherAgent/images';
@@ -97,7 +92,6 @@ const AppContent: React.FC = () => {
   const tourTimers = useRef<number[]>([]);
   const tourUntil = useRef(0);
   const lastTourSteps = useRef<CameraStep[]>([]);
-  const beatCancel = useRef<(() => void) | null>(null);
   const [returnChip, setReturnChip] = useState(false);
   // The teacher's tour and effects run from the one safe-insets registration point (boardInsets).
   useEffect(() => { registerBoardSafeInsets(); }, []);
@@ -351,23 +345,20 @@ const AppContent: React.FC = () => {
     lastUserMoveAt.current = null;
     runCamera(lastTourSteps.current);
   }, [runCamera]);
-  // Effects paint over the board. Effects with no element of their own point at the elements this turn just made.
-  const playAgentBeats = useCallback((beats: FxBeat[] | undefined, newIds: string[]) => {
-    beatCancel.current?.();
-    beatCancel.current = null;
-    if (!beats?.length) return;
-    let k = 0;
-    const withTargets = beats.map((beat) => ({
-      ...beat,
-      effects: beat.effects.map((e) => (e.target || e.rect || newIds.length === 0 ? e : { ...e, target: newIds[k++ % newIds.length] })),
-    }));
-    const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    // A short wait lets React paint the new elements before the effects look for them.
-    const wait = window.setTimeout(() => {
-      beatCancel.current = scheduleBeats(withTargets, { reducedMotion: reduced, bus: agentFx });
-    }, 160);
-    beatCancel.current = () => window.clearTimeout(wait);
-  }, []);
+  // One scheduler for each turn: camera, effects beats and mograph motions all go through it (see effectsScheduler.ts).
+  const fxScheduler = useMemo(() => createEffectsScheduler({
+    reduced: () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  }), []);
+  const playTurnFx = useCallback((turn: { camera?: CameraStep[]; beats?: FxBeat[]; motions?: MotionRequest[] }, newIds: string[]) => {
+    fxScheduler.play({
+      camera: turn.camera?.length ? () => { runCamera(turn.camera!); return null; } : undefined,
+      beats: turn.beats,
+      motions: turn.motions?.length ? (reduced) => {
+        const board = document.querySelector('.react-flow') as HTMLElement | null;
+        return board ? playMotions(turn.motions!, board, { reducedMotion: reduced }) : null;
+      } : undefined,
+    }, newIds);
+  }, [fxScheduler, runCamera]);
 
   // App State
   const [activeTool, setActiveTool] = useState<ToolType>('pointer');
@@ -1366,22 +1357,16 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         }, (page) => {
           const before = new Set(getNodes().map((n) => n.id));
           if (page.applied > 0) applyAgentBoard(page.board);
-          if (page.camera?.length) runCamera(page.camera);
           const fresh = (page.board.pages[page.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id));
-          if (page.applied > 0) playAgentBeats(page.beats, fresh);
-          if (page.motions?.length) runMotions(page.motions);
+          playTurnFx({ camera: page.camera, beats: page.applied > 0 ? page.beats : undefined, motions: page.motions }, fresh);
         })
         : await runAgentTurn(input);
 
       if (kind !== 'lesson') {
         const before = new Set(getNodes().map((n) => n.id));
         if (result.ok && result.applied > 0) applyAgentBoard(result.board);
-        if (result.ok && result.camera?.length) runCamera(result.camera);
-        if (result.ok && result.applied > 0) {
-          const fresh = (result.board.pages[result.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id));
-          playAgentBeats(result.beats, fresh);
-        }
-        if (result.ok && result.motions?.length) runMotions(result.motions);
+        const fresh = result.ok && result.applied > 0 ? (result.board.pages[result.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id)) : [];
+        playTurnFx({ camera: result.ok ? result.camera : undefined, beats: result.ok && result.applied > 0 ? result.beats : undefined, motions: result.ok ? result.motions : undefined }, fresh);
       }
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
@@ -1400,7 +1385,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setAiProgress('');
       }
     }
-  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, readView, runCamera, playAgentBeats, getNodes, knowledgeDocs, lessonMode]);
+  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, readView, runCamera, playTurnFx, getNodes, knowledgeDocs, lessonMode]);
 
   const handleNewBoard = useCallback(() => {
     handleStopAI();

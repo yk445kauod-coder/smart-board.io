@@ -12,6 +12,14 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const keyOf = (s: string) => s.toLowerCase().replace(/[\s_\-.]/g, '');
 
+/** Every action name the schema accepts, keyed by its spelling-free form (mind_map, MINDMAP, Mind Map all match). */
+const CANONICAL_TYPES = ['text', 'note', 'shape', 'arrow', 'card', 'mindMap', 'flow', 'process', 'timeline', 'cycle',
+  'comparison', 'numberLine', 'formula', 'solve', 'plot', 'chart', 'fraction', 'geometry', 'venn', 'quiz', 'infographic',
+  'graph', 'image', 'scene', 'svg', 'simulation', 'motion', 'canvas', 'camera.focus', 'camera.zoom', 'camera.pan',
+  'camera.fit', 'update', 'move', 'delete', 'arrange', 'align', 'resize', 'restyle', 'replaceText', 'duplicate', 'swap',
+  'group', 'layer', 'annotate', 'clearRegion', 'undoLast', 'addPage'];
+const CANON_BY_KEY: Record<string, string> = Object.fromEntries(CANONICAL_TYPES.map((n) => [keyOf(n), n]));
+
 const CARD_KINDS = new Set(['title', 'concept', 'definition', 'example', 'steps', 'bullets', 'summary']);
 const KIND_ALIAS: Record<string, string> = {
   list: 'bullets', points: 'bullets', point: 'bullets', bullet: 'bullets',
@@ -120,6 +128,9 @@ export function normalizeAction(raw: unknown): unknown {
   }
   const typeValue = raw.type ?? raw.op ?? raw.action ?? raw.kind;
   if (typeof typeValue !== 'string') return raw;
+  // Any spelling of a known action name becomes its exact name before the rest of the rules run.
+  const canonical = CANON_BY_KEY[keyOf(typeValue)];
+  if (canonical && raw.type !== canonical) raw = { ...raw, type: canonical };
   const key = keyOf(typeValue);
   const o: Obj = { ...raw };
   delete o.op;
