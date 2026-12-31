@@ -420,7 +420,7 @@ const AppContent: React.FC = () => {
       rtl: settings.language !== 'English',
       agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : chatCollapsed ? 'hidden' : 'side',
       agentSize: agentWidth,
-      sheetHeight: Math.round(window.innerHeight * 0.8),
+      sheetHeight: Math.round(window.innerHeight * (isPhone ? 0.55 : 0.8)),
       sheetPeek: chatCollapsed,
     });
   }, [isChatOpen, isPhone, agentWidth, settings.language, chatCollapsed]);

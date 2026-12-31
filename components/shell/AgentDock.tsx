@@ -102,7 +102,7 @@ export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWi
           tabIndex={-1}
           dir={dir}
           onKeyDown={trap}
-          className={`sb-panel fixed inset-x-0 bottom-0 z-[210] flex w-screen max-w-[100vw] min-w-0 flex-col overflow-hidden rounded-t-3xl shadow-elev-12 animate-fade-in-down ${collapsed ? 'h-[20vh]' : 'max-h-[80vh]'}`}
+          className={`sb-panel fixed inset-x-0 bottom-0 z-[210] flex w-screen max-w-[100vw] min-w-0 flex-col overflow-hidden rounded-t-3xl shadow-elev-12 animate-fade-in-down ${collapsed ? 'h-[20vh]' : 'max-h-[55vh]'}`}
         >
           {collapsed ? (
             <button

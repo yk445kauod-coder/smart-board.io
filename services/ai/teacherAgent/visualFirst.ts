@@ -71,6 +71,12 @@ const takeawayLine = (a: Record<string, unknown>, items: string[], title: string
 
 /** Most pictures (scenes, diagrams, graphs, process, mind maps) on one lesson page. Extra ones go to a new page. */
 export const VISUAL_BLOCK_BUDGET = 5;
+/** On phone-width screens a lesson page keeps at most three pictures; the rest go to the next page. */
+export const PHONE_VISUAL_BLOCK_BUDGET = 3;
+export function visualBlockBudget(): number {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return VISUAL_BLOCK_BUDGET;
+  return window.matchMedia('(max-width: 640px)').matches ? PHONE_VISUAL_BLOCK_BUDGET : VISUAL_BLOCK_BUDGET;
+}
 /** Most words in one label on a lesson page (diagram nodes, steps, branch labels). */
 export const LABEL_WORD_BUDGET = 4;
 /** Action types that count as one picture block on a page. */
@@ -172,7 +178,7 @@ export function shapeLessonPage(actions: AgentAction[], isAr: boolean, first = t
       fitted.push(clampLabels(action));
       continue;
     }
-    if (visuals < VISUAL_BLOCK_BUDGET) {
+    if (visuals < visualBlockBudget()) {
       visuals += 1;
       fitted.push(clampLabels(action));
     } else {
