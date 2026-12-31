@@ -3,7 +3,8 @@
  * thread in slices when workers are missing). Results are cached by key.
  */
 import { ByteLru, pruneOrder, sequenceKey } from './cache';
-import { AtlasMeta, BoxMap, SequenceJob, SequenceSpec, atlasMeta, encodeAtlas } from './pipeline';
+import { AtlasMeta, SequenceJob, SequenceSpec, atlasMeta, encodeAtlas } from './pipeline';
+import { BoxMap } from './playback';
 import { TIERS, Tier, decodedBytes } from './lod';
 import { BakedEntry, bakedFileUrl, bakedKey, loadBakedManifest } from './baked';
 
