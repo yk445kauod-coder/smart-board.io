@@ -28,6 +28,9 @@ import {
   type RegionName,
 } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
+import { SCENE_H, SCENE_W } from './scenes/svgKit';
+import { parseSceneParams } from './scenes/registry';
+import { sanitizeSvg } from './scenes/sanitize';
 import {
   alignFor,
   isolateLatinRuns,
@@ -378,6 +381,22 @@ export function applyAgentActions(
     const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
     const { rect: box } = placeFitting(sizes, request);
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
+  };
+
+  /** A scene or drawn figure: a hero box with an optional caption under it, scaled down until it fits the free room. */
+  const placeScene = (request: Placement & { w?: number; h?: number }, caption: string, data: Record<string, unknown>): void => {
+    const captionH = caption ? 48 : 0;
+    const w = Math.min(request.w ?? SCENE_W, SLIDE_W - 2 * SLIDE_MARGIN);
+    const h = Math.min(request.h ?? SCENE_H, SLIDE_H - 2 * SLIDE_MARGIN);
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
+    const { rect: box } = placeFitting(sizes, request);
+    const id = newId();
+    pushNode({
+      id,
+      type: 'scene',
+      position: { x: box.x, y: box.y },
+      data: { ...data, type: 'scene', uid: id, caption, width: box.w, height: box.h },
+    });
   };
 
   /** Placeholder box with a caption, used when the picture could not be loaded. */
@@ -735,6 +754,26 @@ export function applyAgentActions(
         } else {
           imageFallback(action.description, box, groupId);
         }
+        break;
+      }
+      case 'scene': {
+        const parsed = parseSceneParams(action.scene, { lang: isAr ? 'ar' : 'en', ...(action.params ?? {}) });
+        if (!parsed.ok) {
+          skipped.push(action.scene);
+          noEffect = true;
+          break;
+        }
+        placeScene(action, action.caption ?? '', { sceneId: action.scene, params: parsed.params });
+        break;
+      }
+      case 'svg': {
+        const clean = sanitizeSvg(action.svg, newId(), action.preset ?? 'none');
+        if (!clean.ok) {
+          skipped.push('svg');
+          noEffect = true;
+          break;
+        }
+        placeScene(action, action.caption ?? '', { svg: clean.markup });
         break;
       }
       case 'camera.focus': {

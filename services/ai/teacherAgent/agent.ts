@@ -10,6 +10,7 @@ import { capBudget, checkDestructive, isExplicitClearRequest } from './guards';
 import { resolveImages, type ImageResolver } from './images';
 import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
 import type { CameraStep, ScreenSize, Viewport } from './camera';
+import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
 
 /**
  * The one central AI Teacher agent. It reads a compact summary of the board,
@@ -127,7 +128,7 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60, 
   const rects = boxes.map((b) => b.rect);
   const free = FREE_REGION_CANDIDATES.filter((name) => !rects.some((r) => collides(regionRect(name), r, 0)));
   const below = regionRect('below', rects);
-  const parts = free.map((name) => name);
+  const parts: string[] = free.map((name) => name);
   if (below.h >= 120) parts.push(`below (y from ${Math.round(below.y)})`);
   lines.push(isAr
     ? `مساحات فاضية: ${parts.length ? parts.join(', ') : 'لا يوجد'}.`
@@ -153,6 +154,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'flow {nodes: [{id, label}], edges: [{from, to}]} | mindMap {center, branches: [{label, children}]}',
     'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step}',
     'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
+    ...scenePromptLines(),
     'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
     'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
@@ -279,7 +281,8 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
   if (reply.malformed || extractJsonObject(text) === null) return unchanged('malformed');
 
   const budget = capBudget(reply.actions);
-  const actions = budget.actions;
+  // When the model drew no picture, a scene that matches the lesson words is added so the page is never bare text.
+  const actions = fallbackSceneAction(budget.actions, `${input.message} ${reply.explanation}`, isArabic(input.context.language));
   const dropped = reply.dropped + budget.dropped;
   const sources = material?.sources ?? [];
 
