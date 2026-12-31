@@ -202,3 +202,20 @@
     transition: none;
   }
 }
+
+/* Lists keep their bullets and numbers inside board text (the app reset removes them). Nested lists step down to a circle. */
+.tr-body ul { list-style: disc; }
+.tr-body ol { list-style: decimal; }
+.tr-body ul ul { list-style: circle; }
+.tr-body ul ul ul { list-style: square; }
+.tr-body li { display: list-item; }
+.tr-body ul:has(> li > input[type='checkbox']) { list-style: none; padding-inline-start: 0.1em; }
+.tr-body li > input[type='checkbox'] {
+  appearance: auto;
+  -webkit-appearance: checkbox;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0 0 0.45em;
+  vertical-align: -0.12em;
+  accent-color: #0f766e;
+}
