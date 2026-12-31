@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { repairJsonDetailed } from './jsonRepair';
 import { isRegionName, sanitizeNumber, type RegionName } from './layout';
 import { normalizeAction, normalizeEnvelope } from './normalize';
+import { sceneSpec } from './scenes/registry';
+import { SVG_MAX_CHARS, SVG_PRESETS, svgProblem } from './scenes/sanitize';
 
 /**
  * Structured actions the AI Teacher may ask the board to perform.
@@ -273,6 +275,24 @@ export const AgentAction = z.discriminatedUnion('type', [
     choices: z.array(capText).min(2).max(4),
     answer: z.union([z.number().int().min(0).max(4), z.string().trim().min(1).max(40)]).optional(),
     ...footprint,
+  }),
+  // An illustrated, animated scene from the library: a known id and simple parameters only.
+  z.object({
+    type: z.literal('scene'),
+    scene: z.string().trim().min(1).max(40).refine((id) => sceneSpec(id) !== undefined, 'unknown scene'),
+    params: z.record(z.string().max(40), z.union([z.string().max(600), z.number().finite(), z.boolean()])).optional(),
+    caption: shortText.optional(),
+    ...footprint,
+    id: elementId.optional(),
+  }),
+  // A small model-written svg. It must pass the strict sanitizer (shapes and text only, no scripts or links).
+  z.object({
+    type: z.literal('svg'),
+    svg: z.string().min(20).max(SVG_MAX_CHARS).refine((s) => svgProblem(s) === null, 'unsafe or invalid svg'),
+    preset: z.enum(SVG_PRESETS).optional(),
+    caption: shortText.optional(),
+    ...footprint,
+    id: elementId.optional(),
   }),
 
   // Camera actions. They move the view only; they are never part of the board or undo history.
