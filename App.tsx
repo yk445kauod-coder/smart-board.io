@@ -39,6 +39,10 @@ import PlaybackBar from './services/ai/teacherAgent/motion/PlaybackBar';
 import './services/ai/teacherAgent/motion/motion.css';
 import { applyStudioActions } from './services/ai/teacherAgent/studio/boardAdapter';
 import StudioSheet from './components/StudioSheet';
+import { applyTourSteps, readSafeInsets } from './services/ai/teacherAgent/cameraTour';
+import { agentFx, scheduleBeats, type FxBeat } from './services/ai/teacherAgent/agentFx';
+import { registerBoardSafeInsets } from './services/ai/teacherAgent/boardInsets';
+import { AgentFxLayer, AgentReturnChip } from './components/AgentFxLayer';
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { imageLoads } from './services/ai/teacherAgent/images';
@@ -73,7 +77,25 @@ const AppContent: React.FC = () => {
   const lastUserMoveAt = useRef<number | null>(null);
   // Set once the replay exists (below): a member's own move pauses a playing lesson.
   const pauseReplayRef = useRef<() => void>(() => {});
-  const handleUserViewportMove = useCallback(() => { lastUserMoveAt.current = Date.now(); pauseReplayRef.current(); }, []);
+  // Camera tour timers, the time the tour ends, the steps to replay, and the effects still to play.
+  const tourTimers = useRef<number[]>([]);
+  const tourUntil = useRef(0);
+  const lastTourSteps = useRef<CameraStep[]>([]);
+  const beatCancel = useRef<(() => void) | null>(null);
+  const [returnChip, setReturnChip] = useState(false);
+  // The teacher's tour and effects run from the one safe-insets registration point (boardInsets).
+  useEffect(() => { registerBoardSafeInsets(); }, []);
+  // A hand move during a tour stops it and offers the way back to the teacher.
+  const handleUserViewportMove = useCallback(() => {
+    lastUserMoveAt.current = Date.now();
+    pauseReplayRef.current();
+    if (Date.now() < tourUntil.current) {
+      tourTimers.current.forEach((t) => window.clearTimeout(t));
+      tourTimers.current = [];
+      tourUntil.current = 0;
+      setReturnChip(true);
+    }
+  }, []);
   // What the member sees now, in pixels and in board units (for the teacher's view of the slide).
   const readView = useCallback(() => {
     const el = document.querySelector('.react-flow') as HTMLElement | null;
@@ -188,6 +210,7 @@ const AppContent: React.FC = () => {
     pauseReplay();
     stopTour();
     if (steps.length === 0 || userIsMoving(lastUserMoveAt.current, Date.now())) return;
+    lastTourSteps.current = steps;
     // Plain block writes are followed by the swarm camera; explicit zoom or pan steps keep the shot list.
     if (swarmOnRef.current && cameraModeRef.current === 'cinematic' && !prefersReducedMotion() && steps.every((s) => s.kind !== 'zoom' && s.kind !== 'pan')) return;
     const v = readView();
@@ -307,6 +330,28 @@ const AppContent: React.FC = () => {
     dispatchPlayer({ type: 'setSpeed', speed: next });
     if (clockRef.current) startReplay(replayPosition(), next);
   }, [startReplay]);
+  // The member asked to go back: replay the last tour from where they are now.
+  const returnToAgent = useCallback(() => {
+    lastUserMoveAt.current = null;
+    runCamera(lastTourSteps.current);
+  }, [runCamera]);
+  // Effects paint over the board. Effects with no element of their own point at the elements this turn just made.
+  const playAgentBeats = useCallback((beats: FxBeat[] | undefined, newIds: string[]) => {
+    beatCancel.current?.();
+    beatCancel.current = null;
+    if (!beats?.length) return;
+    let k = 0;
+    const withTargets = beats.map((beat) => ({
+      ...beat,
+      effects: beat.effects.map((e) => (e.target || e.rect || newIds.length === 0 ? e : { ...e, target: newIds[k++ % newIds.length] })),
+    }));
+    const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // A short wait lets React paint the new elements before the effects look for them.
+    const wait = window.setTimeout(() => {
+      beatCancel.current = scheduleBeats(withTargets, { reducedMotion: reduced, bus: agentFx });
+    }, 160);
+    beatCancel.current = () => window.clearTimeout(wait);
+  }, []);
 
   // App State
   const [activeTool, setActiveTool] = useState<ToolType>('pointer');
@@ -1252,14 +1297,22 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         ? await runLessonPlan(input, (done, total) => {
           setAiProgress(aiIsAr ? `الصفحة ${Math.min(done + 1, total)} من ${total}` : `Page ${Math.min(done + 1, total)} of ${total}`);
         }, (page) => {
+          const before = new Set(getNodes().map((n) => n.id));
           if (page.applied > 0) applyAgentBoard(page.board);
           if (page.camera?.length) runCamera(page.camera);
+          const fresh = (page.board.pages[page.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id));
+          if (page.applied > 0) playAgentBeats(page.beats, fresh);
         })
         : await runAgentTurn(input);
 
       if (kind !== 'lesson') {
+        const before = new Set(getNodes().map((n) => n.id));
         if (result.ok && result.applied > 0) applyAgentBoard(result.board);
         if (result.ok && result.camera?.length) runCamera(result.camera);
+        if (result.ok && result.applied > 0) {
+          const fresh = (result.board.pages[result.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id));
+          playAgentBeats(result.beats, fresh);
+        }
       }
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
@@ -1277,7 +1330,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setAiProgress('');
       }
     }
-  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, readView, runCamera, knowledgeDocs, lessonMode]);
+  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, readView, runCamera, playAgentBeats, getNodes, knowledgeDocs, lessonMode]);
 
   const handleNewBoard = useCallback(() => {
     handleStopAI();
@@ -1467,6 +1520,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       {/* Board canvas */}
       <div ref={boardBoxRef} className="flex-1 min-h-0 relative transition-[margin] duration-300 ease-out" style={{ marginInlineEnd: sideWidth }} onPointerDownCapture={() => swarm.skip()}>
         <canvas ref={swarmCanvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 60 }} />
+        <AgentFxLayer />
+        <AgentReturnChip visible={returnChip} label={aiIsAr ? 'رجوع للمعلم' : 'Back to the teacher'} onReturn={returnToAgent} />
         <SmartBoard
           nodes={nodes}
           edges={edges}
@@ -1613,7 +1668,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         <StudioSheet
           language={settings.language}
           docs={knowledgeDocs}
-          getBoardText={() => summarizeBoard(buildAgentBoard(), aiIsAr, 60)}
+          getBoardText={() => summarizeBoard(buildAgentBoard(), aiIsAr)}
           onAddActions={(actions) => {
             const result = applyStudioActions(buildAgentBoard(), actions, aiIsAr);
             if (result.applied > 0) applyAgentBoard(result.board);
