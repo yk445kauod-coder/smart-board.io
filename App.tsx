@@ -26,7 +26,9 @@ import { ElementInfo, ELEMENT_BY_SYMBOL, ELEMENT_BY_NUMBER } from './data/period
 import { defaultInk, THEME_LIST } from './data/themes';
 import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
-import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
+import { runAgentTurn, runLessonPlan, summarizeBoard, type AgentTurnInput } from './services/ai/teacherAgent/agent';
+import { applyStudioActions } from './services/ai/teacherAgent/studio/boardAdapter';
+import StudioSheet from './components/StudioSheet';
 import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep } from './services/ai/teacherAgent/camera';
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
@@ -126,6 +128,7 @@ const AppContent: React.FC = () => {
   const [isVisualizeModalOpen, setIsVisualizeModalOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isStudioOpen, setIsStudioOpen] = useState(false);
   const [isCloudOpen, setIsCloudOpen] = useState(false);
   const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -1278,6 +1281,21 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         </>
       )}
 
+      {/* Studio: summary, quiz, flashcards, audio overview, guide, mind map */}
+      {isStudioOpen && (
+        <StudioSheet
+          language={settings.language}
+          docs={knowledgeDocs}
+          getBoardText={() => summarizeBoard(buildAgentBoard(), aiIsAr, 60)}
+          onAddActions={(actions) => {
+            const result = applyStudioActions(buildAgentBoard(), actions, aiIsAr);
+            if (result.applied > 0) applyAgentBoard(result.board);
+            return result.applied;
+          }}
+          onClose={() => setIsStudioOpen(false)}
+        />
+      )}
+
       {/* AI Teacher bottom sheet */}
       {isChatOpen && (
         <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/20 animate-fade-in" onClick={() => setIsChatOpen(false)}>
@@ -1295,6 +1313,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               isMuted={isMuted}
               docs={knowledgeDocs}
               onOpenPdf={() => setIsPdfOpen(true)}
+              onOpenStudio={() => setIsStudioOpen(true)}
               onStop={handleStopAI}
               onNewBoard={handleNewBoard}
               onContinue={handleContinue}

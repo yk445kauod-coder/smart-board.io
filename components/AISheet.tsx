@@ -27,6 +27,7 @@ interface AISheetProps {
   onAudienceChange?: (audience: 'student' | 'class') => void;
   progress?: string;
   onPrepareLesson?: (topic: string) => void;
+  onOpenStudio?: () => void;
 }
 
 const QUICK_MODES: Array<{ mode: LessonMode; icon: string }> = [
@@ -61,6 +62,7 @@ const AISheet: React.FC<AISheetProps> = ({
   onAudienceChange,
   progress = '',
   onPrepareLesson,
+  onOpenStudio,
 }) => {
   const isAr = language.toLowerCase().startsWith('ar');
   const [input, setInput] = useState('');
@@ -184,6 +186,15 @@ const AISheet: React.FC<AISheetProps> = ({
 
       {/* Quick modes */}
       <div className="px-4 pt-2.5 pb-1 flex items-center gap-2 overflow-x-auto scroll-thin">
+        {onOpenStudio && (
+          <button
+            onClick={onOpenStudio}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors bg-primary/10 text-primary hover:bg-primary/15"
+          >
+            <Icon name="auto_stories" className="text-sm" />
+            {isAr ? 'الاستوديو' : 'Studio'}
+          </button>
+        )}
         {QUICK_MODES.map((qm) => (
           <button
             key={qm.mode}
