@@ -34,8 +34,8 @@ export function forceNarrowBoard(on: boolean | null): void {
 /** True when the lesson is built for a phone-width screen. */
 export function isNarrowBoard(): boolean {
   if (narrowOverride !== null) return narrowOverride;
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    && window.matchMedia(`(max-width: ${NARROW_MAX_WIDTH}px)`).matches;
+  const env = globalThis as { matchMedia?: (query: string) => { matches: boolean } };
+  return typeof env.matchMedia === 'function' && env.matchMedia(`(max-width: ${NARROW_MAX_WIDTH}px)`).matches;
 }
 
 /** Size of the board page in board units: the desktop slide, or the narrow column on a phone. */
