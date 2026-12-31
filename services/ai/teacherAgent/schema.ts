@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { repairJsonDetailed } from './jsonRepair';
 import { isRegionName, sanitizeNumber, type RegionName } from './layout';
 import { normalizeAction, normalizeEnvelope } from './normalize';
+import { sanitizeAt } from './atParse';
 
 /**
  * Structured actions the AI Teacher may ask the board to perform.
@@ -36,12 +37,15 @@ const looseCoord = z.unknown().optional().transform((value) => sanitizeNumber(va
 const looseRegion = z.unknown().optional().transform((value): RegionName | undefined => (isRegionName(value) ? value : undefined));
 /** A font size, raised to the readable minimum. */
 const fontSizeField = z.number().finite().min(8).max(96).transform((v) => Math.max(MIN_TEXT_FONT, v));
+/** Optional relative placement (right of, below, inside, between, grid). A bad shape is dropped. */
+const atField = z.unknown().optional().transform((value) => sanitizeAt(value));
 
 /** Optional place and size for a diagram. Missing values mean "find free space". */
 const footprint = {
   x: looseCoord,
   y: looseCoord,
   region: looseRegion,
+  at: atField,
   w: z.number().finite().min(200).max(1500).optional(),
   h: z.number().finite().min(200).max(900).optional(),
 };
@@ -54,6 +58,7 @@ export const AgentAction = z.discriminatedUnion('type', [
     y: looseCoord,
     region: looseRegion,
     fontSize: fontSizeField.optional(),
+    at: atField,
     color: color.optional(),
     id: elementId.optional(),
   }),
@@ -64,6 +69,7 @@ export const AgentAction = z.discriminatedUnion('type', [
     y: looseCoord,
     region: looseRegion,
     w: z.number().min(80).max(800).optional(),
+    at: atField,
     color: color.optional(),
     id: elementId.optional(),
   }),
@@ -77,6 +83,7 @@ export const AgentAction = z.discriminatedUnion('type', [
     h: size,
     color: color.optional(),
     label: text.optional(),
+    at: atField,
     id: elementId.optional(),
   }),
   z.object({
@@ -100,6 +107,7 @@ export const AgentAction = z.discriminatedUnion('type', [
     y: looseCoord,
     region: looseRegion,
     w: z.number().finite().min(300).max(1520).optional(),
+    at: atField,
     id: elementId.optional(),
   }),
   z.object({
@@ -134,6 +142,16 @@ export const AgentAction = z.discriminatedUnion('type', [
     ids: z.array(elementId).min(2).max(40),
     axis: alignAxis,
   }),
+  z.object({ type: z.literal('resize'), id: elementId, w: size.optional(), h: size.optional() }),
+  z.object({ type: z.literal('restyle'), id: elementId, color: color.optional(), fontSize: fontSizeField.optional(), bold: z.boolean().optional() }),
+  z.object({ type: z.literal('replaceText'), id: elementId, find: shortText, replace: z.string().max(600).default('') }),
+  z.object({ type: z.literal('duplicate'), id: elementId, at: atField }),
+  z.object({ type: z.literal('swap'), a: elementId, b: elementId }),
+  z.object({ type: z.literal('group'), ids: z.array(elementId).min(2).max(40) }),
+  z.object({ type: z.literal('layer'), id: elementId, to: z.enum(['front', 'back']) }),
+  z.object({ type: z.literal('annotate'), id: elementId, kind: z.enum(['underline', 'circle', 'box', 'bracket', 'arrow']), color: color.optional() }),
+  z.object({ type: z.literal('clearRegion'), region: z.string().trim().min(1).max(40).refine((v) => isRegionName(v), 'unknown region') }),
+  z.object({ type: z.literal('undoLast') }),
   z.object({ type: z.literal('addPage'), title: z.string().trim().max(120).optional() }),
 
   // Educational diagrams. The executor lays these out; the model gives content only.
