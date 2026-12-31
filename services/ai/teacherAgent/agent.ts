@@ -1,3 +1,4 @@
+import type { MotionRequest } from './mograph/motion';
 import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
 import { normalizePlan } from './normalize';
 import { z } from 'zod';
@@ -64,6 +65,7 @@ export interface AgentTurnResult {
    * not board state: they never enter undo history.
    */
   camera?: CameraStep[];
+  motions?: MotionRequest[];
 }
 
 export const AGENT_TIMEOUT_MS = 50_000;
@@ -155,6 +157,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
     'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
     'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
+    'motion {target or targets: [ids], preset: pop|pulse|shake|fade|reveal|draw|sweep, stagger} | motion {preset: intro_title|counter|concept_reveal, text, value}',
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
     'Rules:',
     '- A lesson page: a title card, then one card per point (concept, definition, example, steps or bullets), and a summary card on the last page. A card body is at most 40 words and at most 6 items.',
@@ -323,6 +326,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       skipped: result.skipped.length,
       sources,
       camera: result.camera,
+      motions: result.motions,
     };
   } catch {
     return unchanged('full', dropped);

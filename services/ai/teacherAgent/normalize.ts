@@ -46,6 +46,7 @@ const TYPE_MAP: Record<string, string> = {
   camerafit: 'camera.fit', fit: 'camera.fit',
   camerazoom: 'camera.zoom', zoom: 'camera.zoom',
   camerapan: 'camera.pan', pan: 'camera.pan',
+  motion: 'motion', animate: 'motion', animation: 'motion',
 };
 
 const SHAPES: Record<string, string> = {

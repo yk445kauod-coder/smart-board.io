@@ -28,6 +28,15 @@ import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
 import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep } from './services/ai/teacherAgent/camera';
+import { playMotions } from './services/ai/teacherAgent/mograph/runner';
+import type { MotionRequest } from './services/ai/teacherAgent/mograph/motion';
+
+// Motion requests play over the board once its nodes are drawn: a short beat after the board is applied.
+const runMotions = (requests: MotionRequest[]): void => {
+  const board = document.querySelector('.react-flow') as HTMLElement | null;
+  if (!board) return;
+  window.setTimeout(() => playMotions(requests, board), 160);
+};
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { imageLoads } from './services/ai/teacherAgent/images';
@@ -940,12 +949,14 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         }, (page) => {
           if (page.applied > 0) applyAgentBoard(page.board);
           if (page.camera?.length) runCamera(page.camera);
+          if (page.motions?.length) runMotions(page.motions);
         })
         : await runAgentTurn(input);
 
       if (kind !== 'lesson') {
         if (result.ok && result.applied > 0) applyAgentBoard(result.board);
         if (result.ok && result.camera?.length) runCamera(result.camera);
+        if (result.ok && result.motions?.length) runMotions(result.motions);
       }
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
