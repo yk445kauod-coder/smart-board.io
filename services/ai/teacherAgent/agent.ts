@@ -151,7 +151,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'text {text, region} | note {text, region} | shape {shape: rect|ellipse|triangle|diamond, label, region}',
     'arrow {x1, y1, x2, y2} | card {kind: title|concept|definition|example|steps|bullets|summary, title, body, items, region}',
     'flow {nodes: [{id, label}], edges: [{from, to}]} | mindMap {center, branches: [{label, children}]}',
-    'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step}',
+    'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step} | formula {tex} | solve {steps, notes} | plot {fns, xRange, yRange, points} | chart {kind, labels, values} | fraction {num, den} | geometry {kind, labels, angles} | infographic {kind, items, headers, rows} | quiz {question, choices, answer} | image {description, caption, frame}',
     'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
     'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
     'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',

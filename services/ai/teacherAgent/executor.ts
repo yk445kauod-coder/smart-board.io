@@ -1,3 +1,5 @@
+import { preferredSize, quizAnswerIndex, renderHeroParts, renderVisual } from './visuals/index';
+import type { VisualAction } from './visuals/types';
 import type { AgentAction } from './schema';
 import {
   layoutComparison,
@@ -398,6 +400,41 @@ export function applyAgentActions(
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
   };
 
+  /** Visual teaching element: one SVG picture, shrunk in steps until it fits the free room. */
+  const placeVisual = (visual: VisualAction, request: { x?: number; y?: number; w?: number; h?: number; region?: RegionName }): void => {
+    const def = preferredSize(visual);
+    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
+    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const { rect: box } = placeFitting(sizes, request);
+    const node = pushNode({
+      id: newId(),
+      type: 'image',
+      position: { x: box.x, y: box.y },
+      data: { type: 'image', url: renderVisual(visual, box), title: visual.type, width: box.w, height: box.h },
+    });
+    node.data.groupId = newId();
+  };
+
+  /** Hero picture with a rounded frame and caption. If the picture fails, a vector scene is shown instead. */
+  const framedImage = (description: string, caption: string | undefined, box: Rect, url: string | null | undefined): void => {
+    const parts = renderHeroParts(description, caption, { w: box.w, h: box.h });
+    const groupId = newId();
+    const backdrop = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.backdrop, title: caption ?? description, width: box.w, height: box.h } });
+    backdrop.data.groupId = groupId;
+    if (typeof url === 'string' && url.length > 0) {
+      const r = parts.pictureRect;
+      const pic = pushNode({ id: newId(), type: 'image', position: { x: box.x + r.x, y: box.y + r.y }, data: { type: 'image', url, title: description, width: r.w, height: r.h } });
+      pic.data.groupId = groupId;
+      const overlay = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.overlay, title: '', width: box.w, height: box.h } });
+      overlay.data.groupId = groupId;
+    } else {
+      const fb = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.fallback, title: description, width: box.w, height: box.h } });
+      fb.data.groupId = groupId;
+    }
+  };
+
+
   /** Placeholder box with a caption, used when the picture could not be loaded. */
   const imageFallback = (description: string, box: Rect, groupId: string): void => {
     const tile = pushNode({
@@ -750,7 +787,9 @@ export function applyAgentActions(
         const box = placeBox(action.w ?? 480, action.h ?? 320, action);
         const url = options.images?.[index];
         const groupId = newId();
-        if (typeof url === 'string' && url.length > 0) {
+        if (action.caption || action.frame) {
+          framedImage(action.description, action.caption, box, url);
+        } else if (typeof url === 'string' && url.length > 0) {
           const node = pushNode({
             id: newId(),
             type: 'image',
@@ -761,6 +800,20 @@ export function applyAgentActions(
         } else {
           imageFallback(action.description, box, groupId);
         }
+        break;
+      }
+      case 'formula':
+      case 'solve':
+      case 'plot':
+      case 'chart':
+      case 'fraction':
+      case 'geometry':
+      case 'infographic':
+      case 'quiz': {
+        const visual: VisualAction = action.type === 'quiz'
+          ? { type: 'quiz', question: action.question, choices: action.choices, answer: quizAnswerIndex(action.answer, action.choices) }
+          : action;
+        placeVisual(visual, action);
         break;
       }
       case 'camera.focus': {
