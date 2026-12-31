@@ -159,6 +159,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'Rules:',
     '- A lesson page: a title card, then one card per point (concept, definition, example, steps or bullets), and a summary card on the last page. A card body is at most 40 words and at most 6 items.',
     '- Teach concrete facts, definitions and worked examples, not general praise.',
+    '- Text and notes can use Markdown and LaTeX: **bold**, lists, $x^2$, $$\\frac{a}{b}$$, \\ce{H2O}.',
     '- To change or remove something already on the board, use its id from the board summary. Never duplicate it. An element marked group=yes moves or deletes with its group.',
     '- Delete at most 4 elements in one reply. At most 25 actions. One diagram per idea, at most 2 pictures.',
     '- Camera actions only to point at something specific.',

@@ -46,10 +46,14 @@ const footprint = {
   h: z.number().finite().min(200).max(900).optional(),
 };
 
+// Optional: how the text is shown. Missing means the app detects it from the text.
+const richFormat = z.enum(['markdown', 'latex', 'plain']);
+
 export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('text'),
     text,
+    format: richFormat.optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
@@ -60,6 +64,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('note'),
     text,
+    format: richFormat.optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
@@ -92,6 +97,7 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('card'),
     kind: cardKind,
+    format: richFormat.optional(),
     title: text.optional(),
     body: text.optional(),
     items: z.array(z.string().trim().min(1).max(200)).max(8).default([]),
@@ -115,6 +121,7 @@ export const AgentAction = z.discriminatedUnion('type', [
     type: z.literal('update'),
     id: elementId,
     text: text.optional(),
+    format: richFormat.optional(),
     color: color.optional(),
     x: looseCoord,
     y: looseCoord,
