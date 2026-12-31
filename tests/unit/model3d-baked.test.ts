@@ -4,13 +4,13 @@ import { bakedFileUrl, bakedKey } from '../../services/ai/teacherAgent/model3d/b
 const manifest = {
   version: 1,
   frames: 2,
-  sizes: [512, 256],
+  sizes: [448],
   models: {
     'cube|turn': {
       cols: 2,
       rows: 1,
       n: 2,
-      files: { '512': 'cube-512.webp', '256': 'cube-256.webp' },
+      files: { '448': 'cube-448.webp' },
       boxes: [{ face_front: [0, 0, 0.5, 1] }, { face_front: [0.5, 0, 1, 1] }],
     },
   },
@@ -59,7 +59,7 @@ describe('baked manifest helpers', () => {
   it('builds keys and urls the loader and bake script agree on', () => {
     expect(bakedKey('cube', null)).toBe('cube|turn');
     expect(bakedKey('dna', 'twist')).toBe('dna|twist');
-    expect(bakedFileUrl('cube-512.webp')).toBe('/model3d/cube-512.webp');
+    expect(bakedFileUrl('cube-448.webp')).toBe('/model3d/cube-448.webp');
   });
 });
 
@@ -76,12 +76,28 @@ describe('loadSequence baked-first path', () => {
     vi.stubGlobal('OffscreenCanvas', undefined);
     const { loadSequence } = await import('../../services/ai/teacherAgent/model3d/loader');
     const out = await loadSequence({ modelId: 'cube', clip: null, tier: 'mid' });
-    expect(seen).toEqual(['/model3d/manifest.json', '/model3d/cube-512.webp']);
+    expect(seen).toEqual(['/model3d/manifest.json', '/model3d/cube-448.webp']);
     expect(out.meta.n).toBe(2);
     expect(out.meta.cols).toBe(2);
-    expect(out.meta.width).toBe(512);
-    expect(out.meta.boxes[0].face_front).toEqual([0, 0, 256, 512]);
-    expect(out.meta.boxes[1].face_front).toEqual([256, 0, 512, 512]);
+    expect(out.meta.width).toBe(448);
+    expect(out.meta.boxes[0].face_front).toEqual([0, 0, 224, 448]);
+    expect(out.meta.boxes[1].face_front).toEqual([224, 0, 448, 448]);
+  });
+
+  it('gives the low tier the shipped 448 atlas when no smaller file exists', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        seen.push(url);
+        if (url.endsWith('manifest.json')) return jsonResponse(manifest);
+        return new Response(new Uint8Array([1]), { status: 200 });
+      }),
+    );
+    const { loadSequence } = await import('../../services/ai/teacherAgent/model3d/loader');
+    const out = await loadSequence({ modelId: 'cube', clip: null, tier: 'low' });
+    expect(seen).toContain('/model3d/cube-448.webp');
+    expect(out.meta.width).toBe(448);
+    expect(out.meta.boxes[1].face_front[0]).toBe(224);
   });
 
   it('serves the second request from memory without refetching', async () => {
@@ -96,7 +112,7 @@ describe('loadSequence baked-first path', () => {
     const { loadSequence } = await import('../../services/ai/teacherAgent/model3d/loader');
     await loadSequence({ modelId: 'cube', clip: null, tier: 'mid' });
     await loadSequence({ modelId: 'cube', clip: null, tier: 'mid' });
-    expect(seen.filter((u) => u.endsWith('cube-512.webp')).length).toBe(1);
+    expect(seen.filter((u) => u.endsWith('cube-448.webp')).length).toBe(1);
   });
 
   it('falls back to the render path when the manifest is missing', async () => {
@@ -145,8 +161,8 @@ describe('loadSequence baked-first path', () => {
     vi.stubGlobal('OffscreenCanvas', FakeCanvas);
     const { loadSequence } = await import('../../services/ai/teacherAgent/model3d/loader');
     const out = await loadSequence({ modelId: 'cube', clip: null, tier: 'mid' });
-    expect(seen).toContain('/model3d/cube-512.webp');
+    expect(seen).toContain('/model3d/cube-448.webp');
     expect(out.meta.modelId).toBe('cube');
-    expect(out.meta.width).toBe(512);
+    expect(out.meta.width).toBe(448);
   }, 120000);
 });

@@ -127,13 +127,21 @@ function queueRender<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Uses a pre-rendered atlas from public/model3d when one exists for this model, clip and size. */
+/** Picks the shipped frame size: the tier's own size when present, else the largest shipped size. */
+function bakedSize(entry: BakedEntry, want: number): number | null {
+  if (entry.files[String(want)]) return want;
+  const sizes = Object.keys(entry.files).map(Number).filter((n) => n > 0);
+  return sizes.length ? Math.max(...sizes) : null;
+}
+
+/** Uses a pre-rendered atlas from public/model3d when one exists for this model and clip. */
 async function loadBaked(spec: SequenceSpec): Promise<LoadedSequence | null> {
   const manifest = await loadBakedManifest();
   const entry: BakedEntry | undefined = manifest?.models[bakedKey(spec.modelId, spec.clip)];
-  const tier = TIERS[spec.tier];
-  const file = entry?.files[String(tier.width)];
-  if (!entry || !file || typeof fetch === 'undefined') return null;
+  if (!entry || typeof fetch === 'undefined') return null;
+  const size = bakedSize(entry, TIERS[spec.tier].width);
+  const file = size ? entry.files[String(size)] : undefined;
+  if (!size || !file) return null;
   try {
     const res = await fetch(bakedFileUrl(file));
     if (!res.ok) return null;
@@ -142,20 +150,20 @@ async function loadBaked(spec: SequenceSpec): Promise<LoadedSequence | null> {
       key: sequenceKey(spec.modelId, spec.clip, spec.tier),
       modelId: spec.modelId,
       clip: spec.clip,
-      tier: tier.id,
+      tier: TIERS[spec.tier].id,
       cols: entry.cols,
       rows: entry.rows,
       n: entry.n,
-      width: tier.width,
-      height: tier.height,
+      width: size,
+      height: size,
       boxes: entry.boxes.map((frame) => {
         const out: BoxMap = {};
         for (const [id, b] of Object.entries(frame)) {
-          out[id] = [b[0] * tier.width, b[1] * tier.height, b[2] * tier.width, b[3] * tier.height];
+          out[id] = [b[0] * size, b[1] * size, b[2] * size, b[3] * size];
         }
         return out;
       }),
-      decodedBytes: decodedBytes(tier),
+      decodedBytes: entry.n * size * size * 4,
     };
     return await toLoaded(blob, meta);
   } catch {
