@@ -50,8 +50,6 @@ import { applyTourSteps, readSafeInsets } from './services/ai/teacherAgent/camer
 import { agentFx, scheduleBeats, type FxBeat } from './services/ai/teacherAgent/agentFx';
 import { registerBoardSafeInsets } from './services/ai/teacherAgent/boardInsets';
 import { AgentFxLayer, AgentReturnChip } from './components/AgentFxLayer';
-import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
-import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep } from './services/ai/teacherAgent/camera';
 import { playMotions } from './services/ai/teacherAgent/mograph/runner';
 import type { MotionRequest } from './services/ai/teacherAgent/mograph/motion';
 
