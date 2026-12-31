@@ -361,6 +361,18 @@ export function applyAgentActions(
       const hit = resolveAt(where.at, { targets, occupied, size: sizes[0], rtl: isAr });
       if (hit.rect) return remember(hit.rect, 0);
     }
+    // A named region is tried at every size before any fallback. Without this, a box wider than its
+    // region jumped to the whole slide at its full size (over the neighbours), and the next box then had
+    // no room and opened a new slide: the second block was hidden on a page the teacher did not see.
+    const named = where.region && where.region !== 'auto' && where.region !== 'full' && where.x === undefined && where.y === undefined
+      ? regionRect(where.region, occupied) : null;
+    if (named) {
+      const inside = (r: Rect): boolean => r.x >= named.x && r.y >= named.y && r.x + r.w <= named.x + named.w && r.y + r.h <= named.y + named.h;
+      for (let index = 0; index < sizes.length; index += 1) {
+        const rect = resolvePlacement(occupied, { ...sizes[index], region: where.region }, isAr);
+        if (rect && inside(rect)) return remember(rect, index);
+      }
+    }
     for (let index = 0; index < sizes.length; index += 1) {
       const rect = resolvePlacement(occupied, { ...sizes[index], x: where.x, y: where.y, region: where.region }, isAr);
       if (rect) return remember(rect, index);
