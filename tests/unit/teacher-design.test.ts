@@ -108,10 +108,13 @@ describe('card fit and text', () => {
     expect(badges).toHaveLength(items.length);
   });
 
-  it('a content card has a rounded soft-shadow background', () => {
+  // Updated: content cards no longer have a box. The card chrome was removed on purpose
+  // (cards.ts: "No card chrome"), so a content card is text plus a thin accent bar, with no shadow.
+  it('a content card has no box: no shadow behind the text, only a thin accent bar', () => {
     const layout = layoutCard({ kind: 'concept', title: 'مفهوم', body: 'شرح قصير' }, true, 700);
-    const bg = layout.pieces[0];
-    expect(bg.kind === 'rect' && bg.shadow === true && bg.radius === RADIUS.lg).toBe(true);
+    expect(layout.pieces.some((p) => p.kind === 'rect' && p.shadow === true)).toBe(false);
+    const bar = layout.pieces[0];
+    expect(bar.kind === 'rect' && bar.w <= 16).toBe(true);
   });
 
   it('Latin formulas inside Arabic text are isolated so their order holds', () => {

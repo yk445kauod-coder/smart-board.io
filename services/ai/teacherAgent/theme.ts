@@ -40,9 +40,9 @@ export const TYPE = {
   band: 48,
   hero: 40,
   title: 36,
-  body: 26,
-  label: 22,
-  caption: 22,
+  body: 28,
+  label: 24,
+  caption: 24,
   min: 22,
   lineHeight: 1.6,
 } as const;

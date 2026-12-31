@@ -365,6 +365,11 @@ export function applyAgentActions(
       const rect = resolvePlacement(occupied, { ...sizes[index], x: where.x, y: where.y, region: where.region }, isAr);
       if (rect) return remember(rect, index);
     }
+    // The preferred region is full: try the whole free slide before a new slide starts.
+    for (let index = 0; index < sizes.length; index += 1) {
+      const rect = resolvePlacement(occupied, { ...sizes[index], x: undefined, y: undefined, region: 'auto' }, isAr);
+      if (rect) return remember(rect, index);
+    }
     startPage();
     const first = sizes[0];
     const rect = resolvePlacement([], { ...first, x: where.x, y: where.y, region: where.region }, isAr)
