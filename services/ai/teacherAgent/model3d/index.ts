@@ -16,13 +16,12 @@ export const MODEL_IDS: string[] = MODELS.map((m) => m.id);
 
 /** One short line for the agent prompt: small on purpose. */
 export function modelPromptLine(): string {
-  return `model3d (animated 3D model): model one of ${MODEL_IDS.join(', ')}; or primitives [{shape: ${SHAPES.join('|')}, position, scale, color, part}] (max 40); optional labels, animation, highlight.`;
+  return `model3d (animated 3D model): model one of ${MODEL_IDS.join(', ')}; Arabic names work too (مكعب, جزيء الماء, ترس, بندول); or primitives [{shape: ${SHAPES.join('|')}, position, scale, color, part}] (max 40); optional labels, animation, highlight.`;
 }
 
 /** Arabic and English phrases that point at a model. Longest phrases win. */
 const KEYWORDS: Record<string, string> = {
   'جزيء الماء': 'water',
-  'الماء': 'water',
   'جزيئ الماء': 'water',
   'ثاني أكسيد الكربون': 'co2',
   'ثاني اكسيد الكربون': 'co2',
@@ -50,6 +49,18 @@ const KEYWORDS: Record<string, string> = {
   'كرة': 'sphere',
   'دونات': 'torus',
   'حلقة': 'torus',
+  'التروس': 'gear',
+  'الترس': 'gear',
+  'ترس': 'gear',
+  'تروس': 'gear',
+  'ترسين': 'gear',
+  'الماء': 'water',
+  'ماء': 'water',
+  'بندول': 'pendulum',
+  'ميثان': 'methane',
+  'حمض نووي': 'dna',
+  'الكرة': 'sphere',
+  'الكره': 'sphere',
   'water': 'water',
   'co2': 'co2',
   'methane': 'methane',
@@ -67,9 +78,21 @@ const KEYWORDS: Record<string, string> = {
   'cone': 'cone',
   'sphere': 'sphere',
   'torus': 'torus',
+  'gear': 'gear',
+  'solar': 'solar',
+  'gears': 'gear',
+  'donut': 'torus',
+  'carbon dioxide': 'co2',
+  'water molecule': 'water',
 };
 
 const KEYWORD_LIST = Object.keys(KEYWORDS).sort((a, b) => b.length - a.length);
+
+/** Plain English words match on word edges, so "cone" does not match inside another word. Arabic is matched after normalising. */
+function mentions(text: string, key: string): boolean {
+  if (/^[a-z0-9 ]+$/.test(key)) return new RegExp(`(^|[^a-z0-9])${key}s?([^a-z0-9]|$)`).test(text.toLowerCase());
+  return normal(text).includes(normal(key));
+}
 
 function normal(s: string): string {
   return s
@@ -122,7 +145,7 @@ export function resolveModel(raw: string | undefined, description?: string): Mod
   if (text) {
     const lower = text.toLowerCase();
     for (const k of KEYWORD_LIST) {
-      if (lower.includes(k.toLowerCase())) return getModel(KEYWORDS[k] ?? '');
+      if (mentions(lower, k)) return getModel(KEYWORDS[k] ?? '');
     }
   }
   return undefined;
