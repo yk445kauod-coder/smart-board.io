@@ -18,7 +18,7 @@ import {
   type DiagramShape,
 } from './diagrams';
 import {
-  SLIDE_FRAME,
+  currentSlideFrame,
   FOLLOW_MAX_ZOOM,
   type CameraStep,
 } from './camera';
@@ -961,7 +961,7 @@ export function applyAgentActions(
       }
       case 'camera.fit': {
         explicitCamera = true;
-        const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : SLIDE_FRAME;
+        const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : currentSlideFrame();
         camera.push({ kind: 'frame', rect });
         noEffect = true;
         break;

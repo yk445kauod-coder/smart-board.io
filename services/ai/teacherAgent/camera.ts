@@ -4,7 +4,7 @@
  * These functions are pure so they can be tested without a browser; the App
  * applies the resulting viewport with setViewport (animated, and never during a manual pan).
  */
-import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, type Rect, type RegionName, regionRect } from './layout';
+import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, slideMargin, slideSize, type Rect, type RegionName, regionRect } from './layout';
 
 export interface Viewport {
   x: number;
@@ -100,7 +100,12 @@ export function regionFrame(name: RegionName | undefined): Rect {
 }
 
 /** The whole slide, for a fit-to-page action. */
-export const SLIDE_FRAME: Rect = { x: SLIDE_MARGIN, y: SLIDE_MARGIN, w: SLIDE_W - 2 * SLIDE_MARGIN, h: SLIDE_H - 2 * SLIDE_MARGIN };
+/** The whole page on screen, in board units: the desktop slide, or the narrow phone column. */
+export function currentSlideFrame(): Rect {
+  const size = slideSize();
+  const m = slideMargin();
+  return { x: m, y: m, w: size.w - 2 * m, h: size.h - 2 * m };
+}
 
 /** True while the member is moving the board by hand, so the camera should stay still. */
 export function userIsMoving(lastUserMoveAt: number | null, now: number, holdMs = USER_PAN_HOLD_MS): boolean {
