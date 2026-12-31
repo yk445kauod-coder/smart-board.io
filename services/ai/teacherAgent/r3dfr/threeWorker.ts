@@ -24,7 +24,7 @@ self.onmessage = async (ev: MessageEvent<StartMessage>) => {
     const frames = renderThreeFrames(msg.spec, tier, canvas, (value) => self.postMessage({ type: 'progress', value }));
     const blob = await encodeAtlas(frames, tier);
     self.postMessage({ type: 'done', blob });
-  } catch {
-    self.postMessage({ type: 'error' });
+  } catch (e) {
+    self.postMessage({ type: 'error', message: String((e as Error)?.stack ?? e).slice(0, 500) });
   }
 };
