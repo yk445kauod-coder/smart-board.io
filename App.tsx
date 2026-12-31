@@ -574,17 +574,21 @@ const AppContent: React.FC = () => {
 
   // A page switch fits the whole page: every block is in view, clear of the toolbar and the chat dock.
   const frameOnSwitch = useCallback((ns: Node<ElementData>[]) => {
-    requestAnimationFrame(() => {
+    const ids = new Set(ns.map((n) => n.id));
+    // Wait for the flow to measure the new nodes, then fit their real sizes.
+    window.setTimeout(() => {
       const v = readView();
-      if (!v || ns.length === 0) return;
-      const rects = ns.map((n) => {
+      const live = getNodes().filter((n) => ids.has(n.id));
+      if (!v || live.length === 0) return;
+      const rects = live.map((n) => {
         const st = (n.style ?? {}) as { width?: number; height?: number };
-        return { x: n.position.x, y: n.position.y, w: n.width ?? st.width ?? 200, h: n.height ?? st.height ?? 120 };
+        return { x: n.position.x, y: n.position.y, w: n.width ?? st.width ?? 240, h: n.height ?? st.height ?? 140 };
       });
-      const vp = fitContentFrame(rects, v.screen, insetsFor(v.screen, aiOpenRef.current));
+      const ins = insetsFor(v.screen, aiOpenRef.current);
+      const vp = fitContentFrame(rects, v.screen, { ...ins, bottom: Math.max(ins.bottom, 140) });
       if (vp) setViewport(vp, { duration: 0 });
-    });
-  }, [readView, setViewport]);
+    }, 160);
+  }, [readView, getNodes, setViewport]);
 
   // Load slide content when switching slides in slides mode.
   const loadSlide = useCallback((index: number) => {
