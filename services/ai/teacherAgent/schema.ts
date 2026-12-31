@@ -37,6 +37,9 @@ const looseRegion = z.unknown().optional().transform((value): RegionName | undef
 /** A font size, raised to the readable minimum. */
 const fontSizeField = z.number().finite().min(8).max(96).transform((v) => Math.max(MIN_TEXT_FONT, v));
 
+/** Short label text for visuals. */
+const capText = z.string().trim().min(1).max(160);
+
 /** Optional place and size for a diagram. Missing values mean "find free space". */
 const footprint = {
   x: looseCoord,
@@ -200,12 +203,76 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('image'),
     description: z.string().trim().min(3).max(200),
+    caption: capText.optional(),
+    frame: z.boolean().optional(),
     x: looseCoord,
     y: looseCoord,
     region: looseRegion,
     w: z.number().finite().min(80).max(800).optional(),
     h: z.number().finite().min(80).max(800).optional(),
     id: elementId.optional(),
+  }),
+
+  // Visual teaching actions. Each renders as one picture on the board (see visuals/).
+  z.object({ type: z.literal('formula'), tex: z.string().trim().min(1).max(160), caption: capText.optional(), ...footprint }),
+  z.object({
+    type: z.literal('solve'),
+    title: capText.optional(),
+    steps: z.array(capText).min(2).max(8),
+    notes: z.array(capText).max(8).optional().transform((v) => v ?? []),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('plot'),
+    title: capText.optional(),
+    fns: z.array(z.string().trim().min(1).max(80)).min(1).max(4),
+    xRange: z.tuple([z.number().finite(), z.number().finite()]),
+    yRange: z.tuple([z.number().finite(), z.number().finite()]),
+    points: z.array(z.object({ x: z.number().finite(), y: z.number().finite(), label: capText.optional() })).max(12).optional().transform((v) => v ?? []),
+    xLabel: capText.optional(),
+    yLabel: capText.optional(),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('chart'),
+    kind: z.enum(['bar', 'pie', 'line']),
+    title: capText.optional(),
+    labels: z.array(capText).min(1).max(12),
+    values: z.array(z.number().finite()).min(1).max(12),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('fraction'),
+    num: z.number().int().min(0).max(12),
+    den: z.number().int().min(1).max(12),
+    style: z.enum(['bar', 'circle']).optional().transform((v) => v ?? 'bar'),
+    title: capText.optional(),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('geometry'),
+    kind: z.enum(['triangle', 'rectangle', 'circle', 'angle', 'cube', 'prism', 'cylinder']),
+    title: capText.optional(),
+    labels: z.array(capText).max(3).optional().transform((v) => v ?? []),
+    angles: z.array(z.number().finite().min(0).max(180)).max(3).optional().transform((v) => v ?? []),
+    right: z.boolean().optional(),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('infographic'),
+    kind: z.enum(['steps', 'cycle', 'vs', 'timeline', 'facts', 'stat', 'didYouKnow']),
+    title: capText.optional(),
+    items: z.array(capText).max(8).optional().transform((v) => v ?? []),
+    headers: z.array(capText).max(2).optional().transform((v) => v ?? []),
+    rows: z.array(z.array(capText).max(2)).max(6).optional().transform((v) => v ?? []),
+    ...footprint,
+  }),
+  z.object({
+    type: z.literal('quiz'),
+    question: z.string().trim().min(3).max(200),
+    choices: z.array(capText).min(2).max(4),
+    answer: z.union([z.number().int().min(0).max(4), z.string().trim().min(1).max(40)]).optional(),
+    ...footprint,
   }),
 
   // Camera actions. They move the view only; they are never part of the board or undo history.
