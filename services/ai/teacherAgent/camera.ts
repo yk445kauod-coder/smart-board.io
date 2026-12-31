@@ -34,7 +34,7 @@ export type CameraStep =
   | { kind: 'zoom'; zoom: number }
   | { kind: 'pan'; dx: number; dy: number };
 
-const clampZoom = (zoom: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+export const clampZoom = (zoom: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 
 /** Viewport that shows a board rectangle centred on the screen, zoomed to fit with padding. */
 export function viewportFor(rect: Rect, screen: ScreenSize, maxZoom: number = MAX_ZOOM): Viewport {

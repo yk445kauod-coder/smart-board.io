@@ -1,0 +1,91 @@
+/**
+ * Camera framing for the AI Teacher. Every camera move (push-in, pan, pull-back, wide shot)
+ * uses the same rule: fit the block inside the usable box, which is the screen minus the
+ * toolbar and the AI dock panel (right, from 1280px wide) or the bottom sheet (narrower screens),
+ * with padding on every side. The zoom is kept in a readable range and a block is never cropped.
+ */
+import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, type Rect } from '../layout';
+import { MAX_ZOOM, MIN_ZOOM, type ScreenSize, type Viewport } from '../camera';
+
+/** Readable range for a close shot on one block. */
+export const CINEMA_MIN_ZOOM = 1.2;
+export const CINEMA_MAX_ZOOM = 2.2;
+/** Space kept around the framed block, in screen pixels. */
+export const FRAME_PAD = 48;
+/** The wide shot keeps a little less air, so the whole slide is as large as it can be. */
+export const WIDE_PAD = 24;
+export const TOOLBAR_TOP = 64;
+export const AI_PANEL_MIN_SCREEN_W = 1280;
+export const AI_PANEL_W = 420;
+export const SHEET_RATIO = 0.42;
+
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface ZoomRange {
+  min: number;
+  max: number;
+}
+
+export const SLIDE_FRAME: Rect = {
+  x: SLIDE_MARGIN,
+  y: SLIDE_MARGIN,
+  w: SLIDE_W - 2 * SLIDE_MARGIN,
+  h: SLIDE_H - 2 * SLIDE_MARGIN,
+};
+
+/** Areas of the screen that cover the board: the toolbar on top, and the AI panel or sheet. */
+export function insetsFor(screen: ScreenSize, aiOpen: boolean, toolbarTop: number = TOOLBAR_TOP): Insets {
+  if (!aiOpen) return { top: toolbarTop, right: 0, bottom: 0, left: 0 };
+  if (screen.w >= AI_PANEL_MIN_SCREEN_W) return { top: toolbarTop, right: AI_PANEL_W, bottom: 0, left: 0 };
+  return { top: toolbarTop, right: 0, bottom: Math.round(screen.h * SHEET_RATIO), left: 0 };
+}
+
+/** The part of the screen a shot may use, in screen pixels. */
+export function usableBox(screen: ScreenSize, insets: Insets, pad: number = FRAME_PAD): Rect {
+  return {
+    x: insets.left + pad,
+    y: insets.top + pad,
+    w: Math.max(1, screen.w - insets.left - insets.right - 2 * pad),
+    h: Math.max(1, screen.h - insets.top - insets.bottom - 2 * pad),
+  };
+}
+
+/**
+ * Viewport that centres a board rectangle in the usable box. The zoom is the largest one that
+ * still shows the whole block, kept inside the range. If even the range minimum would crop the
+ * block, the fit zoom wins: the shot is wider, but nothing is cut off.
+ */
+export function frameRect(
+  rect: Rect,
+  screen: ScreenSize,
+  insets: Insets,
+  range: ZoomRange = { min: CINEMA_MIN_ZOOM, max: CINEMA_MAX_ZOOM },
+  pad: number = FRAME_PAD,
+): Viewport {
+  const box = usableBox(screen, insets, pad);
+  const fit = Math.min(box.w / Math.max(1, rect.w), box.h / Math.max(1, rect.h));
+  const wanted = fit < range.min ? fit : Math.min(fit, range.max);
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, wanted));
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  return {
+    x: cx - (rect.x + rect.w / 2) * zoom,
+    y: cy - (rect.y + rect.h / 2) * zoom,
+    zoom,
+  };
+}
+
+/** The establishing (wide) shot: the whole slide, fitted with the same insets. */
+export function wideFrame(screen: ScreenSize, insets: Insets): Viewport {
+  return frameRect(SLIDE_FRAME, screen, insets, { min: 0, max: MAX_ZOOM }, WIDE_PAD);
+}
+
+/** Zoom reading level of a shot: true when the block is shown at a readable close-up. */
+export function isCloseShot(view: Viewport): boolean {
+  return view.zoom >= CINEMA_MIN_ZOOM - 1e-9;
+}
