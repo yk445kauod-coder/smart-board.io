@@ -33,7 +33,7 @@ import {
   FlowchartNode,
   TimelineNode,
   AtlasNode,
-  PeriodicNode
+  PeriodicNode,
   Model3DNode,
 } from './BoardElements';
 
