@@ -41,6 +41,12 @@ describe('task boxes and code blocks', () => {
     expect(html).toContain('<span class="tr-task"></span>');
   });
 
+  it('draws task boxes when the line has bidi marks around the brackets', () => {
+    const html = render('- \u2066[x]\u2069 تم\n- \u2066[ ]\u2069 لم يتم');
+    expect(html).toContain('<span class="tr-task tr-task-done"></span>');
+    expect(html).not.toContain('[x]');
+  });
+
   it('keeps a fenced code block as a code block', () => {
     const html = render('```python\ndef rate(light):\n    return 0.8 * light\n```');
     expect(html).toContain('<pre class="tr-code" dir="ltr">');

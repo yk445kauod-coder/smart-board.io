@@ -99,7 +99,8 @@ function maskMath(source: string, katex: KatexLike, slots: string[]): string {
 /** Markdown with math: parse, add a direction to each block, sanitise, then put the formulas back. */
 export function markdownToHtml(source: string, katex: KatexLike, sanitize: (html: string) => string): string {
   const slots: string[] = [];
-  const masked = maskMath(source, katex, slots);
+  // Bidi isolation marks inserted around Latin runs would hide a leading "- [x]" from the parser, so they go first.
+  const masked = maskMath(source.replace(/[\u2066-\u2069]/g, ''), katex, slots);
   const raw = parser.parse(masked, { async: false }) as string;
   // Task-list boxes become plain spans that CSS draws, so no form control reaches the board.
   const boxed = raw.replace(/<input\b[^>]*type="checkbox"[^>]*>/g, (tag) => (/\bchecked\b/.test(tag) ? '<span class="tr-task tr-task-done"></span>' : '<span class="tr-task"></span>'));
