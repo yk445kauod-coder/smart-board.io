@@ -45,6 +45,8 @@ import { searchWikipedia } from './services/search';
 import { boardKey, canRedo, canUndo, emptyHistory, recordHistory, redoHistory, undoHistory, type BoardHistory } from './services/boardHistory';
 import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider } from 'reactflow';
 import { useCursorSwarm, kindOf, nodeBoardRect, type SwarmItem } from './components/CursorSwarm';
+import { SwarmDirector, swarmFrame, pickFocus, centreDistance, viewsEqual, FAR_BLOCK, WIDE_AFTER_MS, REGROUP_MS } from './services/ai/teacherAgent/motion/swarmCamera';
+import type { Rect as BoardRect } from './services/ai/teacherAgent/layout';
 
 /** Picture for the AI Teacher: shown only when the address really loads; otherwise a placeholder is placed. */
 const resolveTeacherImage = async (description: string): Promise<string | null> => {
@@ -77,6 +79,61 @@ const AppContent: React.FC = () => {
   }, [getViewport]);
   // Cursor swarm: an overlay that "draws" the AI Teacher's new elements. It only masks the DOM, never the state.
   const { controller: swarm, canvasRef: swarmCanvasRef, containerRef: boardBoxRef } = useCursorSwarm(getViewport);
+  // Swarm camera (motion/swarmCamera.ts): follows the blocks the cursors are drawing now. Wide shot at page start and when the swarm is quiet.
+  const swarmCamRef = useRef<{ dir: SwarmDirector | null; focus: BoardRect | null; pending: { rect: BoardRect; at: number } | null; idleAt: number | null; loop: number; last: number }>({ dir: null, focus: null, pending: null, idleAt: null, loop: 0, last: 0 });
+  const swarmOnRef = useRef(true);
+  const startSwarmLoop = useCallback((): void => {
+    const cam = swarmCamRef.current;
+    if (cam.loop) return;
+    const frame = (now: number): void => {
+      cam.loop = 0;
+      const d = cam.dir;
+      const v = readView();
+      if (!d || !v) return;
+      const dt = cam.last ? Math.min(0.1, (now - cam.last) / 1000) : 0;
+      cam.last = now;
+      if (userIsMoving(lastUserMoveAt.current, Date.now())) {
+        // The member is in charge: the camera waits (4 s), then eases back from where they left it.
+        d.sync(getViewport());
+      } else {
+        const insets = insetsFor(v.screen, aiOpenRef.current);
+        const focus = pickFocus(cam.focus, swarm.activeRects(), v.screen, insets);
+        if (focus === null) {
+          // Between cursors while the swarm runs: hold the current block. Once it is quiet, pull back to wide.
+          if (swarm.busy) cam.idleAt = null;
+          else {
+            if (cam.idleAt === null) cam.idleAt = now;
+            if (cam.focus !== null && now - cam.idleAt >= WIDE_AFTER_MS) {
+              cam.focus = null;
+              d.setTarget(swarmFrame(null, v.screen, insets));
+            }
+          }
+        } else {
+          cam.idleAt = null;
+          if (focus !== cam.focus) {
+            const prev = cam.focus;
+            cam.focus = focus;
+            if (prev && centreDistance(prev, focus) > FAR_BLOCK) {
+              // A far block: pass through the wide shot, then regroup on the new block.
+              d.setTarget(swarmFrame(null, v.screen, insets));
+              cam.pending = { rect: focus, at: now };
+            } else {
+              cam.pending = null;
+              d.setTarget(swarmFrame(focus, v.screen, insets));
+            }
+          }
+        }
+        if (cam.pending && now - cam.pending.at >= REGROUP_MS) {
+          d.setTarget(swarmFrame(cam.pending.rect, v.screen, insets));
+          cam.pending = null;
+        }
+        const view = d.step(dt);
+        if (!viewsEqual(view, getViewport())) setViewport(view, { duration: 0 });
+      }
+      if (swarm.busy || cam.pending || cam.focus !== null || (cam.dir && !cam.dir.settled())) cam.loop = requestAnimationFrame(frame);
+    };
+    cam.loop = requestAnimationFrame(frame);
+  }, [swarm, readView, getViewport, setViewport]);
   // Camera direction. The AI Teacher's camera works like a film director: each batch becomes a shot list
   // (a wide establishing shot, a push-in on what was written, an eased pan, a pull-back to the wide view).
   // Full slide mode keeps the wide shot and moves only the pointer and the spotlight. Camera moves never touch
@@ -127,6 +184,8 @@ const AppContent: React.FC = () => {
     pauseReplay();
     stopTour();
     if (steps.length === 0 || userIsMoving(lastUserMoveAt.current, Date.now())) return;
+    // Plain block writes are followed by the swarm camera; explicit zoom or pan steps keep the shot list.
+    if (swarmOnRef.current && cameraModeRef.current === 'cinematic' && !prefersReducedMotion() && steps.every((s) => s.kind !== 'zoom' && s.kind !== 'pan')) return;
     const v = readView();
     if (!v) return;
     const shots = planTour({
@@ -1046,8 +1105,10 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
   agentNodesRef.current = nodes;
 
   // Cursor swarm for the nodes a batch added. Called after the state commit, so the nodes exist in the DOM by then.
+  swarmOnRef.current = settings.swarmEffect !== false;
   const swarmBatch = useCallback((prevIds: Set<string>, pageNodes: Node<ElementData>[]) => {
     if (settings.swarmEffect === false) return;
+    const establish = !!lastBatchRef.current?.startsPage;
     const added = pageNodes.filter((n) => !prevIds.has(n.id)).slice(0, 80);
     if (added.length === 0) return;
     const items: SwarmItem[] = added.map((n) => {
@@ -1057,8 +1118,21 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       const path = kind === 'connector' && pts ? pts.map((p) => ({ x: n.position.x + p.x, y: n.position.y + p.y })) : null;
       return { id: n.id, kind, rect, path };
     });
+    const view = readView();
+    if (view && cameraModeRef.current === 'cinematic' && !prefersReducedMotion()) {
+      const cam = swarmCamRef.current;
+      if (!cam.dir) cam.dir = new SwarmDirector(view.viewport);
+      if (!cam.loop) cam.dir.sync(view.viewport);
+      // Anticipation: the camera starts toward the first block before its first cursor arrives.
+      cam.focus = establish ? null : items[0].rect;
+      cam.idleAt = null;
+      cam.pending = null;
+      cam.last = 0;
+      cam.dir.setTarget(swarmFrame(cam.focus, view.screen, insetsFor(view.screen, aiOpenRef.current)));
+      startSwarmLoop();
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => swarm.build(items)));
-  }, [settings.swarmEffect, swarm]);
+  }, [settings.swarmEffect, swarm, readView, startSwarmLoop]);
 
   // One batch = one setNodes + one setEdges in the same tick, so undo reverts the whole batch.
   // A batch that adds pages turns the board into slides; undo history restarts there (stated limitation).

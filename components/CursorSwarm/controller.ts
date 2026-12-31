@@ -205,6 +205,7 @@ const defaultClock: SwarmClock = {
 interface ActiveRun {
   plan: Plan;
   ids: string[];
+  rects: Rect[];
   rtl: boolean;
   built: Viewport;
   view: { w: number; h: number };
@@ -247,6 +248,18 @@ export class CursorSwarmController {
     return !!this.run && !this.run.finished;
   }
 
+  /** Board rectangles of the blocks being drawn right now. The swarm camera follows these. */
+  activeRects(): Rect[] {
+    const run = this.run;
+    if (!run || run.finished) return [];
+    const out: Rect[] = [];
+    run.plan.layers.forEach((planned, i) => {
+      const rect = run.rects[i];
+      if (rect && planned.start <= run.time && run.time < planned.end) out.push(rect);
+    });
+    return out;
+  }
+
   /** Build a batch. The nodes must already be in the board state; the swarm only masks them while it runs. */
   build(items: SwarmItem[], opts: SwarmBuildOptions = {}): SwarmRun {
     this.skip();
@@ -262,6 +275,7 @@ export class CursorSwarmController {
     const run: ActiveRun = {
       plan,
       ids: items.map((item) => item.id),
+      rects: items.map((item) => item.rect),
       rtl: typeof document !== 'undefined' && document.documentElement.dir === 'rtl',
       built,
       view,
