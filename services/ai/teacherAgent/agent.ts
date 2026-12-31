@@ -11,7 +11,7 @@ import { resolveImages, type ImageResolver } from './images';
 import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
 import type { CameraStep, ScreenSize, Viewport } from './camera';
 import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
-import { fitPromptLines, normaliseVisualFirst, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
+import { fitLessonPages, fitPromptLines, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
 
 /**
  * The one central AI Teacher agent. It reads a compact summary of the board,
@@ -68,6 +68,8 @@ export interface AgentTurnResult {
    * not board state: they never enter undo history.
    */
   camera?: CameraStep[];
+  /** Lesson pages only: the actions for new pages that the page caps pushed out, in order. */
+  overflow?: AgentAction[][];
 }
 
 export const AGENT_TIMEOUT_MS = 50_000;
@@ -290,9 +292,12 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   const budget = capBudget(reply.actions);
   // Lesson pages are reshaped first: cards become a process or mind map, body text is cut to one page budget.
-  const shaped = input.visualPage ? normaliseVisualFirst(budget.actions, isAr) : budget.actions;
+  // Over the page caps (pictures, body words), the extra actions go to new pages, never smaller type.
+  const shapedPages = input.visualPage ? fitLessonPages(budget.actions, isAr) : [budget.actions];
+  const shaped = shapedPages[0] ?? [];
   // When the model drew no picture, a scene that matches the lesson words is added (a generic one on lesson pages), so the page is never bare text.
   const actions = fallbackSceneAction(shaped, `${input.message} ${reply.explanation}`, isAr, input.visualPage === true);
+  const overflow = shapedPages.slice(1).map((p) => fallbackSceneAction(p, `${input.message} ${reply.explanation}`, isAr, true));
   const dropped = reply.dropped + budget.dropped;
   const sources = material?.sources ?? [];
 
@@ -336,6 +341,7 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
       skipped: result.skipped.length,
       sources,
       camera: result.camera,
+      overflow,
     };
   } catch {
     return unchanged('full', dropped);
@@ -448,6 +454,16 @@ export async function runLessonPlan(
     camera = step.camera ?? [];
     builtPages += 1;
     onPage?.({ ...step, ok: true, explanation: '', board: working, camera });
+    // What the page caps pushed out is built on a new page right after, so nothing shrinks to fit.
+    for (const extra of step.overflow ?? []) {
+      if (extra.length === 0) continue;
+      const title = `${page.title} (${isAr ? 'تابع' : 'cont.'})`;
+      const next = applyAgentActions(working, [{ type: 'addPage', title } as AgentAction, ...extra], { isAr });
+      working = next.board;
+      applied += next.applied;
+      camera = next.camera ?? camera;
+      onPage?.({ ...step, ok: true, explanation: '', board: working, camera, overflow: [] });
+    }
   }
 
   // Page 1 failing leaves nothing usable: report it and change nothing.
