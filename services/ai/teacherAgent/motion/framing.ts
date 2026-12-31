@@ -188,3 +188,17 @@ export function phoneWindows(rect: Rect, screen: ScreenSize, insets: Insets, pad
   const h = rect.h / n;
   return Array.from({ length: n }, (_, k) => ({ x: rect.x, y: rect.y + k * h, w: rect.w, h }));
 }
+
+/**
+ * Phone: a block too tall to show whole at the width zoom is cut into equal stacked windows, so every
+ * part of it gets its own close shot and nothing is cropped. Desktop blocks come back unchanged.
+ */
+export function phoneWindows(rect: Rect, screen: ScreenSize, insets: Insets, pad: number = PHONE_FRAME_PAD): Rect[] {
+  if (!isNarrowBoard() || !(rect.w > 0 && rect.h > 0)) return [rect];
+  const box = usableBox(screen, insets, pad);
+  const fitW = box.w / Math.max(1, rect.w);
+  const n = Math.max(1, Math.ceil((rect.h * fitW) / box.h - 1e-9));
+  if (n <= 1) return [rect];
+  const h = rect.h / n;
+  return Array.from({ length: n }, (_, k) => ({ x: rect.x, y: rect.y + k * h, w: rect.w, h }));
+}
