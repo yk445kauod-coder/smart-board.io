@@ -41,7 +41,9 @@ export const SLIDE_FRAME: Rect = {
 /** Areas of the screen that cover the board: the toolbar on top, and the AI panel or sheet. */
 export function insetsFor(screen: ScreenSize, aiOpen: boolean, toolbarTop: number = TOOLBAR_TOP): Insets {
   if (!aiOpen) return { top: toolbarTop, right: 0, bottom: 0, left: 0 };
-  if (screen.w >= AI_PANEL_MIN_SCREEN_W) return { top: toolbarTop, right: AI_PANEL_W, bottom: 0, left: 0 };
+  // Wide screens: the docked panel already shrinks the board box that `screen` is measured from,
+  // so it must not be reserved again (that pushed frames away from the board and onto the wrong side).
+  if (screen.w >= AI_PANEL_MIN_SCREEN_W) return { top: toolbarTop, right: 0, bottom: 0, left: 0 };
   return { top: toolbarTop, right: 0, bottom: Math.round(screen.h * SHEET_RATIO), left: 0 };
 }
 

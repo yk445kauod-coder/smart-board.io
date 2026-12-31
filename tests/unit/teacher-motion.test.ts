@@ -54,8 +54,8 @@ describe('clampZoom and framing', () => {
     expect(isCloseShot(v)).toBe(false);
   });
 
-  it('reserves the AI panel on the right when wide, and the sheet at the bottom when narrow', () => {
-    expect(insetsFor(SCREEN, true).right).toBe(420);
+  it('adds no side inset for the docked panel when wide (the board box already excludes it), and the sheet at the bottom when narrow', () => {
+    expect(insetsFor(SCREEN, true).right).toBe(0);
     expect(insetsFor(SCREEN, true).bottom).toBe(0);
     const narrow = insetsFor({ w: 900, h: 800 }, true);
     expect(narrow.right).toBe(0);
