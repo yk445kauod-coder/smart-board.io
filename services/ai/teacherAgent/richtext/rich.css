@@ -202,3 +202,98 @@
     transition: none;
   }
 }
+
+/* Lists keep their bullets and numbers inside board text (the app reset removes them). Nested lists step down to a circle. */
+.tr-body ul { list-style: disc; }
+.tr-body ol { list-style: decimal; }
+.tr-body ul ul { list-style: circle; }
+.tr-body ul ul ul { list-style: square; }
+.tr-body li { display: list-item; }
+.tr-body ul:has(> li > input[type='checkbox']) { list-style: none; padding-inline-start: 0.1em; }
+.tr-body li > input[type='checkbox'] {
+  appearance: auto;
+  -webkit-appearance: checkbox;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0 0 0.45em;
+  vertical-align: -0.12em;
+  accent-color: #0f766e;
+}
+
+/* Code blocks: light panel, monospace from the system (no network font), always left-to-right, long lines scroll sideways. */
+.tr-body pre.tr-code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0.45em 0;
+  padding: 0.6em 0.8em;
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, 'Liberation Mono', 'DejaVu Sans Mono', 'Courier New', monospace;
+  font-size: 0.85em;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: left;
+  direction: ltr;
+  unicode-bidi: isolate;
+  tab-size: 2;
+}
+
+.tr-body pre.tr-code code {
+  display: inline;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-family: inherit;
+  font-size: 1em;
+  white-space: inherit;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Light tint: keywords, strings, numbers and comments only. */
+.tr-body .tok-kw { color: #7c3aed; font-weight: 600; }
+.tr-body .tok-str { color: #15803d; }
+.tr-body .tok-num { color: #c2410c; }
+.tr-body .tok-com { color: #64748b; font-style: italic; }
+
+/* Task list boxes, drawn with CSS: an empty box, or a filled box with a tick. */
+.tr-body .tr-task {
+  display: inline-block;
+  position: relative;
+  box-sizing: border-box;
+  width: 0.95em;
+  height: 0.95em;
+  margin-inline-end: 0.45em;
+  vertical-align: -0.12em;
+  border: 2px solid #0f766e;
+  border-radius: 3px;
+  background: #ffffff;
+}
+
+.tr-body .tr-task-done { background: #0f766e; }
+
+.tr-body .tr-task-done::after {
+  content: '';
+  position: absolute;
+  left: 0.3em;
+  top: 0.08em;
+  width: 0.26em;
+  height: 0.5em;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.tr-body ul:has(.tr-task),
+.tr-body li:has(> .tr-task),
+.tr-body li:has(> p > .tr-task) {
+  list-style: none;
+}
+
+.tr-body ul:has(.tr-task) { padding-inline-start: 0.1em; }

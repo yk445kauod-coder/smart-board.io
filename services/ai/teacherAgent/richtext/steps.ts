@@ -43,7 +43,8 @@ export function stepParts(tex: string): EquationParts {
   const source = tex.trim();
   const env = ENVIRONMENT.exec(source);
   const body = env ? (env[2] ?? '') : source;
-  const parts = topLevelLines(body).map((part) => part.trim()).filter(Boolean);
+  // Only an aligned-style environment has steps. A matrix or cases keeps its \\ row breaks, or it would be cut apart.
+  const parts = (env ? topLevelLines(body) : [body]).map((part) => part.trim()).filter(Boolean);
   return { env: env ? (env[1] ?? null) : null, parts: parts.length ? parts : [source] };
 }
 
@@ -79,7 +80,12 @@ export function highlightChange(previous: string, current: string, color = '#c24
   const endIndex = tail === 0 ? current.length : (endToken?.index ?? current.length);
   const middle = current.slice(startIndex, endIndex);
   if (!middle.trim() || !balanced(middle)) return current;
-  return `${current.slice(0, startIndex)}\\textcolor{${color}}{${middle}}${current.slice(endIndex)}`;
+  // An alignment mark (&) cannot sit inside a group, so each piece between the marks is coloured on its own.
+  const coloured = middle
+    .split('&')
+    .map((piece) => (piece.trim() && balanced(piece) ? `\\textcolor{${color}}{${piece}}` : piece))
+    .join('&');
+  return `${current.slice(0, startIndex)}${coloured}${current.slice(endIndex)}`;
 }
 
 export interface StepReveal {
