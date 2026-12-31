@@ -22,7 +22,7 @@ const doc = (title: string, layers: Raw[]): Raw => ({ w: 1280, h: 720, title, la
 function introTitle(p: Params): Raw {
   const title = str(p.title, 'عنوان الدرس');
   return doc(title, [
-    { id: 'band', kind: 'wipe', at: 0, dur: 700, x: 640, y: 330, w: 1280, h: 170, color: str(p.color, ACCENT) },
+    { id: 'band', kind: 'shape', shape: 'rect', at: 0, dur: 700, x: 640, y: 330, w: 1280, h: 170, color: str(p.color, ACCENT) },
     { id: 'title', kind: 'text', text: title, x: 640, y: 330, size: 84, reveal: 'slide', at: 300, dur: 800, stagger: 90, color: '#ffffff' },
     { id: 'sub', kind: 'text', text: str(p.subtitle, 'مقدمة سريعة'), x: 640, y: 460, size: 36, reveal: 'fade', at: 1100, dur: 600, color: '#334155' },
     { id: 'ul', kind: 'draw', d: 'M 380 500 Q 640 522 900 500', width: 6, at: 1000, dur: 700, color: str(p.color, ACCENT) },

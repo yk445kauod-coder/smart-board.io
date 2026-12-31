@@ -613,7 +613,7 @@ export function mountScene(host: HTMLElement, spec: MotionSpec, opts: MountOptio
     const r = build(l, ctx);
     if (r) renderers.push(r);
   }
-  if (canvas) stage.appendChild(canvas);
+  if (canvas) stage.insertBefore(canvas, stage.firstChild);
 
   const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   const sizeCanvas = (): void => {
