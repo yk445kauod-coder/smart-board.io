@@ -120,6 +120,8 @@ export class SceneCanvas {
   readonly hl: string;
   readonly params: Record<string, ParamValue>;
   readonly parts: Record<string, Box> = {};
+  /** Target points of callouts and tags, in scene coordinates, for leader lines and focus. */
+  readonly anchors: Record<string, { x: number; y: number }> = {};
   readonly defs: string[] = [];
   readonly css: string[] = [];
   readonly body: string[] = [];
@@ -179,6 +181,7 @@ export class SceneCanvas {
   /** A short tag on a part (no leader line): a pill at (cx, cy) that also names the part. */
   tag(key: string, cx: number, cy: number, box: Box): void {
     this.parts[key] = box;
+    this.anchors[key] = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
     const hot = this.hl === key;
     const i = this.calloutCount;
     this.calloutCount += 1;
@@ -209,6 +212,7 @@ export class SceneCanvas {
     const i = this.calloutCount;
     this.calloutCount += 1;
     this.parts[key] = o.box ?? { x: tx - 18, y: ty - 18, w: 36, h: 36 };
+    this.anchors[key] = { x: tx, y: ty };
     this.add(pth(`M${cx} ${cy}L${tx} ${ty}`, {
       class: 'draw',
       pathLength: 1,
