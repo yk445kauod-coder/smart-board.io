@@ -194,7 +194,9 @@ export function renderFraction(a: { num: number; den: number; style: 'bar' | 'ci
     const x0 = (box.w - cellW * den) / 2;
     const y0 = cellsTop + 30;
     for (let i = 0; i < den; i += 1) {
-      body += fade(rr(x0 + i * cellW + 3, y0, cellW - 6, 150, 14, i < numer ? C.violetMid : C.violetPale, `stroke="${C.violet}" stroke-width="3"`), 0.3 + i * 0.15, 0.4);
+      // Cells stop above the label (label baseline is box.h - 46, about 100 units from the bottom edge).
+      const cellH = Math.max(40, Math.min(150, box.h - 100 - y0));
+      body += fade(rr(x0 + i * cellW + 3, y0, cellW - 6, cellH, 14, i < numer ? C.violetMid : C.violetPale, `stroke="${C.violet}" stroke-width="3"`), 0.3 + i * 0.15, 0.4);
     }
   }
   body += fade(tx(box.w / 2, box.h - 46, `${numer} / ${den}`, { size: 40, fill: C.violet, latin: true, weight: 800 }), 0.4 + den * 0.15, 0.5);

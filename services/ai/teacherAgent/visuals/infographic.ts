@@ -1,6 +1,7 @@
 import { C, SERIES } from './palette';
 import { arrowMarker, badge, fade, fitSize, grad, hasAr, icon, num, panel, pl, rr, svgDoc, tx, wrapText } from './svgKit';
 import type { InfoKind } from './types';
+import { annotated, compare, flashcards, hero, stats } from './infoRich';
 
 const TITLE = (t: string | undefined, w: number): string => (t ? tx(w / 2, 66, t, { size: 30, fill: C.ink, weight: 800 }) : '');
 const ICONS = ['check', 'star', 'bulb', 'leaf', 'bolt'] as const;
@@ -189,6 +190,11 @@ export function renderInfographic(a: { kind: InfoKind; title?: string; items: st
     case 'timeline': return svgDoc(box.w, box.h, timeline(a.items, box, a.title), GRADS);
     case 'facts': return svgDoc(box.w, box.h, facts(a.items, box, a.title), GRADS);
     case 'stat': return svgDoc(box.w, box.h, stat(a.items, box, a.title), GRADS);
+    case 'annotated': return svgDoc(box.w, box.h, annotated(a, box), GRADS);
+    case 'compare': return svgDoc(box.w, box.h, compare(a, box), GRADS);
+    case 'flashcards': return svgDoc(box.w, box.h, flashcards(a, box), GRADS);
+    case 'hero': return svgDoc(box.w, box.h, hero(a, box), GRADS);
+    case 'stats': return svgDoc(box.w, box.h, stats(a, box), GRADS);
     default: return svgDoc(box.w, box.h, didYouKnow(a.items, box, a.title), GRADS);
   }
 }

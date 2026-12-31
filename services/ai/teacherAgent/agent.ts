@@ -132,6 +132,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'numberLine {min, max, step} | formula {tex} | solve {steps, notes} | plot {fns, xRange, yRange, points} | graph {xRange, yRange, points}',
     'chart {kind, labels, values} | fraction {num, den} | geometry {kind, labels, angles} | venn {first, second, both} | quiz {question, choices, answer}',
     'infographic {kind, items, headers, rows} | image {description, caption, frame}',
+    'infographic kinds: annotated, compare, flashcards, hero, stats (rows [[front,back]] or [[value,caption]])',
     `simulation {sim: ${SIM_IDS.join('|')}, params, autoplay}`,
     'motion {target or targets: [ids], preset: pop|pulse|shake|fade|reveal|draw|sweep, stagger} | motion {preset: intro_title|counter|concept_reveal, text, value}',
     'camera.focus {id|region|last} | camera.zoom {zoom} | camera.pan {dx, dy} | camera.fit {region}',
