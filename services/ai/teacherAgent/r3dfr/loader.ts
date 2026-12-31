@@ -30,14 +30,29 @@ function queue<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** One database connection for the whole session. Opening a new one per read or write leaked connections. */
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+
 function openDb(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') return resolve(null);
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'key' });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve(null);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      resolve(null);
+    };
   });
+  return dbPromise;
 }
 
 async function readBlob(key: string): Promise<Blob | null> {
