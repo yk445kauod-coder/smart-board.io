@@ -116,8 +116,9 @@ function pickDefined(o: Obj, key: string, value: unknown) {
 }
 
 /** Map one action with near-miss type or field names onto the schema names. */
-export function normalizeAction(raw: unknown): unknown {
-  if (!isObj(raw)) return raw;
+export function normalizeAction(input: unknown): unknown {
+  if (!isObj(input)) return input;
+  let raw: Obj = input;
   // Some models wrap one action as {"card": {...}}: move the name into "type".
   const wrapKeys = Object.keys(raw);
   const wrapKey = wrapKeys.length === 1 ? wrapKeys[0] : undefined;
