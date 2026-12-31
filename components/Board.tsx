@@ -13,6 +13,7 @@ import type { Node, Edge } from 'reactflow';
 import { getStroke } from 'perfect-freehand';
 import { ToolType, ElementData, BoardTheme } from '../types';
 import { THEMES } from '../data/themes';
+import { SceneNode } from '../services/ai/teacherAgent/scenes/SceneNode';
 import { 
   NoteNode, 
   ListNode, 
@@ -40,6 +41,7 @@ const nodeTypes = {
   note: NoteNode,
   list: ListNode,
   image: ImageNode,
+  scene: SceneNode,
   wordArt: WordArtNode,
   shape: ShapeNode,
   code: CodeNode,
