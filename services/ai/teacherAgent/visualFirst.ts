@@ -56,22 +56,25 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
     const items = (Array.isArray(a.items) ? a.items : []).map(itemText).filter(Boolean);
     const title = typeof a.title === 'string' ? a.title : '';
     let converted: AgentAction | null = null;
+    // Any card that carries a list becomes a picture: steps become a process, other lists a mind map
+    // with 3-5 labelled nodes joined by connectors. The title stays as large free text, no box.
     if (a.kind === 'steps' && items.length >= 2) {
-      converted = AgentAction.safeParse({ type: 'process', steps: items.slice(0, 8).map((x) => firstWords(x, 6)) }).success
-        ? AgentAction.parse({ type: 'process', steps: items.slice(0, 8).map((x) => firstWords(x, 6)) })
-        : null;
-    } else if (a.kind === 'bullets' && items.length >= 2) {
+      const candidate = { type: 'process', steps: items.slice(0, 8).map((x) => firstWords(x, 6)) };
+      converted = AgentAction.safeParse(candidate).success ? AgentAction.parse(candidate) : null;
+    } else if (items.length >= 2) {
       const center = firstWords(title, 4) || (isAr ? 'الفكرة' : 'Idea');
-      const branches = items.slice(0, 6).map((x) => ({ label: firstWords(x, 5) }));
+      const branches = items.slice(0, 5).map((x) => ({ label: firstWords(x, 5) }));
       const candidate = { type: 'mindMap', center, branches };
       converted = AgentAction.safeParse(candidate).success ? AgentAction.parse(candidate) : null;
     }
     if (converted) {
-      out.push(converted);
+      const head = title.trim() ? freeTextCard({ kind: 'title', x: a.x, y: a.y, region: a.region }, title.trim()) : null;
+      out.push(...(head ?? []), converted);
       continue;
     }
-    // A text-only card (no list) is free text on the canvas, never a bordered box.
-    const free = items.length === 0 ? freeTextCard(a, title.trim()) : null;
+    // A card with one list item or body text only is free text on the canvas, never a bordered box.
+    const lone = items.length === 1 ? { ...a, body: items[0] } : a;
+    const free = items.length <= 1 ? freeTextCard(lone, title.trim()) : null;
     if (free) out.push(...free);
     else out.push(action);
   }

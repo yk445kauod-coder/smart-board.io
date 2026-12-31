@@ -27,12 +27,12 @@ describe('visual-first normaliser', () => {
       card('steps', { items: ['امتصاص الضوء', 'تحليل الماء', 'إنتاج الأكسجين'] }),
       card('bullets', { title: 'مكونات الورقة', items: ['الكلوروفيل', 'الثغور', 'البشرة'] }),
     ], true);
-    expect(out.map((a) => a.type)).toEqual(['process', 'mindMap']);
+    expect(out.map((a) => a.type)).toEqual(['text', 'process', 'text', 'mindMap']);
   });
 
-  it('keeps a card that has too few items as it was', () => {
+  it('turns a card that has one item into free text, not a box', () => {
     const out = normaliseVisualFirst([card('steps', { items: ['واحد'] })], true);
-    expect(out.map((a) => a.type)).toEqual(['card']);
+    expect(out.map((a) => a.type)).toEqual(['text', 'text']);
   });
 
   it('cuts card body text to one page budget', () => {
