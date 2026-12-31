@@ -113,6 +113,9 @@ importers:
       reactflow:
         specifier: ^11.11.4
         version: 11.11.4(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      roughjs:
+        specifier: ^4.6.6
+        version: 4.6.6
       tesseract.js:
         specifier: ^7.0.0
         version: 7.0.0
