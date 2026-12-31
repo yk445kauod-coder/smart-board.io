@@ -230,7 +230,17 @@ const AppContent: React.FC = () => {
     const hooks = tourHooks();
     const onPress = (): void => skipTour();
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') skipTour(); };
+    // A visible Skip button for the tour (small, top-left, removed when the tour ends).
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.id = 'tour-skip';
+    skipBtn.textContent = 'تخطي الجولة';
+    skipBtn.setAttribute('aria-label', 'تخطي الجولة');
+    skipBtn.style.cssText = 'position:fixed;top:64px;left:12px;z-index:60;padding:6px 14px;border-radius:999px;border:1px solid #0F766E;background:#ffffff;color:#0F766E;font:600 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(15,23,42,0.18);cursor:pointer';
+    skipBtn.addEventListener('click', (e) => { e.stopPropagation(); skipTour(); });
+    document.body.appendChild(skipBtn);
     function finishTour(): void {
+      skipBtn.remove();
       window.removeEventListener('pointerdown', onPress, true);
       window.removeEventListener('wheel', onPress, true);
       window.removeEventListener('keydown', onKey, true);

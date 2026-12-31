@@ -7,7 +7,7 @@ import { C, FONT_AR, FONT_LATIN, SERIES } from './palette';
  */
 
 /** Smallest font any visual draws, in board units (= on-screen pixels at 100%). */
-export const MIN_FONT = 26;
+export const MIN_FONT = 28;
 
 export const esc = (value: unknown): string => String(value ?? '')
   .replace(/&/g, '&amp;')

@@ -463,10 +463,13 @@ export function applyAgentActions(
   /** A scene or drawn figure: a hero box with an optional caption under it, scaled down until it fits the room left on this slide. */
   const placeScene = (request: Placement & { w?: number; h?: number }, caption: string, data: Record<string, unknown>): boolean => {
     const captionH = caption ? 48 : 0;
-    const w = Math.min(request.w ?? SCENE_W, SLIDE_W - 2 * SLIDE_MARGIN);
-    const h = Math.min(request.h ?? SCENE_H, SLIDE_H - 2 * SLIDE_MARGIN);
-    // Smaller sizes than diagrams: a scene on a card-heavy page must shrink, not move to a blank slide nobody sees.
-    const sizes = [...DIAGRAM_SCALES, 0.4, 0.3].map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
+    // A scene is drawn in its own 800 x 500 units, so its labels scale with the box. Never shrink the box below
+    // the full size (labels would fall under 18 px); enlarge it when the request asks for more room instead.
+    const want = Math.max(request.w ?? SCENE_W, (request.h ?? SCENE_H) * (SCENE_W / SCENE_H));
+    const scale = Math.max(1, want / SCENE_W);
+    const w = Math.round(SCENE_W * scale);
+    const h = Math.round(SCENE_H * scale);
+    const sizes = [{ w, h: h + captionH }];
     const box = placeOnPage(sizes, request);
     if (!box) return false;
     const id = newId();
