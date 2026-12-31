@@ -6,17 +6,19 @@
  */
 import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, type Rect } from '../layout';
 import { MAX_ZOOM, MIN_ZOOM, type ScreenSize, type Viewport } from '../camera';
+import { getShellLayout, type AgentPlacement } from '../../../../components/shell/boardInsets';
 
 /** Readable range for a close shot on one block. */
 export const CINEMA_MIN_ZOOM = 1.2;
 export const CINEMA_MAX_ZOOM = 2.2;
-/** Space kept around the framed block, in screen pixels. */
-export const FRAME_PAD = 48;
+/** Space kept around the framed block, in screen pixels (per side, so 48 in total). */
+export const FRAME_PAD = 24;
 /** The wide shot keeps a little less air, so the whole slide is as large as it can be. */
-export const WIDE_PAD = 24;
+export const WIDE_PAD = 12;
 export const TOOLBAR_TOP = 64;
-export const AI_PANEL_MIN_SCREEN_W = 1280;
-export const AI_PANEL_W = 420;
+/** Smallest text a child should be able to read at fit zoom, in screen pixels. */
+export const MIN_TEXT_PX = 20;
+/** Share of the screen height a phone bottom sheet covers. */
 export const SHEET_RATIO = 0.42;
 
 export interface Insets {
@@ -38,13 +40,31 @@ export const SLIDE_FRAME: Rect = {
   h: SLIDE_H - 2 * SLIDE_MARGIN,
 };
 
-/** Areas of the screen that cover the board: the toolbar on top, and the AI panel or sheet. */
-export function insetsFor(screen: ScreenSize, aiOpen: boolean, toolbarTop: number = TOOLBAR_TOP): Insets {
-  if (!aiOpen) return { top: toolbarTop, right: 0, bottom: 0, left: 0 };
-  // Wide screens: the docked panel already shrinks the board box that `screen` is measured from,
-  // so it must not be reserved again (that pushed frames away from the board and onto the wrong side).
-  if (screen.w >= AI_PANEL_MIN_SCREEN_W) return { top: toolbarTop, right: 0, bottom: 0, left: 0 };
+/**
+ * Areas of the screen that cover the board: the toolbar on top, and the chat. A docked side panel
+ * already shrinks the board box that `screen` is measured from, so it adds no inset. Only the
+ * phone bottom sheet (placement 'bottom') covers the board. Placement comes from the shell layout
+ * (set by the app), not from the board width, so a desktop board that is narrow because of the
+ * docked panel is never treated as a phone.
+ */
+export function insetsFor(
+  screen: ScreenSize,
+  aiOpen: boolean,
+  toolbarTop: number = TOOLBAR_TOP,
+  placement: AgentPlacement = getShellLayout().agentPlacement,
+): Insets {
+  if (!aiOpen || placement !== 'bottom') return { top: toolbarTop, right: 0, bottom: 0, left: 0 };
   return { top: toolbarTop, right: 0, bottom: Math.round(screen.h * SHEET_RATIO), left: 0 };
+}
+
+/** Effective on-screen text size of a world font size at a zoom, in screen pixels. */
+export function effectiveTextPx(zoom: number, worldPx: number): number {
+  return zoom * worldPx;
+}
+
+/** The smallest zoom at which a world font size still reads at MIN_TEXT_PX. */
+export function minZoomForText(worldPx: number): number {
+  return MIN_TEXT_PX / Math.max(1, worldPx);
 }
 
 /** The part of the screen a shot may use, in screen pixels. */

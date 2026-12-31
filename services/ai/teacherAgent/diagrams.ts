@@ -153,7 +153,7 @@ export function layoutMindMap(input: MindMapInput, w: number, h: number, rtl: bo
     let top = yc - total / 2;
     children.forEach((child) => {
       const cxk = dir === 1 ? xc + bw / 2 + 14 : xc - bw / 2 - 14 - cw;
-      pieces.push({ kind: 'text', x: cxk, y: top, w: cw, text: child.text, fontSize: 20, color: INK });
+      pieces.push({ kind: 'text', x: cxk, y: top, w: cw, text: child.text, fontSize: 22, color: INK });
       top += child.th + gap;
     });
   });
@@ -309,10 +309,10 @@ export function layoutGraph(input: GraphInput, w: number, h: number): DiagramLay
     const text = clampLabel(input.yLabel, 40);
     pieces.push({ kind: 'text', x: ox + 14, y: yEnd, w: 180, text, fontSize: 22, color: INK });
   }
-  pieces.push({ kind: 'text', x: ox - 30, y: oy + 10, w: 60, text: fmt(xr0), fontSize: 18, color: INK });
-  pieces.push({ kind: 'text', x: px1 - 60, y: oy + 10, w: 60, text: fmt(xr1), fontSize: 18, color: INK });
-  pieces.push({ kind: 'text', x: ox - 64, y: oy - 26, w: 54, text: fmt(yr0), fontSize: 18, color: INK });
-  pieces.push({ kind: 'text', x: ox - 64, y: py1 - 6, w: 54, text: fmt(yr1), fontSize: 18, color: INK });
+  pieces.push({ kind: 'text', x: ox - 30, y: oy + 10, w: 60, text: fmt(xr0), fontSize: 22, color: INK });
+  pieces.push({ kind: 'text', x: px1 - 60, y: oy + 10, w: 60, text: fmt(xr1), fontSize: 22, color: INK });
+  pieces.push({ kind: 'text', x: ox - 64, y: oy - 26, w: 54, text: fmt(yr0), fontSize: 22, color: INK });
+  pieces.push({ kind: 'text', x: ox - 64, y: py1 - 6, w: 54, text: fmt(yr1), fontSize: 22, color: INK });
 
   for (const p of input.points ?? []) {
     if (p.x < xr0 || p.x > xr1 || p.y < yr0 || p.y > yr1) continue;
@@ -322,7 +322,7 @@ export function layoutGraph(input: GraphInput, w: number, h: number): DiagramLay
     if (p.label) {
       const text = clampLabel(p.label, 40);
       const lw = 170;
-      pieces.push({ kind: 'text', x: clampX(X + 10, lw, w), y: Math.max(0, Y - 34), w: lw, text, fontSize: 20, color: INK });
+      pieces.push({ kind: 'text', x: clampX(X + 10, lw, w), y: Math.max(0, Y - 34), w: lw, text, fontSize: 22, color: INK });
     }
   }
   return { pieces, w, h };
@@ -363,7 +363,7 @@ export function layoutVenn(
     shown.forEach((text, k) => {
       const th = estimateTextHeight(text, width, 20);
       const y = cy + (k - (shown.length - 1) / 2) * 44 - th / 2;
-      pieces.push({ kind: 'text', x: clampX(centreX - width / 2, width, w), y, w: width, text, fontSize: 20, color: INK });
+      pieces.push({ kind: 'text', x: clampX(centreX - width / 2, width, w), y, w: width, text, fontSize: 22, color: INK });
     });
   };
   stack(first.items, aOnly, tw);
