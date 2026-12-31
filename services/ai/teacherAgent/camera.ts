@@ -4,7 +4,7 @@
  * These functions are pure so they can be tested without a browser; the App
  * applies the resulting viewport with setViewport (animated, and never during a manual pan).
  */
-import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, slideMargin, slideSize, type Rect, type RegionName, regionRect } from './layout';
+import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, isNarrowBoard, slideMargin, slideSize, type Rect, type RegionName, regionRect } from './layout';
 
 export interface Viewport {
   x: number;
@@ -64,6 +64,11 @@ export function viewportFor(rect: Rect, screen: ScreenSize, maxZoom: number = MA
   const availH = Math.max(1, area.h - 2 * pad);
   const fit = Math.min(availW / Math.max(1, rect.w), availH / Math.max(1, rect.h));
   const zoom = Math.min(Math.min(MAX_ZOOM, Math.max(floor, fit)), Math.max(floor, maxZoom));
+  if (isNarrowBoard() && rect.h * (availW / Math.max(1, rect.w)) > availH) {
+    // Phone page taller than the screen: fit the width and start at the top of the block (the tour goes down).
+    const z = Math.min(MAX_ZOOM, Math.max(floor, Math.min(availW / Math.max(1, rect.w), maxZoom)));
+    return { x: area.cx - (rect.x + rect.w / 2) * z, y: (screen.insets?.top ?? 0) + PHONE_FRAME_PADDING - rect.y * z, zoom: z };
+  }
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
   return { x: area.cx - cx * zoom, y: area.cy - cy * zoom, zoom };

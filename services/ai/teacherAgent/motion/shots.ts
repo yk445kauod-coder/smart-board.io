@@ -7,7 +7,7 @@
 import type { CameraStep } from '../camera';
 import { panBy, zoomAroundCentre, clampZoom, type ScreenSize, type Viewport } from '../camera';
 import type { Rect } from '../layout';
-import { CINEMA_MAX_ZOOM, CINEMA_MIN_ZOOM, PHONE_CLOSE_MIN_ZOOM, frameRect, wideFrame, type Insets } from './framing';
+import { CINEMA_MAX_ZOOM, CINEMA_MIN_ZOOM, FRAME_PAD, PHONE_CLOSE_MIN_ZOOM, PHONE_FRAME_PAD, frameRect, phoneWindows, wideFrame, type Insets } from './framing';
 import type { EaseName } from './easing';
 
 export type ShotKind = 'establish' | 'push' | 'pan' | 'pullback';
@@ -75,16 +75,19 @@ export function planSectionTour(input: SectionTourInput): Shot[] {
   if (reduced) return [{ kind: 'establish', view: wide, moveMs: 0, holdMs: 0, ease: 'inOut', focus: null }];
   const range = { min: input.narrow ? PHONE_CLOSE_MIN_ZOOM : CINEMA_MIN_ZOOM, max: CINEMA_MAX_ZOOM };
   const shots: Shot[] = [];
-  for (const rect of input.sections) {
-    if (!(rect.w > 0 && rect.h > 0)) continue;
-    shots.push({
-      kind: 'push',
-      view: frameRect(rect, screen, insets, range),
-      moveMs: SECTION_MOVE_MS,
-      holdMs: SECTION_HOLD_MS,
-      ease: 'inOut',
-      focus: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 },
-    });
+  const pad = input.narrow ? PHONE_FRAME_PAD : FRAME_PAD;
+  for (const section of input.sections) {
+    for (const rect of phoneWindows(section, screen, insets, pad)) {
+      if (!(rect.w > 0 && rect.h > 0)) continue;
+      shots.push({
+        kind: 'push',
+        view: frameRect(rect, screen, insets, range, pad),
+        moveMs: SECTION_MOVE_MS,
+        holdMs: SECTION_HOLD_MS,
+        ease: 'inOut',
+        focus: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 },
+      });
+    }
   }
   if (shots.length === 0) return [];
   shots.push({ kind: 'pullback', view: wide, moveMs: SECTION_END_MS.move, holdMs: SECTION_END_MS.hold, ease: 'inOut', focus: null });

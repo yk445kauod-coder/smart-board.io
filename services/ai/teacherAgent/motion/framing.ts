@@ -4,7 +4,7 @@
  * toolbar and the AI dock panel (right, from 1280px wide) or the bottom sheet (narrower screens),
  * with padding on every side. The zoom is kept in a readable range and a block is never cropped.
  */
-import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, slideMargin, slideSize, type Rect } from '../layout';
+import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, isNarrowBoard, slideMargin, slideSize, type Rect } from '../layout';
 import { MAX_ZOOM, MIN_ZOOM, PHONE_MIN_ZOOM, type ScreenSize, type Viewport } from '../camera';
 import { getShellLayout, type AgentPlacement } from '../../../../components/shell/boardInsets';
 
@@ -18,10 +18,12 @@ export const WIDE_PAD = 12;
 export const TOOLBAR_TOP = 64;
 /** Smallest text a child should be able to read at fit zoom, in screen pixels. */
 export const MIN_TEXT_PX = 20;
-/** Phone close shot: body text is 24 world px, and it must read at 16 screen px. */
-export const PHONE_BODY_WORLD_PX = 24;
+/** Phone close shot: body text is 18 world px at least, and it must read at 16 screen px (zoom 0.89 on a 390 px phone). */
+export const PHONE_BODY_WORLD_PX = 18;
 export const PHONE_BODY_MIN_PX = 16;
 export const PHONE_CLOSE_MIN_ZOOM = PHONE_BODY_MIN_PX / PHONE_BODY_WORLD_PX;
+/** Phone frames keep a thin margin so the page is as wide as the screen allows. */
+export const PHONE_FRAME_PAD = 8;
 /** Share of the screen height a phone bottom sheet covers. */
 export const SHEET_RATIO = 0.42;
 /** Share of the screen height the phone sheet covers while a lesson builds (a collapsed peek). */
@@ -109,6 +111,15 @@ export function frameRect(
   // On a phone the whole page must fit the screen width, so the desktop floor (0.35) is lowered.
   const floor = screen.w <= 640 ? PHONE_MIN_ZOOM : MIN_ZOOM;
   const zoom = Math.min(MAX_ZOOM, Math.max(floor, wanted));
+  if (isNarrowBoard()) {
+    // Phone page: a block taller than the box at the width fit is shown from its top at the width zoom,
+    // so text is never shrunk to fit the page height. The tour then moves down the page.
+    const fitW = box.w / Math.max(1, rect.w);
+    if (rect.h * fitW > box.h) {
+      const z = Math.min(MAX_ZOOM, Math.max(floor, Math.min(fitW, range.max)));
+      return { x: box.x + box.w / 2 - (rect.x + rect.w / 2) * z, y: box.y - rect.y * z, zoom: z };
+    }
+  }
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
   return {
@@ -120,6 +131,13 @@ export function frameRect(
 
 /** The establishing (wide) shot: the whole slide, fitted with the same insets. */
 export function wideFrame(screen: ScreenSize, insets: Insets): Viewport {
+  if (isNarrowBoard()) {
+    // Phone: the page fits the screen WIDTH (the column is taller than the screen), top aligned under the toolbar.
+    const page = slideFrame();
+    const box = usableBox(screen, insets, PHONE_FRAME_PAD);
+    const zoom = Math.min(MAX_ZOOM, Math.max(PHONE_MIN_ZOOM, box.w / Math.max(1, page.w)));
+    return { x: box.x + box.w / 2 - (page.x + page.w / 2) * zoom, y: box.y - page.y * zoom, zoom };
+  }
   return frameRect(slideFrame(), screen, insets, { min: 0, max: MAX_ZOOM }, WIDE_PAD);
 }
 
@@ -140,4 +158,18 @@ export function fitContentFrame(rects: Rect[], screen: ScreenSize, insets: Inset
   const maxX = Math.max(...rects.map((r) => r.x + r.w));
   const maxY = Math.max(...rects.map((r) => r.y + r.h));
   return frameRect({ x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) }, screen, insets, { min: 0, max: CINEMA_MAX_ZOOM });
+}
+
+/**
+ * Phone: a block too tall to show whole at the width zoom is cut into equal stacked windows, so every
+ * part of it gets its own close shot and nothing is cropped. Desktop blocks come back unchanged.
+ */
+export function phoneWindows(rect: Rect, screen: ScreenSize, insets: Insets, pad: number = PHONE_FRAME_PAD): Rect[] {
+  if (!isNarrowBoard() || !(rect.w > 0 && rect.h > 0)) return [rect];
+  const box = usableBox(screen, insets, pad);
+  const fitW = box.w / Math.max(1, rect.w);
+  const n = Math.max(1, Math.ceil((rect.h * fitW) / box.h - 1e-9));
+  if (n <= 1) return [rect];
+  const h = rect.h / n;
+  return Array.from({ length: n }, (_, k) => ({ x: rect.x, y: rect.y + k * h, w: rect.w, h }));
 }

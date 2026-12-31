@@ -31,6 +31,7 @@ import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type 
 import { insetsFor, fitContentFrame } from './services/ai/teacherAgent/motion/framing';
 import { planTour, planSectionTour, sectionsOfPage } from './services/ai/teacherAgent/motion/shots';
 import { wideFrame } from './services/ai/teacherAgent/motion/framing';
+import { isNarrowBoard } from './services/ai/teacherAgent/layout';
 import { BoardTracker, runShots, type BatchInfo } from './services/ai/teacherAgent/motion/runner';
 import { planReplay, type ReplayPlan } from './services/ai/teacherAgent/motion/replay';
 import { hidePointer, markEntrance, movePointer, pulseNode, setSpotlight } from './services/ai/teacherAgent/motion/pointer';
@@ -223,7 +224,7 @@ const AppContent: React.FC = () => {
       screen: v.screen,
       insets,
       reduced: prefersReducedMotion(),
-      narrow: insets.bottom > 0,
+      narrow: isNarrowBoard(),
     });
     if (shots.length === 0) return;
     stopTour();
