@@ -575,8 +575,14 @@ const AppContent: React.FC = () => {
   // A page switch fits the whole page: every block is in view, clear of the toolbar and the chat dock.
   const frameOnSwitch = useCallback((ns: Node<ElementData>[]) => {
     const ids = new Set(ns.map((n) => n.id));
-    // Wait for the flow to measure the new nodes, then fit their real sizes.
-    window.setTimeout(() => {
+    // A page switch ends any camera tour and the swarm's running shot, so nothing pulls the view back.
+    stopTour();
+    const cam = swarmCamRef.current;
+    cam.dir = null;
+    cam.focus = null;
+    cam.pending = null;
+    cam.idleAt = null;
+    const fit = (): void => {
       const v = readView();
       const live = getNodes().filter((n) => ids.has(n.id));
       if (!v || live.length === 0) return;
@@ -587,8 +593,11 @@ const AppContent: React.FC = () => {
       const ins = insetsFor(v.screen, aiOpenRef.current);
       const vp = fitContentFrame(rects, v.screen, { ...ins, bottom: Math.max(ins.bottom, 140) });
       if (vp) setViewport(vp, { duration: 0 });
-    }, 160);
-  }, [readView, getNodes, setViewport]);
+    };
+    // Wait for the flow to measure the new nodes, then fit their real sizes; fit again once the layout settles.
+    window.setTimeout(fit, 160);
+    window.setTimeout(fit, 600);
+  }, [readView, getNodes, setViewport, stopTour]);
 
   // Load slide content when switching slides in slides mode.
   const loadSlide = useCallback((index: number) => {
