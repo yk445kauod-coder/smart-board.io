@@ -60,6 +60,8 @@ export interface TeacherPersona {
   ttsMode?: 'gemini' | 'browser' | 'off';
   mode?: TeachingMode;
   topic?: string;
+  /** Cursor swarm effect for AI Teacher edits. Undefined or true means on; manual drawing never uses it. */
+  swarmEffect?: boolean;
 }
 
 export const aiLangOf = (s: Pick<TeacherPersona, 'language' | 'aiLanguage'>): Language =>

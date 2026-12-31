@@ -185,6 +185,21 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, onClose
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
+            <Icon name="auto_awesome" className="text-base" /> {t('تأثير رسم المؤشرات', 'Swarm effect')}
+          </label>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={local.swarmEffect !== false}
+            onClick={() => setLocal({ ...local, swarmEffect: local.swarmEffect === false })}
+            className={`mat-btn px-3 py-2.5 rounded-xl border text-sm font-medium transition-all ${local.swarmEffect !== false ? 'bg-tonal border-primary text-[#4a3f9e]' : 'bg-surface-variant/40 border-black/10 text-on-surface/70'}`}
+          >
+            {local.swarmEffect !== false ? t('مفعّل', 'On') : t('متوقف', 'Off')}
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-on-surface/70 flex items-center gap-2">
             <Icon name="volume_up" className="text-base" /> {t('محرك النطق', 'Speech engine')}
           </label>
           <div className="grid grid-cols-3 gap-2">
