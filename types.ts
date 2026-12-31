@@ -114,7 +114,8 @@ export type ElementType =
   | 'timeline'
   | 'sticky'
   | 'atlas'
-  | 'periodic';
+  | 'periodic'
+  | 'model3d';
 
 // React Flow Data Interface
 export interface ElementData {
@@ -124,6 +125,11 @@ export interface ElementData {
   items?: string[];
   title?: string;
   url?: string;
+  /** Pseudo-3D model: model id, optional clip, label and highlight settings. */
+  modelId?: string;
+  modelClip?: string;
+  modelLabels?: boolean;
+  modelHighlight?: string;
   description?: string;
   text?: string;
   shapeType?: 'rectangle' | 'circle' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon';

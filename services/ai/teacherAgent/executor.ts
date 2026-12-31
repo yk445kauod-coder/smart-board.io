@@ -28,6 +28,7 @@ import {
   type RegionName,
 } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
+import { resolveModel } from './model3d';
 import {
   alignFor,
   isolateLatinRuns,
@@ -735,6 +736,33 @@ export function applyAgentActions(
         } else {
           imageFallback(action.description, box, groupId);
         }
+        break;
+      }
+      case 'model3d': {
+        // Custom primitives are checked by the model3d validator; drawing custom shapes is not wired yet, so the model comes from the id or the description.
+        const def = resolveModel(action.model, action.description ?? action.model);
+        const box = placeBox(action.w ?? 560, action.h ?? 420, action);
+        const groupId = newId();
+        if (!def) {
+          imageFallback(action.description ?? action.model ?? 'model', box, groupId);
+          break;
+        }
+        const node = pushNode({
+          id: newId(),
+          type: 'model3d',
+          position: { x: box.x, y: box.y },
+          data: {
+            type: 'model3d',
+            width: box.w,
+            height: box.h,
+            title: def.ar,
+            modelId: def.id,
+            modelClip: action.animation,
+            modelLabels: action.labels ?? true,
+            modelHighlight: action.highlight,
+          },
+        });
+        node.data.groupId = groupId;
         break;
       }
       case 'camera.focus': {

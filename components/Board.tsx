@@ -34,6 +34,7 @@ import {
   TimelineNode,
   AtlasNode,
   PeriodicNode
+  Model3DNode,
 } from './BoardElements';
 
 const nodeTypes = {
@@ -56,7 +57,8 @@ const nodeTypes = {
   flowchart: FlowchartNode,
   timeline: TimelineNode,
   atlas: AtlasNode,
-  periodic: PeriodicNode
+  periodic: PeriodicNode,
+  model3d: Model3DNode
 };
 
 interface SmartBoardProps {

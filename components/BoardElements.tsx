@@ -6,6 +6,7 @@ import type { NodeProps } from 'reactflow';
 import { ElementData } from '../types';
 import { WORLD, EGYPT, WORLD_PINS, PIN_BY_ID, AtlasRegion } from '../data/atlas';
 import { ELEMENT_BY_NUMBER, CATEGORY_COLOR } from '../data/periodic';
+import { ModelPlayer } from '../services/ai/teacherAgent/model3d/ModelPlayer';
 
 const getFontClass = (text: string) => {
     const isArabic = /[\u0600-\u06FF]/.test(text || "");
@@ -241,6 +242,13 @@ export const ListNode = memo(({ data, selected }: NodeProps<ElementData>) => {
     </div>
   );
 });
+
+/** Animated pseudo-3D model on the board. Drag inside it scrubs or spins; the node itself does not move. */
+export const Model3DNode = memo(({ data }: NodeProps<ElementData>) => (
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ width: data.width ?? 560, height: data.height ?? 420 }}>
+        <ModelPlayer modelId={data.modelId ?? ''} clip={data.modelClip} labels={data.modelLabels !== false} highlight={data.modelHighlight} title={data.description} />
+    </div>
+));
 
 export const ImageNode = memo(({ data, selected }: NodeProps<ElementData>) => {
   const rotation = data.rotation || 0;
