@@ -15,6 +15,7 @@ import type { CameraStep, ScreenSize, Viewport } from './camera';
 import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
 import { SIM_IDS } from './simulations/registry';
 import { fitPromptLines, normaliseVisualFirst, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
+import { ARC_PROMPT_LINE, looseSentencesToMap, orderByArc, upgradePlainCards } from './lessonArc';
 import { buildWorldDigest, DIGEST_TOKEN_BUDGET } from './world';
 import { defaultEffectsFor, sanitizeBeats, type FxBeat } from './agentFx';
 
@@ -142,6 +143,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     ...scenePromptLines(),
     promptIdsLine(),
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
+    ARC_PROMPT_LINE,
     'Rules:',
     '- Lesson pages are pictures first: one scene, flow, mindMap, graph or diagram per idea, with short labels (max 6 words each). Cards only for the page title and one takeaway strip. Body text on a page: at most 25 words in total.',
     '- Teach concrete facts, definitions and worked examples, not general praise.',
@@ -287,7 +289,8 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   const budget = capBudget(reply.actions);
   // Lesson pages are reshaped first: cards become a process or mind map, body text is cut to one page budget.
-  const shaped = input.visualPage ? normaliseVisualFirst(budget.actions, isAr) : budget.actions;
+  // Then each page is put in lesson-arc order (hook, concept, process, example, check, recap).
+  const shaped = input.visualPage ? orderByArc(looseSentencesToMap(upgradePlainCards(normaliseVisualFirst(budget.actions, isAr)), isAr)) : budget.actions;
   // When the model drew no picture, a scene that matches the lesson words is added (a generic one on lesson pages), so the page is never bare text.
   const actions = fallbackSceneAction(shaped, `${input.message} ${reply.explanation}`, isAr, input.visualPage === true);
   const dropped = reply.dropped + budget.dropped;
