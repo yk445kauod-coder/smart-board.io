@@ -23,6 +23,15 @@ export function isConvertible(node: AnyNode | undefined): node is AnyNode {
   return !!d && typeof d.type === 'string';
 }
 
+/** A drawn stroke saved only as an SVG path: its numbers, read in pairs, are the outline points (control points included, which the hull absorbs). */
+export function pointsFromSvgPath(d: unknown): [number, number][] {
+  if (typeof d !== "string") return [];
+  const nums = (d.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map(Number);
+  const out: [number, number][] = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) out.push([nums[i], nums[i + 1]]);
+  return out;
+}
+
 /** The 3D overlay for a source element, placed exactly over it. */
 export function overlayNodeFor(
   source: AnyNode,
@@ -35,7 +44,7 @@ export function overlayNodeFor(
     type: typeof data.type === 'string' ? data.type : undefined,
     width,
     height,
-    points: data.points,
+    points: data.points ?? pointsFromSvgPath(data.svgPath),
     circle: data.shapeType === 'circle' || data.shapeType === 'ellipse',
     color: opts.color ?? data.color,
     material: opts.material,
