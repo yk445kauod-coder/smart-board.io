@@ -498,7 +498,7 @@ function buildOverlay(l: OverlayLayer, ctx: Ctx): Renderer | null {
   const safe = l.target.replace(/[^\w-]/g, '');
   // Draw-on uses the path of a board edge (an arrow). Every other effect uses the node itself.
   const edgePath = l.effect === 'draw'
-    ? root.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${safe}"] path`)
+    ? root.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${safe}"] path, [data-testid="rf__edge-${safe}"] path`)
     : null;
   const drawLen = edgePath && typeof edgePath.getTotalLength === 'function' ? Math.max(1, edgePath.getTotalLength()) : 0;
   const node = (drawLen > 0
