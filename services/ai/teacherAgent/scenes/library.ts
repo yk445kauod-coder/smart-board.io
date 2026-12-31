@@ -468,6 +468,101 @@ function labeledFigure(c: SceneCanvas): void {
   sideCallouts(c, [['p1', 330, 215], ['p3', 330, 345], ['p2', 470, 215], ['p4', 470, 345]]);
 }
 
+/** A straight arrow with a filled head, from (x1, y1) to (x2, y2). */
+function arrowTo(c: SceneCanvas, x1: number, y1: number, x2: number, y2: number, color: string): void {
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const ax = x2 - Math.cos(ang) * 16;
+  const ay = y2 - Math.sin(ang) * 16;
+  const px = -Math.sin(ang) * 10;
+  const py = Math.cos(ang) * 10;
+  c.add(lin(x1, y1, ax, ay, color, 7, { 'stroke-linecap': 'round' }));
+  c.add(pth(`M${x2} ${y2} L${(ax + px).toFixed(1)} ${(ay + py).toFixed(1)} L${(ax - px).toFixed(1)} ${(ay - py).toFixed(1)}Z`, { fill: color, class: 'in' }));
+}
+
+function pyramid(c: SceneCanvas): void {
+  c.add(skyBackground(c, '#fde68a', '#fef3c7'));
+  c.add(circ(660, 90, 42, '#fbbf24', { class: 'in' }));
+  c.add(pth('M0 360 Q200 320 400 350 T800 340 L800 500 L0 500Z', { fill: '#f5d08a', class: 'in' }));
+  c.add(pth('M170 380 L400 110 L400 380Z', { fill: '#fde68a', stroke: '#92400e', 'stroke-width': 3, class: 'in' }));
+  c.add(pth('M400 110 L630 380 L400 380Z', { fill: '#d97706', stroke: '#92400e', 'stroke-width': 3, class: 'in' }));
+  c.add(lin(400, 110, 400, 380, '#7c2d12', 3, { 'stroke-dasharray': '8 8' }));
+  c.add(rct(0, 380, SCENE_W, 120, 0, '#fcd34d', { class: 'in' }));
+  sideCallouts(c, [['apex', 400, 110], ['face', 280, 250], ['base', 400, 380], ['height', 400, 245]]);
+}
+
+function dna(c: SceneCanvas): void {
+  c.add(rct(0, 0, SCENE_W, 500, 0, '#f0f9ff'));
+  const a: string[] = [];
+  const b: string[] = [];
+  for (let x = 170; x <= 630; x += 4) {
+    const t = ((x - 170) / 460) * Math.PI * 4;
+    const ya = 250 + Math.sin(t) * 110;
+    const yb = 250 - Math.sin(t) * 110;
+    const cmd = x === 170 ? 'M' : 'L';
+    a.push(`${cmd}${x} ${ya.toFixed(1)}`);
+    b.push(`${cmd}${x} ${yb.toFixed(1)}`);
+  }
+  const colors = ['#f59e0b', '#10b981', '#ef4444', '#3b82f6'];
+  for (let x = 190, k = 0; x <= 610; x += 30, k += 1) {
+    const t = ((x - 170) / 460) * Math.PI * 4;
+    const ya = 250 + Math.sin(t) * 110;
+    const yb = 250 - Math.sin(t) * 110;
+    c.add(lin(x, ya, x, yb, '#94a3b8', 6));
+    c.add(circ(x, ya, 11, colors[k % 4] ?? '#f59e0b'));
+    c.add(circ(x, yb, 11, colors[(k + 2) % 4] ?? '#3b82f6'));
+  }
+  c.add(pth(a.join(' '), { stroke: '#7c3aed', 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round', class: 'in' }));
+  c.add(pth(b.join(' '), { stroke: '#0891b2', 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round', class: 'in' }));
+  sideCallouts(c, [['strand', 227, 360], ['pair', 220, 250], ['helix', 400, 250]]);
+}
+
+function numberLine(c: SceneCanvas): void {
+  c.add(rct(0, 0, SCENE_W, 500, 0, '#fefce8'));
+  const to = Math.max(2, Math.min(12, Math.round(c.num('to', 10))));
+  const mark = Math.max(0, Math.min(to, Math.round(c.num('mark', 3))));
+  const x0 = 100;
+  const x1 = 700;
+  const step = (x1 - x0) / to;
+  const y = 300;
+  c.add(lin(x0 - 30, y, x1 + 30, y, '#334155', 6, { 'stroke-linecap': 'round' }));
+  for (let i = 0; i <= to; i += 1) {
+    const x = x0 + i * step;
+    c.add(lin(x, y - 16, x, y + 16, '#334155', 4));
+    c.add(txt(x, y + 60, String(i), { size: 30, fill: PAL.ink, weight: 700 }));
+  }
+  const mx = x0 + mark * step;
+  c.add(pth(`M${x0} ${y - 30} Q${((x0 + mx) / 2).toFixed(1)} ${y - 170} ${mx.toFixed(1)} ${y - 30}`, { stroke: '#f97316', 'stroke-width': 5, fill: 'none', 'stroke-dasharray': '10 8', class: 'flow' }));
+  c.add(circ(x0, y, 10, '#0f172a'));
+  c.add(circ(mx, y, 16, '#f97316', { class: 'pulse' }));
+  sideCallouts(c, [['zero', x0, y], ['jump', (x0 + mx) / 2, y - 120], ['mark', mx, y]]);
+}
+
+function forces(c: SceneCanvas): void {
+  c.add(rct(0, 0, SCENE_W, 500, 0, '#f1f5f9'));
+  c.add(rct(0, 380, SCENE_W, 120, 0, '#cbd5e1'));
+  const push = Math.max(1, Math.min(10, c.num('force', 6)));
+  c.add(rct(330, 290, 140, 90, 12, '#38bdf8', { class: 'in' }));
+  const cx = 400;
+  arrowTo(c, 470, 335, 470 + 40 + push * 16, 335, '#ef4444');
+  arrowTo(c, 330, 355, 260, 355, '#f97316');
+  arrowTo(c, cx, 300, cx, 372, '#1e293b');
+  arrowTo(c, cx, 372 - 60, cx, 230, '#16a34a');
+  sideCallouts(c, [['push', 470 + 40 + push * 16, 335], ['friction', 260, 355], ['weight', cx, 372], ['normal', cx, 230], ['block', 350, 300]]);
+}
+
+function timeline(c: SceneCanvas): void {
+  c.add(rct(0, 0, SCENE_W, 500, 0, '#fff7ed'));
+  c.add(lin(60, 260, 740, 260, '#9a3412', 8, { 'stroke-linecap': 'round' }));
+  const xs = [150, 310, 470, 630];
+  xs.forEach((x, i) => {
+    c.add(circ(x, 260, 18, i % 2 ? '#fb923c' : '#f97316', { class: 'in', style: stagger(i, 0.15, 0.2) }));
+  });
+  c.callout('e1', 150, 150, 150, 260);
+  c.callout('e2', 310, 370, 310, 260);
+  c.callout('e3', 470, 150, 470, 260);
+  c.callout('e4', 630, 370, 630, 260);
+}
+
 /** Every scene the board can show. Ids are the names the model and the keyword matcher use. */
 export const SCENE_SPECS: SceneSpec[] = [
   {
@@ -652,6 +747,53 @@ export const SCENE_SPECS: SceneSpec[] = [
     },
     params: { mode: { kind: 'string', max: 10, default: 'attract', values: ['attract', 'repel'] } },
     build: magnet,
+  },
+  {
+    id: 'pyramid',
+    title: ['الهرم', 'Pyramid'],
+    keywords: ['الهرم', 'الأهرام', 'pyramid'],
+    labels: {
+      apex: ['القمة', 'Apex'], face: ['وجه الهرم', 'Face'], base: ['القاعدة', 'Base'], height: ['الارتفاع', 'Height'],
+    },
+    build: pyramid,
+  },
+  {
+    id: 'dna',
+    title: ['الحمض النووي', 'DNA'],
+    keywords: ['الحمض النووي', 'دنا', 'dna'],
+    labels: {
+      strand: ['شريط السكر والفوسفات', 'Sugar-phosphate strand'], pair: ['زوج من القواعد', 'Base pair'], helix: ['اللولب المزدوج', 'Double helix'],
+    },
+    build: dna,
+  },
+  {
+    id: 'number_line',
+    title: ['خط الأعداد', 'Number line'],
+    keywords: ['خط الأعداد', 'خط الاعداد', 'number line'],
+    labels: {
+      zero: ['الصفر', 'Zero'], jump: ['القفزة', 'Jump'], mark: ['العدد المطلوب', 'The number'],
+    },
+    params: { to: { kind: 'number', min: 2, max: 12, default: 10 }, mark: { kind: 'number', min: 0, max: 12, default: 3 } },
+    build: numberLine,
+  },
+  {
+    id: 'forces',
+    title: ['القوى ونيوتن', 'Forces and Newton'],
+    keywords: ['قوانين نيوتن', 'نيوتن', 'newton', 'force'],
+    labels: {
+      push: ['القوة المؤثرة', 'Applied force'], friction: ['الاحتكاك', 'Friction'], weight: ['الوزن', 'Weight'], normal: ['قوة رد الفعل', 'Normal force'], block: ['الجسم (الكتلة)', 'Object (mass)'],
+    },
+    params: { force: { kind: 'number', min: 1, max: 10, default: 6 } },
+    build: forces,
+  },
+  {
+    id: 'timeline',
+    title: ['خط زمني', 'Timeline'],
+    keywords: ['خط زمني', 'الخط الزمني', 'timeline'],
+    labels: {
+      e1: ['الحدث الأول', 'First event'], e2: ['الحدث الثاني', 'Second event'], e3: ['الحدث الثالث', 'Third event'], e4: ['الحدث الرابع', 'Fourth event'],
+    },
+    build: timeline,
   },
   {
     id: 'labeled_figure',
