@@ -78,7 +78,7 @@ export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWi
           tabIndex={-1}
           dir={dir}
           onKeyDown={trap}
-          className="sb-panel fixed inset-x-0 bottom-0 z-[210] flex max-h-[80vh] flex-col overflow-hidden rounded-t-3xl shadow-elev-12 animate-fade-in-down"
+          className="sb-panel fixed inset-x-0 bottom-0 z-[210] flex w-screen max-w-[100vw] min-w-0 max-h-[80vh] flex-col overflow-hidden rounded-t-3xl shadow-elev-12 animate-fade-in-down"
         >
           <div className="flex shrink-0 justify-center pb-1 pt-2" aria-hidden="true">
             <span className="h-1.5 w-12 rounded-full bg-slate-300" />
