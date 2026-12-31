@@ -64,6 +64,16 @@ export default function SimulationView({ simId, params, autoplay = false, isAr, 
   const valuesRef = useRef<Params>(values);
   const modRef = useRef<SimModule | null>(null);
   const governor = useMemo(() => new QualityGovernor(), []);
+  const [visible, setVisible] = useState(true);
+
+  // Off-screen simulations stop stepping and drawing; they resume when scrolled back into view.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting ?? true));
+    io.observe(box);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -119,7 +129,7 @@ export default function SimulationView({ simId, params, autoplay = false, isAr, 
     const stepper = new FixedStepper();
     let raf = 0;
     let last = performance.now();
-    let live = playing && interactive && mod.animated;
+    let live = playing && visible && interactive && mod.animated;
     const drawNow = () => {
       const m = modelRef.current;
       if (!m) return;
@@ -150,7 +160,7 @@ export default function SimulationView({ simId, params, autoplay = false, isAr, 
       cancelAnimationFrame(raf);
       live = false;
     };
-  }, [mod, playing, speedIndex, tick, interactive, governor, isAr]);
+  }, [mod, playing, speedIndex, tick, interactive, governor, isAr, visible]);
 
   if (!meta) return <div style={frameBox}>{isAr ? 'المحاكاة غير متاحة' : 'Simulation not available'}</div>;
 

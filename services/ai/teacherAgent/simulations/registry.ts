@@ -22,6 +22,10 @@ const LOADERS: Record<string, () => Promise<{ default: SimModule }>> = {
   gasLaw: () => import('./sims/gasLaw'),
   grapher: () => import('./sims/grapher'),
   unitCircle: () => import('./sims/unitCircle'),
+  optics: () => import('./sims/optics'),
+  states: () => import('./sims/states'),
+  ph: () => import('./sims/ph'),
+  reactionRates: () => import('./sims/reactionRates'),
 };
 
 /** Names a model or a member might use instead of the exact id. Keys are normalised. */
@@ -50,6 +54,16 @@ const ALIASES: Record<string, string> = {
   unitcircle: 'unitCircle',
   trigonometry: 'unitCircle',
   hooke: 'spring',
+  lens: 'optics',
+  refraction: 'optics',
+  matter: 'states',
+  statesofmatter: 'states',
+  acid: 'ph',
+  acidbase: 'ph',
+  titration: 'ph',
+  reaction: 'reactionRates',
+  reactionrate: 'reactionRates',
+  kinetics: 'reactionRates',
 };
 
 const BY_ID = new Map(SIM_META.map((m) => [m.id, m] as const));
@@ -65,7 +79,8 @@ export function resolveSimId(raw: string): string | undefined {
   if (BY_ID.has(trimmed)) return trimmed;
   const k = normalizeKey(normalizeDigits(trimmed));
   if (!k) return undefined;
-  return BY_NORM.get(k) ?? ALIASES[k];
+  // Last resort: an Arabic or English keyword ("بندول", "دائرة كهربية") names the simulation.
+  return BY_NORM.get(k) ?? ALIASES[k] ?? findSimByText(trimmed);
 }
 
 /**
