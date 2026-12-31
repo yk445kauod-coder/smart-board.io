@@ -1,0 +1,204 @@
+/* Rich text inside board elements. Formulas keep their own left-to-right direction inside Arabic text. */
+.tr-body {
+  font-family: inherit;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.tr-body p,
+.tr-body li,
+.tr-body blockquote,
+.tr-body h1,
+.tr-body h2,
+.tr-body h3,
+.tr-body h4,
+.tr-body h5,
+.tr-body h6 {
+  margin: 0.25em 0;
+  text-align: start;
+}
+
+.tr-body h1,
+.tr-body h2,
+.tr-body h3 {
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.tr-body h1 { font-size: 1.5em; }
+.tr-body h2 { font-size: 1.3em; }
+.tr-body h3 { font-size: 1.15em; }
+
+.tr-body ul,
+.tr-body ol {
+  margin: 0.25em 0;
+  padding-inline-start: 1.4em;
+}
+
+.tr-body ul li::marker,
+.tr-body ol li::marker {
+  color: currentColor;
+  opacity: 0.7;
+}
+
+.tr-body blockquote {
+  border-inline-start: 4px solid currentColor;
+  padding-inline-start: 0.8em;
+  opacity: 0.85;
+}
+
+.tr-body table {
+  border-collapse: collapse;
+  margin: 0.4em 0;
+  max-width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
+.tr-body th,
+.tr-body td {
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  padding: 0.2em 0.6em;
+  text-align: start;
+}
+
+.tr-body th {
+  font-weight: 700;
+  background: rgba(100, 116, 139, 0.12);
+}
+
+.tr-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: rgba(100, 116, 139, 0.14);
+  border-radius: 4px;
+  padding: 0.05em 0.3em;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.tr-body pre.tr-code {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 8px;
+  padding: 0.6em 0.8em;
+  overflow-x: auto;
+  text-align: left;
+  direction: ltr;
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+.tr-body pre.tr-code code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.tr-body .tok-kw { color: #7dd3fc; }
+.tr-body .tok-str { color: #bef264; }
+.tr-body .tok-num { color: #fdba74; }
+.tr-body .tok-com { color: #94a3b8; font-style: italic; }
+
+.tr-body a {
+  color: #2563eb;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.tr-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.tr-body hr {
+  border: 0;
+  border-top: 1px solid rgba(100, 116, 139, 0.4);
+  margin: 0.6em 0;
+}
+
+.tr-blocked-image {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+/* Math: always left-to-right and isolated, so Arabic around it cannot reorder the formula. */
+.tr-math {
+  unicode-bidi: isolate;
+  direction: ltr;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.tr-math.tr-inline {
+  font-size: 1.08em;
+}
+
+.tr-math.tr-display,
+.tr-steps.tr-display {
+  display: block;
+  text-align: center;
+  margin: 0.35em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+
+.tr-steps.tr-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+}
+
+.tr-step {
+  display: block;
+  padding: 0.1em 0.4em;
+  border-radius: 8px;
+  transition: opacity 260ms ease, background-color 260ms ease;
+}
+
+.tr-step-hidden {
+  opacity: 0;
+}
+
+.tr-step-active {
+  background: rgba(251, 191, 36, 0.16);
+}
+
+.tr-body .katex {
+  font-size: 1.1em;
+  direction: ltr;
+}
+
+.tr-math-error {
+  display: inline-block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  color: #991b1b;
+  background: #fee2e2;
+  border: 1px dashed #f87171;
+  border-radius: 6px;
+  padding: 0.1em 0.45em;
+  white-space: pre-wrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tr-math-error.tr-display {
+  display: block;
+  margin: 0.35em auto;
+  width: fit-content;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tr-step {
+    transition: none;
+  }
+}
