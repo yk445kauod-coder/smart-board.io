@@ -13,6 +13,7 @@ import type { Node, Edge } from 'reactflow';
 import { getStroke } from 'perfect-freehand';
 import { ToolType, ElementData, BoardTheme } from '../types';
 import { THEMES } from '../data/themes';
+import { SceneNode } from '../services/ai/teacherAgent/scenes/SceneNode';
 import { 
   NoteNode, 
   ListNode, 
@@ -33,13 +34,17 @@ import {
   FlowchartNode,
   TimelineNode,
   AtlasNode,
-  PeriodicNode
+  PeriodicNode,
+  SimulationNode,
 } from './BoardElements';
+import { canvasNodeTypes } from '../services/ai/teacherAgent/canvas/CanvasNodes';
 
 const nodeTypes = {
+  ...canvasNodeTypes,
   note: NoteNode,
   list: ListNode,
   image: ImageNode,
+  scene: SceneNode,
   wordArt: WordArtNode,
   shape: ShapeNode,
   code: CodeNode,
@@ -56,7 +61,8 @@ const nodeTypes = {
   flowchart: FlowchartNode,
   timeline: TimelineNode,
   atlas: AtlasNode,
-  periodic: PeriodicNode
+  periodic: PeriodicNode,
+  simulation: SimulationNode,
 };
 
 interface SmartBoardProps {

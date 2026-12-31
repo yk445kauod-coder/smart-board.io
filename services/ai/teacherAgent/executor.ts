@@ -1,4 +1,13 @@
+import { preferredSize, quizAnswerIndex, renderHeroParts, renderVisual } from './visuals/index';
+import type { VisualAction } from './visuals/types';
+import { defaultBoardFont } from '../../../shared/board/fonts';
 import type { AgentAction } from './schema';
+import { applyCanvasAction } from './canvas/apply';
+import type { BuildStep } from './canvas/types';
+import { resolveFormat } from './richtext/format';
+import { normalizeRichSource } from './richtext/normalize';
+import { getMeta, prepareSim } from './simulations/registry';
+import type { MotionRequest } from './mograph/motion';
 import {
   layoutComparison,
   layoutCycle,
@@ -28,6 +37,11 @@ import {
   type RegionName,
 } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
+import { iconDataUrl } from './icons';
+import { chooseTemplate, regionForCard, type PageTemplate } from './templates';
+import { SCENE_H, SCENE_W } from './scenes/svgKit';
+import { parseSceneParams } from './scenes/registry';
+import { sanitizeSvg } from './scenes/sanitize';
 import {
   alignFor,
   isolateLatinRuns,
@@ -36,6 +50,8 @@ import {
   normalizeArabicPunctuation,
   textDir as directionOf,
 } from './rtl';
+import { applyExtraAction, type ExtraAction, type ExtraContext } from './extraActions';
+import { resolveAt, resolveId, type AtSpec, type PlaceTarget } from './placement';
 
 /**
  * Pure board executor for the AI Teacher. It works on a deep copy of the board,
@@ -95,10 +111,16 @@ export interface ApplyResult {
    * otherwise the camera follows the last thing written.
    */
   camera: CameraStep[];
+  /** Motion requests to play over the board. They never change the board or the undo history. */
+  motions: MotionRequest[];
   /** Rectangle of the last thing written in this batch, on the active page. */
   lastWritten: Rect | null;
   /** How many new slides this batch started. */
   newPages: number;
+  /** Choreography: build order and boxes for canvas objects written in this batch (empty when none). */
+  build: BuildStep[];
+  /** The batch asked to undo the last step. The App performs the undo on its own history. */
+  undoRequested: boolean;
 }
 
 export const MAX_NODES_PER_PAGE = 400;
@@ -234,7 +256,13 @@ const groupMembers = (nodes: AgentNode[], node: AgentNode): AgentNode[] => {
   return nodes.filter((n) => n.data.groupId === group);
 };
 
-type Placement = { x?: number; y?: number; region?: RegionName };
+type Placement = { x?: number; y?: number; region?: RegionName; at?: AtSpec };
+
+/** The text a person reads on an element; used to match a near-miss reference. */
+const labelText = (n: AgentNode): string | undefined => {
+  const raw = n.data.text ?? n.data.content ?? n.data.label;
+  return typeof raw === 'string' ? raw : undefined;
+};
 
 export function applyAgentActions(
   input: AgentBoard,
@@ -246,9 +274,12 @@ export function applyAgentActions(
   const isAr = options.isAr ?? false;
   const skipped: string[] = [];
   const camera: CameraStep[] = [];
+  const motions: MotionRequest[] = [];
   let explicitCamera = false;
   let applied = 0;
   let newPages = 0;
+  const canvasBuild: BuildStep[] = [];
+  let undoRequested = false;
   let lastWritten: Rect | null = null;
 
   if (board.pages.length === 0) {
@@ -256,8 +287,33 @@ export function applyAgentActions(
     board.active = 0;
   }
 
+  // Each page gets its layout template from the cards it holds (chosen from content, not at random). A new page starts at addPage.
+  const templateOf = new Map<AgentAction, PageTemplate>();
+  let pageGroup: AgentAction[] = [];
+  const closePageGroup = (): void => {
+    const template = chooseTemplate(pageGroup.flatMap((a) => (a.type === 'card' ? [{ kind: a.kind, items: a.items?.length ?? 0 }] : [])));
+    for (const a of pageGroup) templateOf.set(a, template);
+    pageGroup = [];
+  };
+  for (const a of actions) {
+    if (a.type === 'addPage') closePageGroup();
+    pageGroup.push(a);
+  }
+  closePageGroup();
+
   const page = (): AgentPage => board.pages[board.active];
-  const findIndex = (id: string): number => page().nodes.findIndex((n) => n.id === id);
+  const findIndex = (id: string): number => {
+    const exact = page().nodes.findIndex((n) => n.id === id);
+    if (exact >= 0) return exact;
+    // Near miss: a normalised id, the element's label, or a close spelling.
+    const targets: PlaceTarget[] = page().nodes.map((n) => ({
+      id: n.id,
+      label: labelText(n),
+      rect: nodeRect(n) ?? { x: n.position.x, y: n.position.y, w: 1, h: 1 },
+    }));
+    const hit = resolveId(id, targets);
+    return hit ? page().nodes.findIndex((n) => n.id === hit.id) : -1;
+  };
 
   const startPage = (title?: string): void => {
     const count = board.pages.length + 1;
@@ -297,8 +353,21 @@ export function applyAgentActions(
   const placeFitting = (sizes: Array<{ w: number; h: number }>, where: Placement): { rect: Rect; index: number } => {
     if (page().nodes.length >= MAX_NODES_PER_PAGE) startPage();
     const occupied = occupiedRects(page().nodes);
+    if (where.at) {
+      const targets: PlaceTarget[] = page().nodes.flatMap((n) => {
+        const r = nodeRect(n);
+        return r ? [{ id: n.id, label: labelText(n), rect: r }] : [];
+      });
+      const hit = resolveAt(where.at, { targets, occupied, size: sizes[0], rtl: isAr });
+      if (hit.rect) return remember(hit.rect, 0);
+    }
     for (let index = 0; index < sizes.length; index += 1) {
       const rect = resolvePlacement(occupied, { ...sizes[index], x: where.x, y: where.y, region: where.region }, isAr);
+      if (rect) return remember(rect, index);
+    }
+    // The preferred region is full: try the whole free slide before a new slide starts.
+    for (let index = 0; index < sizes.length; index += 1) {
+      const rect = resolvePlacement(occupied, { ...sizes[index], x: undefined, y: undefined, region: 'auto' }, isAr);
       if (rect) return remember(rect, index);
     }
     startPage();
@@ -310,6 +379,18 @@ export function applyAgentActions(
 
   /** Find the rectangle for one box on the active page (a new slide when it does not fit). */
   const placeBox = (w: number, h: number, where: Placement): Rect => placeFitting([{ w, h }], where).rect;
+
+  const extraCtx = (): ExtraContext => ({
+    page: page(),
+    isAr,
+    findIndex,
+    rectOf: (node) => nodeRect(node),
+    placeBox: (w, h, where) => placeBox(w, h, where),
+    newId,
+    skip: (reason) => {
+      skipped.push(reason);
+    },
+  });
 
   const pushArrow = (x1: number, y1: number, x2: number, y2: number, color: string, groupId?: string): void => {
     const node = pushNode({
@@ -339,6 +420,8 @@ export function applyAgentActions(
             height: piece.h,
             label: '',
             type: 'shape',
+            radius: DIAGRAM_SHAPE_KIND[piece.shape] === 'rectangle' ? 20 : undefined,
+            shadow: DIAGRAM_SHAPE_KIND[piece.shape] === 'rectangle',
           },
         });
         node.data.groupId = groupId;
@@ -380,22 +463,86 @@ export function applyAgentActions(
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
   };
 
+  /** Visual teaching element: one SVG picture, shrunk in steps until it fits the free room. */
+  const placeVisual = (visual: VisualAction, request: { x?: number; y?: number; w?: number; h?: number; region?: RegionName }): void => {
+    const def = preferredSize(visual);
+    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
+    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const { rect: box } = placeFitting(sizes, request);
+    const node = pushNode({
+      id: newId(),
+      type: 'image',
+      position: { x: box.x, y: box.y },
+      data: { type: 'image', url: renderVisual(visual, box), title: visual.type, width: box.w, height: box.h },
+    });
+    node.data.groupId = newId();
+  };
+
+  /** Hero picture with a rounded frame and caption. If the picture fails, a vector scene is shown instead. */
+  const framedImage = (description: string, caption: string | undefined, box: Rect, url: string | null | undefined): void => {
+    const parts = renderHeroParts(description, caption, { w: box.w, h: box.h });
+    const groupId = newId();
+    const backdrop = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.backdrop, title: caption ?? description, width: box.w, height: box.h } });
+    backdrop.data.groupId = groupId;
+    if (typeof url === 'string' && url.length > 0) {
+      const r = parts.pictureRect;
+      const pic = pushNode({ id: newId(), type: 'image', position: { x: box.x + r.x, y: box.y + r.y }, data: { type: 'image', url, title: description, width: r.w, height: r.h } });
+      pic.data.groupId = groupId;
+      const overlay = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.overlay, title: '', width: box.w, height: box.h } });
+      overlay.data.groupId = groupId;
+    } else {
+      const fb = pushNode({ id: newId(), type: 'image', position: { x: box.x, y: box.y }, data: { type: 'image', url: parts.fallback, title: description, width: box.w, height: box.h } });
+      fb.data.groupId = groupId;
+    }
+  };
+
+
+  /** Like placeFitting, but a scene never opens a new slide: null when no size fits the slide it is on. */
+  const placeOnPage = (sizes: Array<{ w: number; h: number }>, where: Placement): Rect | null => {
+    const occupied = occupiedRects(page().nodes);
+    for (const size of sizes) {
+      const rect = resolvePlacement(occupied, { ...size, x: where.x, y: where.y, region: where.region }, isAr);
+      if (rect) return remember(rect, 0).rect;
+    }
+    return null;
+  };
+
+  /** A scene or drawn figure: a hero box with an optional caption under it, scaled down until it fits the room left on this slide. */
+  const placeScene = (request: Placement & { w?: number; h?: number }, caption: string, data: Record<string, unknown>): boolean => {
+    const captionH = caption ? 48 : 0;
+    const w = Math.min(request.w ?? SCENE_W, SLIDE_W - 2 * SLIDE_MARGIN);
+    const h = Math.min(request.h ?? SCENE_H, SLIDE_H - 2 * SLIDE_MARGIN);
+    // Smaller sizes than diagrams: a scene on a card-heavy page must shrink, not move to a blank slide nobody sees.
+    const sizes = [...DIAGRAM_SCALES, 0.4, 0.3].map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
+    const box = placeOnPage(sizes, request);
+    if (!box) return false;
+    const id = newId();
+    pushNode({
+      id,
+      type: 'scene',
+      position: { x: box.x, y: box.y },
+      data: { ...data, type: 'scene', uid: id, caption, width: box.w, height: box.h },
+    });
+    return true;
+  };
+
   /** Placeholder box with a caption, used when the picture could not be loaded. */
   const imageFallback = (description: string, box: Rect, groupId: string): void => {
-    const shape = pushNode({
+    const tile = pushNode({
       id: newId(),
       type: 'shape',
       position: { x: box.x, y: box.y },
-      data: { shapeType: 'rectangle', color: '#e2e8f0', width: box.w, height: box.h, label: '', type: 'shape' },
+      data: { shapeType: 'rectangle', color: '#F1F5F9', width: box.w, height: box.h, label: '', type: 'shape', radius: 24, shadow: true },
     });
     const label = isAr ? `الصورة غير متاحة الآن: ${description}` : `Image unavailable for now: ${description}`;
     const caption = pushNode({
       id: newId(),
       type: 'text',
-      position: { x: box.x + 12, y: box.y + box.h / 2 - 20 },
-      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 24, dir: directionOf(label), type: 'text' },
+      position: { x: box.x + 24, y: box.y + box.h / 2 - 24 },
+      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 48, align: 'center', dir: directionOf(label), type: 'text' },
     });
-    shape.data.groupId = groupId;
+    tile.data.groupId = groupId;
     caption.data.groupId = groupId;
   };
 
@@ -414,7 +561,7 @@ export function applyAgentActions(
     switch (action.type) {
       case 'text': {
         const fontSize = action.fontSize ?? 28;
-        const text = cleanText(action.text);
+        const text = cleanText(normalizeRichSource(action.text));
         const dir = directionOf(text);
         const h = measureText(text, DEFAULT_TEXT_W, fontSize).height;
         const rect = placeBox(DEFAULT_TEXT_W, h, action);
@@ -426,8 +573,10 @@ export function applyAgentActions(
             text,
             color: action.color ?? '#1f2937',
             fontSize,
+            fontFamily: action.fontFamily ?? defaultBoardFont('body', text),
             width: DEFAULT_TEXT_W,
             dir,
+            format: resolveFormat(text, action.format),
             align: alignFor(dir),
             type: 'text',
           },
@@ -436,7 +585,7 @@ export function applyAgentActions(
       }
       case 'note': {
         const w = action.w ?? DEFAULT_NOTE_W;
-        const text = cleanText(action.text);
+        const text = cleanText(normalizeRichSource(action.text));
         const h = measureText(text, w - 24, 24).height + 24;
         const rect = placeBox(w, h, action);
         pushNode({
@@ -446,8 +595,10 @@ export function applyAgentActions(
           data: {
             content: text,
             color: action.color ?? '#fef08a',
+            fontFamily: action.fontFamily ?? defaultBoardFont('note', text),
             width: w,
             dir: directionOf(text),
+            format: resolveFormat(text, action.format),
             type: 'note',
           },
         });
@@ -502,7 +653,8 @@ export function applyAgentActions(
           accent: action.accent,
         }, isAr, width));
         // Measured heights: the first (widest) width that fits the free room wins, else a compact one.
-        const { rect, index: pick } = placeFitting(options.map((o) => ({ w: o.w, h: o.h })), action);
+        const template = templateOf.get(action) ?? 'stacked';
+        const { rect, index: pick } = placeFitting(options.map((o) => ({ w: o.w, h: o.h })), { ...action, region: action.region ?? regionForCard(template, action.kind) });
         const layout = options[pick];
         const groupId = newId();
         layout.pieces.forEach((piece: CardPiece, i: number) => {
@@ -512,9 +664,16 @@ export function applyAgentActions(
               id: i === 0 && action.id ? action.id : newId(),
               type: 'shape',
               position: common,
-              data: { shapeType: 'rectangle', color: piece.color, width: piece.w, height: piece.h, label: '', type: 'shape' },
+              data: { shapeType: 'rectangle', color: piece.color, width: piece.w, height: piece.h, label: '', type: 'shape', radius: piece.radius, shadow: piece.shadow },
             })
-            : pushNode({
+            : piece.kind === 'icon'
+              ? pushNode({
+                id: newId(),
+                type: 'image',
+                position: common,
+                data: { type: 'image', url: iconDataUrl(piece.icon, piece.color), title: piece.icon, width: piece.w, height: piece.h, bare: true },
+              })
+              : pushNode({
               id: newId(),
               type: 'text',
               position: common,
@@ -525,6 +684,7 @@ export function applyAgentActions(
                 width: piece.w,
                 bold: piece.bold,
                 dir: piece.dir,
+                format: resolveFormat(piece.text, action.format),
                 align: piece.align,
                 type: 'text',
               },
@@ -585,9 +745,10 @@ export function applyAgentActions(
         }
         const node = page().nodes[i];
         if (action.text !== undefined) {
-          const text = cleanText(action.text);
+          const text = cleanText(normalizeRichSource(action.text));
           setNodeText(node, text);
           node.data.dir = directionOf(text);
+          node.data.format = resolveFormat(text, action.format);
           if (node.type === 'text') node.data.align = alignFor(directionOf(text));
         }
         if (action.color !== undefined) node.data.color = action.color;
@@ -724,7 +885,9 @@ export function applyAgentActions(
         const box = placeBox(action.w ?? 480, action.h ?? 320, action);
         const url = options.images?.[index];
         const groupId = newId();
-        if (typeof url === 'string' && url.length > 0) {
+        if (action.caption || action.frame) {
+          framedImage(action.description, action.caption, box, url);
+        } else if (typeof url === 'string' && url.length > 0) {
           const node = pushNode({
             id: newId(),
             type: 'image',
@@ -735,6 +898,87 @@ export function applyAgentActions(
         } else {
           imageFallback(action.description, box, groupId);
         }
+        break;
+      }
+      case 'formula':
+      case 'solve':
+      case 'plot':
+      case 'chart':
+      case 'fraction':
+      case 'geometry':
+      case 'infographic':
+      case 'quiz': {
+        const visual: VisualAction = action.type === 'quiz'
+          ? { type: 'quiz', question: action.question, choices: action.choices, answer: quizAnswerIndex(action.answer, action.choices) }
+          : ((action.type === 'solve' ? { ...action, notes: action.notes ?? [] } : action) as VisualAction);
+        placeVisual(visual, action);
+        break;
+      }
+      case 'scene': {
+        const parsed = parseSceneParams(action.scene, { lang: isAr ? 'ar' : 'en', ...(action.params ?? {}) });
+        if (!parsed.ok) {
+          skipped.push(action.scene);
+          noEffect = true;
+          break;
+        }
+        if (!placeScene(action, action.caption ?? '', { sceneId: action.scene, params: parsed.params })) {
+          skipped.push(action.scene);
+          noEffect = true;
+        }
+        break;
+      }
+      case 'svg': {
+        const clean = sanitizeSvg(action.svg, newId(), action.preset ?? 'none');
+        if (!clean.ok) {
+          skipped.push('svg');
+          noEffect = true;
+          break;
+        }
+        if (!placeScene(action, action.caption ?? '', { svg: clean.markup })) {
+          skipped.push('svg');
+          noEffect = true;
+        }
+        break;
+      }
+      case 'simulation': {
+        const prepared = prepareSim(action.sim, action.params ?? {});
+        if (!prepared) {
+          skipped.push(action.sim);
+          break;
+        }
+        const meta = getMeta(prepared.id);
+        const box = placeBox(action.w ?? 560, action.h ?? 420, action);
+        pushNode({
+          id: newId(),
+          type: 'simulation',
+          position: { x: box.x, y: box.y },
+          data: {
+            type: 'simulation',
+            simId: prepared.id,
+            simParams: prepared.params,
+            simAutoplay: action.autoplay ?? false,
+            simIsAr: isAr,
+            title: meta ? (isAr ? meta.title.ar : meta.title.en) : prepared.id,
+            width: box.w,
+            height: box.h,
+          },
+        });
+        break;
+      }
+      case 'motion': {
+        motions.push({
+          target: action.target,
+          targets: action.targets,
+          region: action.region,
+          preset: action.preset,
+          text: action.text,
+          value: action.value,
+          duration: action.duration,
+          delay: action.delay,
+          stagger: action.stagger,
+          sequence: action.sequence,
+        });
+        noEffect = true;
         break;
       }
       case 'camera.focus': {
@@ -755,6 +999,26 @@ export function applyAgentActions(
         noEffect = true;
         break;
       }
+      case 'canvas': {
+        const r = applyCanvasAction(board, action, {
+          isAr,
+          idFactory: newId,
+          occupiedRects,
+          maxNodes: MAX_NODES_PER_PAGE,
+        });
+        if (!r.placed) {
+          skipped.push('canvas: no room on the slide');
+          noEffect = true;
+          break;
+        }
+        newPages += r.newPages;
+        canvasBuild.push(...r.build);
+        if (r.rect) {
+          written.push(r.rect);
+          lastWritten = r.rect;
+        }
+        break;
+      }
       case 'camera.zoom': {
         explicitCamera = true;
         camera.push({ kind: 'zoom', zoom: action.zoom });
@@ -772,6 +1036,24 @@ export function applyAgentActions(
         const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : SLIDE_FRAME;
         camera.push({ kind: 'frame', rect });
         noEffect = true;
+        break;
+      }
+      case 'undoLast': {
+        undoRequested = true;
+        noEffect = true;
+        break;
+      }
+      case 'resize':
+      case 'restyle':
+      case 'replaceText':
+      case 'duplicate':
+      case 'swap':
+      case 'group':
+      case 'layer':
+      case 'annotate':
+      case 'clearRegion': {
+        // A skipped extra action is not counted as applied; its reason is kept in skipped.
+        noEffect = !applyExtraAction(action as unknown as ExtraAction, extraCtx());
         break;
       }
     }
@@ -795,8 +1077,11 @@ export function applyAgentActions(
     applied,
     skipped,
     camera: explicitCamera ? camera : followCamera,
+    motions,
     lastWritten,
     newPages,
+    build: canvasBuild,
+    undoRequested,
   };
 }
 

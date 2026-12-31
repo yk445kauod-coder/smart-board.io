@@ -1,3 +1,4 @@
+import { defaultBoardFont, resolveBoardFont } from '../board/fonts';
 import { z } from 'zod';
 import {
   BOARD_HEIGHT,
@@ -25,6 +26,7 @@ const WriteOp = z.object({
   fontSize: z.number().min(14).max(96).optional(),
   color: Color.optional(),
   bold: z.boolean().optional(),
+  fontFamily: z.unknown().transform((value) => resolveBoardFont(value)).optional(),
 });
 
 const LineOp = z.object({
@@ -409,6 +411,7 @@ export function opsToCommands(
             fontSize,
             align: 'start',
             bold: op.bold ?? false,
+            fontFamily: op.fontFamily ?? defaultBoardFont('body', op.text),
           });
           break;
         }
@@ -426,6 +429,7 @@ export function opsToCommands(
             color: op.color ?? '#fef08a',
             textColor: '#0f172a',
             fontSize: 22,
+            fontFamily: defaultBoardFont('note', op.text),
           });
           break;
         }

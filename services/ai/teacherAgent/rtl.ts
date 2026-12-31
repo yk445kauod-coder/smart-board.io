@@ -44,13 +44,17 @@ export function normalizeArabicPunctuation(text: string): string {
 const ISOLATE_LTR_START = '⁦';
 const ISOLATE_END = '⁩';
 
+/** Latin token: letters, digits, subscript and superscript digits, arrows and operators. Runs of tokens are isolated together. */
+const LATIN_TOKEN = "[A-Za-z0-9₀-₉⁰-⁹→←↔+=][A-Za-z0-9₀-₉⁰-⁹._\\-/%+=*^()'\"→←↔]*";
+const LATIN_RUN_RE = new RegExp(`${LATIN_TOKEN}(?:\\s+${LATIN_TOKEN})*`, 'g');
+
 /**
  * Wrap Latin words, numbers and symbols in a left-to-right isolate inside Arabic text,
  * so "2.5 m/s" or "HTTP" keep their order and the surrounding punctuation stays at the right end.
  */
 export function isolateLatinRuns(text: string): string {
   if (!hasArabic(text)) return text;
-  return text.replace(/[A-Za-z0-9][A-Za-z0-9._\-/%+=*^()'"]*(?:\s+[A-Za-z0-9][A-Za-z0-9._\-/%+=*^()'"]*)*/g, (run) => `${ISOLATE_LTR_START}${run}${ISOLATE_END}`);
+  return text.replace(LATIN_RUN_RE, (run) => `${ISOLATE_LTR_START}${run}${ISOLATE_END}`);
 }
 
 /** Arabic-Indic digits for list numbers in Arabic lessons (1 -> ١). */

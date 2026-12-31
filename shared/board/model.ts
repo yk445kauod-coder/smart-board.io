@@ -1,3 +1,4 @@
+import { resolveBoardFont } from './fonts';
 import { z } from 'zod';
 
 export const BOARD_VERSION = 1 as const;
@@ -45,16 +46,35 @@ export const TextElement = z.object({
   fontSize: z.number().min(10).max(200),
   align: z.enum(['start', 'middle', 'end']).default('start'),
   bold: z.boolean().default(false),
+  fontFamily: z.unknown().transform((value) => resolveBoardFont(value)).optional(),
 });
+
+/** Shape library. The first three ids are the original shapes. */
+export const SHAPE_IDS = [
+  'rect', 'ellipse', 'triangle',
+  'round-rect', 'pill', 'right-triangle', 'diamond', 'parallelogram', 'trapezoid',
+  'pentagon', 'hexagon', 'octagon', 'star4', 'star5', 'star6', 'heart', 'plus', 'cross',
+  'arrow-right', 'arrow-left', 'arrow-up', 'arrow-down', 'double-arrow', 'chevron',
+  'home-plate', 'cylinder', 'callout', 'cloud', 'document', 'semicircle',
+] as const;
+
+export type ShapeId = (typeof SHAPE_IDS)[number];
 
 export const ShapeElement = z.object({
   ...base,
   kind: z.literal('shape'),
-  shape: z.enum(['rect', 'ellipse', 'triangle']),
+  shape: z.enum(SHAPE_IDS),
   ...box,
   color: BoardColor,
   fill: z.union([BoardColor, z.literal('transparent')]).default('transparent'),
   strokeWidth: z.number().min(1).max(32).default(3),
+  /** Text drawn centred inside the shape. */
+  label: z.string().max(300).optional(),
+  /** clean = crisp vector (default); sketch = hand-drawn look. */
+  style: z.enum(['clean', 'sketch']).optional(),
+  /** Fill pattern, used by the sketch style. */
+  pattern: z.enum(['solid', 'hachure', 'zigzag', 'cross-hatch', 'dots']).optional(),
+  dash: z.enum(['solid', 'dashed', 'dotted']).optional(),
 });
 
 export const LineElement = z.object({
@@ -67,6 +87,13 @@ export const LineElement = z.object({
   color: BoardColor,
   strokeWidth: z.number().min(1).max(32).default(3),
   arrow: z.boolean().default(false),
+  /** Connector binding: the endpoints follow these elements when they move. */
+  fromId: ElementId.optional(),
+  toId: ElementId.optional(),
+  route: z.enum(['straight', 'orthogonal', 'curved']).optional(),
+  label: z.string().max(300).optional(),
+  dash: z.enum(['solid', 'dashed', 'dotted']).optional(),
+  arrowStart: z.boolean().optional(),
 });
 
 export const StickyElement = z.object({
@@ -79,6 +106,7 @@ export const StickyElement = z.object({
   color: BoardColor,
   textColor: BoardColor,
   fontSize: z.number().min(12).max(64).default(22),
+  fontFamily: z.unknown().transform((value) => resolveBoardFont(value)).optional(),
 });
 
 export const ToolElement = z.object({
@@ -164,6 +192,7 @@ export const BoardCommand = z.discriminatedUnion('type', [
     dy: MoveDelta,
   }),
   z.object({ type: z.literal('element.delete'), ids: z.array(ElementId).min(1).max(200) }),
+  z.object({ type: z.literal('element.patch'), id: ElementId, patch: z.record(z.string(), z.unknown()) }),
   z.object({
     type: z.literal('element.duplicate'),
     id: ElementId,

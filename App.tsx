@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useReducer, useMemo } from 'react';
 import { Icon } from './components/Icon';
 import SmartBoard from './components/Board';
 import Chat from './components/Chat';
@@ -14,7 +14,14 @@ import AISheet from './components/AISheet';
 import { CloudBoardModal } from './components/CloudBoardModal';
 import { readCloudToken, saveLegacyBoard, type CloudBinding } from './services/cloudBoards';
 import SlideRail from './components/SlideRail';
-import TopBar from './components/TopBar';
+import { ShellTopBar } from './components/shell/ShellTopBar';
+import { CommandPalette } from './components/shell/CommandPalette';
+import { ShortcutsSheet } from './components/shell/ShortcutsSheet';
+import { StartScreen } from './components/shell/StartScreen';
+import { ToastRegion, useToasts } from './components/shell/Toasts';
+import { THEME_STORAGE_KEY, readThemeChoice, resolveTheme, toggledChoice } from './components/shell/theme';
+import type { ThemeChoice } from './components/shell/theme';
+import type { PaletteAction } from './components/shell/palette';
 import { TeacherPersona, ToolType, ElementData, LessonDetail, ToolbarPosition, ChatMessage, KnowledgeDoc, LessonMode, TeachingMode, BoardMode, BoardTheme, SearchSource, aiLangOf, ProjectData } from './types';
 import AtlasPanel from './components/AtlasPanel';
 import SmartLabPanel from './components/SmartLabPanel';
@@ -26,8 +33,27 @@ import { ElementInfo, ELEMENT_BY_SYMBOL, ELEMENT_BY_NUMBER } from './data/period
 import { defaultInk, THEME_LIST } from './data/themes';
 import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
-import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
-import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep } from './services/ai/teacherAgent/camera';
+import { runAgentTurn, runLessonPlan, summarizeBoard, type AgentTurnInput } from './services/ai/teacherAgent/agent';
+import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep, type Viewport } from './services/ai/teacherAgent/camera';
+import { insetsFor, fitContentFrame } from './services/ai/teacherAgent/motion/framing';
+import { planTour } from './services/ai/teacherAgent/motion/shots';
+import { BoardTracker, runShots, type BatchInfo } from './services/ai/teacherAgent/motion/runner';
+import { planReplay, type ReplayPlan } from './services/ai/teacherAgent/motion/replay';
+import { hidePointer, markEntrance, movePointer, pulseNode, setSpotlight } from './services/ai/teacherAgent/motion/pointer';
+import { initialPlayer, nextSpeed, reducePlayer, type CameraMode } from './services/ai/teacherAgent/motion/playback';
+import { prefersReducedMotion } from './services/ai/teacherAgent/motion/entrance';
+import PlaybackBar from './services/ai/teacherAgent/motion/PlaybackBar';
+import './services/ai/teacherAgent/motion/motion.css';
+import { applyStudioActions } from './services/ai/teacherAgent/studio/boardAdapter';
+import StudioSheet from './components/StudioSheet';
+import { applyTourSteps, readSafeInsets } from './services/ai/teacherAgent/cameraTour';
+import { agentFx, scheduleBeats, type FxBeat } from './services/ai/teacherAgent/agentFx';
+import { registerBoardSafeInsets } from './services/ai/teacherAgent/boardInsets';
+import { AgentFxLayer, AgentReturnChip } from './components/AgentFxLayer';
+import { playMotions } from './services/ai/teacherAgent/mograph/runner';
+import type { MotionRequest } from './services/ai/teacherAgent/mograph/motion';
+import { createEffectsScheduler } from './services/ai/teacherAgent/effectsScheduler';
+
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { imageLoads } from './services/ai/teacherAgent/images';
@@ -35,6 +61,11 @@ import { generateLesson } from './services/ai/assistant';
 import { searchWikipedia } from './services/search';
 import { boardKey, canRedo, canUndo, emptyHistory, recordHistory, redoHistory, undoHistory, type BoardHistory } from './services/boardHistory';
 import { useNodesState, useEdgesState, addEdge, useReactFlow, ReactFlowProvider } from 'reactflow';
+import { useCursorSwarm, kindOf, nodeBoardRect, type SwarmItem } from './components/CursorSwarm';
+import { SwarmDirector, swarmFrame, pickFocus, centreDistance, viewsEqual, FAR_BLOCK, WIDE_AFTER_MS, REGROUP_MS } from './services/ai/teacherAgent/motion/swarmCamera';
+import type { Rect as BoardRect } from './services/ai/teacherAgent/layout';
+import { AgentDock } from './components/shell/AgentDock';
+import { AGENT_DEFAULT_WIDTH, getBoardSafeInsets, setShellLayout } from './components/shell/boardInsets';
 
 /** Picture for the AI Teacher: shown only when the address really loads; otherwise a placeholder is placed. */
 const resolveTeacherImage = async (description: string): Promise<string | null> => {
@@ -55,38 +86,279 @@ const AppContent: React.FC = () => {
   const { screenToFlowPosition, getNodes, getViewport, setViewport } = useReactFlow();
   // Last time the member moved the board by hand. The camera stays still for a few seconds after that.
   const lastUserMoveAt = useRef<number | null>(null);
-  const handleUserViewportMove = useCallback(() => { lastUserMoveAt.current = Date.now(); }, []);
+  // Set once the replay exists (below): a member's own move pauses a playing lesson.
+  const pauseReplayRef = useRef<() => void>(() => {});
+  // Camera tour timers, the time the tour ends, the steps to replay, and the effects still to play.
+  const tourTimers = useRef<number[]>([]);
+  const tourUntil = useRef(0);
+  const lastTourSteps = useRef<CameraStep[]>([]);
+  const [returnChip, setReturnChip] = useState(false);
+  // The teacher's tour and effects run from the one safe-insets registration point (boardInsets).
+  useEffect(() => { registerBoardSafeInsets(); }, []);
+  // A hand move during a tour stops it and offers the way back to the teacher.
+  const handleUserViewportMove = useCallback(() => {
+    lastUserMoveAt.current = Date.now();
+    pauseReplayRef.current();
+    if (Date.now() < tourUntil.current) {
+      tourTimers.current.forEach((t) => window.clearTimeout(t));
+      tourTimers.current = [];
+      tourUntil.current = 0;
+      setReturnChip(true);
+    }
+  }, []);
   // What the member sees now, in pixels and in board units (for the teacher's view of the slide).
   const readView = useCallback(() => {
     const el = document.querySelector('.react-flow') as HTMLElement | null;
     const rect = el?.getBoundingClientRect();
     if (!rect || rect.width === 0) return undefined;
-    return { viewport: getViewport(), screen: { w: rect.width, h: rect.height } };
+    return { viewport: getViewport(), screen: { w: rect.width, h: rect.height, insets: getBoardSafeInsets() } };
   }, [getViewport]);
-  // Camera moves are separate from board edits: they are not undo steps. Skipped while the member is moving the board.
-  // A camera tour visits its steps one after another: each visit is an animated move, with a short pause.
-  // A new tour cancels the one still running. Each visit is checked again, so a member's own move stops the tour.
-  const tourTimers = useRef<number[]>([]);
+  // Cursor swarm: an overlay that "draws" the AI Teacher's new elements. It only masks the DOM, never the state.
+  const { controller: swarm, canvasRef: swarmCanvasRef, containerRef: boardBoxRef } = useCursorSwarm(getViewport);
+  // Swarm camera (motion/swarmCamera.ts): follows the blocks the cursors are drawing now. Wide shot at page start and when the swarm is quiet.
+  const swarmCamRef = useRef<{ dir: SwarmDirector | null; focus: BoardRect | null; pending: { rect: BoardRect; at: number } | null; idleAt: number | null; loop: number; last: number }>({ dir: null, focus: null, pending: null, idleAt: null, loop: 0, last: 0 });
+  const swarmOnRef = useRef(true);
+  const startSwarmLoop = useCallback((): void => {
+    const cam = swarmCamRef.current;
+    if (cam.loop) return;
+    const frame = (now: number): void => {
+      cam.loop = 0;
+      const d = cam.dir;
+      const v = readView();
+      if (!d || !v) return;
+      const dt = cam.last ? Math.min(0.1, (now - cam.last) / 1000) : 0;
+      cam.last = now;
+      if (userIsMoving(lastUserMoveAt.current, Date.now())) {
+        // The member is in charge: the camera waits (4 s), then eases back from where they left it.
+        d.sync(getViewport());
+      } else {
+        const insets = insetsFor(v.screen, aiOpenRef.current);
+        const focus = pickFocus(cam.focus, swarm.activeRects(), v.screen, insets);
+        if (focus === null) {
+          // Between cursors while the swarm runs: hold the current block. Once it is quiet, pull back to wide.
+          if (swarm.busy) cam.idleAt = null;
+          else {
+            if (cam.idleAt === null) cam.idleAt = now;
+            if (cam.focus !== null && now - cam.idleAt >= WIDE_AFTER_MS) {
+              cam.focus = null;
+              d.setTarget(swarmFrame(null, v.screen, insets));
+            }
+          }
+        } else {
+          cam.idleAt = null;
+          if (focus !== cam.focus) {
+            const prev = cam.focus;
+            cam.focus = focus;
+            if (prev && centreDistance(prev, focus) > FAR_BLOCK) {
+              // A far block: pass through the wide shot, then regroup on the new block.
+              d.setTarget(swarmFrame(null, v.screen, insets));
+              cam.pending = { rect: focus, at: now };
+            } else {
+              cam.pending = null;
+              d.setTarget(swarmFrame(focus, v.screen, insets));
+            }
+          }
+        }
+        if (cam.pending && now - cam.pending.at >= REGROUP_MS) {
+          d.setTarget(swarmFrame(cam.pending.rect, v.screen, insets));
+          cam.pending = null;
+        }
+        const view = d.step(dt);
+        if (!viewsEqual(view, getViewport())) setViewport(view, { duration: 0 });
+      }
+      if (swarm.busy || cam.pending || cam.focus !== null || (cam.dir && !cam.dir.settled())) cam.loop = requestAnimationFrame(frame);
+    };
+    cam.loop = requestAnimationFrame(frame);
+  }, [swarm, readView, getViewport, setViewport]);
+  // Camera direction. The AI Teacher's camera works like a film director: each batch becomes a shot list
+  // (a wide establishing shot, a push-in on what was written, an eased pan, a pull-back to the wide view).
+  // Full slide mode keeps the wide shot and moves only the pointer and the spotlight. Camera moves never touch
+  // board data or the undo history. A member's own move stops the tour at once.
+  const cameraModeRef = useRef<CameraMode>('cinematic');
+  const aiOpenRef = useRef(false);
+  const cancelTourRef = useRef<(() => void) | null>(null);
+  const lastBatchRef = useRef<BatchInfo | null>(null);
+  const boardTracker = useRef(new BoardTracker());
+  const [player, dispatchPlayer] = useReducer(reducePlayer, initialPlayer);
+  const playerRef = useRef(player);
+  playerRef.current = player;
+  const replayRef = useRef<ReplayPlan | null>(null);
+  const clockRef = useRef<{ startedAt: number; from: number; speed: number } | null>(null);
+  const resumeMsRef = useRef(0);
+
+  const boardRoot = (): HTMLElement | null => document.querySelector('.react-flow') as HTMLElement | null;
+  function replayPosition(): number {
+    const c = clockRef.current;
+    return c ? c.from + (performance.now() - c.startedAt) * c.speed : resumeMsRef.current;
+  }
+  const tourHooks = useCallback(() => ({
+    read: () => getViewport(),
+    apply: (v: Viewport) => setViewport(v, { duration: 0 }),
+    pointer: (f: { x: number; y: number }, v: Viewport, ms: number) => { const el = boardRoot(); if (el) movePointer(el, f, v, ms); },
+    pointerOff: () => { const el = boardRoot(); if (el) hidePointer(el); },
+    isBlocked: () => userIsMoving(lastUserMoveAt.current, Date.now()),
+  }), [getViewport, setViewport]);
+  const stopTour = useCallback(() => {
+    cancelTourRef.current?.();
+    cancelTourRef.current = null;
+    clockRef.current = null;
+    const el = boardRoot();
+    if (el) { setSpotlight(el, null); hidePointer(el); }
+  }, []);
+  const pauseReplay = useCallback(() => {
+    if (!clockRef.current) return;
+    resumeMsRef.current = replayPosition();
+    stopTour();
+    dispatchPlayer({ type: 'pause' });
+  }, [stopTour]);
+  pauseReplayRef.current = pauseReplay;
+
+  // After a chat turn or a lesson page is written: the camera tours what is new.
   const runCamera = useCallback((steps: CameraStep[]) => {
-    tourTimers.current.forEach((t) => window.clearTimeout(t));
-    tourTimers.current = [];
+    const batch = lastBatchRef.current;
+    lastBatchRef.current = null;
+    pauseReplay();
+    stopTour();
     if (steps.length === 0 || userIsMoving(lastUserMoveAt.current, Date.now())) return;
-    const view = readView();
-    if (!view) return;
-    const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const duration = animationDuration(reduced);
-    let start = view.viewport;
-    steps.forEach((step, i) => {
-      start = applyCameraSteps(start, [step], view.screen);
-      const target = start;
-      const delay = i * (duration + TOUR_PAUSE_MS);
-      const timer = window.setTimeout(() => {
-        if (userIsMoving(lastUserMoveAt.current, Date.now())) return;
-        setViewport(target, { duration });
-      }, delay);
-      tourTimers.current.push(timer);
+    lastTourSteps.current = steps;
+    // Plain block writes are followed by the swarm camera; explicit zoom or pan steps keep the shot list.
+    if (swarmOnRef.current && cameraModeRef.current === 'cinematic' && !prefersReducedMotion() && steps.every((s) => s.kind !== 'zoom' && s.kind !== 'pan')) return;
+    const v = readView();
+    if (!v) return;
+    const shots = planTour({
+      steps,
+      start: v.viewport,
+      screen: v.screen,
+      insets: insetsFor(v.screen, aiOpenRef.current),
+      establish: !!batch?.startsPage,
+      cinematic: cameraModeRef.current === 'cinematic',
+      reduced: prefersReducedMotion(),
     });
-  }, [readView, setViewport]);
+    if (shots.length === 0) return;
+    cancelTourRef.current = runShots(shots, { ...tourHooks(), speed: 1 });
+  }, [readView, pauseReplay, stopTour, tourHooks]);
+
+  // Lesson replay (Run Board): the current page's cards, in card order, are replayed with the same camera.
+  function loadPlan(plan: ReplayPlan, beat: number): void {
+    replayRef.current = plan;
+    dispatchPlayer({ type: 'load', beatMs: plan.beatMs });
+    dispatchPlayer({ type: 'seek', beat });
+  }
+  const buildReplay = useCallback((): ReplayPlan | null => {
+    const v = readView();
+    if (!v) return null;
+    const items = getNodes().map((n) => {
+      const data = n.data as { type?: unknown } | undefined;
+      const style = (n.style ?? {}) as { width?: number; height?: number };
+      return {
+        id: n.id,
+        kind: typeof data?.type === 'string' ? data.type : undefined,
+        rect: { x: n.position.x, y: n.position.y, w: n.width ?? style.width ?? 200, h: n.height ?? style.height ?? 120 },
+      };
+    });
+    return planReplay({
+      items,
+      start: v.viewport,
+      screen: v.screen,
+      insets: insetsFor(v.screen, aiOpenRef.current),
+      cinematic: cameraModeRef.current === 'cinematic',
+      reduced: prefersReducedMotion(),
+    });
+  }, [readView, getNodes]);
+  const startReplay = useCallback((fromMs: number, speed: number) => {
+    const plan = replayRef.current;
+    if (!plan) return;
+    stopTour();
+    clockRef.current = { startedAt: performance.now(), from: fromMs, speed };
+    dispatchPlayer({ type: 'play' });
+    cancelTourRef.current = runShots(plan.shots, {
+      ...tourHooks(),
+      speed,
+      fromMs,
+      onShot: (index) => {
+        const beat = plan.shotBeat[index];
+        dispatchPlayer({ type: 'seek', beat });
+        const el = boardRoot();
+        if (el) {
+          setSpotlight(el, plan.beatIds[beat] ?? null);
+          const id = plan.shotId[index];
+          if (id) pulseNode(el, id);
+        }
+      },
+      onEnd: () => {
+        clockRef.current = null;
+        cancelTourRef.current = null;
+        resumeMsRef.current = 0;
+        const el = boardRoot();
+        if (el) { setSpotlight(el, null); hidePointer(el); }
+        dispatchPlayer({ type: 'end' });
+      },
+    });
+  }, [stopTour, tourHooks]);
+  const togglePlay = useCallback(() => {
+    const status = playerRef.current.status;
+    if (status === 'playing') { pauseReplay(); return; }
+    if (replayRef.current && status !== 'ended') { startReplay(resumeMsRef.current, playerRef.current.speed); return; }
+    const plan = buildReplay();
+    if (!plan || plan.shots.length === 0) return;
+    loadPlan(plan, 0);
+    resumeMsRef.current = 0;
+    startReplay(0, playerRef.current.speed);
+  }, [pauseReplay, startReplay, buildReplay]);
+  const skipBeat = useCallback((by: 1 | -1) => {
+    const plan = replayRef.current;
+    if (!plan) return;
+    const target = Math.min(plan.beatStart.length - 1, Math.max(0, playerRef.current.beat + by));
+    const at = plan.beatStart[target] ?? 0;
+    resumeMsRef.current = at;
+    if (playerRef.current.status === 'playing') startReplay(at, playerRef.current.speed);
+    else dispatchPlayer({ type: 'seek', beat: target });
+  }, [startReplay]);
+  const restartReplay = useCallback(() => {
+    const plan = buildReplay();
+    if (!plan || plan.shots.length === 0) return;
+    stopTour();
+    loadPlan(plan, 0);
+    resumeMsRef.current = 0;
+    startReplay(0, playerRef.current.speed);
+  }, [buildReplay, stopTour, startReplay]);
+  const setCameraMode = useCallback((mode: CameraMode) => {
+    cameraModeRef.current = mode;
+    dispatchPlayer({ type: 'setCamera', mode });
+    if (!replayRef.current) return;
+    const wasPlaying = playerRef.current.status === 'playing';
+    const beat = playerRef.current.beat;
+    const plan = buildReplay();
+    if (!plan) return;
+    pauseReplay();
+    loadPlan(plan, beat);
+    resumeMsRef.current = plan.beatStart[beat] ?? 0;
+    if (wasPlaying) startReplay(resumeMsRef.current, playerRef.current.speed);
+  }, [buildReplay, pauseReplay, startReplay]);
+  const cycleSpeed = useCallback(() => {
+    const next = nextSpeed(playerRef.current.speed);
+    dispatchPlayer({ type: 'setSpeed', speed: next });
+    if (clockRef.current) startReplay(replayPosition(), next);
+  }, [startReplay]);
+  // The member asked to go back: replay the last tour from where they are now.
+  const returnToAgent = useCallback(() => {
+    lastUserMoveAt.current = null;
+    runCamera(lastTourSteps.current);
+  }, [runCamera]);
+  // One scheduler for each turn: camera, effects beats and mograph motions all go through it (see effectsScheduler.ts).
+  const fxScheduler = useMemo(() => createEffectsScheduler({
+    reduced: () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  }), []);
+  const playTurnFx = useCallback((turn: { camera?: CameraStep[]; beats?: FxBeat[]; motions?: MotionRequest[] }, newIds: string[]) => {
+    fxScheduler.play({
+      camera: turn.camera?.length ? () => { runCamera(turn.camera!); return null; } : undefined,
+      beats: turn.beats,
+      motions: turn.motions?.length ? (reduced) => {
+        const board = document.querySelector('.react-flow') as HTMLElement | null;
+        return board ? playMotions(turn.motions!, board, { reducedMotion: reduced }) : null;
+      } : undefined,
+    }, newIds);
+  }, [fxScheduler, runCamera]);
 
   // App State
   const [activeTool, setActiveTool] = useState<ToolType>('pointer');
@@ -126,10 +398,35 @@ const AppContent: React.FC = () => {
   const [isVisualizeModalOpen, setIsVisualizeModalOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  aiOpenRef.current = isChatOpen;
+  const [isStudioOpen, setIsStudioOpen] = useState(false);
+  const closeChat = useCallback(() => setIsChatOpen(false), []);
+  const [agentWidth, setAgentWidth] = useState(AGENT_DEFAULT_WIDTH);
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const onChange = () => setIsPhone(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  // A docked panel takes its width from the board box; on phones the panel is a bottom sheet over the board.
+  const sideWidth = isChatOpen && !isPhone ? agentWidth : 0;
+  useEffect(() => {
+    setShellLayout({
+      rtl: settings.language !== 'English',
+      agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : 'side',
+      agentSize: agentWidth,
+      sheetHeight: Math.round(window.innerHeight * 0.8),
+    });
+  }, [isChatOpen, isPhone, agentWidth, settings.language]);
   const [isCloudOpen, setIsCloudOpen] = useState(false);
   const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isRunning, setIsRunning] = useState(false);
+  // Leaving Run Board stops any lesson replay and clears the spotlight.
+  useEffect(() => {
+    if (!isRunning) { pauseReplayRef.current(); stopTour(); }
+  }, [isRunning, stopTour]);
 
   // Setup Screen State
   const [customSubjects, setCustomSubjects] = useState<string[]>(['Mathematics', 'Physics', 'History', 'Biology', 'Literature', 'Programming']);
@@ -189,6 +486,56 @@ const AppContent: React.FC = () => {
   const boardHydrated = useRef(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
 
+  // Toasts, command palette, shortcuts sheet, and the light/dark choice (stored; follows the device until chosen).
+  const { toasts, push: pushToast, dismiss: dismissToast } = useToasts();
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => {
+    try { return readThemeChoice(localStorage.getItem(THEME_STORAGE_KEY)); } catch { return 'system'; }
+  });
+  const [systemDark, setSystemDark] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const resolvedTheme = resolveTheme(themeChoice, systemDark);
+  const toggleTheme = useCallback(() => {
+    const next = toggledChoice(resolvedTheme);
+    setThemeChoice(next);
+    try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (e) { console.warn('Theme save failed', e); }
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return;
+    const onChange = () => setSystemDark(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
+
+  // Ctrl/Cmd+K opens the command list; "?" opens the shortcuts sheet (not while typing).
+  // Only on the board: the palette is not rendered on the start and onboarding screens,
+  // so a toggle there would leave it open the moment the board appears.
+  useEffect(() => {
+    if (view !== 'board') return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsPaletteOpen(v => !v);
+        return;
+      }
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setIsShortcutsOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [view]);
+
   // Follow the chosen language: Arabic is RTL, English is LTR.
   useEffect(() => {
     const isArabic = (settings.language || '').toLowerCase().startsWith('ar');
@@ -197,8 +544,8 @@ const AppContent: React.FC = () => {
   }, [settings.language]);
 
   useEffect(() => {
-    const goOnline = () => setIsOffline(false);
-    const goOffline = () => setIsOffline(true);
+    const goOnline = () => { setIsOffline(false); pushToast('success', isAr ? 'رجع الاتصال بالإنترنت' : 'Back online'); };
+    const goOffline = () => { setIsOffline(true); pushToast('error', isAr ? 'انقطع الاتصال بالإنترنت' : 'You are offline'); };
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
     return () => { window.removeEventListener('online', goOnline); window.removeEventListener('offline', goOffline); };
@@ -348,6 +695,33 @@ const AppContent: React.FC = () => {
     setBoardMode(mode);
   }, [boardMode, nodes, edges]);
 
+  // A page switch fits the whole page: every block is in view, clear of the toolbar and the chat dock.
+  const frameOnSwitch = useCallback((ns: Node<ElementData>[]) => {
+    const ids = new Set(ns.map((n) => n.id));
+    // A page switch ends any camera tour and the swarm's running shot, so nothing pulls the view back.
+    stopTour();
+    const cam = swarmCamRef.current;
+    cam.dir = null;
+    cam.focus = null;
+    cam.pending = null;
+    cam.idleAt = null;
+    const fit = (): void => {
+      const v = readView();
+      const live = getNodes().filter((n) => ids.has(n.id));
+      if (!v || live.length === 0) return;
+      const rects = live.map((n) => {
+        const st = (n.style ?? {}) as { width?: number; height?: number };
+        return { x: n.position.x, y: n.position.y, w: n.width ?? st.width ?? 240, h: n.height ?? st.height ?? 140 };
+      });
+      const ins = insetsFor(v.screen, aiOpenRef.current);
+      const vp = fitContentFrame(rects, v.screen, { ...ins, bottom: Math.max(ins.bottom, 140) });
+      if (vp) setViewport(vp, { duration: 0 });
+    };
+    // Wait for the flow to measure the new nodes, then fit their real sizes; fit again once the layout settles.
+    window.setTimeout(fit, 160);
+    window.setTimeout(fit, 600);
+  }, [readView, getNodes, setViewport, stopTour]);
+
   // Load slide content when switching slides in slides mode.
   const loadSlide = useCallback((index: number) => {
     if (index < 0 || index >= slides.length) return;
@@ -357,8 +731,9 @@ const AppContent: React.FC = () => {
     setEdges(target.edges);
     setCurrentSlideIndex(index);
     setHistory(emptyHistory());
+    frameOnSwitch(target.nodes as unknown as Node<ElementData>[]);
     setTimeout(() => { slideSyncLock.current = false; }, 0);
-  }, [slides, setNodes, setEdges]);
+  }, [slides, setNodes, setEdges, frameOnSwitch]);
 
   const addSlide = useCallback(() => {
     const next: Slide[] = [...slides, {
@@ -835,6 +1210,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'تم إيقاف الوكيل. ما تم رسمه محفوظ.' : 'Agent stopped. Everything drawn so far is kept.', timestamp: Date.now() }]);
         return;
       }
+      pushToast('error', aiIsAr ? 'تعذّر الرد من المعلم الذكي. حاول مرة أخرى.' : 'The AI teacher could not reply. Try again.');
       const errorMsg: ChatMessage = { role: 'model', text: `An error occurred: ${err.message || 'Please try again.'}`, timestamp: Date.now() };
       setChatMessages(prev => [...prev, errorMsg]);
     } finally {
@@ -879,14 +1255,54 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     };
   }, [boardMode, slides, currentSlideIndex, nodes, edges, aiIsAr]);
 
+  // Latest board nodes for diffing a batch (the batch callbacks run between renders).
+  const agentNodesRef = useRef<Node<ElementData>[]>(nodes);
+  agentNodesRef.current = nodes;
+
+  // Cursor swarm for the nodes a batch added. Called after the state commit, so the nodes exist in the DOM by then.
+  swarmOnRef.current = settings.swarmEffect !== false;
+  const swarmBatch = useCallback((prevIds: Set<string>, pageNodes: Node<ElementData>[]) => {
+    if (settings.swarmEffect === false) return;
+    const establish = !!lastBatchRef.current?.startsPage;
+    const added = pageNodes.filter((n) => !prevIds.has(n.id)).slice(0, 80);
+    if (added.length === 0) return;
+    const items: SwarmItem[] = added.map((n) => {
+      const kind = kindOf((n as { type?: string }).type);
+      const rect = nodeBoardRect(n as unknown as { position: { x: number; y: number }; width?: number | null; height?: number | null; data?: unknown });
+      const pts = (n.data as unknown as { points?: { x: number; y: number }[] }).points;
+      const path = kind === 'connector' && pts ? pts.map((p) => ({ x: n.position.x + p.x, y: n.position.y + p.y })) : null;
+      return { id: n.id, kind, rect, path };
+    });
+    const view = readView();
+    if (view && cameraModeRef.current === 'cinematic' && !prefersReducedMotion()) {
+      const cam = swarmCamRef.current;
+      if (!cam.dir) cam.dir = new SwarmDirector(view.viewport);
+      if (!cam.loop) cam.dir.sync(view.viewport);
+      // Anticipation: the camera starts toward the first block before its first cursor arrives.
+      cam.focus = establish ? null : items[0].rect;
+      cam.idleAt = null;
+      cam.pending = null;
+      cam.last = 0;
+      cam.dir.setTarget(swarmFrame(cam.focus, view.screen, insetsFor(view.screen, aiOpenRef.current)));
+      startSwarmLoop();
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => swarm.build(items)));
+  }, [settings.swarmEffect, swarm, readView, startSwarmLoop]);
+
   // One batch = one setNodes + one setEdges in the same tick, so undo reverts the whole batch.
   // A batch that adds pages turns the board into slides; undo history restarts there (stated limitation).
   const applyAgentBoard = useCallback((next: AgentBoard) => {
+    // What is new on this page animates in; the camera that follows opens on a wide shot when a page starts.
+    const batch = boardTracker.current.take(next, getNodes().map((n) => n.id));
+    lastBatchRef.current = batch;
+    requestAnimationFrame(() => { const el = boardRoot(); if (el && batch.fresh.length) markEntrance(el, batch.fresh); });
     const active = next.pages[next.active];
     const previousPageCount = boardMode === 'slides' && slides.length > 0 ? slides.length : 1;
+    const prevIds = new Set(agentNodesRef.current.map((n) => n.id));
     if (next.pages.length === previousPageCount) {
       setNodes(active.nodes as unknown as Node<ElementData>[]);
       setEdges(active.edges as unknown as Edge[]);
+      swarmBatch(prevIds, active.nodes as unknown as Node<ElementData>[]);
       return;
     }
     slideSyncLock.current = true;
@@ -901,8 +1317,9 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     setNodes(active.nodes as unknown as Node<ElementData>[]);
     setEdges(active.edges as unknown as Edge[]);
     setHistory(emptyHistory());
+    swarmBatch(prevIds, active.nodes as unknown as Node<ElementData>[]);
     setTimeout(() => { slideSyncLock.current = false; }, 0);
-  }, [boardMode, slides, setNodes, setEdges]);
+  }, [boardMode, slides, setNodes, setEdges, swarmBatch]);
 
   const submitAgentPrompt = useCallback(async (prompt: string, kind: 'chat' | 'lesson' = 'chat') => {
     cancelSpeech();
@@ -938,14 +1355,18 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         ? await runLessonPlan(input, (done, total) => {
           setAiProgress(aiIsAr ? `الصفحة ${Math.min(done + 1, total)} من ${total}` : `Page ${Math.min(done + 1, total)} of ${total}`);
         }, (page) => {
+          const before = new Set(getNodes().map((n) => n.id));
           if (page.applied > 0) applyAgentBoard(page.board);
-          if (page.camera?.length) runCamera(page.camera);
+          const fresh = (page.board.pages[page.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id));
+          playTurnFx({ camera: page.camera, beats: page.applied > 0 ? page.beats : undefined, motions: page.motions }, fresh);
         })
         : await runAgentTurn(input);
 
       if (kind !== 'lesson') {
+        const before = new Set(getNodes().map((n) => n.id));
         if (result.ok && result.applied > 0) applyAgentBoard(result.board);
-        if (result.ok && result.camera?.length) runCamera(result.camera);
+        const fresh = result.ok && result.applied > 0 ? (result.board.pages[result.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id)) : [];
+        playTurnFx({ camera: result.ok ? result.camera : undefined, beats: result.ok && result.applied > 0 ? result.beats : undefined, motions: result.ok ? result.motions : undefined }, fresh);
       }
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
@@ -955,6 +1376,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'تم إيقاف المعلم. ما تم رسمه قبل الإيقاف لم يُضف للوحة.' : 'Stopped. Nothing from this request was added to the board.', timestamp: Date.now() }]);
         return;
       }
+      pushToast('error', aiIsAr ? 'تعذّر تنفيذ الطلب، واللوحة لم تتغير.' : 'The request failed and the board was not changed.');
       setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'حدث خطأ، ولم تتغير اللوحة. حاول مرة أخرى.' : 'Something went wrong and the board was not changed. Please try again.', timestamp: Date.now() }]);
     } finally {
       if (aiAbortRef.current === controller) {
@@ -963,7 +1385,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setAiProgress('');
       }
     }
-  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, readView, runCamera, knowledgeDocs, lessonMode]);
+  }, [aiLang, aiIsAr, settings, durationMinutes, audience, isMuted, buildAgentBoard, applyAgentBoard, readView, runCamera, playTurnFx, getNodes, knowledgeDocs, lessonMode]);
 
   const handleNewBoard = useCallback(() => {
     handleStopAI();
@@ -1133,25 +1555,43 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     );
   }
 
+  const paletteActions: PaletteAction[] = [
+    { id: 'pen', label: isAr ? 'القلم' : 'Pen', hint: isAr ? 'ارسم على اللوحة' : 'Draw on the board', keywords: 'draw رسم قلم', run: () => setActiveTool('pen') },
+    { id: 'ai', label: isAr ? 'اسأل المعلم الذكي' : 'Ask the AI teacher', keywords: 'chat assistant معلم ذكي', run: () => setIsChatOpen(true) },
+    { id: 'pdf', label: isAr ? 'ارفع ملف PDF أو صدّره' : 'Upload or export a PDF', keywords: 'pdf export upload ملف تصدير رفع', run: () => setIsPdfOpen(true) },
+    { id: 'undo', label: isAr ? 'تراجع' : 'Undo', shortcut: 'Ctrl+Z', keywords: 'undo تراجع', run: () => handleUndo() },
+    { id: 'boards', label: isAr ? 'اللوحات المحفوظة والقوالب' : 'Saved boards and templates', keywords: 'templates cloud قوالب محفوظة', run: () => setIsCloudOpen(true) },
+    { id: 'settings', label: isAr ? 'الإعدادات' : 'Settings', run: () => setIsSettingsOpen(true) },
+    { id: 'theme', label: resolvedTheme === 'dark' ? (isAr ? 'الوضع الفاتح' : 'Light mode') : (isAr ? 'الوضع الداكن' : 'Dark mode'), keywords: 'dark light theme داكن فاتح', run: toggleTheme },
+    { id: 'shortcuts', label: isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts', shortcut: '?', run: () => setIsShortcutsOpen(true) },
+  ];
+
   return (
     <div className="w-screen h-screen bg-board overflow-hidden flex flex-col">
-      {/* Clean Head Bar */}
+      {/* Minimal top bar: title, share, export, menu */}
       {!isRunning && (
-        <TopBar
-          lessonTitle={settings.topic || settings.subject || ''}
-          onLessonTitleChange={(t) => setSettings(prev => ({ ...prev, topic: t }))}
-          isOffline={isOffline}
-          language={settings.language}
-          onExportPdf={() => setIsPdfOpen(true)}
-          onOpenBilling={() => setIsBillingOpen(true)}
-          onOpenCloud={() => setIsCloudOpen(true)}
-          cloudStatus={cloudStatus}
-          onOpenAccount={() => { (window.top ?? window).location.assign('/#/app/projects'); }}
+        <ShellTopBar
+          title={settings.topic || settings.subject || ''}
+          onTitleChange={(t) => setSettings(prev => ({ ...prev, topic: t }))}
+          isAr={isAr}
+          isDark={resolvedTheme === 'dark'}
+          onToggleTheme={toggleTheme}
+          onShare={() => setIsCloudOpen(true)}
+          onExport={() => setIsPdfOpen(true)}
+          onOpenMenu={() => setIsPaletteOpen(true)}
         />
+      )}
+      {isOffline && (
+        <div className="sb-banner sb-banner-warn" role="status">
+          {isAr ? 'أنت غير متصل بالإنترنت. المعلم الذكي لن يرد لحد ما الاتصال يرجع.' : 'You are offline. The AI teacher cannot reply until you reconnect.'}
+        </div>
       )}
 
       {/* Board canvas */}
-      <div className="flex-1 min-h-0 relative">
+      <div ref={boardBoxRef} className="flex-1 min-h-0 relative transition-[margin] duration-300 ease-out" style={{ marginInlineEnd: sideWidth }} onPointerDownCapture={() => swarm.skip()}>
+        <canvas ref={swarmCanvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 60 }} />
+        <AgentFxLayer />
+        <AgentReturnChip visible={returnChip} label={aiIsAr ? 'رجوع للمعلم' : 'Back to the teacher'} onReturn={returnToAgent} />
         <SmartBoard
           nodes={nodes}
           edges={edges}
@@ -1171,12 +1611,26 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           activeShape={activeShape}
           smartShapes={true}
         />
+        {!isRunning && nodes.length === 0 && !isChatOpen && (
+          <StartScreen
+            isAr={isAr}
+            onDraw={() => setActiveTool('pen')}
+            onAskAI={() => setIsChatOpen(true)}
+            onUploadPdf={() => setIsPdfOpen(true)}
+            onTemplates={() => setIsCloudOpen(true)}
+            onSearch={() => setIsPaletteOpen(true)}
+          />
+        )}
       </div>
+
+      <ToastRegion toasts={toasts} onDismiss={dismissToast} isAr={isAr} />
+      <CommandPalette open={isPaletteOpen} onClose={() => setIsPaletteOpen(false)} actions={paletteActions} isAr={isAr} />
+      <ShortcutsSheet open={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} isAr={isAr} />
 
 
       {/* Bottom toolbar */}
       {!isRunning && (
-        <div className="absolute bottom-0 left-0 right-0 z-50 pointer-events-none pb-3 px-2 flex flex-col items-center gap-2">
+        <div className="absolute bottom-0 z-50 pointer-events-none pb-3 px-2 flex flex-col items-center gap-2 transition-[inset] duration-300" style={{ insetInlineStart: 0, insetInlineEnd: sideWidth }}>
           {boardMode === 'slides' && (
             <SlideRail
               mode={boardMode}
@@ -1236,6 +1690,21 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               <span className="text-sm font-semibold text-on-surface">{settings.topic || settings.subject || 'Board'}</span>
             </div>
           </div>
+          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50">
+            <PlaybackBar
+              status={player.status}
+              beat={player.beat}
+              beatCount={player.beatMs.length}
+              speed={player.speed}
+              camera={player.camera}
+              isAr={isAr}
+              onToggle={togglePlay}
+              onSkip={skipBeat}
+              onRestart={restartReplay}
+              onCycleSpeed={cycleSpeed}
+              onSetCamera={setCameraMode}
+            />
+          </div>
           <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3">
             {boardMode === 'slides' && slides.length > 1 && (
               <div className="bg-white/90 backdrop-blur rounded-full shadow-elev-2 border border-black/10 px-2 py-1.5 flex items-center gap-1">
@@ -1278,11 +1747,34 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         </>
       )}
 
+      {/* Studio: summary, quiz, flashcards, audio overview, guide, mind map */}
+      {isStudioOpen && (
+        <StudioSheet
+          language={settings.language}
+          docs={knowledgeDocs}
+          getBoardText={() => summarizeBoard(buildAgentBoard(), aiIsAr)}
+          onAddActions={(actions) => {
+            const result = applyStudioActions(buildAgentBoard(), actions, aiIsAr);
+            if (result.applied > 0) applyAgentBoard(result.board);
+            return result.applied;
+          }}
+          onClose={() => setIsStudioOpen(false)}
+        />
+      )}
+
       {/* AI Teacher bottom sheet */}
-      {isChatOpen && (
-        <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/20 animate-fade-in" onClick={() => setIsChatOpen(false)}>
-          <div className="w-full max-w-2xl mx-auto px-4 pb-4 animate-fade-in-down" onClick={(e) => e.stopPropagation()}>
+      <AgentDock
+        open={isChatOpen}
+        onClose={closeChat}
+        width={agentWidth}
+        onWidthChange={setAgentWidth}
+        rtl={settings.language !== 'English'}
+        phone={isPhone}
+        title={settings.language !== 'English' ? 'المعلّم الذكي' : 'AI Teacher'}
+      >
             <AISheet
+              variant={isPhone ? 'sheet' : 'panel'}
+              onClose={closeChat}
               messages={chatMessages}
               onSendMessage={(prompt, m) => (m ? submitPromptToAI(prompt, m) : submitAgentPrompt(prompt))}
               onPrepareLesson={(topic) => submitAgentPrompt(topic, 'lesson')}
@@ -1295,6 +1787,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               isMuted={isMuted}
               docs={knowledgeDocs}
               onOpenPdf={() => setIsPdfOpen(true)}
+              onOpenStudio={() => setIsStudioOpen(true)}
               onStop={handleStopAI}
               onNewBoard={handleNewBoard}
               onContinue={handleContinue}
@@ -1305,9 +1798,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
               onAudienceChange={setAudience}
               progress={aiProgress}
             />
-          </div>
-        </div>
-      )}
+      </AgentDock>
 
       {/* Pen options */}
       {!isRunning && (activeTool === 'pen' || activeTool === 'highlighter') && (
