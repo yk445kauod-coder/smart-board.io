@@ -104,7 +104,7 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
         <div
           role="toolbar"
           aria-label={L('شريط الأدوات', 'Toolbar')}
-          className="sb-toolbar flex items-center gap-0.5 flex-nowrap justify-center max-w-[calc(100vw-1rem)]"
+          className="sb-toolbar flex items-center gap-0.5 flex-nowrap justify-start max-w-[calc(100vw-1rem)] overflow-x-auto"
         >
           {/* Drawing tools */}
           {toolBtn('pen', 'edit', L('القلم', 'Pen'))}

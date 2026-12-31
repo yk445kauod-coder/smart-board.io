@@ -14,7 +14,14 @@ import AISheet from './components/AISheet';
 import { CloudBoardModal } from './components/CloudBoardModal';
 import { readCloudToken, saveLegacyBoard, type CloudBinding } from './services/cloudBoards';
 import SlideRail from './components/SlideRail';
-import TopBar from './components/TopBar';
+import { ShellTopBar } from './components/shell/ShellTopBar';
+import { CommandPalette } from './components/shell/CommandPalette';
+import { ShortcutsSheet } from './components/shell/ShortcutsSheet';
+import { StartScreen } from './components/shell/StartScreen';
+import { ToastRegion, useToasts } from './components/shell/Toasts';
+import { THEME_STORAGE_KEY, readThemeChoice, resolveTheme, toggledChoice } from './components/shell/theme';
+import type { ThemeChoice } from './components/shell/theme';
+import type { PaletteAction } from './components/shell/palette';
 import { TeacherPersona, ToolType, ElementData, LessonDetail, ToolbarPosition, ChatMessage, KnowledgeDoc, LessonMode, TeachingMode, BoardMode, BoardTheme, SearchSource, aiLangOf, ProjectData } from './types';
 import AtlasPanel from './components/AtlasPanel';
 import SmartLabPanel from './components/SmartLabPanel';
@@ -490,6 +497,53 @@ const AppContent: React.FC = () => {
   const boardHydrated = useRef(false);
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
 
+  // Toasts, command palette, shortcuts sheet, and the light/dark choice (stored; follows the device until chosen).
+  const { toasts, push: pushToast, dismiss: dismissToast } = useToasts();
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => {
+    try { return readThemeChoice(localStorage.getItem(THEME_STORAGE_KEY)); } catch { return 'system'; }
+  });
+  const [systemDark, setSystemDark] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const resolvedTheme = resolveTheme(themeChoice, systemDark);
+  const toggleTheme = useCallback(() => {
+    const next = toggledChoice(resolvedTheme);
+    setThemeChoice(next);
+    try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (e) { console.warn('Theme save failed', e); }
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return;
+    const onChange = () => setSystemDark(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
+
+  // Ctrl/Cmd+K opens the command list; "?" opens the shortcuts sheet (not while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsPaletteOpen(v => !v);
+        return;
+      }
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setIsShortcutsOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // Follow the chosen language: Arabic is RTL, English is LTR.
   useEffect(() => {
     const isArabic = (settings.language || '').toLowerCase().startsWith('ar');
@@ -498,8 +552,8 @@ const AppContent: React.FC = () => {
   }, [settings.language]);
 
   useEffect(() => {
-    const goOnline = () => setIsOffline(false);
-    const goOffline = () => setIsOffline(true);
+    const goOnline = () => { setIsOffline(false); pushToast('success', isAr ? 'رجع الاتصال بالإنترنت' : 'Back online'); };
+    const goOffline = () => { setIsOffline(true); pushToast('error', isAr ? 'انقطع الاتصال بالإنترنت' : 'You are offline'); };
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
     return () => { window.removeEventListener('online', goOnline); window.removeEventListener('offline', goOffline); };
@@ -1164,6 +1218,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'تم إيقاف الوكيل. ما تم رسمه محفوظ.' : 'Agent stopped. Everything drawn so far is kept.', timestamp: Date.now() }]);
         return;
       }
+      pushToast('error', aiIsAr ? 'تعذّر الرد من المعلم الذكي. حاول مرة أخرى.' : 'The AI teacher could not reply. Try again.');
       const errorMsg: ChatMessage = { role: 'model', text: `An error occurred: ${err.message || 'Please try again.'}`, timestamp: Date.now() };
       setChatMessages(prev => [...prev, errorMsg]);
     } finally {
@@ -1335,6 +1390,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'تم إيقاف المعلم. ما تم رسمه قبل الإيقاف لم يُضف للوحة.' : 'Stopped. Nothing from this request was added to the board.', timestamp: Date.now() }]);
         return;
       }
+      pushToast('error', aiIsAr ? 'تعذّر تنفيذ الطلب، واللوحة لم تتغير.' : 'The request failed and the board was not changed.');
       setChatMessages(prev => [...prev, { role: 'model', text: aiIsAr ? 'حدث خطأ، ولم تتغير اللوحة. حاول مرة أخرى.' : 'Something went wrong and the board was not changed. Please try again.', timestamp: Date.now() }]);
     } finally {
       if (aiAbortRef.current === controller) {
@@ -1513,21 +1569,36 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     );
   }
 
+  const paletteActions: PaletteAction[] = [
+    { id: 'pen', label: isAr ? 'القلم' : 'Pen', hint: isAr ? 'ارسم على اللوحة' : 'Draw on the board', keywords: 'draw رسم قلم', run: () => setActiveTool('pen') },
+    { id: 'ai', label: isAr ? 'اسأل المعلم الذكي' : 'Ask the AI teacher', keywords: 'chat assistant معلم ذكي', run: () => setIsChatOpen(true) },
+    { id: 'pdf', label: isAr ? 'ارفع ملف PDF أو صدّره' : 'Upload or export a PDF', keywords: 'pdf export upload ملف تصدير رفع', run: () => setIsPdfOpen(true) },
+    { id: 'undo', label: isAr ? 'تراجع' : 'Undo', shortcut: 'Ctrl+Z', keywords: 'undo تراجع', run: () => handleUndo() },
+    { id: 'boards', label: isAr ? 'اللوحات المحفوظة والقوالب' : 'Saved boards and templates', keywords: 'templates cloud قوالب محفوظة', run: () => setIsCloudOpen(true) },
+    { id: 'settings', label: isAr ? 'الإعدادات' : 'Settings', run: () => setIsSettingsOpen(true) },
+    { id: 'theme', label: resolvedTheme === 'dark' ? (isAr ? 'الوضع الفاتح' : 'Light mode') : (isAr ? 'الوضع الداكن' : 'Dark mode'), keywords: 'dark light theme داكن فاتح', run: toggleTheme },
+    { id: 'shortcuts', label: isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts', shortcut: '?', run: () => setIsShortcutsOpen(true) },
+  ];
+
   return (
     <div className="w-screen h-screen bg-board overflow-hidden flex flex-col">
-      {/* Clean Head Bar */}
+      {/* Minimal top bar: title, share, export, menu */}
       {!isRunning && (
-        <TopBar
-          lessonTitle={settings.topic || settings.subject || ''}
-          onLessonTitleChange={(t) => setSettings(prev => ({ ...prev, topic: t }))}
-          isOffline={isOffline}
-          language={settings.language}
-          onExportPdf={() => setIsPdfOpen(true)}
-          onOpenBilling={() => setIsBillingOpen(true)}
-          onOpenCloud={() => setIsCloudOpen(true)}
-          cloudStatus={cloudStatus}
-          onOpenAccount={() => { (window.top ?? window).location.assign('/#/app/projects'); }}
+        <ShellTopBar
+          title={settings.topic || settings.subject || ''}
+          onTitleChange={(t) => setSettings(prev => ({ ...prev, topic: t }))}
+          isAr={isAr}
+          isDark={resolvedTheme === 'dark'}
+          onToggleTheme={toggleTheme}
+          onShare={() => setIsCloudOpen(true)}
+          onExport={() => setIsPdfOpen(true)}
+          onOpenMenu={() => setIsPaletteOpen(true)}
         />
+      )}
+      {isOffline && (
+        <div className="sb-banner sb-banner-warn" role="status">
+          {isAr ? 'أنت غير متصل بالإنترنت. المعلم الذكي لن يرد لحد ما الاتصال يرجع.' : 'You are offline. The AI teacher cannot reply until you reconnect.'}
+        </div>
       )}
 
       {/* Board canvas */}
@@ -1554,7 +1625,21 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           activeShape={activeShape}
           smartShapes={true}
         />
+        {!isRunning && nodes.length === 0 && !isChatOpen && (
+          <StartScreen
+            isAr={isAr}
+            onDraw={() => setActiveTool('pen')}
+            onAskAI={() => setIsChatOpen(true)}
+            onUploadPdf={() => setIsPdfOpen(true)}
+            onTemplates={() => setIsCloudOpen(true)}
+            onSearch={() => setIsPaletteOpen(true)}
+          />
+        )}
       </div>
+
+      <ToastRegion toasts={toasts} onDismiss={dismissToast} isAr={isAr} />
+      <CommandPalette open={isPaletteOpen} onClose={() => setIsPaletteOpen(false)} actions={paletteActions} isAr={isAr} />
+      <ShortcutsSheet open={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} isAr={isAr} />
 
 
       {/* Bottom toolbar */}
