@@ -14,6 +14,7 @@ import { resolveImages, type ImageResolver } from './images';
 import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
 import type { CameraStep, ScreenSize, Viewport } from './camera';
 import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
+import { SIM_IDS } from './simulations/registry';
 import { fitPromptLines, normaliseVisualFirst, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
 import { buildWorldDigest, DIGEST_TOKEN_BUDGET } from './world';
 import { defaultEffectsFor, sanitizeBeats, type FxBeat } from './agentFx';
@@ -124,20 +125,24 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     `Write board text and the explanation in ${replyLanguage}.`,
     modelPromptLine(),
     'Reply with ONE JSON object only: {"explanation": "one short sentence", "actions": [...]}',
-    'Action "type" names, use exactly these:',
-    'text {text, region} | note {text, region} | shape {shape: rect|ellipse|triangle|diamond, label, region}',
+    'Actions, one per line. Spell the "type" exactly as written here:',
+    'text {text, region} | note {text, region} (also called sticky) | shape {shape: rect|ellipse|triangle|diamond, label, region}',
     'arrow {x1, y1, x2, y2} | card {kind: title|concept|definition|example|steps|bullets|summary, title, body, items, region}',
-    'flow {nodes: [{id, label}], edges: [{from, to}]} | mindMap {center, branches: [{label, children}]}',
-    'process {steps} | timeline {events} | comparison {headers, rows} | cycle {steps} | numberLine {min, max, step} | formula {tex} | solve {steps, notes} | plot {fns, xRange, yRange, points} | chart {kind, labels, values} | fraction {num, den} | geometry {kind, labels, angles} | infographic {kind, items, headers, rows} | quiz {question, choices, answer} | image {description, caption, frame}',
-    'graph {xRange, yRange, points} | venn {first, second, both} | image {description}',
+    'mindMap {center, branches: [{label, children}]} | flow {nodes: [{id, label}], edges: [{from, to}]}',
+    'process {steps} | timeline {events} | cycle {steps} | comparison {headers, rows} | kanban {columns}',
+    'canvas {layout: mindmap|flow|kanban|timeline|matrix|cluster|frame|stickies|concept, ...}',
+    'numberLine {min, max, step} | formula {tex} | solve {steps, notes} | plot {fns, xRange, yRange, points} | graph {xRange, yRange, points}',
+    'chart {kind, labels, values} | fraction {num, den} | geometry {kind, labels, angles} | venn {first, second, both} | quiz {question, choices, answer}',
+    'infographic {kind, items, headers, rows} | image {description, caption, frame}',
+    `simulation {sim: ${SIM_IDS.join('|')}, params, autoplay}`,
+    'motion {target or targets: [ids], preset: pop|pulse|shake|fade|reveal|draw|sweep, stagger} | motion {preset: intro_title|counter|concept_reveal, text, value}',
+    'camera.focus {id|region|last} | camera.zoom {zoom} | camera.pan {dx, dy} | camera.fit {region}',
+    'effects: "beats": [{"effects": [{"kind": spotlight|pulse|sweep|laserTrail|pointer|drawOn|appear|disappear|shake|stamp|zoomCallout|penTrail, "target": id}]}]',
+    'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
+    'resize {id, w, h} | restyle {id, color, bold} | replaceText {id, find, replace} | duplicate {id, at} | swap {a, b} | group {ids} | layer {id, to} | annotate {id, kind} | clearRegion {region} | undoLast {}',
+    'Place with "at": {"right_of": id} | {"below": id} | {"inside": region} | {"between": [id, id]} | {"align": "left|center|right|top|middle|bottom"} | {"grid": {"cols": 3, "row": 0, "col": 1}} | {"near": id}.',
     ...scenePromptLines(),
     promptIdsLine(),
-    'addPage {title} | update {id, text} | move {id, dx, dy} | delete {id} | arrange {ids, direction} | align {ids, axis}',
-    'camera.focus {id} or {region} or {last: true} | camera.fit {region} | camera.zoom {zoom} | camera.pan {dx, dy}',
-    'Place with "at" instead of x,y: {"at": {"right_of": id}} or {"below": id} or {"inside": region} or {"between": [id, id]} or {"align": "left|center|right|top|middle|bottom"} or {"grid": {"cols": 3, "row": 0, "col": 1}} or {"near": id}.',
-    'More: resize {id, w, h} | restyle {id, color, bold} | replaceText {id, find, replace} | duplicate {id, at} | swap {a, b} | group {ids} | layer {id, to: front|back} | annotate {id, kind: underline|circle|box|bracket|arrow} | clearRegion {region} | undoLast {}.',
-    'Optional "beats": [{"effects": [{"kind": "spotlight|pulse|sweep|laserTrail|pointer|drawOn|appear|disappear|shake|stamp|zoomCallout|penTrail", "target": id, "label": "..."}]}] to point or reveal in order.',
-    'motion {target or targets: [ids], preset: pop|pulse|shake|fade|reveal|draw|sweep, stagger} | motion {preset: intro_title|counter|concept_reveal, text, value}',
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
     'Rules:',
     '- Lesson pages are pictures first: one scene, flow, mindMap, graph or diagram per idea, with short labels (max 6 words each). Cards only for the page title and one takeaway strip. Body text on a page: at most 25 words in total.',
