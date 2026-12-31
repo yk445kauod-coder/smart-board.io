@@ -524,7 +524,10 @@ const AppContent: React.FC = () => {
   }, [resolvedTheme]);
 
   // Ctrl/Cmd+K opens the command list; "?" opens the shortcuts sheet (not while typing).
+  // Only on the board: the palette is not rendered on the start and onboarding screens,
+  // so a toggle there would leave it open the moment the board appears.
   useEffect(() => {
+    if (view !== 'board') return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -540,7 +543,7 @@ const AppContent: React.FC = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [view]);
 
   // Follow the chosen language: Arabic is RTL, English is LTR.
   useEffect(() => {
