@@ -512,6 +512,32 @@ const solids: ModelDef[] = [
   solid('torus', 'حلقة (دونات)', 'torus', () => torusMesh(0.9, 0.35, 32, 16), '#e879f9'),
 ];
 
+// ---------- gears ----------
+
+function gearModel(): ModelDef {
+  return {
+    id: 'gear',
+    ar: 'تُرسان متشابكان',
+    en: 'gears',
+    parts: [
+      { id: 'gear_big', ar: 'الترس الكبير', en: 'big gear' },
+      { id: 'gear_small', ar: 'الترس الصغير', en: 'small gear' },
+    ],
+    clips: [{ id: 'spin', ar: 'دوران التروس', en: 'spin' }],
+    pitch: 0.5,
+    shadow: true,
+    radius: 1.4,
+    ground: -0.4,
+    center: [0, 0, 0],
+    build: () => {
+      const b = new SceneBuilder();
+      b.add('gear_big', '#f59e0b', cylinderMesh(24), mul(translation(-0.72, 0, 0), scaling(0.95, 0.15, 0.95)));
+      b.add('gear_small', '#38bdf8', cylinderMesh(16), mul(translation(0.72, 0, 0), scaling(0.5, 0.15, 0.5)));
+      return b;
+    },
+  };
+}
+
 export const MODELS: ModelDef[] = [
   ...solids,
   waterModel(),
@@ -524,6 +550,7 @@ export const MODELS: ModelDef[] = [
   earthModel(),
   houseModel(),
   pendulumModel(),
+  gearModel(),
 ];
 
 export function getModel(id: string): ModelDef | undefined {

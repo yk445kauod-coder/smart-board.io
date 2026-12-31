@@ -18,9 +18,9 @@ export interface Tier {
 }
 
 export const TIERS: Record<TierId, Tier> = {
-  low: { id: 'low', frames: 24, width: 240, height: 180, fps: 15, ss: 2, memoryBytes: 24 * 1024 * 1024 },
-  mid: { id: 'mid', frames: 36, width: 288, height: 216, fps: 24, ss: 2, memoryBytes: 48 * 1024 * 1024 },
-  high: { id: 'high', frames: 48, width: 360, height: 270, fps: 30, ss: 2, memoryBytes: 96 * 1024 * 1024 },
+  low: { id: 'low', frames: 24, width: 256, height: 256, fps: 15, ss: 2, memoryBytes: 24 * 1024 * 1024 },
+  mid: { id: 'mid', frames: 24, width: 512, height: 512, fps: 20, ss: 2, memoryBytes: 48 * 1024 * 1024 },
+  high: { id: 'high', frames: 24, width: 512, height: 512, fps: 24, ss: 2, memoryBytes: 96 * 1024 * 1024 },
 };
 
 export interface DeviceHints {
