@@ -7,6 +7,7 @@ import type { BuildStep } from './canvas/types';
 import { resolveFormat } from './richtext/format';
 import { normalizeRichSource } from './richtext/normalize';
 import { getMeta, prepareSim } from './simulations/registry';
+import type { MotionRequest } from './mograph/motion';
 import {
   layoutComparison,
   layoutCycle,
@@ -110,6 +111,8 @@ export interface ApplyResult {
    * otherwise the camera follows the last thing written.
    */
   camera: CameraStep[];
+  /** Motion requests to play over the board. They never change the board or the undo history. */
+  motions: MotionRequest[];
   /** Rectangle of the last thing written in this batch, on the active page. */
   lastWritten: Rect | null;
   /** How many new slides this batch started. */
@@ -271,6 +274,7 @@ export function applyAgentActions(
   const isAr = options.isAr ?? false;
   const skipped: string[] = [];
   const camera: CameraStep[] = [];
+  const motions: MotionRequest[] = [];
   let explicitCamera = false;
   let applied = 0;
   let newPages = 0;
@@ -956,6 +960,22 @@ export function applyAgentActions(
         });
         break;
       }
+      case 'motion': {
+        motions.push({
+          target: action.target,
+          targets: action.targets,
+          region: action.region,
+          preset: action.preset,
+          text: action.text,
+          value: action.value,
+          duration: action.duration,
+          delay: action.delay,
+          stagger: action.stagger,
+          sequence: action.sequence,
+        });
+        noEffect = true;
+        break;
+      }
       case 'camera.focus': {
         explicitCamera = true;
         if (action.id) {
@@ -1052,6 +1072,7 @@ export function applyAgentActions(
     applied,
     skipped,
     camera: explicitCamera ? camera : followCamera,
+    motions,
     lastWritten,
     newPages,
     build: canvasBuild,

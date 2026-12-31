@@ -43,6 +43,17 @@ import { applyTourSteps, readSafeInsets } from './services/ai/teacherAgent/camer
 import { agentFx, scheduleBeats, type FxBeat } from './services/ai/teacherAgent/agentFx';
 import { registerBoardSafeInsets } from './services/ai/teacherAgent/boardInsets';
 import { AgentFxLayer, AgentReturnChip } from './components/AgentFxLayer';
+import { runAgentTurn, runLessonPlan, type AgentTurnInput } from './services/ai/teacherAgent/agent';
+import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep } from './services/ai/teacherAgent/camera';
+import { playMotions } from './services/ai/teacherAgent/mograph/runner';
+import type { MotionRequest } from './services/ai/teacherAgent/mograph/motion';
+
+// Motion requests play over the board once its nodes are drawn: a short beat after the board is applied.
+const runMotions = (requests: MotionRequest[]): void => {
+  const board = document.querySelector('.react-flow') as HTMLElement | null;
+  if (!board) return;
+  window.setTimeout(() => playMotions(requests, board), 160);
+};
 import type { AgentBoard, AgentEdge, AgentNode } from './services/ai/teacherAgent/executor';
 import { generateImageWithPollinations } from './services/geminiService';
 import { imageLoads } from './services/ai/teacherAgent/images';
@@ -1302,6 +1313,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           if (page.camera?.length) runCamera(page.camera);
           const fresh = (page.board.pages[page.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id));
           if (page.applied > 0) playAgentBeats(page.beats, fresh);
+          if (page.motions?.length) runMotions(page.motions);
         })
         : await runAgentTurn(input);
 
@@ -1313,6 +1325,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
           const fresh = (result.board.pages[result.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id));
           playAgentBeats(result.beats, fresh);
         }
+        if (result.ok && result.motions?.length) runMotions(result.motions);
       }
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);

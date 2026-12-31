@@ -350,6 +350,26 @@ export const AgentAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('camera.pan'), dx: delta, dy: delta }),
   z.object({ type: z.literal('camera.fit'), region: looseRegion }),
   CanvasActionSchema,
+
+  // Motion actions animate board elements (target, targets, sequence) or draw a preset over a region.
+  // They never change the board or the undo history. Numbers are loose here; the planner clamps them.
+  z.object({
+    type: z.literal('motion'),
+    target: elementId.optional(),
+    targets: z.array(elementId).max(8).optional(),
+    region: looseRegion,
+    preset: z.string().trim().max(32).optional(),
+    text: z.string().trim().max(200).optional(),
+    value: z.number().finite().optional(),
+    duration: z.number().finite().optional(),
+    delay: z.number().finite().optional(),
+    stagger: z.number().finite().optional(),
+    sequence: z.array(z.object({
+      target: elementId.optional(),
+      preset: z.string().trim().max(32).optional(),
+      delay: z.number().finite().optional(),
+    })).max(8).optional(),
+  }),
 ]);
 
 export type AgentAction = z.infer<typeof AgentAction>;
