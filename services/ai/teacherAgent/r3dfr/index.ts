@@ -27,9 +27,12 @@ export function normaliseDepth(raw: unknown): number {
 
 const MATERIAL_WORDS: Record<MaterialId, string[]> = {
   plastic: ['plastic', 'plastik', 'بلاستيك', 'بلاستيكي', 'بلاستك'],
-  metal: ['metal', 'metallic', 'معدن', 'معدني', 'حديد', 'ذهب'],
+  metal: ['metal', 'metallic', 'steel', 'معدن', 'معدني', 'حديد', 'ستيل'],
   glass: ['glass', 'زجاج', 'زجاجي'],
   paper: ['paper', 'ورق', 'ورقي', 'كرتون'],
+  gold: ['gold', 'golden', 'ذهب', 'ذهبي', 'دهب'],
+  wood: ['wood', 'wooden', 'خشب', 'خشبي'],
+  rubber: ['rubber', 'rubbery', 'مطاط', 'مطاطي', 'كاوتشوك'],
 };
 
 const squash = (s: string): string => s.toLowerCase().replace(/[\s_-]+/g, '');
