@@ -95,6 +95,9 @@ interface SmartBoardProps {
 
 import { isNarrowBoard, slideSize } from '../services/ai/teacherAgent/layout';
 
+// The page on screen: the 1600x900 slide, or the one-column phone page (set once when the board loads).
+const BOARD_WIDTH = slideSize().w;
+const BOARD_HEIGHT = slideSize().h;
 
 // Helper: Convert stroke points to SVG path
 const getSvgPathFromStroke = (stroke: any[]) => {
