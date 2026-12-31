@@ -156,7 +156,7 @@ export function layoutCard(input: CardInput, isAr: boolean, width = cardWidth(in
     return { w: width, h, pieces };
   }
 
-  // Content card: rounded background with a soft shadow, a thin accent bar on the reading-start side.
+  // Content card: text on the board with a thin accent bar on the reading-start side (no box).
   const bg = kind === 'example' || kind === 'summary' ? palette.tint : NEUTRAL.white;
   const barX = rtl ? width - ACCENT_W : 0;
   const leftEdge = rtl ? PAD : PAD + ACCENT_W;
@@ -214,7 +214,7 @@ export function layoutCard(input: CardInput, isAr: boolean, width = cardWidth(in
   });
 
   const h = Math.max(y - GAP + VPAD, VPAD * 2 + PILL_H);
-  pieces.push({ kind: 'rect', x: 0, y: 0, w: width, h, color: bg, radius: RADIUS.lg, shadow: true });
+  // No card chrome: no fill, border or shadow behind the text. The thin accent bar keeps the colour.
   pieces.push({ kind: 'rect', x: barX, y: VPAD, w: ACCENT_W, h: h - 2 * VPAD, color: accent, radius: ACCENT_W / 2 });
   pieces.push(...cardPieces);
   return { w: width, h, pieces };

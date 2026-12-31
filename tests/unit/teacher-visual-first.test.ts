@@ -41,7 +41,7 @@ describe('visual-first normaliser', () => {
       card('concept', { body: long }),
       card('concept', { body: long }),
     ], true);
-    const total = out.reduce((sum, a) => sum + wordCount(String((a as unknown as Record<string, unknown>).body ?? '')), 0);
+    const total = out.reduce((sum, a) => { const o = a as unknown as Record<string, unknown>; return sum + wordCount(String(o.body ?? o.text ?? '')); }, 0);
     expect(total).toBeLessThanOrEqual(BODY_WORD_BUDGET);
     expect(total).toBe(BODY_WORD_BUDGET);
   });

@@ -28,7 +28,7 @@ import type { SlideData } from './types';
 import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, summarizeBoard, type AgentTurnInput } from './services/ai/teacherAgent/agent';
 import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep, type Viewport } from './services/ai/teacherAgent/camera';
-import { insetsFor } from './services/ai/teacherAgent/motion/framing';
+import { insetsFor, fitContentFrame } from './services/ai/teacherAgent/motion/framing';
 import { planTour } from './services/ai/teacherAgent/motion/shots';
 import { BoardTracker, runShots, type BatchInfo } from './services/ai/teacherAgent/motion/runner';
 import { planReplay, type ReplayPlan } from './services/ai/teacherAgent/motion/replay';
@@ -572,6 +572,20 @@ const AppContent: React.FC = () => {
     setBoardMode(mode);
   }, [boardMode, nodes, edges]);
 
+  // A page switch fits the whole page: every block is in view, clear of the toolbar and the chat dock.
+  const frameOnSwitch = useCallback((ns: Node<ElementData>[]) => {
+    requestAnimationFrame(() => {
+      const v = readView();
+      if (!v || ns.length === 0) return;
+      const rects = ns.map((n) => {
+        const st = (n.style ?? {}) as { width?: number; height?: number };
+        return { x: n.position.x, y: n.position.y, w: n.width ?? st.width ?? 200, h: n.height ?? st.height ?? 120 };
+      });
+      const vp = fitContentFrame(rects, v.screen, insetsFor(v.screen, aiOpenRef.current));
+      if (vp) setViewport(vp, { duration: 0 });
+    });
+  }, [readView, setViewport]);
+
   // Load slide content when switching slides in slides mode.
   const loadSlide = useCallback((index: number) => {
     if (index < 0 || index >= slides.length) return;
@@ -581,8 +595,9 @@ const AppContent: React.FC = () => {
     setEdges(target.edges);
     setCurrentSlideIndex(index);
     setHistory(emptyHistory());
+    frameOnSwitch(target.nodes as unknown as Node<ElementData>[]);
     setTimeout(() => { slideSyncLock.current = false; }, 0);
-  }, [slides, setNodes, setEdges]);
+  }, [slides, setNodes, setEdges, frameOnSwitch]);
 
   const addSlide = useCallback(() => {
     const next: Slide[] = [...slides, {

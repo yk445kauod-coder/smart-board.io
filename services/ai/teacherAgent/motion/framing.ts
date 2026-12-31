@@ -89,3 +89,17 @@ export function wideFrame(screen: ScreenSize, insets: Insets): Viewport {
 export function isCloseShot(view: Viewport): boolean {
   return view.zoom >= CINEMA_MIN_ZOOM - 1e-9;
 }
+
+/**
+ * Viewport that shows every given block whole (a page switch or a fresh page): the union of the
+ * blocks is fitted in the usable box with padding, so nothing is cropped by the toolbar or the chat dock.
+ * The zoom never goes past the close-shot maximum. Returns null when there is nothing to show.
+ */
+export function fitContentFrame(rects: Rect[], screen: ScreenSize, insets: Insets): Viewport | null {
+  if (rects.length === 0) return null;
+  const minX = Math.min(...rects.map((r) => r.x));
+  const minY = Math.min(...rects.map((r) => r.y));
+  const maxX = Math.max(...rects.map((r) => r.x + r.w));
+  const maxY = Math.max(...rects.map((r) => r.y + r.h));
+  return frameRect({ x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) }, screen, insets, { min: 0, max: CINEMA_MAX_ZOOM });
+}

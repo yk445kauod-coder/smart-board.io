@@ -26,6 +26,21 @@ const itemText = (v: unknown): string => {
   return '';
 };
 
+/** Title and short body as free canvas text: no band, no box. Only for cards that carry no list. */
+function freeTextCard(a: Record<string, unknown>, title: string): AgentAction[] | null {
+  const body = typeof a.body === 'string' ? firstWords(a.body, BODY_WORD_BUDGET) : '';
+  if (!title && !body) return null;
+  const pos: Record<string, unknown> = {};
+  if (a.x !== undefined) pos.x = a.x;
+  if (a.y !== undefined) pos.y = a.y;
+  if (a.region !== undefined) pos.region = a.region;
+  const parts: Record<string, unknown>[] = [];
+  if (title) parts.push({ type: 'text', text: title, fontSize: a.kind === 'title' ? 44 : 34, ...pos });
+  if (body) parts.push({ type: 'text', text: body, fontSize: title ? 24 : 34, ...pos });
+  const parsed = parts.map((p) => AgentAction.safeParse(p));
+  return parsed.every((p) => p.success) ? parsed.map((p) => (p.success ? p.data : null)).filter((p): p is AgentAction => p !== null) : null;
+}
+
 /**
  * Reshape card-heavy actions: steps become a process, bullets become a mind map,
  * and card body text is cut to one page budget. Actions that do not validate are kept as they were.
@@ -51,7 +66,14 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
       const candidate = { type: 'mindMap', center, branches };
       converted = AgentAction.safeParse(candidate).success ? AgentAction.parse(candidate) : null;
     }
-    out.push(converted ?? action);
+    if (converted) {
+      out.push(converted);
+      continue;
+    }
+    // A text-only card (no list) is free text on the canvas, never a bordered box.
+    const free = items.length === 0 ? freeTextCard(a, title.trim()) : null;
+    if (free) out.push(...free);
+    else out.push(action);
   }
   // One page budget for body text, spent in order: the first cards keep their words.
   let used = 0;
