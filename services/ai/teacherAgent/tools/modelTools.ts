@@ -148,7 +148,7 @@ export const modelTools: McpTool[] = [
       },
       required: ['design', 'kind'],
     },
-    handler: (args, ctx) => ({ data: { ok: ok(animate(need(ctx, args.design), args.kind, args.target ?? null, args.speed ?? 1)).ok } }),
+    handler: (args, ctx) => ({ data: { ok: ok(animate(need(ctx, args.design), args.kind, (typeof args.target === 'string' && args.target ? args.target : null), args.speed ?? 1)).ok } }),
   },
   {
     name: 'model.label_part',
