@@ -190,12 +190,14 @@ export function renderFraction(a: { num: number; den: number; style: 'bar' | 'ci
       body += fade(`<path d="${d}" fill="${on ? C.violetMid : C.violetPale}" stroke="${C.violet}" stroke-width="3"/>`, 0.3 + i * 0.15, 0.4);
     }
   } else {
-    const cellW = Math.min(120, (box.w - 120) / den);
-    const x0 = (box.w - cellW * den) / 2;
-    const y0 = cellsTop + 30;
+    // Cells never leave the box: they stop above the label (its baseline is box.h - 46, so about 100 units from the bottom)
+    // and keep a usable height even when the box is short. Width shrinks with the box, and the row stays centred.
+    const cellW = Math.max(20, Math.min(120, (box.w - 120) / den));
+    const x0 = Math.max(0, (box.w - cellW * den) / 2);
+    const floor = box.h - 100;
+    const cellH = Math.max(20, Math.min(150, floor - (cellsTop + 30)));
+    const y0 = Math.max(8, Math.min(cellsTop + 30, floor - cellH));
     for (let i = 0; i < den; i += 1) {
-      // Cells stop above the label (label baseline is box.h - 46, about 100 units from the bottom edge).
-      const cellH = Math.max(40, Math.min(150, box.h - 100 - y0));
       body += fade(rr(x0 + i * cellW + 3, y0, cellW - 6, cellH, 14, i < numer ? C.violetMid : C.violetPale, `stroke="${C.violet}" stroke-width="3"`), 0.3 + i * 0.15, 0.4);
     }
   }

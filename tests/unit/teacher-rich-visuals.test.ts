@@ -122,4 +122,24 @@ describe('fraction bar fix', () => {
       expect(Number(c[1]) + Number(c[2])).toBeLessThanOrEqual(box.h);
     }
   });
+  it('keeps every bar cell inside the card at all sizes and denominators', () => {
+    const boxes = [{ w: 640, h: 440 }, { w: 640, h: 300 }, { w: 640, h: 200 }, { w: 360, h: 640 }, { w: 360, h: 300 }, { w: 1000, h: 480 }];
+    for (const box of boxes) {
+      for (const title of [undefined, 'نصف الشيء']) {
+        for (let den = 1; den <= 12; den += 1) {
+          const svg = decode(renderVisual({ type: 'fraction', num: 1, den, style: 'bar', title } as VisualAction, box));
+          const cells = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="14"/g)];
+          expect(cells.length).toBe(den);
+          for (const c of cells) {
+            const [x, y, w, h] = [Number(c[1]), Number(c[2]), Number(c[3]), Number(c[4])];
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(y).toBeGreaterThanOrEqual(0);
+            expect(x + w).toBeLessThanOrEqual(box.w);
+            expect(y + h).toBeLessThanOrEqual(box.h);
+          }
+        }
+      }
+    }
+  });
 });
+
