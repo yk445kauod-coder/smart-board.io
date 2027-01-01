@@ -124,6 +124,8 @@ export interface ApplyResult {
 }
 
 export const MAX_NODES_PER_PAGE = 400;
+/** Infographic kinds drawn with more width than height (see placeVisual). */
+const RICH_INFO_KINDS: string[] = ['annotated', 'compare', 'flashcards', 'hero', 'stats'];
 const DEFAULT_NOTE_W = 260;
 const DEFAULT_TEXT_W = 420;
 const FLOW_BOX_W = 240;
@@ -481,6 +483,13 @@ export function applyAgentActions(
     const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
     const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
     const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    // Rich infographics need width more than height: in a named region they keep the full height and take the
+    // region's width before a uniform shrink, which made the flashcards' cards too narrow to read.
+    const named = request.region && request.region !== 'auto' && request.region !== 'full' && request.region !== 'below';
+    if (visual.type === 'infographic' && RICH_INFO_KINDS.includes(visual.kind) && named) {
+      const regionW = regionRect(request.region as RegionName).w;
+      if (regionW < w) sizes.unshift({ w: regionW, h });
+    }
     const { rect: box } = placeFitting(sizes, request);
     const node = pushNode({
       id: newId(),

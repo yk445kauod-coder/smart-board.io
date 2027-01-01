@@ -163,7 +163,9 @@ export function flashcards(a: RichInput, box: Box): string {
   const top = topOf(a.title);
   const gap = 28;
   const bottom = 40;
-  const cols = narrow ? 1 : Math.max(1, Math.min(3, cards.length));
+  // Columns follow the width: three columns only when each card keeps about 260 units, so words are never broken in a narrow region.
+  const fit = Math.floor((box.w - 80 + gap) / (260 + gap));
+  const cols = narrow ? 1 : Math.max(1, Math.min(3, cards.length, fit));
   const rowsN = Math.max(1, Math.ceil(cards.length / cols));
   const cw = (box.w - 80 - gap * (cols - 1)) / cols;
   const ch = Math.min(320, (box.h - top - bottom - gap * (rowsN - 1)) / rowsN);
