@@ -621,13 +621,13 @@ export function BoardEditor({
     return () => { alive = false; };
   }, [usedFontKey]);
   // The font picker draws every chip in its own face, so all faces load while a text editor is open.
-  const editorOpen = editor !== null;
+  const fontPickerOpen = editor !== null;
   useEffect(() => {
-    if (!editorOpen) return;
+    if (!fontPickerOpen) return;
     let alive = true;
     void loadBoardFonts(BOARD_FONTS.map((font) => font.id)).then(() => { if (alive) setFontsTick((tick) => tick + 1); });
     return () => { alive = false; };
-  }, [editorOpen]);
+  }, [fontPickerOpen]);
 
   const commitEditor = useCallback(() => {
     const current = editorRef.current;
