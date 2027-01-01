@@ -7,7 +7,8 @@ test('simulation runs inline on the board, not in a modal', async ({ page }) => 
   await page.goto('/modern.html#/board');
   await expect(page.locator('.konvajs-content canvas').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'مختبر المحاكاة' }).click();
+  await page.getByRole('button', { name: 'إجراءات أخرى' }).click();
+  await page.getByRole('menuitem', { name: 'مختبر المحاكاة' }).click();
   await expect(page.getByRole('dialog', { name: 'مختبر المحاكاة' })).toBeVisible();
   await page.getByRole('button', { name: 'إضافة إلى السبورة' }).first().click();
 

@@ -161,7 +161,8 @@ test('sign in, create a project and board, autosave, and save to the library', a
   const library = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes('/library') && response.status() === 201,
   );
-  await page.getByRole('button', { name: 'حفظ في المكتبة' }).click();
+  await page.getByRole('button', { name: 'إجراءات أخرى' }).click();
+  await page.getByRole('menuitem', { name: 'حفظ في المكتبة' }).click();
   await library;
 
   await page.goto('/modern.html#/app/library');

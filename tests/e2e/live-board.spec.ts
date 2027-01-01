@@ -38,7 +38,8 @@ test('teacher changes reach a read-only live viewer', async ({ page }) => {
   await note.press('Enter');
   await firstSave;
 
-  await page.getByRole('button', { name: 'Live' }).click();
+  await page.getByRole('button', { name: 'إجراءات أخرى' }).click();
+  await page.getByRole('menuitem', { name: 'Live' }).click();
   await expect(page.getByRole('dialog', { name: 'وضع Live' })).toBeVisible();
   const liveUrl = await page.getByLabel('رابط المشاهدة المباشرة').inputValue();
   expect(liveUrl).toContain(`${boardUrl}?live=1`);

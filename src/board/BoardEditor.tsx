@@ -162,6 +162,21 @@ const TOOLS: Array<{ tool: Tool; icon: IconName; label: string }> = [
   { tool: 'pan', icon: 'pan', label: 'تحريك' },
 ];
 
+function MenuItem({ label, icon, disabled = false, onPick }: { label: string; icon: IconName; disabled?: boolean; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      onClick={onPick}
+      className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-40"
+    >
+      <Icon name={icon} className="h-4 w-4 shrink-0" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
 function clampStagePos(pos: { x: number; y: number }, nextScale: number, size: { width: number; height: number }, infinite = false) {
   if (infinite) return pos;
   return {
@@ -293,6 +308,7 @@ export function BoardEditor({
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
   const [interactive, setInteractive] = useState<Extract<BoardElement, { kind: 'interactive' }> | null>(null);
   const [simulationOpen, setSimulationOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const pinchRef = useRef<{ distance: number; scale: number; boardPoint: { x: number; y: number } } | null>(null);
@@ -1265,53 +1281,44 @@ export function BoardEditor({
           </select>
         )}
         <div className="flex items-center gap-1">
-          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={() => setHistory((h) => undo(h))} disabled={!canUndo(history)} aria-label="تراجع">
-            <Icon name="undo" className="h-5 w-5" />
-          </button>}
-          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={() => setHistory((h) => redo(h))} disabled={!canRedo(history)} aria-label="إعادة">
-            <Icon name="redo" className="h-5 w-5" />
-          </button>}
-          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={duplicateSelected} disabled={!selectedId} aria-label="نسخ">
-            <Icon name="copy" className="h-5 w-5" />
-          </button>}
-          {!readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100 disabled:opacity-30" onClick={deleteSelected} disabled={!selectedId} aria-label="حذف">
-            <Icon name="trash" className="h-5 w-5" />
-          </button>}
-          {!readOnly && onSaveToLibrary && (
-            <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={() => onSaveToLibrary(doc)} aria-label="حفظ في المكتبة" title="حفظ في المكتبة">
-              <Icon name="library" className="h-5 w-5" />
-            </button>
-          )}
-          <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={download} aria-label="تنزيل صورة" title="تنزيل PNG">
+          {readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={download} aria-label="تنزيل صورة" title="تنزيل PNG">
             <Icon name="download" className="h-5 w-5" />
-          </button>
-          <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={() => void exportDeck('svg')} disabled={exporting} aria-label="تنزيل SVG" title="تنزيل SVG">
+          </button>}
+          {readOnly && <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={() => void exportDeck('svg')} disabled={exporting} aria-label="تنزيل SVG" title="تنزيل SVG">
             <Icon name="svg" className="h-5 w-5" />
-          </button>
+          </button>}
           {!readOnly && (
-            <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={startPresenting} aria-label="وضع العرض" title="وضع العرض">
-              <Icon name="live" className="h-5 w-5" />
-            </button>
-          )}
-          {!readOnly && onPdfOpen && (
-            <button type="button" className="tool-btn !text-slate-700 hover:!bg-slate-100" onClick={onPdfOpen} aria-label="PDF Lab" title="PDF Lab">
-              <Icon name="pdf" className="h-5 w-5" />
-            </button>
-          )}
-          {!readOnly && (
-            <button type="button" className="tool-btn !text-cyan-700 hover:!bg-cyan-50" onClick={() => setSimulationOpen(true)} aria-label="مختبر المحاكاة" title="مختبر المحاكاة">
-              <Icon name="atom" className="h-5 w-5" />
-            </button>
-          )}
-          {!readOnly && onAgentOpen && (
-            <button type="button" className="tool-btn !text-emerald-700 hover:!bg-emerald-50" onClick={onAgentOpen} aria-label="المدرس الذكي" title="المدرس الذكي">
-              <Icon name="sparkles" className="h-5 w-5" />
-            </button>
-          )}
-          {!readOnly && onLiveOpen && (
-            <button type="button" className="tool-btn !text-sky-700 hover:!bg-sky-50" onClick={onLiveOpen} aria-label="Live" title="Live">
-              <Icon name="live" className="h-5 w-5" />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                className="tool-btn !text-slate-700 hover:!bg-slate-100"
+                onClick={() => setMoreOpen((open) => !open)}
+                aria-label="إجراءات أخرى"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                title="إجراءات أخرى"
+              >
+                <Icon name="more" className="h-5 w-5" />
+              </button>
+              {moreOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+                  <div role="menu" aria-label="إجراءات السبورة" className="absolute end-0 top-full z-40 mt-1 flex min-w-56 flex-col gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-elev-3">
+                    <MenuItem label="نسخ" icon="copy" disabled={!selectedId} onPick={() => { duplicateSelected(); setMoreOpen(false); }} />
+                    <MenuItem label="حذف" icon="trash" disabled={!selectedId} onPick={() => { deleteSelected(); setMoreOpen(false); }} />
+                    {onSaveToLibrary && (
+                      <MenuItem label="حفظ في المكتبة" icon="library" onPick={() => { setMoreOpen(false); onSaveToLibrary(doc); }} />
+                    )}
+                    <MenuItem label="تنزيل صورة" icon="download" onPick={() => { setMoreOpen(false); download(); }} />
+                    <MenuItem label="تنزيل SVG" icon="svg" disabled={exporting} onPick={() => { setMoreOpen(false); void exportDeck('svg'); }} />
+                    <MenuItem label="مختبر المحاكاة" icon="atom" onPick={() => { setMoreOpen(false); setSimulationOpen(true); }} />
+                    {onLiveOpen && (
+                      <MenuItem label="Live" icon="live" onPick={() => { setMoreOpen(false); onLiveOpen(); }} />
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -1536,6 +1543,27 @@ export function BoardEditor({
           </button>
           <button type="button" className="tool-btn" onClick={fitToContent} aria-label="ملاءمة">
             <Icon name="fit" className="h-5 w-5" />
+          </button>
+          <span className="mx-1 h-8 w-px bg-white/15" />
+          <button type="button" className="tool-btn disabled:opacity-30" onClick={() => setHistory((h) => undo(h))} disabled={!canUndo(history)} aria-label="تراجع" title="تراجع">
+            <Icon name="undo" className="h-5 w-5" />
+          </button>
+          <button type="button" className="tool-btn disabled:opacity-30" onClick={() => setHistory((h) => redo(h))} disabled={!canRedo(history)} aria-label="إعادة" title="إعادة">
+            <Icon name="redo" className="h-5 w-5" />
+          </button>
+          <span className="mx-1 h-8 w-px bg-white/15" />
+          {onPdfOpen && (
+            <button type="button" className="tool-btn" onClick={onPdfOpen} aria-label="PDF Lab" title="PDF Lab">
+              <Icon name="pdf" className="h-5 w-5" />
+            </button>
+          )}
+          {onAgentOpen && (
+            <button type="button" className="tool-btn !text-emerald-300" onClick={onAgentOpen} aria-label="المدرس الذكي" title="المدرس الذكي">
+              <Icon name="sparkles" className="h-5 w-5" />
+            </button>
+          )}
+          <button type="button" className="tool-btn !text-sky-300" onClick={startPresenting} aria-label="وضع العرض" title="وضع العرض">
+            <Icon name="live" className="h-5 w-5" />
           </button>
         </div>
       </div>}
