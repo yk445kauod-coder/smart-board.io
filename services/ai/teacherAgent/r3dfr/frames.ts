@@ -23,6 +23,8 @@ export interface R3dfrSpec {
   material: MaterialId;
   /** #rrggbb */
   color: string;
+  /** Text to extrude as real glyphs (WebGL backend). Absent for shapes, images and drawings. */
+  text?: string;
 }
 
 export function buildR3dfrScene(spec: R3dfrSpec): Scene {

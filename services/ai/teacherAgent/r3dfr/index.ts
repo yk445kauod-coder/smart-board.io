@@ -33,6 +33,9 @@ const MATERIAL_WORDS: Record<MaterialId, string[]> = {
   gold: ['gold', 'golden', 'ذهب', 'ذهبي', 'دهب'],
   wood: ['wood', 'wooden', 'خشب', 'خشبي'],
   rubber: ['rubber', 'rubbery', 'مطاط', 'مطاطي', 'كاوتشوك'],
+  chrome: ['chrome', 'chromed', 'crom', 'كروم', 'كرومي'],
+  marble: ['marble', 'marbled', 'رخام', 'رخامي'],
+  neon: ['neon', 'نيون', 'نيوني'],
 };
 
 const squash = (s: string): string => s.toLowerCase().replace(/[\s_-]+/g, '');
@@ -117,16 +120,27 @@ export interface SpecInput extends OutlineInput {
   color?: unknown;
   material?: unknown;
   depth?: unknown;
+  text?: unknown;
+}
+
+const MAX_TEXT = 200;
+
+/** Text for glyph extrusion: one line, trimmed, at most 200 characters. Empty means no text. */
+export function normaliseText(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
 }
 
 /** The spec the 3D slab is rendered from. Points are rounded so equal elements share one cache key. */
 export function specForElement(input: SpecInput): R3dfrSpec {
   const points = outlineForElement(input).map(([x, y]): Pt => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
+  const text = normaliseText(input.text);
   return {
     points,
     depth: Math.max(0.02, Math.min(0.6, normaliseDepth(input.depth) * 1)),
     material: normaliseMaterial(input.material),
     color: normaliseColor(input.color),
+    ...(text ? { text } : {}),
   };
 }
 

@@ -5,7 +5,7 @@
  */
 import type { Gloss, Vec3 } from '../model3d/geom';
 
-export const MATERIAL_IDS = ['plastic', 'metal', 'glass', 'paper', 'gold', 'wood', 'rubber'] as const;
+export const MATERIAL_IDS = ['plastic', 'metal', 'glass', 'paper', 'gold', 'wood', 'rubber', 'chrome', 'marble', 'neon'] as const;
 export type MaterialId = (typeof MATERIAL_IDS)[number];
 export const DEFAULT_MATERIAL: MaterialId = 'plastic';
 
@@ -24,6 +24,9 @@ const LOOKS: Record<MaterialId, LookDef> = {
   gold: { gloss: { amount: 0.95, exp: 80 }, tint: [0.9, 0.72, 0.32], amount: 0.8 },
   wood: { gloss: { amount: 0.1, exp: 8 }, tint: [0.62, 0.38, 0.2], amount: 0.6 },
   rubber: { gloss: { amount: 0.03, exp: 4 }, tint: [0.1, 0.1, 0.1], amount: 0.7 },
+  chrome: { gloss: { amount: 0.98, exp: 120 }, tint: [0.92, 0.94, 0.97], amount: 0.7 },
+  marble: { gloss: { amount: 0.3, exp: 30 }, tint: [0.96, 0.95, 0.93], amount: 0.3 },
+  neon: { gloss: { amount: 0.1, exp: 10 }, tint: [1, 1, 1], amount: 0 },
 };
 
 export function materialLook(id: MaterialId, base: Vec3): { color: Vec3; gloss: Gloss } {

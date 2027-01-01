@@ -4,13 +4,14 @@
  */
 import type { Pt } from './mesh';
 
-export const R3DFR_ENGINE = 'r3dfr-2';
+export const R3DFR_ENGINE = 'r3dfr-3';
 
 export interface KeyInput {
   points: Pt[];
   depth: number;
   material: string;
   color: string;
+  text?: string;
 }
 
 /** FNV-1a 32-bit over a string, from a chosen seed. Two seeds give a 64-bit key. */
@@ -24,6 +25,6 @@ function fnv(text: string, seed: number): string {
 }
 
 export function r3dfrKey(spec: KeyInput, tierId: string): string {
-  const text = JSON.stringify([spec.points, spec.depth, spec.material, spec.color]);
+  const text = JSON.stringify([spec.points, spec.depth, spec.material, spec.color, spec.text ?? '']);
   return [R3DFR_ENGINE, fnv(text, 0x811c9dc5), fnv(text, 0x9e3779b9), tierId].join('|');
 }
