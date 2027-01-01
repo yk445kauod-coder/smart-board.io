@@ -28,6 +28,8 @@ import {
   type RegionName,
 } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
+import { normaliseSpin, specForElement } from './r3dfr';
+import { resolveModel } from './model3d';
 import {
   alignFor,
   isolateLatinRuns,
@@ -735,6 +737,68 @@ export function applyAgentActions(
         } else {
           imageFallback(action.description, box, groupId);
         }
+        break;
+      }
+      case 'model3d': {
+        // Custom primitives are checked by the model3d validator; drawing custom shapes is not wired yet, so the model comes from the id or the description.
+        const def = resolveModel(action.model, action.description ?? action.model);
+        const box = placeBox(action.w ?? 560, action.h ?? 420, action);
+        const groupId = newId();
+        if (!def) {
+          imageFallback(action.description ?? action.model ?? 'model', box, groupId);
+          break;
+        }
+        const node = pushNode({
+          id: newId(),
+          type: 'model3d',
+          position: { x: box.x, y: box.y },
+          data: {
+            type: 'model3d',
+            width: box.w,
+            height: box.h,
+            title: def.ar,
+            modelId: def.id,
+            modelClip: action.animation,
+            modelLabels: action.labels ?? true,
+            modelHighlight: action.highlight,
+          },
+        });
+        node.data.groupId = groupId;
+        break;
+      }
+      case 'r3dfr': {
+        // The 3D look is an overlay node on top of the target; the target element is left as it was (undo removes the overlay).
+        const source = page().nodes.find((n) => n.id === action.target);
+        if (!source) {
+          skipped.push(action.target);
+          break;
+        }
+        const data = source.data as Record<string, unknown>;
+        const width = typeof data.width === 'number' ? data.width : 280;
+        const height = typeof data.height === 'number' ? data.height : 200;
+        const spec = specForElement({
+          type: typeof data.type === 'string' ? data.type : undefined,
+          width,
+          height,
+          points: data.points,
+          circle: data.shapeType === 'circle' || data.shapeType === 'ellipse',
+          color: data.color,
+          material: action.material,
+          depth: action.depth,
+        });
+        pushNode({
+          id: newId(),
+          type: 'r3dfr',
+          position: { x: source.position.x, y: source.position.y },
+          data: {
+            type: 'r3dfr',
+            width,
+            height,
+            title: typeof data.title === 'string' ? data.title : undefined,
+            sourceId: source.id,
+            r3dfr: { ...spec, spin: normaliseSpin(action.spin) },
+          },
+        });
         break;
       }
       case 'camera.focus': {

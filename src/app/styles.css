@@ -561,3 +561,8 @@
   .auth-card-enter, .auth-panel-enter, .auth-message-in, .otp-slot-filled, .otp-shake { animation: none !important; }
   .otp-slot, .otp-slot:focus { transition: none; transform: none; }
 }
+
+/* The board background layer must not sit over the nodes; reactflow stylesheet is not loaded here. */
+.react-flow__background {
+  pointer-events: none;
+}

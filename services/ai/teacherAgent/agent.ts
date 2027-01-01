@@ -1,4 +1,6 @@
 import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
+import { modelPromptLine } from './model3d';
+import { r3dfrPromptLine } from './r3dfr';
 import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
@@ -127,7 +129,7 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, maxItems = 60, 
   const rects = boxes.map((b) => b.rect);
   const free = FREE_REGION_CANDIDATES.filter((name) => !rects.some((r) => collides(regionRect(name), r, 0)));
   const below = regionRect('below', rects);
-  const parts = free.map((name) => name);
+  const parts: string[] = free.map((name) => name);
   if (below.h >= 120) parts.push(`below (y from ${Math.round(below.y)})`);
   lines.push(isAr
     ? `مساحات فاضية: ${parts.length ? parts.join(', ') : 'لا يوجد'}.`
@@ -146,6 +148,8 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     `Subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
     context.teachingMode ? `Lesson mode: ${context.teachingMode}.` : '',
     `Write board text and the explanation in ${replyLanguage}.`,
+    modelPromptLine(),
+    r3dfrPromptLine(),
     'Reply with ONE JSON object only: {"explanation": "one short sentence", "actions": [...]}',
     'Action "type" names, use exactly these:',
     'text {text, region} | note {text, region} | shape {shape: rect|ellipse|triangle|diamond, label, region}',
