@@ -224,6 +224,14 @@ export const AgentAction = z.discriminatedUnion('type', [
     h: z.number().finite().min(200).max(900).optional(),
     id: elementId.optional(),
   }),
+  // r3Dfr: a 3D look for an existing element. material, depth and spin are loose; r3dfr/index.ts forgives near misses.
+  z.object({
+    type: z.literal('r3dfr'),
+    target: elementId,
+    material: z.string().trim().max(24).optional(),
+    depth: z.union([z.number().finite(), z.string().max(12)]).optional(),
+    spin: z.union([z.boolean(), z.string().max(12)]).optional(),
+  }),
 
   // Camera actions. They move the view only; they are never part of the board or undo history.
   // camera.focus: follow an element (by id), a named region, or the last thing written (default).
