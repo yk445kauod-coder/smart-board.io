@@ -27,8 +27,8 @@ const WATER: HandDesign = {
     part('water', 'o', 'sphere', [0, 0, 0], [0.9, 0.9, 0.9], '#e53935', [0, 0, 0], 'أكسجين'),
     part('water', 'h1', 'sphere', [0.76, -0.59, 0], [0.5, 0.5, 0.5], '#90caf9', [0, 0, 0], 'هيدروجين'),
     tool('model.mirror', { design: 'water', part: 'h1', axis: 'x', newId: 'h2' }),
-    part('water', 'b1', 'cylinder', [0.38, -0.295, 0], [0.12, 0.96, 0.12], '#9e9e9e', [0, 0, -128]),
-    part('water', 'b2', 'cylinder', [-0.38, -0.295, 0], [0.12, 0.96, 0.12], '#9e9e9e', [0, 0, 128]),
+    part('water', 'b1', 'cylinder', [0.38, -0.295, 0], [0.12, 0.96, 0.12], '#9e9e9e', [0, 0, -128], 'رابطة'),
+    part('water', 'b2', 'cylinder', [-0.38, -0.295, 0], [0.12, 0.96, 0.12], '#9e9e9e', [0, 0, 128], 'رابطة'),
     tool('model.set_material', { design: 'water', part: 'o', metalness: 0.1, roughness: 0.3 }),
     tool('model.group', { design: 'water', group: 'molecule', parts: ['o', 'h1', 'h2', 'b1', 'b2'] }),
     tool('model.animate', { design: 'water', kind: 'spin', target: '', speed: 0.6 }),
@@ -81,7 +81,7 @@ const gearCalls = (): ToolCall[] => {
     const a = k * 30;
     const rad = (a * Math.PI) / 180;
     const pos: V3 = [Number((0.95 * Math.sin(rad)).toFixed(4)), 0, Number((0.95 * Math.cos(rad)).toFixed(4))];
-    calls.push(part('gear', `t${k}`, 'box', pos, [0.3, 0.3, 0.42], '#78909c', [0, a, 0]));
+    calls.push(part('gear', `t${k}`, 'box', pos, [0.3, 0.36, 0.46], '#b0bec5', [0, a, 0]));
   }
   calls.push(part('gear', 'axle', 'cylinder', [0, 0, 0], [0.4, 0.34, 0.4], '#263238', [0, 0, 0], 'المحور'));
   calls.push(tool('model.animate', { design: 'gear', kind: 'spin', target: '', speed: 0.5 }));
