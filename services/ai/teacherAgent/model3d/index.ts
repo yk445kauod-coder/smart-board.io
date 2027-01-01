@@ -16,7 +16,7 @@ export const MODEL_IDS: string[] = MODELS.map((m) => m.id);
 
 /** One short line for the agent prompt: small on purpose. */
 export function modelPromptLine(): string {
-  return `model3d (animated 3D model): model one of ${MODEL_IDS.join(', ')}; Arabic names work too (مكعب, جزيء الماء, ترس, بندول); or primitives [{shape: ${SHAPES.join('|')}, position, scale, color, part}] (max 40); optional labels, animation, highlight.`;
+  return `model3d (animated 3D model): model one of ${MODEL_IDS.join(', ')}; Arabic names work too; or primitives [{shape: ${SHAPES.join('|')}, position, scale, color, part}] (max 40); optional labels, animation, highlight.`;
 }
 
 /** Arabic and English phrases that point at a model. Longest phrases win. */
