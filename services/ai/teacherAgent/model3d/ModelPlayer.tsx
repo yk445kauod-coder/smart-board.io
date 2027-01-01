@@ -1,0 +1,236 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { getModel } from './models';
+import { chooseTier } from './lod';
+import { LoadedSequence, loadSequence } from './loader';
+import { YawInertia, frameIndexForYaw, pickPart, radiansPerPixel, scrubFrame, shouldAnimate } from './playback';
+
+/** Auto-rotate speed: one full turn every six seconds. */
+const AUTO_RAD_PER_MS = (Math.PI * 2) / 6000;
+/** Pixels of horizontal drag that move a clip by one frame. */
+const PX_PER_CLIP_FRAME = 6;
+
+export interface ModelPlayerProps {
+  modelId: string;
+  clip?: string;
+  labels?: boolean;
+  highlight?: string;
+  title?: string;
+}
+
+type NavWithMemory = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Plain picture used when the model is unknown or cannot be drawn. */
+function FallbackPicture({ title }: { title: string }) {
+  return (
+    <svg viewBox="0 0 400 300" className="h-full w-full" role="img" aria-label={title}>
+      <rect x="0" y="0" width="400" height="300" rx="16" fill="#f1f5f9" />
+      <rect x="150" y="90" width="100" height="100" rx="10" fill="#94a3b8" />
+      <text x="200" y="240" textAnchor="middle" fontSize="22" fill="#334155">{title}</text>
+    </svg>
+  );
+}
+
+export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: ModelPlayerProps) {
+  const def = getModel(modelId);
+  const clipId = def?.clips.find((c) => c.id === clip)?.id ?? null;
+  const [tier] = useState(() => {
+    const nav = typeof navigator !== 'undefined' ? (navigator as NavWithMemory) : undefined;
+    return chooseTier({ cores: nav?.hardwareConcurrency, memoryGB: nav?.deviceMemory, saveData: nav?.connection?.saveData });
+  });
+  const [loaded, setLoaded] = useState<LoadedSequence | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const indexRef = useRef(0);
+  const inertiaRef = useRef(new YawInertia());
+  const visibleRef = useRef(true);
+  const lastXRef = useRef<number | null>(null);
+  const downXRef = useRef(0);
+  const reduced = prefersReducedMotion();
+
+  const draw = useCallback((seq: LoadedSequence, index: number) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const { width, height, cols } = seq.meta;
+    const sx = (index % cols) * width;
+    const sy = Math.floor(index / cols) * height;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(seq.bitmap, sx, sy, width, height, 0, 0, canvas.width, canvas.height);
+  }, []);
+
+  // Load the atlas (memory, disk, or render).
+  useEffect(() => {
+    if (!def) return;
+    let alive = true;
+    setLoaded(null);
+    setFailed(false);
+    loadSequence({ modelId: def.id, clip: clipId, tier: tier.id }, (p) => alive && setProgress(p))
+      .then((seq) => alive && setLoaded(seq))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [def, clipId, tier.id]);
+
+  // Draw the current frame whenever the atlas is ready.
+  useEffect(() => {
+    if (loaded) draw(loaded, indexRef.current);
+  }, [loaded, draw]);
+
+  // Pause off-screen.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => {
+      visibleRef.current = entries.some((e) => e.isIntersecting);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Frame loop: auto-rotate or clip playback with frame skipping.
+  useEffect(() => {
+    if (!loaded || reduced) return;
+    const seq = loaded;
+    const n = seq.meta.n;
+    const stepMs = 1000 / tier.fps;
+    let acc = 0;
+    let last = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(250, now - last);
+      last = now;
+      if (shouldAnimate({ visible: visibleRef.current, documentHidden: document.hidden, reducedMotion: false, userPaused: false })) {
+        const inertia = inertiaRef.current;
+        let next = indexRef.current;
+        if (clipId) {
+          acc += dt;
+          if (acc >= stepMs) {
+            const steps = Math.floor(acc / stepMs);
+            acc -= steps * stepMs;
+            next = (next + steps) % n;
+          }
+        } else {
+          inertia.step(dt, AUTO_RAD_PER_MS);
+          next = frameIndexForYaw(inertia.yaw, n);
+        }
+        if (next !== indexRef.current) {
+          indexRef.current = next;
+          draw(seq, next);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [loaded, reduced, clipId, tier.fps, draw]);
+
+  const toModelPixels = (clientX: number, clientY: number): [number, number] | null => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const r = canvas.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return null;
+    return [((clientX - r.left) / r.width) * tier.width, ((clientY - r.top) / r.height) * tier.height];
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!loaded) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    lastXRef.current = e.clientX;
+    downXRef.current = e.clientX;
+    inertiaRef.current.grab();
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const seq = loaded;
+    if (!seq) return;
+    const pt = toModelPixels(e.clientX, e.clientY);
+    if (lastXRef.current !== null && inertiaRef.current.dragging) {
+      const dx = e.clientX - lastXRef.current;
+      lastXRef.current = e.clientX;
+      const w = canvasRef.current?.getBoundingClientRect().width ?? 560;
+      if (clipId) {
+        indexRef.current = scrubFrame(indexRef.current, dx, PX_PER_CLIP_FRAME, seq.meta.n);
+      } else {
+        inertiaRef.current.drag(dx, performance.now(), radiansPerPixel(w));
+        indexRef.current = frameIndexForYaw(inertiaRef.current.yaw, seq.meta.n);
+      }
+      draw(seq, indexRef.current);
+      setHover(null);
+      return;
+    }
+    if (pt && labels) setHover(pickPart(seq.meta.boxes[indexRef.current] ?? {}, pt[0], pt[1]));
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (!loaded) return;
+    const inertia = inertiaRef.current;
+    if (inertia.dragging) {
+      inertia.release(performance.now(), radiansPerPixel(canvasRef.current?.getBoundingClientRect().width ?? 560));
+    }
+    lastXRef.current = null;
+    // A tap (little movement) shows the part under the finger.
+    if (Math.abs(e.clientX - downXRef.current) < 6 && labels) {
+      const pt = toModelPixels(e.clientX, e.clientY);
+      if (pt) setHover(pickPart(loaded.meta.boxes[indexRef.current] ?? {}, pt[0], pt[1]));
+    }
+  };
+
+  if (!def || failed) return <FallbackPicture title={title ?? def?.ar ?? 'نموذج'} />;
+
+  const partName = (id: string | null | undefined) => def.parts.find((p) => p.id === id)?.ar ?? null;
+  const hoverName = partName(hover);
+  const highlightName = partName(highlight);
+  const legend = def.parts.length <= 6 ? def.parts : [];
+
+  return (
+    <div ref={wrapRef} className="nodrag flex h-full w-full flex-col bg-white" dir="rtl">
+      <div className="relative min-h-0 flex-1" style={{ touchAction: 'none' }}>
+        {!loaded && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-100" aria-busy="true">
+            <div className="h-2 w-2/3 overflow-hidden rounded bg-slate-200">
+              <div className="h-full bg-sky-500 transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
+            </div>
+            <span className="text-sm text-slate-500">جاري تجهيز النموذج...</span>
+          </div>
+        )}
+        <canvas
+          ref={canvasRef}
+          width={tier.width}
+          height={tier.height}
+          className="h-full w-full select-none"
+          role="img"
+          aria-label={title ?? def.ar}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerLeave={() => setHover(null)}
+        />
+        {labels && hoverName && (
+          <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-slate-900/85 px-3 py-1 text-base font-semibold text-white shadow">
+            {hoverName}
+          </div>
+        )}
+        {highlightName && (
+          <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-amber-400 px-3 py-1 text-base font-bold text-slate-900 shadow">
+            {highlightName}
+          </div>
+        )}
+      </div>
+      {legend.length > 0 && labels && (
+        <div className="flex flex-wrap justify-center gap-2 px-3 pb-2 text-sm text-slate-600">
+          {legend.map((p) => (
+            <span key={p.id} className="rounded bg-slate-100 px-2 py-0.5">{p.ar}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -36,6 +36,7 @@ import {
   AtlasNode,
   PeriodicNode,
   SimulationNode,
+  Model3DNode,
 } from './BoardElements';
 import { canvasNodeTypes } from '../services/ai/teacherAgent/canvas/CanvasNodes';
 
@@ -63,6 +64,7 @@ const nodeTypes = {
   atlas: AtlasNode,
   periodic: PeriodicNode,
   simulation: SimulationNode,
+  model3d: Model3DNode
 };
 
 interface SmartBoardProps {
