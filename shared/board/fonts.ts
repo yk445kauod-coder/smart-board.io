@@ -100,7 +100,7 @@ const TAIL = '"SB Cairo", Tahoma, sans-serif';
 /** CSS font-family list for a font id. Without an id the board keeps its previous look. */
 export function boardFontStack(id: string | undefined): string {
   const font = id ? BOARD_FONTS.find((entry) => entry.id === id) : undefined;
-  if (!font) return 'IBM Plex Sans Arabic, Cairo, sans-serif';
+  if (!font) return '"IBM Plex Sans Arabic", "SB Cairo", Tahoma, sans-serif';
   return `"SB ${font.name}", ${TAIL}`;
 }
 
