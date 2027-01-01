@@ -25,8 +25,11 @@ prefixed `SB ` so they do not clash with fonts loaded elsewhere on the page.
 | reem-kufi | 6.0.2 | OFL-1.1 |
 | shadows-into-light | 6.0.0 | OFL-1.1 |
 | tajawal | 6.0.0 | OFL-1.1 |
+| ibm-plex-sans-arabic | from IBM/plex (packages/plex-sans-arabic) | OFL-1.1 |
+| space-grotesk | from floriankarsten/space-grotesk | OFL-1.1 |
 
 Total woff2 size added: about 0.86 MB (35 files).
 
-Not bundled here: IBM Plex Sans Arabic. This change does not ship it; if the UI
-shell work (branch ui-ux-pro) bundles it, those files are separate from these.
+IBM Plex Sans Arabic (the default UI face) and Space Grotesk are also bundled in
+`public/fonts/ibm-plex-sans-arabic/` and `public/fonts/space-grotesk/`. Their OFL 1.1
+texts are saved as `LICENSE.txt` in each folder, copied from the official repositories.

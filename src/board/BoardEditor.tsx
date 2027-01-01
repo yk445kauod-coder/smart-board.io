@@ -28,8 +28,8 @@ import { SlideBar } from './SlideBar';
 import { SimulationLayer } from './SimulationLayer';
 import { exportSlides } from './exportSlides';
 import { exportSvgSlides } from './exportSvg';
-import { boardFontStack, resolveBoardFont } from '../../shared/board/fonts';
-import { loadAllBoardFonts, preloadPrimaryBoardFont } from './boardFonts';
+import { BOARD_FONTS, boardFontStack, resolveBoardFont } from '../../shared/board/fonts';
+import { loadBoardFonts, preloadPrimaryBoardFont } from './boardFonts';
 import { BoardFontPicker } from './BoardFontPicker';
 import type { SimulationPreset } from './simulationPresets';
 import { ConnectorBody, PenStroke, ShapeBody } from './engine/render';
@@ -612,12 +612,22 @@ export function BoardEditor({
   }, []);
 
   const [fontsTick, setFontsTick] = useState(0);
+  useEffect(() => { preloadPrimaryBoardFont(); }, []);
+  // Only the families this board uses are fetched; when that set changes, text is re-laid out once they arrive.
+  const usedFontKey = [...new Set(doc.elements.map((e) => (e as { fontFamily?: string }).fontFamily ?? ''))].join(',');
   useEffect(() => {
-    preloadPrimaryBoardFont();
     let alive = true;
-    void loadAllBoardFonts().then(() => { if (alive) setFontsTick((tick) => tick + 1); });
+    void loadBoardFonts(usedFontKey.split(',')).then(() => { if (alive) setFontsTick((tick) => tick + 1); });
     return () => { alive = false; };
-  }, []);
+  }, [usedFontKey]);
+  // The font picker draws every chip in its own face, so all faces load while a text editor is open.
+  const editorOpen = editor !== null;
+  useEffect(() => {
+    if (!editorOpen) return;
+    let alive = true;
+    void loadBoardFonts(BOARD_FONTS.map((font) => font.id)).then(() => { if (alive) setFontsTick((tick) => tick + 1); });
+    return () => { alive = false; };
+  }, [editorOpen]);
 
   const commitEditor = useCallback(() => {
     const current = editorRef.current;
