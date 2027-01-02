@@ -411,14 +411,15 @@ const AppContent: React.FC = () => {
   }, []);
   // A docked panel takes its width from the board box; on phones the panel is a bottom sheet over the board.
   const sideWidth = isChatOpen && !isPhone ? agentWidth : 0;
+  const [sheetFolded, setSheetFolded] = useState(false);
   useEffect(() => {
     setShellLayout({
       rtl: settings.language !== 'English',
       agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : 'side',
       agentSize: agentWidth,
-      sheetHeight: Math.round(window.innerHeight * 0.8),
+      sheetHeight: sheetFolded && isPhone ? 96 : Math.round(window.innerHeight * 0.8),
     });
-  }, [isChatOpen, isPhone, agentWidth, settings.language]);
+  }, [isChatOpen, isPhone, agentWidth, settings.language, sheetFolded]);
   const [isCloudOpen, setIsCloudOpen] = useState(false);
   const [cloudBinding, setCloudBinding] = useState<CloudBinding | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -1771,6 +1772,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         rtl={settings.language !== 'English'}
         phone={isPhone}
         title={settings.language !== 'English' ? 'المعلّم الذكي' : 'AI Teacher'}
+        busy={isAiLoading}
+        onCollapsedChange={setSheetFolded}
       >
             <AISheet
               variant={isPhone ? 'sheet' : 'panel'}
