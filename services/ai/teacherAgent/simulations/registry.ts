@@ -6,6 +6,8 @@ import { META_B } from './metaB';
 import { LOADERS_B } from './sims/b/loaders';
 import { META_C } from './metaC';
 import { LOADERS_C } from './sims/c/loaders';
+import { META_D } from './metaD';
+import { LOADERS_D } from './sims/d/loaders';
 import { normalizeDigits, normalizeKey, sanitizeParams, type SanitizeReport } from './core/params';
 
 /**
@@ -13,7 +15,7 @@ import { normalizeDigits, normalizeKey, sanitizeParams, type SanitizeReport } fr
  * each simulation load through an explicit dynamic import, so every simulation is its own chunk.
  */
 
-const SIM_META: SimMeta[] = [...BASE_META, ...META_A, ...META_B, ...META_C];
+const SIM_META: SimMeta[] = [...BASE_META, ...META_A, ...META_B, ...META_C, ...META_D];
 
 export const SIM_IDS: string[] = SIM_META.map((m) => m.id);
 
@@ -37,6 +39,7 @@ const LOADERS: Record<string, () => Promise<{ default: SimModule }>> = {
   reactionRates: () => import('./sims/reactionRates'),
   ...LOADERS_B,
   ...LOADERS_C,
+  ...LOADERS_D,
 };
 
 /** Names a model or a member might use instead of the exact id. Keys are normalised. */
