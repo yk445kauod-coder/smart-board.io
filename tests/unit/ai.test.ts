@@ -444,7 +444,7 @@ describe('AI router', () => {
     }), { status: 402, headers: { 'content-type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const providers = buildProviders({ ENVIRONMENT: 'development', CODECRAFT_API_KEY: 'test-key' } as never);
+      const providers = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', CODECRAFT_API_KEY: 'test-key' } as never);
       const router = new ModelRouter(providers, { retryDelayMs: 0 });
       const result = await router.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
       expect(result.provider).toBe('mock');
@@ -455,15 +455,15 @@ describe('AI router', () => {
   });
 
   it('prioritizes the mock provider when AI_MOCK is enabled outside production', () => {
-    const providers = buildProviders({ ENVIRONMENT: 'development', AI_MOCK: '1', OVH_AI_ENABLED: '1' } as never);
+    const providers = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', AI_MOCK: '1', OVH_AI_ENABLED: '1' } as never);
     expect(providers[0]?.id).toBe('mock');
     expect(providers.map((item) => item.id)).toContain('ovhcloud');
-    const prod = buildProviders({ ENVIRONMENT: 'production', AI_MOCK: '1' } as never);
+    const prod = buildProviders({ ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0', AI_MOCK: '1' } as never);
     expect(prod).toHaveLength(0);
   });
 
   it('provides a valid mock lesson in development without keys', async () => {
-    const providers = buildProviders({ ENVIRONMENT: 'development' } as never);
+    const providers = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0' } as never);
     const mock = providers.find((item) => item.id === 'mock');
     expect(mock).toBeDefined();
     const result = await mock!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
@@ -532,14 +532,14 @@ describe('AI router', () => {
 
   it('blocks every provider in production until it is explicitly approved', () => {
     const blocked = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       OPENROUTER_API_KEY: 'test-key',
       POLLINATIONS_API_KEY: 'test-key',
     } as never);
     expect(blocked).toHaveLength(0);
 
     const allowed = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       OPENROUTER_API_KEY: 'test-key',
       AI_APPROVED_PROVIDERS: 'openrouter',
     } as never);
@@ -547,10 +547,10 @@ describe('AI router', () => {
   });
 
   it('adds the OVHcloud keyless adapter only when explicitly enabled', () => {
-    const off = buildProviders({ ENVIRONMENT: 'development' } as never);
+    const off = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0' } as never);
     expect(off.map((item) => item.id)).not.toContain('ovhcloud');
 
-    const on = buildProviders({ ENVIRONMENT: 'development', OVH_AI_ENABLED: '1' } as never);
+    const on = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', OVH_AI_ENABLED: '1' } as never);
     expect(on.map((item) => item.id)).toContain('ovhcloud');
   });
 
@@ -566,7 +566,7 @@ describe('AI router', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const provider = buildProviders({ ENVIRONMENT: 'development', OVH_AI_ENABLED: '1' } as never)
+      const provider = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', OVH_AI_ENABLED: '1' } as never)
         .find((item) => item.id === 'ovhcloud');
       expect(provider).toBeDefined();
       const result = await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
@@ -588,9 +588,9 @@ describe('AI router', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const blockrun = buildProviders({ ENVIRONMENT: 'development', BLOCKRUN_ENABLED: '1' } as never)
+      const blockrun = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', BLOCKRUN_ENABLED: '1' } as never)
         .find((item) => item.id === 'blockrun');
-      const kilo = buildProviders({ ENVIRONMENT: 'development', KILO_ENABLED: '1' } as never)
+      const kilo = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', KILO_ENABLED: '1' } as never)
         .find((item) => item.id === 'kilo');
       expect(blockrun).toBeDefined();
       expect(kilo).toBeDefined();
@@ -616,7 +616,7 @@ describe('AI router', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const provider = buildProviders({ ENVIRONMENT: 'development', FREEAI_API_KEY: 'free-key' } as never)
+      const provider = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', FREEAI_API_KEY: 'free-key' } as never)
         .find((item) => item.id === 'freeai');
       expect(provider).toBeDefined();
       await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
@@ -635,7 +635,7 @@ describe('AI router', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const provider = buildProviders({ ENVIRONMENT: 'development', FREEAI_ENABLED: '1' } as never)
+      const provider = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', FREEAI_ENABLED: '1' } as never)
         .find((item) => item.id === 'freeai');
       expect(provider).toBeDefined();
       await provider!.complete({ task: 'draw', messages: [{ role: 'user', content: 'دورة الماء' }] });
@@ -647,7 +647,7 @@ describe('AI router', () => {
 
   it('keeps new free providers blocked in production until approved', () => {
     const blocked = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       BLOCKRUN_ENABLED: '1',
       KILO_ENABLED: '1',
       FREEAI_API_KEY: 'free-key',
@@ -657,7 +657,7 @@ describe('AI router', () => {
     expect(blocked.map((item) => item.id)).not.toContain('freeai');
 
     const allowed = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       BLOCKRUN_ENABLED: '1',
       KILO_ENABLED: '1',
       FREEAI_API_KEY: 'free-key',
@@ -685,7 +685,7 @@ describe('AI router', () => {
 
   it('keeps approved keyless providers as fallback layers in production', () => {
     const providers = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       BLOCKRUN_ENABLED: '1',
       OVH_AI_ENABLED: '1',
       FREEAI_ENABLED: '1',
@@ -696,7 +696,7 @@ describe('AI router', () => {
     expect(providers.every((item) => item.contextPolicy === 'prompt-only')).toBe(true);
     expect(providers.find((item) => item.id === 'freeai')?.maxTransportAttempts).toBe(2);
     expect(providers.filter((item) => item.id !== 'freeai').every((item) => item.maxTransportAttempts === 1)).toBe(true);
-    expect(providers.every((item) => item.timeoutMs === 90_000)).toBe(true);
+    expect(providers.every((item) => (item.timeoutMs ?? 0) <= 45_000)).toBe(true);
     expect(providers[0]?.label).toContain('nemotron-3.5-bolt');
   });
 
@@ -715,7 +715,7 @@ describe('AI router', () => {
         ['FREEAI_ENABLED', 'freeai'],
         ['KILO_ENABLED', 'kilo'],
       ] as const) {
-        const provider = buildProviders({ ENVIRONMENT: 'development', [flag]: '1' } as never)
+        const provider = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', [flag]: '1' } as never)
           .find((item) => item.id === id);
         expect(provider?.contextPolicy).toBe('prompt-only');
         await new ModelRouter([provider!]).complete({
@@ -789,15 +789,15 @@ describe('AI router', () => {
 
   it('adds FreeLLMAPI only with a base URL and only outside production', () => {
     const dev = buildProviders({
-      ENVIRONMENT: 'development',
+      ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0',
       FREELLMAPI_BASE_URL: 'https://gateway.example/v1',
       FREELLMAPI_API_KEY: 'test-key',
     } as never);
     expect(dev.map((item) => item.id)).toContain('freellmapi');
-    const withoutUrl = buildProviders({ ENVIRONMENT: 'development' } as never);
+    const withoutUrl = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0' } as never);
     expect(withoutUrl.map((item) => item.id)).not.toContain('freellmapi');
     const production = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       FREELLMAPI_BASE_URL: 'https://gateway.example/v1',
       AI_APPROVED_PROVIDERS: 'freellmapi',
     } as never);
@@ -806,13 +806,13 @@ describe('AI router', () => {
 
   it('keeps OVHcloud blocked in production until approved', () => {
     const blocked = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       OVH_AI_ENABLED: '1',
     } as never);
     expect(blocked.map((item) => item.id)).not.toContain('ovhcloud');
 
     const allowed = buildProviders({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       OVH_AI_ENABLED: '1',
       AI_APPROVED_PROVIDERS: 'ovhcloud',
     } as never);
@@ -820,7 +820,7 @@ describe('AI router', () => {
   });
 
   it('applies platform overrides to enable, model, base URL and order', async () => {
-    const env = { ENVIRONMENT: 'development', BLOCKRUN_ENABLED: '1', FREEAI_ENABLED: '1', KILO_ENABLED: '1' } as never;
+    const env = { ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', BLOCKRUN_ENABLED: '1', FREEAI_ENABLED: '1', KILO_ENABLED: '1' } as never;
     const providers = buildProviders(env, {
       blockrun: { enabled: false },
       freeai: { model: 'custom-model', baseUrl: 'https://free.example.test/v1' },
@@ -846,25 +846,25 @@ describe('AI router', () => {
   });
 
   it('catalog shows disabled, missing-key and active states', () => {
-    const catalog = providerCatalog({ ENVIRONMENT: 'development' } as never, {});
+    const catalog = providerCatalog({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0' } as never, {});
     expect(catalog.find((item) => item.id === 'blockrun')?.reason).toBe('disabled');
     expect(catalog.find((item) => item.id === 'openrouter')?.reason).toBe('missing_key');
     expect(catalog.find((item) => item.id === 'blockrun')?.active).toBe(false);
 
-    const enabled = providerCatalog({ ENVIRONMENT: 'development', BLOCKRUN_ENABLED: '1' } as never, {});
+    const enabled = providerCatalog({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', BLOCKRUN_ENABLED: '1' } as never, {});
     expect(enabled.find((item) => item.id === 'blockrun')?.active).toBe(true);
   });
 
   it('catalog keeps the production approval gate visible', () => {
     const blocked = providerCatalog({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       BLOCKRUN_ENABLED: '1',
     } as never, {});
     expect(blocked.find((item) => item.id === 'blockrun')?.reason).toBe('production_not_approved');
     expect(blocked.find((item) => item.id === 'blockrun')?.active).toBe(false);
 
     const allowed = providerCatalog({
-      ENVIRONMENT: 'production',
+      ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0',
       BLOCKRUN_ENABLED: '1',
       AI_APPROVED_PROVIDERS: 'blockrun',
     } as never, {});
@@ -897,7 +897,7 @@ describe('AI router', () => {
     }), { status: 200, headers: { 'content-type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const openrouter = buildProviders({ ENVIRONMENT: 'development', OPENROUTER_API_KEY: 'test-key' } as never)
+      const openrouter = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', OPENROUTER_API_KEY: 'test-key' } as never)
         .find((item) => item.id === 'openrouter');
       const result = await openrouter!.complete({ task: 'draw', messages: [{ role: 'user', content: 'x' }] });
       expect(result.usage).toEqual({ inputTokens: 88, outputTokens: 33 });
@@ -913,7 +913,7 @@ describe('AI router', () => {
     }), { status: 200, headers: { 'content-type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const codecraft = buildProviders({ ENVIRONMENT: 'development', CODECRAFT_API_KEY: 'test-key' } as never)
+      const codecraft = buildProviders({ ENVIRONMENT: 'development', POLLINATIONS_ENABLED: '0', CODECRAFT_API_KEY: 'test-key' } as never)
         .find((item) => item.id === 'codecraft');
       const result = await codecraft!.complete({ task: 'draw', messages: [{ role: 'user', content: 'x' }] });
       expect(result.usage).toEqual({ inputTokens: 77, outputTokens: 22 });

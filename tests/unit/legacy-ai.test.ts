@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { completeLegacyChat, readLegacyBody, streamLegacyChat } from '../../api/ai/legacy';
-import { textToBoardCommands } from '../../services/ai/omnirouter/providers';
 
 const body = readLegacyBody({
   req: {
@@ -20,17 +19,15 @@ describe('legacy AI endpoint', () => {
     expect(() => readLegacyBody({ req: {}, system: 's', user: 'u' })).toThrow();
   });
 
-  it('falls back to a deterministic offline lesson when providers are unavailable', async () => {
-    const result = await completeLegacyChat({ ENVIRONMENT: 'test', AI_MOCK: '1' }, body);
-    expect(result.provider).toBe('offline');
-    expect(result.fallback).toBe(true);
-    expect(textToBoardCommands(result.text).length).toBeGreaterThan(0);
+  it('never draws an offline lesson: no answer means no_ai_available', async () => {
+    const env = { ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0' };
+    await expect(completeLegacyChat(env, body)).rejects.toThrow('no_ai_available');
   });
 
-  it('streams the offline fallback as a complete result', async () => {
+  it('stream path also reports no_ai_available instead of a fake lesson', async () => {
     const chunks: string[] = [];
-    const result = await streamLegacyChat({ ENVIRONMENT: 'test', AI_MOCK: '1' }, body, (text) => chunks.push(text));
-    expect(result.provider).toBe('offline');
-    expect(textToBoardCommands(result.text).length).toBeGreaterThan(0);
+    const env = { ENVIRONMENT: 'production', POLLINATIONS_ENABLED: '0' };
+    await expect(streamLegacyChat(env, body, (text) => chunks.push(text))).rejects.toThrow('no_ai_available');
+    expect(chunks).toHaveLength(0);
   });
 });

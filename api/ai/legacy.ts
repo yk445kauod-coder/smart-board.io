@@ -1,5 +1,4 @@
 import type { LessonRequest } from '../../types';
-import { buildOfflineLesson } from '../../services/ai/omnirouter/offlineLesson';
 import { textToBoardCommands } from '../../services/ai/omnirouter/providers';
 import { isPlainResponseMode } from '../../services/ai/omnirouter/validate';
 import { createRouter } from './providers';
@@ -18,6 +17,9 @@ export interface LegacyChatResult {
   fallback: boolean;
 }
 
+/** Error code returned when no real model answered. The deterministic builder is never a lesson. */
+export const NO_AI_AVAILABLE = 'no_ai_available';
+
 const MAX_PROMPT = 20_000;
 const MAX_SYSTEM = 20_000;
 
@@ -33,18 +35,6 @@ export function readLegacyBody(raw: unknown): LegacyChatBody {
   if (typeof record.user !== 'string' || !record.user.trim()) throw new Error('user is required');
   if (record.system.length > MAX_SYSTEM || record.user.length > MAX_PROMPT) throw new Error('prompt is too long');
   return { req: request, system: record.system, user: record.user };
-}
-
-export function legacyOffline(req: LessonRequest): LegacyChatResult {
-  const actions = buildOfflineLesson(req);
-  if (!actions.length) throw new Error('offline builder produced no commands');
-  return {
-    text: JSON.stringify(actions),
-    provider: 'offline',
-    model: 'offline-deterministic',
-    latencyMs: 0,
-    fallback: true,
-  };
 }
 
 export async function completeLegacyChat(
@@ -69,8 +59,7 @@ export async function completeLegacyChat(
     return { ...result, fallback: false };
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error;
-    if (plain) throw error;
-    return legacyOffline(body.req);
+    throw new Error(NO_AI_AVAILABLE);
   }
 }
 
@@ -98,9 +87,7 @@ export async function streamLegacyChat(
     return { ...result, fallback: false };
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error;
-    if (plain) throw error;
-    // Streaming deltas are not applied to the board until the final payload,
-    // so an invalid stream can safely fall back to the deterministic lesson.
-    return legacyOffline(body.req);
+    // Nothing is drawn from a failed stream: the caller gets a clear "no AI" code instead of a fake lesson.
+    throw new Error(NO_AI_AVAILABLE);
   }
 }
