@@ -315,12 +315,6 @@ export const generateLesson = async (
   const system = buildAssistantSystem(mode, aiLanguage, settings.subject, settings) + '\n' + (MODE_HINT[mode] || MODE_HINT['full-lesson']);
   const user = buildUserPrompt(req, call.knowledgeDocs || []);
 
-  // One remote attempt is streaming first, then the plain endpoint; it is retried once on failure.
-  const askRemote = () => withOneRetry(async () => {
-    const streamed = await askApiChatStream(req, system, user, options.signal, options.onProgress, AI_REQUEST_TIMEOUT_MS);
-    return streamed ?? (await askApiChat(req, system, user, options.signal, AI_REQUEST_TIMEOUT_MS));
-  }, options.signal);
-
   if (isPlainResponseMode(mode)) {
     try {
       let viaApi = await askApiChatStream(req, system, user, timedSignal(options.signal, KEYLESS_TIMEOUT_MS).signal, options.onProgress);
@@ -381,8 +375,7 @@ export const generateLesson = async (
     if ((e as Error).name === 'AbortError') throw e;
   }
 
-  // Raw error text stays in the console; the member sees a plain message only.
-  if (lastErr) console.warn('[assistant] lesson generation failed:', lastErr);
+  // The member sees a plain message only; raw errors are not shown.
   return isAr
     ? 'لا يتوفر ذكاء اصطناعي الآن. لم يتم تعديل اللوحة. حاول مرة أخرى بعد قليل.'
     : 'No AI is available right now. The board was not changed. Please try again shortly.';
