@@ -88,7 +88,7 @@ interface SmartBoardProps {
   onUserViewportMove?: () => void;
 }
 
-import { slideSize } from '../services/ai/teacherAgent/layout';
+import { isNarrowBoard, slideSize } from '../services/ai/teacherAgent/layout';
 
 
 // Helper: Convert stroke points to SVG path
@@ -545,9 +545,9 @@ const SmartBoard: React.FC<SmartBoardProps> = ({
                 <Background gap={20} color={themeSpec.grid} />
                 <Controls />
                 {!themeSpec.dark && <MiniMap style={{ height: 100, width: 150 }} zoomable pannable />}
-                <Panel position="top-center" className={`${themeSpec.dark ? 'bg-black/40 text-white/80' : 'bg-white/80 text-gray-500'} p-2 rounded text-xs`}>
+                {!isNarrowBoard() && <Panel position="top-center" className={`${themeSpec.dark ? 'bg-black/40 text-white/80' : 'bg-white/80 text-gray-500'} p-2 rounded text-xs`}>
                     {boardW}x{boardH} px
-                </Panel>
+                </Panel>}
             </ReactFlow>
 
             {(isDrawTool || isShapeTool) && (
