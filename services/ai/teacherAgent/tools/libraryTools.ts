@@ -5,8 +5,9 @@
  */
 import { searchLibrary } from '../model3d/library/search';
 import type { McpTool } from './registry';
+import { sceneTools } from './sceneTools';
 
-export const libraryTools: McpTool[] = [
+const searchTools: McpTool[] = [
   {
     name: 'models.search',
     kind: 'read',
@@ -42,3 +43,5 @@ export const libraryTools: McpTool[] = [
     },
   },
 ];
+
+export const libraryTools: McpTool[] = [...searchTools, ...sceneTools];
