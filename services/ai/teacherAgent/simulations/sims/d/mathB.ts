@@ -1,3 +1,4 @@
+import { fitLegend } from './layout';
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
 import { K, arrow, card, clamp, dot, fmt, iso, label, legend, normCdf, plot, ro, seg, strokeFn, tr } from './kit';
 import { flag, num, rng } from '../util';
@@ -62,11 +63,12 @@ function llnDraw(d: DrawCtx, model: SimModel, prm: Params): void {
   card(d, tr(d, 'قانون الأعداد الكبيرة', 'Law of large numbers'));
   const mode = Math.round(clamp(num(prm, 'mode', 0), 0, 1));
   const xMax = Math.max(1, Math.log10(Math.max(10, m.n)));
-  const pl = plot(ctx, [58, 56, w - 26, h - 70], [0, xMax], [0, 1], tr(d, 'عدد المحاولات (لوغاريتمي: 10^س)', 'Trials (log scale: 10^x)'), tr(d, 'النسبة', 'Share'));
+  const pl = plot(ctx, [58, 78, w - 26, h - 70], [0, xMax], [0, 1], tr(d, 'عدد المحاولات (لوغاريتمي: 10^س)', 'Trials (log scale: 10^x)'), tr(d, 'النسبة', 'Share'));
   seg(ctx, [[pl.x0, pl.Y(m.p)], [pl.x1, pl.Y(m.p)]], K.red, 2, [6, 4]);
   if (m.pts.length > 1) seg(ctx, m.pts.map((s) => [pl.X(s[0] ?? 0), pl.Y(s[1] ?? 0)]), K.blue, 2.5);
-  legend(ctx, pl.x0 + 12, pl.y0 + 12, K.blue, tr(d, 'النسبة المتحققة', 'Observed share'));
-  legend(ctx, pl.x0 + 12, pl.y0 + 28, K.red, tr(d, 'الاحتمال النظري', 'Theoretical'));
+  const mid = pl.x0 + (pl.x1 - pl.x0) / 2;
+  fitLegend(ctx, pl.x0 + 6, h - 16, K.blue, tr(d, 'النسبة المتحققة', 'Observed share'), false, pl.x0, mid - 4);
+  fitLegend(ctx, mid + 6, h - 16, K.red, tr(d, 'الاحتمال النظري', 'Theoretical'), false, mid, pl.x1);
   label(ctx, mode === 1 ? tr(d, 'رمي نرد: هل تظهر الستة؟', 'Rolling a die: does a six come up?') : tr(d, 'رمي عملة: هل تظهر الصورة؟', 'Flipping a coin: does heads come up?'), w / 2, 50, { size: 13, weight: 700, align: 'center' });
 }
 
@@ -109,7 +111,7 @@ function ndDraw(d: DrawCtx, _model: SimModel, prm: Params): void {
   card(d, tr(d, 'المنحنى الطبيعي والاحتمال', 'Normal curve and probability'));
   const q = ndParams(prm);
   const f = (x: number) => Math.exp(-0.5 * ((x - q.mu) / q.sigma) ** 2) / (q.sigma * Math.sqrt(2 * Math.PI));
-  const pl = plot(ctx, [58, 56, w - 26, h - 70], [-6, 6], [0, 1], tr(d, 'القيمة x', 'Value x'), tr(d, 'الكثافة', 'Density'));
+  const pl = plot(ctx, [58, 78, w - 26, h - 70], [-6, 6], [0, 1], tr(d, 'القيمة x', 'Value x'), tr(d, 'الكثافة', 'Density'));
   const N = 120;
   ctx.beginPath();
   ctx.moveTo(pl.X(q.lo), pl.Y(0));

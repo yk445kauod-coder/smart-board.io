@@ -1,5 +1,6 @@
+import { fitLegend, yTitle } from './layout';
 import type { Bar, DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { K, card, clamp, dot, legend, plot, ro, seg, tr } from './kit';
+import { K, card, clamp, dot, plot, ro, seg, tr } from './kit';
 import { num } from '../util';
 
 type Sample = [number, number, number];
@@ -87,11 +88,13 @@ export default {
     const t0 = Math.min(...m.hist.map((s) => s[0]));
     const tEnd = m.hist.reduce((acc, s) => Math.max(acc, s[0]), 0);
     const last = m.hist[m.hist.length - 1] ?? [0, m.R, m.F];
-    const pl = plot(ctx, [58, 56, w * 0.5 - 12, h - 70], [t0, Math.max(t0 + 10, tEnd)], [0, peak * 1.1], tr(d, 'الزمن (سنوات)', 'Time (years)'), tr(d, 'العدد', 'Count'));
+    const pl = plot(ctx, [58, 56, w * 0.5 - 12, h - 70], [t0, Math.max(t0 + 10, tEnd)], [0, peak * 1.1], tr(d, 'الزمن (سنوات)', 'Time (years)'), '');
+    yTitle(ctx, tr(d, 'العدد', 'Count'), pl.x0, pl.y0, w, { size: 12 });
     seg(ctx, m.hist.map((s) => [pl.X(s[0]), pl.Y(s[1])]), K.green, 2.5);
     seg(ctx, m.hist.map((s) => [pl.X(s[0]), pl.Y(s[2])]), K.red, 2.5);
-    legend(ctx, pl.x0 + 12, pl.y0 + 12, K.green, tr(d, 'الفرائس', 'Prey'));
-    legend(ctx, pl.x0 + 12, pl.y0 + 28, K.red, tr(d, 'المفترسات', 'Predators'));
+    const mid = pl.x0 + (pl.x1 - pl.x0) / 2;
+    fitLegend(ctx, pl.x0 + 6, h - 16, K.green, tr(d, 'الفرائس', 'Prey'), false, pl.x0, mid - 4);
+    fitLegend(ctx, mid + 6, h - 16, K.red, tr(d, 'المفترسات', 'Predators'), false, mid, pl.x1);
     const pq = plot(ctx, [w * 0.5 + 46, 56, w - 26, h - 70], [0, peak * 1.1], [0, peak * 1.1], tr(d, 'الفرائس', 'Prey'), tr(d, 'المفترسات', 'Predators'));
     seg(ctx, m.hist.map((s) => [pq.X(s[1]), pq.Y(s[2])]), K.violet, 2);
     dot(ctx, pq.X(last[1]), pq.Y(last[2]), 5, K.violet, '#ffffff');

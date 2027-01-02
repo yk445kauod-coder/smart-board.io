@@ -1,3 +1,4 @@
+import { fitLabel } from './layout';
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
 import { K, card, clamp, dot, fmt, label, legend, plot, ro, seg, strokeFn, tr } from './kit';
 import { num } from '../util';
@@ -51,7 +52,7 @@ function pfDraw(d: DrawCtx, _model: SimModel, prm: Params): void {
   const { ctx, w, h } = d;
   card(d, tr(d, 'الدوال الأساسية والتحويلات', 'Parent functions and transformations'));
   const q = pfParams(prm);
-  const pl = plot(ctx, [58, 56, w - 26, h - 70], [-8, 8], [-8, 8], 'x', 'y');
+  const pl = plot(ctx, [58, 78, w - 26, h - 70], [-8, 8], [-8, 8], 'x', 'y');
   strokeFn(ctx, pl, (x) => parentAt(q.kind, x), -8, 8, -8, 8, K.faint, 1.5, [5, 4]);
   strokeFn(ctx, pl, shiftedFn(q.kind, q.a, q.b, q.h, q.k), -8, 8, -8, 8, K.blue, 3);
   label(ctx, `g(x) = ${fmt(q.a, 1)} · f(${fmt(q.b, 1)}(x − ${fmt(q.h, 1)})) + ${fmt(q.k, 1)}`, w / 2, 50, { size: 13, weight: 700, align: 'center' });
@@ -323,7 +324,7 @@ function rsDraw(d: DrawCtx, _model: SimModel, prm: Params): void {
   let ymax = 1;
   for (let i = 0; i <= 200; i++) ymax = Math.max(ymax, rsF(q.kind, a + ((b - a) * i) / 200));
   ymax *= 1.15;
-  const pl = plot(ctx, [58, 56, w - 26, h - 70], [a - 0.3, b + 0.3], [0, ymax], tr(d, 'x', 'x'), tr(d, 'y', 'y'));
+  const pl = plot(ctx, [58, 78, w - 26, h - 70], [a - 0.3, b + 0.3], [0, ymax], tr(d, 'x', 'x'), tr(d, 'y', 'y'));
   for (let i = 0; i < q.n; i++) {
     const x0 = a + i * dx;
     const fv = rsF(q.kind, sampleAt(x0, dx, q.method));
@@ -339,7 +340,7 @@ function rsDraw(d: DrawCtx, _model: SimModel, prm: Params): void {
   }
   strokeFn(ctx, pl, (x) => rsF(q.kind, x), a, b, 0, ymax, K.red, 2.5);
   label(ctx, tr(d, `f(x) = ${RS_NAMES[q.kind] ?? ''} على [${a}, ${b}]`, `f(x) = ${RS_NAMES[q.kind] ?? ''} on [${a}, ${b}]`), w / 2, 50, { size: 13, weight: 700, align: 'center' });
-  label(ctx, tr(d, `عدد المستطيلات: ${q.n}`, `Rectangles: ${q.n}`), pl.x0 + 10, pl.y1 - 12, { size: 12, color: K.sub, align: 'left' });
+  fitLabel(ctx, tr(d, `عدد المستطيلات: ${q.n}`, `Rectangles: ${q.n}`), pl.x0, w - 8, h - 16, { size: 12, color: K.sub, align: 'left' });
 }
 
 export const riemannSums = {
@@ -480,10 +481,10 @@ function faDraw(d: DrawCtx, _model: SimModel, prm: Params): void {
   };
   const g1 = gcd(q.k1, q.n1);
   const g2 = gcd(q.k2, q.n2);
-  bar(h * 0.3, q.n1, q.k1, `${q.k1}/${q.n1}`);
-  bar(h * 0.58, q.n2, q.k2, `${q.k2}/${q.n2}`);
-  label(ctx, tr(d, `الكسر الأول بعد التبسيط: ${q.k1 / g1}/${q.n1 / g1}`, `Fraction 1 simplified: ${q.k1 / g1}/${q.n1 / g1}`), w * 0.08, h * 0.3 + 64, { size: 12, color: K.sub, align: 'left' });
-  label(ctx, tr(d, `الكسر الثاني بعد التبسيط: ${q.k2 / g2}/${q.n2 / g2}`, `Fraction 2 simplified: ${q.k2 / g2}/${q.n2 / g2}`), w * 0.08, h * 0.58 + 64, { size: 12, color: K.sub, align: 'left' });
+  bar(h * 0.24, q.n1, q.k1, `${q.k1}/${q.n1}`);
+  bar(h * 0.575, q.n2, q.k2, `${q.k2}/${q.n2}`);
+  label(ctx, tr(d, `الكسر الأول بعد التبسيط: ${q.k1 / g1}/${q.n1 / g1}`, `Fraction 1 simplified: ${q.k1 / g1}/${q.n1 / g1}`), w * 0.08, h * 0.24 + 62, { size: 12, color: K.sub, align: 'left' });
+  label(ctx, tr(d, `الكسر الثاني بعد التبسيط: ${q.k2 / g2}/${q.n2 / g2}`, `Fraction 2 simplified: ${q.k2 / g2}/${q.n2 / g2}`), w * 0.08, h * 0.575 + 62, { size: 12, color: K.sub, align: 'left' });
   const f1 = q.k1 / q.n1;
   const f2 = q.k2 / q.n2;
   const sym = f1 > f2 + 1e-9 ? '>' : f1 < f2 - 1e-9 ? '<' : '=';

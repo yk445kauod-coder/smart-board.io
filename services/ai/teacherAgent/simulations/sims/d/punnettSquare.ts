@@ -1,5 +1,6 @@
 import type { Bar, DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { K, box, card, clamp, fmt, label, legend, meter, ro, tr } from './kit';
+import { K, box, card, clamp, fmt, label, meter, ro, tr } from './kit';
+import { fitLabel, fitLegend } from './layout';
 import { flag, num, rng } from '../util';
 
 const CROSSES: [string, string][] = [
@@ -116,7 +117,7 @@ export default {
     const dihy = flag(prm, 'dihybrid', false);
     const cr = CROSSES[cross] ?? ['Aa', 'Aa'];
     const parents = dihy ? 'AaBb × AaBb' : `${cr[0]} × ${cr[1]}`;
-    label(ctx, tr(d, `الأبوان: ${parents}`, `Parents: ${parents}`), d.isAr ? w - 26 : 26, 52, { size: 13, color: K.sub, align: d.isAr ? 'right' : 'left' });
+    fitLabel(ctx, tr(d, `الأبوان: ${parents}`, `Parents: ${parents}`), 26, w - 26, 52, { size: 13, color: K.sub, align: d.isAr ? 'right' : 'left' });
     const n2 = m.g2.length;
     const n1 = m.g1.length;
     const x0 = 66;
@@ -137,12 +138,12 @@ export default {
     const px = w * 0.6;
     const exp = m.cells.filter((c) => c.dom === m.nT).length / m.cells.length;
     const obs = m.n ? m.obs / m.n : 0;
-    label(ctx, tr(d, 'كل الصفات سائدة', 'All traits dominant'), px, 96, { size: 13, weight: 700, align: d.isAr ? 'right' : 'left' });
-    label(ctx, tr(d, `المتوقع ${fmt(exp * 100, 0)}%`, `Expected ${fmt(exp * 100, 0)}%`), px, 122, { size: 12, color: K.sub, align: d.isAr ? 'right' : 'left' });
+    fitLabel(ctx, tr(d, 'كل الصفات سائدة', 'All traits dominant'), px, w - 16, 96, { size: 13, weight: 700, align: d.isAr ? 'right' : 'left' });
+    fitLabel(ctx, tr(d, `المتوقع ${fmt(exp * 100, 0)}%`, `Expected ${fmt(exp * 100, 0)}%`), px, w - 16, 122, { size: 12, color: K.sub, align: d.isAr ? 'right' : 'left' });
     meter(ctx, px, 132, w - px - 24, 14, exp, K.blue);
-    label(ctx, tr(d, `الملاحظ ${fmt(obs * 100, 0)}% (${m.n} ابن)`, `Observed ${fmt(obs * 100, 0)}% (${m.n} children)`), px, 164, { size: 12, color: K.sub, align: d.isAr ? 'right' : 'left' });
+    fitLabel(ctx, tr(d, `الملاحظ ${fmt(obs * 100, 0)}% (${m.n} ابن)`, `Observed ${fmt(obs * 100, 0)}% (${m.n} children)`), px, w - 16, 164, { size: 12, color: K.sub, align: d.isAr ? 'right' : 'left' });
     meter(ctx, px, 174, w - px - 24, 14, obs, K.violet);
-    legend(ctx, px + 6, 210, K.blue, tr(d, 'مربع أزرق غامق = كل الصفات سائدة', 'Dark blue = all traits dominant'), d.isAr);
-    legend(ctx, px + 6, 232, '#cbd5e1', tr(d, 'مربع فاتح = فيه صفة متنحية', 'Light = a recessive trait shows'), d.isAr);
+    fitLegend(ctx, d.isAr ? w - 20 : 26, 258, K.blue, tr(d, 'مربع أزرق غامق = كل الصفات سائدة', 'Dark blue = all traits dominant'), d.isAr, 26, w - 26);
+    fitLegend(ctx, d.isAr ? w - 20 : 26, 278, '#cbd5e1', tr(d, 'مربع فاتح = فيه صفة متنحية', 'Light = a recessive trait shows'), d.isAr, 26, w - 26);
   },
 } satisfies SimModule;

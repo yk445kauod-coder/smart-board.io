@@ -1,3 +1,4 @@
+import { fitLabel } from './layout';
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
 import { K, arrow, box, card, clamp, dot, fmt, label, legend, meter, ro, seg, tr } from './kit';
 import { num } from '../util';
@@ -64,7 +65,7 @@ function seDraw(d: DrawCtx, model: SimModel, prm: Params): void {
   const R = Math.min(w * 0.2, h * 0.3);
   for (const k of [-0.8, -0.4, 0, 0.4, 0.8]) seg(ctx, [[w * 0.18, cy + k * R * 1.2], [cx - R * 0.95, cy + k * R * 1.2]], K.amber, 2);
   dot(ctx, w * 0.12, cy, 16, K.amber);
-  label(ctx, tr(d, 'الشمس', 'Sun'), w * 0.12, cy + 32, { size: 12, color: K.sub, align: 'center' });
+  fitLabel(ctx, tr(d, 'الشمس', 'Sun'), w * 0.12 - 40, w * 0.12 + 40, cy + 32, { size: 12, color: K.sub, align: 'center' });
   // Earth: sunlit half on the left, night on the right.
   ctx.beginPath();
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -85,11 +86,11 @@ function seDraw(d: DrawCtx, model: SimModel, prm: Params): void {
   const px = cx + R * (Math.cos(lr) * ex + Math.sin(lr) * ux);
   const py = cy + R * (Math.cos(lr) * ey + Math.sin(lr) * uy);
   dot(ctx, px, py, 6, K.red, '#ffffff');
-  label(ctx, tr(d, `المكان (${fmt(lat, 0)}°)`, `Place (${fmt(lat, 0)}°)`), px + (px < cx ? -10 : 10), py - 10, { size: 11, weight: 700, color: K.red, align: px < cx ? 'right' : 'left' });
-  label(ctx, tr(d, 'القطب الشمالي', 'North pole'), cx + ux * R * 1.35, cy + uy * R * 1.35 - 6, { size: 11, color: K.sub, align: 'center' });
+  fitLabel(ctx, tr(d, `المكان (${fmt(lat, 0)}°)`, `Place (${fmt(lat, 0)}°)`), px < cx ? 4 : px + 10, px < cx ? px - 10 : w - 4, py - 10, { size: 11, weight: 700, color: K.red, align: px < cx ? 'right' : 'left' });
+  fitLabel(ctx, tr(d, 'القطب الشمالي', 'North pole'), cx + ux * R * 1.35 - 60, cx + ux * R * 1.35 + 60, cy + uy * R * 1.35 - 6, { size: 11, color: K.sub, align: 'center' });
   meter(ctx, w * 0.1, h - 52, w * 0.8, 12, s.hours / 24, K.amber);
-  label(ctx, tr(d, `ساعات النهار: ${fmt(s.hours, 1)}`, `Hours of daylight: ${fmt(s.hours, 1)}`), w / 2, h - 64, { size: 12, color: K.sub, align: 'center' });
-  label(ctx, tr(d, `اليوم ${Math.round(day)} من السنة. الفصل يتغير مع ميل المحور`, `Day ${Math.round(day)} of the year. The season changes with the tilt`), w / 2, h - 20, { size: 11, color: K.sub, align: 'center' });
+  fitLabel(ctx, tr(d, `ساعات النهار: ${fmt(s.hours, 1)}`, `Hours of daylight: ${fmt(s.hours, 1)}`), 8, w - 8, h - 64, { size: 12, color: K.sub, align: 'center' });
+  fitLabel(ctx, tr(d, `اليوم ${Math.round(day)} من السنة. الفصل يتغير مع ميل المحور`, `Day ${Math.round(day)} of the year. The season changes with the tilt`), 8, w - 8, h - 20, { size: 11, color: K.sub, align: 'center' });
 }
 
 export const seasons = {
