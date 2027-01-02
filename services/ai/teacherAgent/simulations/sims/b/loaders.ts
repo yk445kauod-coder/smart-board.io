@@ -1,0 +1,31 @@
+import type { SimModule } from '../../types';
+
+/** One lazy chunk per batch B simulation. Registered once in registry.ts. */
+export const LOADERS_B: Record<string, () => Promise<{ default: SimModule }>> = {
+  stringWave: () => import('./stringWave'),
+  standingWaves: () => import('./standingWaves'),
+  singleSlit: () => import('./singleSlit'),
+  doppler: () => import('./doppler'),
+  beats: () => import('./beats'),
+  fourier: () => import('./fourier'),
+  snell: () => import('./snell'),
+  mirror: () => import('./mirror'),
+  prism: () => import('./prism'),
+  malus: () => import('./malus'),
+  emSpectrum: () => import('./emSpectrum'),
+  efield: () => import('./efield'),
+  equipotential: () => import('./equipotential'),
+  capacitor: () => import('./capacitor'),
+  rcCircuit: () => import('./rcCircuit'),
+  resistorNet: () => import('./resistorNet'),
+  kirchhoff: () => import('./kirchhoff'),
+  barMagnet: () => import('./barMagnet'),
+  faraday: () => import('./faraday'),
+  generator: () => import('./generator'),
+  chargeInB: () => import('./chargeInB'),
+  photoelectric: () => import('./photoelectric'),
+  bohr: () => import('./bohr'),
+  halfLife: () => import('./halfLife'),
+  fission: () => import('./fission'),
+  rutherford: () => import('./rutherford'),
+};
