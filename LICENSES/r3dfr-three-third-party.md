@@ -1,4 +1,4 @@
-Third-party software added or used by the r3Dfr 3D look (branch r3dfr-three)
+Third-party software added or used by the r3Dfr (Realtime 3D Frame-by-Frame Rendering) 3D look (branch r3dfr-three)
 
 Added as runtime dependencies (loaded only when a board element is converted to 3D):
 - three 0.188.0 (https://github.com/mrdoob/three.js), MIT License. Includes the RoomEnvironment

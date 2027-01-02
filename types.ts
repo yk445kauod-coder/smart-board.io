@@ -135,7 +135,7 @@ export interface ElementData {
   modelLabels?: boolean;
   modelHighlight?: string;
   libraryEdits?: unknown;
-  /** r3Dfr: 3D look laid over the source element. The source element itself is never changed. */
+  /** r3Dfr (Realtime 3D Frame-by-Frame Rendering): 3D look laid over the source element. The source element itself is never changed. */
   sourceId?: string;
   r3dfr?: { points: [number, number][]; depth: number; material: string; color: string; spin: boolean };
   description?: string;

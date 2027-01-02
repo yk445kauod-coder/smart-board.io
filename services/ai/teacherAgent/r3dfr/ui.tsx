@@ -4,7 +4,7 @@ import type { ElementData } from '../../../../types';
 import { convertSelectedTo3d, flattenSelected, has3dOverlay, isConvertible, singleSelected } from './overlay';
 
 /**
- * Shell wiring for r3Dfr. The 3D button floats above the one selected element and is the only UI here:
+ * Shell wiring for r3Dfr (Realtime 3D Frame-by-Frame Rendering). The 3D button floats above the one selected element and is the only UI here:
  * <R3dfrSelectionButton /> must be rendered as a child of <ReactFlow> (Board.tsx does this). The same
  * pure functions back the Ctrl+K command (see r3dfrPaletteAction in overlay.ts). Undo needs nothing extra:
  * the board history records the node list, so one convert or one flat is one undo step.

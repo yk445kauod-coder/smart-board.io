@@ -1,5 +1,5 @@
 /**
- * r3Dfr public API: turns a board element into the spec for its 3D slab, and reads the agent's options (material,
+ * r3Dfr (Realtime 3D Frame-by-Frame Rendering) public API: turns a board element into the spec for its 3D slab, and reads the agent's options (material,
  * depth, spin) tolerant of near misses. Pure: no DOM, so it is unit-tested in Node.
  */
 import { editDistance } from '../model3d';
