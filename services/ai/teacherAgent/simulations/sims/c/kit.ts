@@ -1,5 +1,5 @@
 import type { DrawCtx } from '../../types';
-import { K, label, rr } from '../b/kit';
+import { K, clamp, label, plot, rr, type Plot } from '../b/kit';
 
 export * from '../b/kit';
 
@@ -93,4 +93,117 @@ export function jar(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.strokeStyle = K.sub;
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x, y, w, h);
+}
+
+/* ---- Text and layout helpers: measured, kept inside the card, no collisions ---- */
+
+export interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+const FONT_FAMILY = 'system-ui, Cairo, "Noto Naskh Arabic", sans-serif';
+
+/** Width in pixels of s at a given size and weight. */
+export function textWidth(ctx: CanvasRenderingContext2D, s: string, size: number, weight = 600): number {
+  ctx.font = `${weight} ${size}px ${FONT_FAMILY}`;
+  return ctx.measureText(s).width;
+}
+
+export function overlaps(a: Rect, b: Rect, gap = 3): boolean {
+  return a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.y0 < b.y1 + gap && b.y0 < a.y1 + gap;
+}
+
+export interface TextSpec {
+  size?: number;
+  weight?: number;
+  color?: string;
+  align?: 'left' | 'center' | 'right';
+  /** Widest the text may be. The font shrinks (down to minSize) to fit. */
+  maxW?: number;
+  minSize?: number;
+  /** Draw at the asked place (kept inside the card) without moving it or reserving space, e.g. text on a shape. */
+  fixed?: boolean;
+}
+
+/**
+ * Collision-free captions inside one card. Each caption is measured, shrunk to fit maxW,
+ * clamped inside the bounds, and moved up or down past anything already placed
+ * (shapes marked with reserve(), or earlier captions). misses counts captions that had
+ * no free slot, so a render can be checked for them.
+ */
+export class Layout {
+  misses = 0;
+  private taken: Rect[] = [];
+
+  constructor(readonly ctx: CanvasRenderingContext2D, readonly bounds: Rect) {}
+
+  reserve(r: Rect): void {
+    this.taken.push(r);
+  }
+
+  text(s: string, x: number, y: number, o: TextSpec = {}): Rect {
+    const ctx = this.ctx;
+    const weight = o.weight ?? 600;
+    const maxW = Math.min(o.maxW ?? Infinity, this.bounds.x1 - this.bounds.x0);
+    const minSize = o.minSize ?? 9;
+    let size = o.size ?? 13;
+    while (size > minSize && textWidth(ctx, s, size, weight) > maxW) size -= 1;
+    const tw = Math.min(textWidth(ctx, s, size, weight), maxW);
+    const th = size * 1.25;
+    const align = o.align ?? 'left';
+    const want = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
+    const left = clamp(want, this.bounds.x0, this.bounds.x1 - tw);
+    const rectAt = (cy: number): Rect => ({ x0: left, y0: cy - th / 2, x1: left + tw, y1: cy + th / 2 });
+    const fits = (r: Rect): boolean =>
+      r.y0 >= this.bounds.y0 && r.y1 <= this.bounds.y1 && !this.taken.some((t) => overlaps(t, r));
+    let cy = clamp(y, this.bounds.y0 + th / 2, this.bounds.y1 - th / 2);
+    if (!o.fixed && !fits(rectAt(cy))) {
+      let found = false;
+      for (let k = 1; !found && k <= 40; k++) {
+        const down = y + k * (th + 3);
+        const up = y - k * (th + 3);
+        if (fits(rectAt(down))) {
+          cy = down;
+          found = true;
+        } else if (fits(rectAt(up))) {
+          cy = up;
+          found = true;
+        }
+      }
+      if (!found) this.misses++;
+    }
+    const r = rectAt(cy);
+    ctx.save();
+    ctx.font = `${weight} ${size}px ${FONT_FAMILY}`;
+    ctx.fillStyle = o.color ?? K.ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(s, left, cy);
+    ctx.restore();
+    if (!o.fixed) this.taken.push(r);
+    return r;
+  }
+}
+
+/** Layout for the body of a card: below the title, inside the card edges. */
+export function cardLayout(d: DrawCtx): Layout {
+  return new Layout(d.ctx, { x0: 16, y0: 40, x1: d.w - 16, y1: d.h - 12 });
+}
+
+/** A graph box whose y-axis title is placed by the layout, so it never runs off the card. */
+export function plotIn(
+  L: Layout,
+  box: [number, number, number, number],
+  xr: [number, number],
+  yr: [number, number],
+  xl: string,
+  yl: string,
+): Plot {
+  L.text(yl, L.bounds.x0, box[1] - 18, { size: 12 });
+  const pl = plot(L.ctx, box, xr, yr, xl, '');
+  L.reserve({ x0: box[0] - 34, y0: box[1] - 4, x1: box[2] + 4, y1: box[3] + 44 });
+  return pl;
 }

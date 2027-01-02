@@ -109,9 +109,7 @@ export default {
       const ux = (B.x - A.x) / len;
       const uy = (B.y - A.y) / len;
       const half = (dEN / 3.2) * 0.35 * S;
-      const ox = 0;
-      const oy = 0;
-      arrow(ctx, X(mx) - ux * half + ox, Y(my) - uy * half + oy, X(mx) + ux * half + ox, Y(my) + uy * half + oy, K.amber, 2);
+      arrow(ctx, X(mx) - ux * half, Y(my) - uy * half, X(mx) + ux * half, Y(my) + uy * half, K.amber, 2);
     }
     for (const a of mol.atoms) atom(ctx, X(a.x), Y(a.y), 20, a.sym);
     const { net } = dipole(mol);

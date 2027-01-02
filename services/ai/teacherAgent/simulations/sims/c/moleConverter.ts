@@ -1,5 +1,5 @@
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { card, clamp, K, label, ro, pick, rr, meter } from './kit';
+import { card, cardLayout, clamp, K, ro, pick, rr, meter } from './kit';
 import { num } from '../util';
 
 const AVOGADRO = 6.022e23;
@@ -27,9 +27,9 @@ function conv(v: { sub: number; grams: number }) {
 function create(p: Params): SimModel {
   const v = read(p);
   const c = conv(v);
-  const m: SimModel = {
+  return {
     step() {
-      /* static */
+      /* static: nothing moves */
     },
     readouts() {
       return [
@@ -40,7 +40,11 @@ function create(p: Params): SimModel {
       ];
     },
   };
-  return m;
+}
+
+function gasNote(gas: boolean, ar: boolean): string {
+  if (ar) return gas ? 'غاز: 1 مول = 22.4 لتر عند الظروف القياسية' : 'المواد الصلبة والسائلة: استخدم الكتلة والمولات فقط';
+  return gas ? 'Gas: 1 mol = 22.4 L at STP' : 'Solids and liquids: use mass and moles only';
 }
 
 export default {
@@ -53,41 +57,42 @@ export default {
     const s = SUBS[v.sub] ?? SUBS[0];
     const c = conv(v);
     card(d, t('المول وعدد أفوجادرو', 'The mole and Avogadro number'));
+    const L = cardLayout(d);
     const steps = [
       { ar: 'جرام', en: 'grams', val: `${v.grams.toFixed(1)} g`, col: K.blue },
       { ar: 'مول', en: 'moles', val: `${c.moles.toFixed(3)} mol`, col: K.violet },
       { ar: 'جزيئات', en: 'particles', val: `${(c.particles / 1e23).toFixed(2)} × 10²³`, col: K.teal },
     ];
     const bw = (w - 100) / 3;
+    const boxW = bw - 24;
     steps.forEach((st, i) => {
       const x = 40 + i * bw;
-      rr(ctx, x, 70, bw - 24, 78, 12);
+      rr(ctx, x, 70, boxW, 78, 12);
       ctx.fillStyle = st.col;
       ctx.fill();
-      label(ctx, d.isAr ? st.ar : st.en, x + (bw - 24) / 2, 92, { size: 13, color: '#ffffff', align: 'center', weight: 600 });
-      label(ctx, st.val, x + (bw - 24) / 2, 120, { size: 14, color: '#ffffff', align: 'center', weight: 700 });
-      if (i < 2) label(ctx, '→', x + bw - 12, 108, { size: 20, color: K.sub, align: 'center' });
+      L.reserve({ x0: x, y0: 70, x1: x + boxW, y1: 148 });
+      L.text(d.isAr ? st.ar : st.en, x + boxW / 2, 92, { fixed: true, align: 'center', size: 13, color: '#ffffff', weight: 600, maxW: boxW - 10 });
+      L.text(st.val, x + boxW / 2, 120, { fixed: true, align: 'center', size: 14, color: '#ffffff', weight: 700, maxW: boxW - 10 });
+      if (i < 2) L.text('→', x + bw - 12, 108, { fixed: true, size: 20, color: K.sub, align: 'center' });
     });
-    label(ctx, d.isAr ? s?.ar ?? '' : s?.en ?? '', w / 2, 178, { size: 14, weight: 700, align: 'center' });
-    label(ctx, t(`الكتلة المولية ${c.M.toFixed(2)} g/mol  ·  1 مول = 6.022 × 10²³`, `Molar mass ${c.M.toFixed(2)} g/mol  ·  1 mol = 6.022 × 10²³`), w / 2, 200, { size: 12, color: K.sub, align: 'center' });
-    // Mole pile: one dot per 0.25 mol up to 40 dots, scaled to fit.
-    const dots = Math.min(200, Math.round(c.moles * 4));
+    L.text(d.isAr ? s?.ar ?? '' : s?.en ?? '', w / 2, 170, { size: 14, weight: 700, align: 'center', maxW: w - 32 });
+    L.text(t(`الكتلة المولية ${c.M.toFixed(2)} g/mol  ·  1 مول = 6.022 × 10²³`, `Molar mass ${c.M.toFixed(2)} g/mol  ·  1 mol = 6.022 × 10²³`), w / 2, 190, { size: 12, color: K.sub, align: 'center', maxW: w - 32 });
+    // Mole pile: one dot per quarter mole, 20 per row, at most 3 rows, bottom-up from a fixed baseline.
+    const dots = Math.min(60, Math.round(c.moles * 4));
     const cols = 20;
+    const base = h - 62;
     for (let i = 0; i < dots; i++) {
-      const x = 60 + (i % cols) * 18;
-      const y = h - 110 - Math.floor(i / cols) * 16;
+      const x = 40 + (i % cols) * 12;
+      const y = base - Math.floor(i / cols) * 10;
       ctx.beginPath();
-      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
       ctx.fillStyle = K.violet;
       ctx.fill();
     }
-    label(ctx, t('كل نقطة = ربع مول (تقريبا)', 'Each dot = about a quarter mole'), 60, h - 30, { size: 11, color: K.sub });
-    meter(ctx, w * 0.55, h - 60, w * 0.35, 12, Math.min(1, c.moles / 5), K.violet);
-    label(ctx, t(gasNote(s?.gas ?? false, d.isAr), gasNote(s?.gas ?? false, false)), w * 0.55, h - 36, { size: 10, color: K.sub });
+    L.reserve({ x0: 36, y0: base - 30, x1: 36 + cols * 12, y1: base + 6 });
+    L.text(t('كل نقطة = ربع مول (تقريبا)', 'Each dot = about a quarter mole'), 40, h - 28, { size: 11, color: K.sub, maxW: w * 0.5 - 20 });
+    meter(ctx, w * 0.56, h - 46, w * 0.36, 10, Math.min(1, c.moles / 5), K.violet);
+    L.reserve({ x0: w * 0.56, y0: h - 48, x1: w * 0.92, y1: h - 34 });
+    L.text(t(gasNote(s?.gas ?? false, true), gasNote(s?.gas ?? false, false)), w * 0.56, h - 26, { size: 10, color: K.sub, maxW: w * 0.36 });
   },
 } satisfies SimModule;
-
-function gasNote(gas: boolean, ar: boolean): string {
-  if (ar) return gas ? 'غاز: 1 مول = 22.4 لتر عند الظروف القياسية' : 'المواد الصلبة والسائلة: استخدم الكتلة والمولات فقط';
-  return gas ? 'Gas: 1 mol = 22.4 L at STP' : 'Solids and liquids: use mass and moles only';
-}

@@ -47,7 +47,6 @@ export default {
     card(d, t('الاتزان الكيميائي: N₂O₄ ⇌ 2NO₂', 'Chemical equilibrium: N₂O₄ ⇌ 2NO₂'));
     const a = alpha(v.P, v.T);
     const nN = Math.round((24 * (1 - a)) / (1 + a));
-    const nO = 24 - nN;
     const box = { x: w * 0.06, y: 80, w: w * 0.5, h: h - 120 };
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -61,7 +60,6 @@ export default {
       if (i < nN) dot(ctx, x, y, 7, '#64748b');
       else dot(ctx, x, y, 5, '#92400e');
     }
-    void nO;
     const rx = w * 0.62;
     label(ctx, t('N₂O₄ (عديم اللون)', 'N₂O₄ (colourless)'), rx, 110, { size: 12, color: '#475569' });
     label(ctx, t('NO₂ (بني)', 'NO₂ (brown)'), rx, 132, { size: 12, color: '#92400e' });

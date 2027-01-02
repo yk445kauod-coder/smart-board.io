@@ -61,13 +61,9 @@ export default {
     if (pr.kind === 'ionic') {
       // First half: electron moves from the metal to the non-metal. Second half: ions attract.
       const moveP = Math.min(1, phase / 0.45);
-      const sep = phase < 0.5 ? 0 : Math.min(1, (phase - 0.5) / 0.3) * 0;
-      const ex = xa + (xb - xa) * moveP * 0.5 + (phase < 0.45 ? 0 : 0);
       atom(ctx, xa, y, 34, pr.a, undefined);
       atom(ctx, xb, y, 38, pr.b, undefined);
       if (phase < 0.5) dot(ctx, xa + (xb - xa) * 0.5 * moveP - 0, y - 50 * (1 - moveP * 0.3), 7, K.blue, '#ffffff');
-      void ex;
-      void sep;
       if (phase >= 0.5) {
         // Ions: Na+ and Cl- pulled together by the attraction.
         const pull = 0.5 + 0.5 * Math.sin((phase - 0.5) * Math.PI * 2);

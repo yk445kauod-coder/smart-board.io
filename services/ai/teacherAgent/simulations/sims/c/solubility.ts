@@ -1,5 +1,5 @@
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { card, clamp, K, label, ro, pick, beaker, plot, seg, dot } from './kit';
+import { card, cardLayout, clamp, K, plotIn, ro, pick, beaker, seg, dot } from './kit';
 import { num, rng } from '../util';
 
 /** Approximate solubility curves: grams of solute per 100 g of water at each temperature (C). */
@@ -34,9 +34,9 @@ function read(p: Params) {
 function create(p: Params): SimModel {
   const v = read(p);
   const s = sol(v.salt, v.temp);
-  const m: SimModel = {
+  return {
     step() {
-      /* static */
+      /* static: nothing moves */
     },
     readouts() {
       const dissolved = Math.min(v.amount, s);
@@ -48,7 +48,6 @@ function create(p: Params): SimModel {
       ];
     },
   };
-  return m;
 }
 
 export default {
@@ -59,35 +58,40 @@ export default {
     const t = pick(d);
     const v = read(params);
     const sp = SALTS[v.salt] ?? SALTS[0];
+    const col = sp?.col ?? K.blue;
     card(d, t('الذوبان والأملاح', 'Solubility of salts'));
+    const L = cardLayout(d);
     const s = sol(v.salt, v.temp);
-    const bx = w * 0.08;
+    // Beaker on the left, with the salt name under it.
+    const bx = 34;
     const bw = w * 0.3;
     const by = 80;
-    const bh = h * 0.6;
+    const bh = h * 0.5;
     beaker(ctx, bx, by, bw, bh, 0.8, 'rgba(147,197,253,0.6)');
+    L.reserve({ x0: bx - 2, y0: by - 2, x1: bx + bw + 2, y1: by + bh + 2 });
     // Undissolved solid as grains at the bottom (shrinks as more dissolves).
-    const rest = Math.max(0, v.amount - s);
     const gr = rng(5);
+    const rest = Math.max(0, v.amount - s);
     const grains = Math.min(80, Math.round(rest * 1.5));
     for (let i = 0; i < grains; i++) {
-      dot(ctx, bx + 12 + gr() * (bw - 24), by + bh - 8 - gr() * 30, 3.5, sp?.col ?? K.blue);
+      dot(ctx, bx + 12 + gr() * (bw - 24), by + bh - 8 - gr() * 30, 3.5, col);
     }
     // Dissolved particles: dots floating in the solution.
     const dis = Math.min(v.amount, s);
     const n = Math.round(dis * 0.6);
     for (let i = 0; i < n; i++) {
-      dot(ctx, bx + 12 + gr() * (bw - 24), by + 20 + gr() * (bh - 60), 3, sp?.col ?? K.blue);
+      dot(ctx, bx + 12 + gr() * (bw - 24), by + 20 + gr() * (bh - 60), 3, col);
     }
-    label(ctx, d.isAr ? sp?.ar ?? '' : sp?.en ?? '', bx + bw / 2, h - 50, { size: 13, weight: 700, align: 'center' });
+    L.text(d.isAr ? sp?.ar ?? '' : sp?.en ?? '', bx + bw / 2, by + bh + 16, { align: 'center', weight: 700, size: 13, maxW: bw + 60 });
     // Solubility curve with the current point.
-    const pl = plot(ctx, [w * 0.52, 76, w - 28, h - 80], [0, 100], [0, 120], t('الحرارة (°C)', 'Temperature (°C)'), t('g لكل 100 g ماء', 'g per 100 g water'));
+    const pl = plotIn(L, [w * 0.52, 76, w - 28, h - 80], [0, 100], [0, 120], t('الحرارة (°C)', 'Temperature (°C)'), t('g لكل 100 g ماء', 'g per 100 g water'));
     const pts: number[][] = [];
     for (let T = 0; T <= 100; T += 4) pts.push([pl.X(T), pl.Y(Math.min(120, sol(v.salt, T)))]);
-    seg(ctx, pts, sp?.col ?? K.blue, 2.5);
+    seg(ctx, pts, col, 2.5);
     dot(ctx, pl.X(v.temp), pl.Y(Math.min(120, s)), 6, K.red, '#ffffff');
-    seg(ctx, [[pl.X(0), pl.Y(Math.min(120, v.amount))], [pl.X(100), pl.Y(Math.min(120, v.amount))]], K.faint, 1, [4, 4]);
-    label(ctx, t(`الكمية المضافة ${v.amount.toFixed(0)} g`, `Added ${v.amount.toFixed(0)} g`), pl.X(100), pl.Y(Math.min(120, v.amount)) - 10, { size: 10, color: K.sub, align: 'right' });
-    label(ctx, t('القيم تقريبية', 'Values are approximate'), w / 2, h - 16, { size: 10, color: K.sub, align: 'center' });
+    const amtY = pl.Y(Math.min(120, v.amount));
+    seg(ctx, [[pl.X(0), amtY], [pl.X(100), amtY]], K.faint, 1, [4, 4]);
+    L.text(t(`الكمية المضافة ${v.amount.toFixed(0)} g`, `Added ${v.amount.toFixed(0)} g`), pl.X(100) - 4, amtY - 9, { align: 'right', size: 10, color: K.sub, fixed: true });
+    L.text(t('القيم تقريبية', 'Values are approximate'), w / 2, h - 18, { align: 'center', size: 10, color: K.sub });
   },
 } satisfies SimModule;

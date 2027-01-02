@@ -100,6 +100,5 @@ export default {
     label(ctx, d.isAr ? el.ar : el.en, sx, 110, { size: 15, weight: 700, align });
     label(ctx, chargeTxt ? t(`أيون بشحنة ${chargeTxt}`, `Ion with charge ${chargeTxt}`) : t('ذرة متعادلة', 'Neutral atom'), sx, 132, { size: 12, color: charge === 0 ? K.green : K.amber, align });
     label(ctx, t(`بروتون ${v.p}  نيوترون ${v.n}  إلكترون ${v.e}`, `Protons ${v.p}  Neutrons ${v.n}  Electrons ${v.e}`), w / 2, h - 18, { size: 12, color: K.sub, align: 'center' });
-    void m;
   },
 } satisfies SimModule;

@@ -88,9 +88,7 @@ export default {
     if (!v.eq) return;
     const eq = v.eq;
     const names = [...eq.reac, ...eq.prod];
-    const parts = names.map((s, i) => `${i === eq.reac.length ? ' → ' : i > 0 ? ' + ' : ''}${i < eq.reac.length ? `${v.coef[i]} ${s.f}` : `${v.coef[i]} ${s.f}`}`);
     const eqText = eq.reac.map((s, i) => `${v.coef[i]}${s.f}`).join(' + ') + ' → ' + eq.prod.map((s, i) => `${v.coef[eq.reac.length + i]}${s.f}`).join(' + ');
-    void parts;
     label(ctx, t(eq.ar, eq.ar), w / 2, 60, { size: 13, color: K.sub, align: 'center' });
     label(ctx, eqText, w / 2, 90, { size: 17, weight: 700, align: 'center' });
     const { left, right } = tally(eq, v.coef);

@@ -1,5 +1,5 @@
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { card, clamp, K, label, ro, pick, dot, seg } from './kit';
+import { card, cardLayout, clamp, K, ro, pick, dot, seg } from './kit';
 import { num } from '../util';
 
 const E0 = 1.1; // Zn/Cu standard cell voltage (V)
@@ -43,6 +43,7 @@ export default {
     const t = pick(d);
     const v = read(params);
     card(d, t('الخلية الجلفانية: زنك ونحاس', 'Galvanic cell: zinc and copper'));
+    const L = cardLayout(d);
     const xZn = w * 0.25;
     const xCu = w * 0.75;
     const wireY = 66;
@@ -57,7 +58,7 @@ export default {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(xZn - 60, solTop, 120, solBot - solTop);
     ctx.strokeRect(xCu - 60, solTop, 120, solBot - solTop);
-    // Electrodes.
+    // Electrodes: zinc (anode) and copper (cathode).
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(xZn - 5, 112, 10, 130);
     ctx.fillStyle = '#b45309';
@@ -70,10 +71,11 @@ export default {
       const ph = (m.t * 0.25 + i / 6) % 1;
       dot(ctx, xZn + ph * (xCu - xZn), wireY, 4, K.amber);
     }
-    label(ctx, `E = ${cellV(v.zn, v.cu).toFixed(2)} V`, w / 2, wireY - 14, { size: 13, weight: 700, align: 'center', color: K.violet });
-    label(ctx, t('أنود: Zn → Zn²⁺ + 2e⁻', 'Anode: Zn → Zn²⁺ + 2e⁻'), xZn, solBot + 14, { size: 11, align: 'center' });
-    label(ctx, t('كاثود: Cu²⁺ + 2e⁻ → Cu', 'Cathode: Cu²⁺ + 2e⁻ → Cu'), xCu, solBot + 14, { size: 11, align: 'center' });
-    label(ctx, t(`Zn²⁺ ${v.zn.toFixed(2)} M`, `Zn²⁺ ${v.zn.toFixed(2)} M`), xZn, solTop - 12, { size: 11, color: K.sub, align: 'center' });
-    label(ctx, t(`Cu²⁺ ${v.cu.toFixed(2)} M`, `Cu²⁺ ${v.cu.toFixed(2)} M`), xCu, solTop - 12, { size: 11, color: K.sub, align: 'center' });
+    L.text(`E = ${cellV(v.zn, v.cu).toFixed(2)} V`, w / 2, wireY - 14, { align: 'center', size: 13, weight: 700, color: K.violet });
+    // Captions sit under each beaker, clear of the electrodes.
+    L.text(`Zn²⁺ ${v.zn.toFixed(2)} M`, xZn, solBot + 14, { align: 'center', size: 11, color: K.sub, maxW: 130 });
+    L.text(`Cu²⁺ ${v.cu.toFixed(2)} M`, xCu, solBot + 14, { align: 'center', size: 11, color: K.sub, maxW: 130 });
+    L.text(t('أنود: Zn → Zn²⁺ + 2e⁻', 'Anode: Zn → Zn²⁺ + 2e⁻'), xZn, solBot + 31, { align: 'center', size: 11, maxW: 140 });
+    L.text(t('كاثود: Cu²⁺ + 2e⁻ → Cu', 'Cathode: Cu²⁺ + 2e⁻ → Cu'), xCu, solBot + 31, { align: 'center', size: 11, maxW: 140 });
   },
 } satisfies SimModule;

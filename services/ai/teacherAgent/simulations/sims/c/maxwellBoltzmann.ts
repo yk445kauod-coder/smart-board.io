@@ -1,5 +1,5 @@
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { card, clamp, K, label, ro, pick, plot, seg } from './kit';
+import { card, cardLayout, clamp, K, ro, pick, plotIn, seg } from './kit';
 import { num } from '../util';
 
 const R = 8.314e-3; // kJ/(mol K)
@@ -26,7 +26,7 @@ function create(p: Params): SimModel {
   const v = read(p);
   return {
     step() {
-      /* static */
+      /* static: nothing moves */
     },
     readouts() {
       return [
@@ -46,9 +46,10 @@ export default {
     const t = pick(d);
     const v = read(params);
     card(d, t('توزيع ماكسويل-بولتزمان وطاقة التنشيط', 'Maxwell-Boltzmann and activation energy'));
+    const L = cardLayout(d);
     const f = dist(v.T);
     const peak = Math.max(...f, 1e-9);
-    const pl = plot(ctx, [56, 70, w - 26, h - 80], [0, 150], [0, 100], t('الطاقة (kJ/mol)', 'Energy (kJ/mol)'), t('نسبة الجزيئات', 'Share of molecules'));
+    const pl = plotIn(L, [56, 70, w - 26, h - 80], [0, 150], [0, 100], t('الطاقة (kJ/mol)', 'Energy (kJ/mol)'), t('نسبة الجزيئات', 'Share of molecules'));
     const yOf = (i: number) => pl.Y(Math.min(100, ((f[i] ?? 0) / peak) * 100));
     const curve: number[][] = [];
     for (let e = 0; e <= 150; e++) curve.push([pl.X(e), yOf(e)]);
@@ -64,7 +65,8 @@ export default {
     ctx.restore();
     seg(ctx, curve, K.blue, 2.5);
     seg(ctx, [[pl.X(v.Ea), pl.Y(0)], [pl.X(v.Ea), pl.Y(100)]], K.red, 1.5, [5, 4]);
-    label(ctx, `Ea = ${v.Ea.toFixed(0)} kJ/mol`, pl.X(v.Ea) + 6, pl.Y(94), { size: 12, color: K.red });
-    label(ctx, t(`T = ${v.T.toFixed(0)} K  ·  فوق Ea: ${(aboveShare(v.T, v.Ea) * 100).toFixed(1)}%`, `T = ${v.T.toFixed(0)} K  ·  above Ea: ${(aboveShare(v.T, v.Ea) * 100).toFixed(1)}%`), w / 2, h - 18, { size: 12, color: K.sub, align: 'center' });
+    L.text(`Ea = ${v.Ea.toFixed(0)} kJ/mol`, pl.X(v.Ea) + 6, pl.Y(94), { fixed: true, size: 12, color: K.red });
+    const above = (aboveShare(v.T, v.Ea) * 100).toFixed(1);
+    L.text(t(`T = ${v.T.toFixed(0)} K  ·  فوق Ea: ${above}%`, `T = ${v.T.toFixed(0)} K  ·  above Ea: ${above}%`), w / 2, h - 18, { align: 'center', size: 12, color: K.sub, maxW: w - 32 });
   },
 } satisfies SimModule;

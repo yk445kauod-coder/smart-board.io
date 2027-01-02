@@ -1,5 +1,5 @@
 import type { DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { card, clamp, K, label, ro, pick, meter } from './kit';
+import { card, cardLayout, clamp, K, ro, pick, meter } from './kit';
 import { num } from '../util';
 
 /** Indicators: colour below the low pH, colour above the high pH, and the mix in between. */
@@ -38,9 +38,9 @@ function colourAt(ind: number, pH: number): string {
 
 function create(p: Params): SimModel {
   const v = read(p);
-  const m: SimModel = {
+  return {
     step() {
-      /* static */
+      /* static: nothing moves */
     },
     readouts() {
       return [
@@ -50,7 +50,6 @@ function create(p: Params): SimModel {
       ];
     },
   };
-  return m;
 }
 
 export default {
@@ -61,41 +60,56 @@ export default {
     const t = pick(d);
     const v = read(params);
     card(d, t('معايرة حمض بقاعدة مع الكاشف', 'Acid-base titration with indicator'));
+    const L = cardLayout(d);
     const pH = pHAt(v.add);
     const cx = w * 0.5;
-    // Burette with the base level going down as it is added.
-    const bx = cx - 18;
+    L.text(t('حمض قوي (HCl) 25 mL + صودا قوية (NaOH) 0.1 M', 'Strong acid (HCl) 25 mL + strong base (NaOH) 0.1 M'), w / 2, 50, { align: 'center', size: 10, color: K.sub, maxW: w - 32 });
+    // Burette: the liquid level falls as base is added.
+    const bTop = 66;
+    const bH = 110;
+    const bx = cx - 12;
     ctx.fillStyle = K.grid;
-    ctx.fillRect(bx, 70, 36, 170);
+    ctx.fillRect(bx, bTop, 24, bH);
+    const liq = bTop + (v.add / 50) * bH;
     ctx.fillStyle = 'rgba(147,197,253,0.6)';
-    ctx.fillRect(bx + 3, 70 + (v.add / 50) * 166, 30, 170 - (v.add / 50) * 166 - 2);
+    ctx.fillRect(bx + 3, liq, 18, bTop + bH - liq - 2);
     ctx.strokeStyle = K.sub;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(bx, 70, 36, 170);
-    label(ctx, `${v.add.toFixed(1)} mL`, cx, 52, { size: 12, align: 'center', color: K.sub });
-    // Flask with the indicator colour.
-    const fx = cx - 90;
-    const fy = 250;
-    ctx.beginPath();
-    ctx.moveTo(cx - 12, 240);
-    ctx.lineTo(cx - 12, 262);
-    ctx.lineTo(fx - 12, h - 70);
-    ctx.lineTo(fx + 180 + 12, h - 70);
-    ctx.lineTo(cx + 12, 262);
-    ctx.lineTo(cx + 12, 240);
+    ctx.strokeRect(bx, bTop, 24, bH);
+    L.reserve({ x0: bx - 2, y0: bTop - 2, x1: bx + 24, y1: bTop + bH + 6 });
+    L.text(`${v.add.toFixed(1)} mL`, cx + 20, bTop + 30, { size: 12, color: K.sub, maxW: 90 });
+    // Flask: narrow neck, cone body, indicator colour inside the body.
+    const neckTop = bTop + bH + 8;
+    const bodyTop = neckTop + 16;
+    const bottom = neckTop + 62;
+    const outline = (): void => {
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, neckTop);
+      ctx.lineTo(cx - 8, bodyTop);
+      ctx.lineTo(cx - 58, bottom);
+      ctx.lineTo(cx + 58, bottom);
+      ctx.lineTo(cx + 8, bodyTop);
+      ctx.lineTo(cx + 8, neckTop);
+      ctx.closePath();
+    };
+    ctx.save();
+    outline();
     ctx.fillStyle = 'rgba(241,245,249,0.9)';
     ctx.fill();
-    ctx.save();
-    ctx.globalAlpha = 0.9;
+    ctx.clip();
     ctx.fillStyle = colourAt(v.ind, pH);
-    ctx.fillRect(fx, fy + 30, 180, h - 70 - fy - 30 - 2);
+    ctx.fillRect(cx - 60, bottom - 26, 120, 30);
     ctx.restore();
+    outline();
     ctx.strokeStyle = K.sub;
     ctx.lineWidth = 2;
     ctx.stroke();
-    label(ctx, t(`pH = ${pH.toFixed(2)}`, `pH = ${pH.toFixed(2)}`), cx, h - 52, { size: 14, weight: 700, align: 'center' });
-    meter(ctx, w * 0.2, h - 30, w * 0.6, 8, pH / 14, pH < 7 ? K.red : K.blue);
-    label(ctx, t('حمض قوي (HCl) 25 mL + صودا قوية (NaOH) 0.1 M', 'Strong acid (HCl) 25 mL + strong base (NaOH) 0.1 M'), w / 2, 100, { size: 10, color: K.sub, align: 'center' });
-    label(ctx, d.isAr ? IND[v.ind]?.ar ?? '' : IND[v.ind]?.en ?? '', w * 0.85, 120, { size: 12, weight: 700, align: 'center' });
+    L.reserve({ x0: cx - 60, y0: neckTop - 2, x1: cx + 60, y1: bottom + 2 });
+    L.text(`pH = ${pH.toFixed(2)}`, w / 2, bottom + 16, { align: 'center', size: 14, weight: 700 });
+    const indName = d.isAr ? IND[v.ind]?.ar ?? '' : IND[v.ind]?.en ?? '';
+    L.text(`${t('الكاشف', 'Indicator')}: ${indName}`, cx + 70, bodyTop + 10, { size: 12, weight: 700, maxW: w - (cx + 70) - 16 });
+    const mY = h - 22;
+    meter(ctx, w * 0.2, mY, w * 0.6, 8, pH / 14, pH < 7 ? K.red : K.blue);
+    L.reserve({ x0: w * 0.2, y0: mY - 2, x1: w * 0.8, y1: mY + 10 });
   },
 } satisfies SimModule;
