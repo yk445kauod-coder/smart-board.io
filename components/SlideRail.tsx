@@ -31,7 +31,7 @@ const SlideRail: React.FC<SlideRailProps> = ({
   const modeBtn = (m: BoardMode, icon: string, label: string) => (
     <button
       onClick={() => onSwitchMode(m)}
-      className={`mat-btn px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-all ${
+      className={`mat-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-all ${
         mode === m ? 'bg-primary text-white shadow-elev-1' : 'text-on-surface/70 hover:bg-surface-variant/70'
       }`}
     >
@@ -41,7 +41,7 @@ const SlideRail: React.FC<SlideRailProps> = ({
   );
 
   return (
-    <div className="pointer-events-auto bg-white/90 backdrop-blur rounded-full shadow-elev-2 border border-black/5 px-3 py-1.5 flex items-center gap-2">
+    <div className="pointer-events-auto max-w-full min-w-0 overflow-x-auto scroll-thin bg-white/90 backdrop-blur rounded-full shadow-elev-2 border border-black/5 px-3 py-1.5 flex items-center gap-2">
       {modeBtn('infinite', 'workspaces', isAr ? 'لانهائية' : 'Infinite')}
       {modeBtn('slides', 'view_carousel', isAr ? 'شرائح' : 'Slides')}
 

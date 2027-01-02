@@ -1,6 +1,7 @@
 import type { Env } from '../env';
 import type { AiTask, AiUsage, CompletionRequest, ProviderAdapter, ProviderCompletion } from '../../shared/ai/router';
 import { ModelRouter, ProviderError } from '../../shared/ai/router';
+import { AGENT_SYSTEM_START, PLAN_SYSTEM_START } from '../../shared/ai/teacherPrompts';
 import type { ProviderCatalogEntry, ProviderOverrides } from '../../shared/ai/provider-settings';
 import { isRetryableStatus } from '../../shared/errors';
 
@@ -97,8 +98,8 @@ function providerFailure(id: string, status: number, payload: Record<string, unk
 }
 
 const PROVIDER_TIMEOUT_MS = 20_000;
-/** Free keyless endpoints measured 23–56s on a full Arabic lesson; 20s killed them. */
-const KEYLESS_TIMEOUT_MS = 90_000;
+/** Hard cap per keyless call: the brief allows at most 45s. */
+const KEYLESS_TIMEOUT_MS = 45_000;
 
 async function providerFetch(
   id: string,
@@ -187,24 +188,14 @@ interface OpenAiAdapterConfig {
   compact?: boolean;
 }
 
-const COMPACT_LESSON_PROMPT = `أنت SmartBoard AI. أعد JSON فقط بلا أي نص خارجه.
-الشكل: {"title":"عنوان","steps":[{"title":"خطوة","say":"شرح قصير","ops":[...]}]}
-استخدم مفتاح "op" وليس type. أمثلة صحيحة حرفياً:
-{"op":"title","title":"عنوان الدرس"}
-{"op":"write","text":"نص","x":80,"y":140,"fontSize":28}
-{"op":"ellipse","x":500,"y":300,"w":220,"h":140,"color":"#0f766e"}
-{"op":"rect","x":100,"y":300,"w":260,"h":140,"color":"#0f766e"}
-{"op":"line","x1":100,"y1":200,"x2":400,"y2":200,"arrow":true}
-{"op":"path","points":[{"x":100,"y":500},{"x":160,"y":540}]}
-{"op":"sticky","text":"فكرة","x":1000,"y":140}
-{"op":"list","title":"خطوات","items":["أولاً","ثانياً","ثالثاً"]}
-{"op":"mindmap","title":"خريطة المفهوم","centerLabel":"الفكرة","nodes":[{"id":"1","label":"تعريف"},{"id":"2","label":"مثال"},{"id":"3","label":"تطبيق"}]}
-اللوحة 1600x900. اكتب 4 خطوات كحد أقصى، وفي كل خطوة 3–5 عمليات.
-في الدرس الكامل أضف خريطة ذهنية واحدة على الأقل، ورسمًا حقيقيًا واحدًا على الأقل.
-كل خطوة يجب أن تحتوي معلومة أو تعريفًا أو مثالًا أو سؤالًا محددًا، لا كلامًا عامًا.
-لا تضع نصاً فوق نص، ولا إحداثيات خارج اللوحة. اجعل say جملة أو جملتين.`;
 
-function compactLessonMessages(messages: CompletionRequest['messages']): CompletionRequest['messages'] {
+import { KEYLESS_LESSON_SYSTEM as COMPACT_LESSON_PROMPT } from '../../services/ai/omnirouter/keylessPrompt';
+
+export function compactLessonMessages(messages: CompletionRequest['messages']): CompletionRequest['messages'] {
+  // Agent turns and lesson plans carry their own schema; replacing it with the legacy ops prompt would break them.
+  const keeps = (message: CompletionRequest['messages'][number]) =>
+    message.role === 'system' && (message.content.startsWith(AGENT_SYSTEM_START) || message.content.startsWith(PLAN_SYSTEM_START));
+  if (messages.some(keeps)) return messages;
   const request = [...messages].reverse().find((message) => message.role === 'user');
   return [
     { role: 'system', content: COMPACT_LESSON_PROMPT },
@@ -394,6 +385,8 @@ function mockAdapter(): ProviderAdapter {
 
 function approved(env: Env, id: string): boolean {
   if (env.ENVIRONMENT !== 'production') return true;
+  // Keyless Pollinations is the last layer of the owner chain (AGENTS.md) and needs no secret.
+  if (id === 'pollinations' && env.POLLINATIONS_ENABLED !== '0') return true;
   const list = (env.AI_APPROVED_PROVIDERS ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   return list.includes(id);
 }
@@ -583,15 +576,17 @@ function providerSpecs(env: Env, overrides: ProviderOverrides = {}): ProviderSpe
       keyPresent: Boolean(env.OPENROUTER_API_KEY),
     }),
     spec('pollinations', {
-      label: () => 'Pollinations',
-      model: 'openai-fast',
+      label: () => 'Pollinations (keyless text API)',
+      model: env.POLLINATIONS_MODEL ?? 'openai-fast',
       baseUrl: 'https://text.pollinations.ai/openai',
       contextPolicy: 'prompt-only',
       compact: true,
+      timeoutMs: KEYLESS_TIMEOUT_MS,
+      maxTransportAttempts: 1,
       apiKey: env.POLLINATIONS_API_KEY,
-      enabled: Boolean(env.POLLINATIONS_API_KEY),
-      requiresKey: true,
-      keyPresent: Boolean(env.POLLINATIONS_API_KEY),
+      enabled: env.POLLINATIONS_ENABLED !== '0',
+      requiresKey: false,
+      keyPresent: true,
     }),
     spec('codecraft', {
       label: () => 'CodeCraft (development only)',

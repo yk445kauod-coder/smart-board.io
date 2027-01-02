@@ -31,8 +31,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ language, onStart }) => {
           backgroundSize: '26px 26px',
         }}
       />
-      <div className="absolute -top-40 -start-24 w-[32rem] h-[32rem] rounded-full bg-cyan-400/10 blur-3xl" />
-      <div className="absolute -bottom-48 -end-20 w-[34rem] h-[34rem] rounded-full bg-emerald-400/10 blur-3xl" />
+      {/* Glow blobs are clipped to the screen so they never widen the page on a phone. */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-40 -start-24 w-[32rem] h-[32rem] rounded-full bg-cyan-400/10 blur-3xl" />
+        <div className="absolute -bottom-48 -end-20 w-[34rem] h-[34rem] rounded-full bg-emerald-400/10 blur-3xl" />
+      </div>
 
       <main className="relative z-10 max-w-3xl w-full px-5 sm:px-8 py-8 text-center animate-fade-in">
         <div className="mx-auto mb-6 w-24 h-24 sm:w-28 sm:h-28 rounded-[2rem] bg-white/10 flex items-center justify-center shadow-2xl rotate-3 border border-white/20 overflow-hidden">

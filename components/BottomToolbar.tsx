@@ -105,7 +105,7 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
         <div
           role="toolbar"
           aria-label={L('شريط الأدوات', 'Toolbar')}
-          className="bg-white rounded-2xl shadow-elev-2 border border-black/5 px-2 py-1.5 flex items-center gap-0.5 flex-nowrap justify-center max-w-[calc(100vw-1rem)]"
+          className="sb-toolbar bg-white rounded-2xl shadow-elev-2 border border-black/5 px-2 py-1.5 flex items-center gap-0.5 flex-nowrap justify-start max-w-[calc(100vw-1rem)] overflow-x-auto"
         >
           {/* Drawing tools */}
           {toolBtn('pen', 'edit', L('القلم', 'Pen'))}
@@ -157,7 +157,6 @@ const BottomToolbar: React.FC<ToolbarProps> = ({
           <IconBtn label={L('السبورات', 'Boards')} icon="cloud" onClick={() => onOpenBoards?.()} />
           <IconBtn label="PDF" icon="picture_as_pdf" onClick={onTogglePdf} />
           <IconBtn label={L('المعلم الذكي', 'AI Teacher')} icon="smart_toy" onClick={onToggleChat} className="text-primary" />
-          <IconBtn label={L('المحادثة', 'Chat')} icon="edit_note" onClick={() => setComingSoon(L('المحادثة', 'Chat'))} />
           <IconBtn
             label={L(isMuted ? 'تشغيل الصوت' : 'كتم الصوت', isMuted ? 'Turn voice on' : 'Mute voice')}
             icon="volume_up" className={isMuted ? 'opacity-40' : ''}

@@ -1,11 +1,12 @@
 import {
   BoardCommand,
   BoardDoc,
-  type BoardElement,
+  BoardElement,
   type BoardSlide,
   BOARD_VERSION,
 } from './model';
 import { clampElement, nextZ, normalizeZ, translateElement } from './geometry';
+import { rebindConnectors } from './engine/connectors';
 
 export class BoardError extends Error {
   constructor(message: string) {
@@ -123,6 +124,18 @@ function applyCommandBase(doc: BoardDoc, command: BoardCommand): BoardDoc {
       }
       return normalizeZ({ ...doc, elements });
     }
+    case 'element.patch': {
+      const existing = requireElement(doc, command.id);
+      const parsed = BoardElement.safeParse({
+        ...existing,
+        ...command.patch,
+        id: existing.id,
+        kind: existing.kind,
+      });
+      if (!parsed.success) throw new BoardError(`invalid change for element ${command.id}`);
+      const next = clampElement({ ...parsed.data, z: existing.z });
+      return { ...doc, elements: doc.elements.map((e) => (e.id === command.id ? next : e)) };
+    }
     case 'board.clear':
       return { ...doc, elements: [] };
     case 'board.background':
@@ -205,7 +218,7 @@ function applyCommandBase(doc: BoardDoc, command: BoardCommand): BoardDoc {
  * produce BoardCommand values; undo/redo, autosave and replay derive from here.
  */
 export function applyCommand(doc: BoardDoc, command: BoardCommand): BoardDoc {
-  return syncActiveSlide(applyCommandBase(doc, command));
+  return syncActiveSlide(rebindConnectors(applyCommandBase(doc, command)));
 }
 
 export interface History {

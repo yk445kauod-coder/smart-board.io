@@ -1,0 +1,128 @@
+{
+  "photo-ar": {
+    "_label": "HAND-WRITTEN test replies (not model output): photosynthesis, Arabic",
+    "topic": "درس عن البناء الضوئي للصف الخامس الابتدائي",
+    "plan": {
+      "title": "البناء الضوئي",
+      "pages": [
+        { "title": "مفهوم البناء الضوئي", "points": ["تحويل ضوء الشمس إلى غذاء"] },
+        { "title": "خطوات البناء الضوئي", "points": ["الماء وثاني أكسيد الكربون والضوء"] },
+        { "title": "مثال وسؤال سريع", "points": ["اختبار الفهم"] }
+      ]
+    },
+    "pages": {
+      "1": {
+        "explanation": "Hook and concept: title, the photosynthesis scene and one definition card.",
+        "actions": [
+          { "type": "addPage", "title": "مفهوم البناء الضوئي" },
+          { "type": "card", "kind": "title", "title": "البناء الضوئي", "body": "", "region": "title" },
+          { "type": "scene", "scene": "photosynthesis", "caption": "البناء الضوئي", "region": "left" },
+          { "type": "card", "kind": "concept", "title": "التعريف", "body": "تحويل ضوء الشمس إلى غذاء كيميائي (جلوكوز) داخل الورقة.", "region": "right" }
+        ]
+      },
+      "2": {
+        "explanation": "Process: numbered steps and the equation.",
+        "actions": [
+          { "type": "addPage", "title": "خطوات البناء الضوئي" },
+          { "type": "card", "kind": "title", "title": "خطوات البناء الضوئي", "body": "", "region": "title" },
+          { "type": "infographic", "kind": "steps", "title": "من الضوء إلى الغذاء", "items": ["الكلوروفيل يمتص ضوء الشمس", "الماء يتحلل ويعطي الأكسجين", "ثاني أكسيد الكربون يدخل الورقة", "يتكون الجلوكوز ويُخزَّن"], "headers": [], "rows": [], "region": "left" },
+          { "type": "formula", "tex": "6CO_2 + 6H_2O \\rightarrow C_6H_{12}O_6 + 6O_2", "caption": "المعادلة", "region": "right" }
+        ]
+      },
+      "3": {
+        "explanation": "Example and quiz with a recap.",
+        "actions": [
+          { "type": "addPage", "title": "مثال وسؤال سريع" },
+          { "type": "card", "kind": "title", "title": "مثال وسؤال سريع", "body": "", "region": "title" },
+          { "type": "scene", "scene": "plant_cell", "caption": "الخلية النباتية", "region": "left" },
+          { "type": "quiz", "question": "ماذا يحتاج النبات ليصنع غذاءه؟", "choices": ["ضوء الشمس وثاني أكسيد الكربون والماء", "الحديد والنحاس فقط", "الأكسجين وحده"], "answer": 0, "region": "right" },
+          { "type": "card", "kind": "summary", "title": "الخلاصة", "body": "النبات يصنع غذاءه بالضوء، ويطلق الأكسجين.", "region": "below" }
+        ]
+      }
+    }
+  },
+  "newton-en": {
+    "_label": "HAND-WRITTEN test replies (not model output): Newton's laws, English",
+    "topic": "Newton's laws of motion for grade 8",
+    "plan": {
+      "title": "Newton's laws",
+      "pages": [
+        { "title": "Newton's first law", "points": ["Motion changes only with a net force"] },
+        { "title": "Force, mass and acceleration", "points": ["F = m a"] },
+        { "title": "Worked example and quiz", "points": ["Apply F = m a"] }
+      ]
+    },
+    "pages": {
+      "1": {
+        "explanation": "Hook and concept: title, the forces scene and one definition card.",
+        "actions": [
+          { "type": "addPage", "title": "Newton's first law" },
+          { "type": "card", "kind": "title", "title": "Newton's laws of motion", "body": "", "region": "title" },
+          { "type": "scene", "scene": "forces", "params": { "force": 6 }, "caption": "Applied force", "region": "left" },
+          { "type": "card", "kind": "concept", "title": "First law", "body": "An object keeps its motion unless a net force changes it.", "region": "right" }
+        ]
+      },
+      "2": {
+        "explanation": "Process: the three laws as steps and the equation.",
+        "actions": [
+          { "type": "addPage", "title": "Force, mass and acceleration" },
+          { "type": "card", "kind": "title", "title": "Force, mass and acceleration", "body": "", "region": "title" },
+          { "type": "infographic", "kind": "steps", "title": "Three laws", "items": ["1st: rest or steady motion stays", "2nd: F = m × a", "3rd: every action has an equal reaction"], "headers": [], "rows": [], "region": "left" },
+          { "type": "formula", "tex": "F = m \\times a", "caption": "Newton's second law", "region": "right" }
+        ]
+      },
+      "3": {
+        "explanation": "Worked example, quiz and recap.",
+        "actions": [
+          { "type": "addPage", "title": "Worked example and quiz" },
+          { "type": "card", "kind": "title", "title": "Worked example", "body": "", "region": "title" },
+          { "type": "solve", "title": "Example", "steps": ["m = 4 kg", "a = 3 m/s²", "F = m × a = 4 × 3 = 12 N"], "notes": ["The unit of force is the newton (N)"], "region": "left" },
+          { "type": "quiz", "question": "A 2 kg cart accelerates at 5 m/s². What is the net force?", "choices": ["10 N", "2.5 N", "7 N"], "answer": 0, "region": "right" },
+          { "type": "card", "kind": "summary", "title": "Recap", "body": "Net force changes motion: F = m × a.", "region": "below" }
+        ]
+      }
+    }
+  },
+  "fractions-ar": {
+    "_label": "HAND-WRITTEN test replies (not model output): fractions, Arabic",
+    "topic": "درس عن الكسور للصف الثالث الابتدائي",
+    "plan": {
+      "title": "الكسور",
+      "pages": [
+        { "title": "مفهوم الكسر", "points": ["الكسر جزء من كل"] },
+        { "title": "قراءة الكسر وكتابته", "points": ["البسط والمقام"] },
+        { "title": "سؤال سريع", "points": ["اختبار الفهم"] }
+      ]
+    },
+    "pages": {
+      "1": {
+        "explanation": "Hook and concept: title, the fraction scene and one definition card.",
+        "actions": [
+          { "type": "addPage", "title": "مفهوم الكسر" },
+          { "type": "card", "kind": "title", "title": "الكسور", "body": "", "region": "title" },
+          { "type": "scene", "scene": "fractions", "params": { "numerator": 3, "denominator": 4 }, "caption": "الكسر 3/4", "region": "left" },
+          { "type": "card", "kind": "concept", "title": "التعريف", "body": "الكسر جزء من كل صحيح مقسوم إلى أجزاء متساوية.", "region": "right" }
+        ]
+      },
+      "2": {
+        "explanation": "Process: steps for reading a fraction, a fraction bar and the written form.",
+        "actions": [
+          { "type": "addPage", "title": "قراءة الكسر وكتابته" },
+          { "type": "card", "kind": "title", "title": "قراءة الكسر وكتابته", "body": "", "region": "title" },
+          { "type": "infographic", "kind": "steps", "title": "خطوات كتابة الكسر", "items": ["اقسم الكل إلى أجزاء متساوية", "لوّن عدد الأجزاء المطلوبة", "البسط فوق المقام"], "headers": [], "rows": [], "region": "left" },
+          { "type": "fraction", "num": 1, "den": 2, "style": "bar", "title": "نصف الشيء", "region": "right" },
+          { "type": "formula", "tex": "\\frac{3}{4}", "caption": "ثلاثة أرباع", "region": "below" }
+        ]
+      },
+      "3": {
+        "explanation": "Quiz and recap.",
+        "actions": [
+          { "type": "addPage", "title": "سؤال سريع" },
+          { "type": "card", "kind": "title", "title": "سؤال سريع", "body": "", "region": "title" },
+          { "type": "quiz", "question": "أي الكسور يساوي نصفاً؟", "choices": ["2/4", "1/3", "3/4"], "answer": 0, "region": "center" },
+          { "type": "card", "kind": "summary", "title": "الخلاصة", "body": "البسط عدد الأجزاء المظللة، والمقام عدد الأجزاء المتساوية.", "region": "below" }
+        ]
+      }
+    }
+  }
+}

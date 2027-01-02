@@ -57,9 +57,11 @@ export interface TeacherPersona {
   subject: string;
   personality: string;
   voice: 'male' | 'female';
-  ttsMode?: 'gemini' | 'browser' | 'off';
+  ttsMode?: 'gemini' | 'off';
   mode?: TeachingMode;
   topic?: string;
+  /** Cursor swarm effect for AI Teacher edits. Undefined or true means on; manual drawing never uses it. */
+  swarmEffect?: boolean;
 }
 
 export const aiLangOf = (s: Pick<TeacherPersona, 'language' | 'aiLanguage'>): Language =>
@@ -114,7 +116,10 @@ export type ElementType =
   | 'timeline'
   | 'sticky'
   | 'atlas'
-  | 'periodic';
+  | 'periodic'
+  | 'simulation'
+  | 'model3d'
+  | 'r3dfr';
 
 // React Flow Data Interface
 export interface ElementData {
@@ -124,6 +129,15 @@ export interface ElementData {
   items?: string[];
   title?: string;
   url?: string;
+  /** Pseudo-3D model: model id, optional clip, label and highlight settings. */
+  modelId?: string;
+  modelClip?: string;
+  modelLabels?: boolean;
+  modelHighlight?: string;
+  libraryEdits?: unknown;
+  /** r3Dfr (Realtime 3D Frame-by-Frame Rendering): 3D look laid over the source element. The source element itself is never changed. */
+  sourceId?: string;
+  r3dfr?: { points: [number, number][]; depth: number; material: string; color: string; spin: boolean };
   description?: string;
   text?: string;
   shapeType?: 'rectangle' | 'circle' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon';
@@ -133,6 +147,10 @@ export interface ElementData {
   color?: string;
   borderColor?: string;
   rotation?: number;
+  simId?: string;
+  simParams?: Record<string, number | boolean>;
+  simAutoplay?: boolean;
+  simIsAr?: boolean;
   width?: number;
   height?: number;
 
@@ -172,6 +190,11 @@ export interface ElementData {
 
   // For arrow/labeled nodes
   label?: string;
+
+  // Lesson design fields (AI Teacher): corner radius, soft shadow, frameless picture or icon
+  radius?: number;
+  shadow?: boolean;
+  bare?: boolean;
 
   // For atlas/periodic nodes
   regionId?: string;

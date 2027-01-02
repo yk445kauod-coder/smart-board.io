@@ -1,0 +1,30 @@
+import type { SimModule } from '../../types';
+
+/** Lazy loaders for batch C. Each simulation is its own chunk. */
+export const LOADERS_C: Record<string, () => Promise<{ default: SimModule }>> = {
+  atomBuilder: () => import('./atomBuilder'),
+  isotopes: () => import('./isotopes'),
+  periodicTrends: () => import('./periodicTrends'),
+  electronConfig: () => import('./electronConfig'),
+  vseprShapes: () => import('./vseprShapes'),
+  polarity: () => import('./polarity'),
+  ionicCovalent: () => import('./ionicCovalent'),
+  balanceEquations: () => import('./balanceEquations'),
+  limitingReagent: () => import('./limitingReagent'),
+  moleConverter: () => import('./moleConverter'),
+  molarity: () => import('./molarity'),
+  solubility: () => import('./solubility'),
+  titrationIndicator: () => import('./titrationIndicator'),
+  bufferSolution: () => import('./bufferSolution'),
+  maxwellBoltzmann: () => import('./maxwellBoltzmann'),
+  energyProfile: () => import('./energyProfile'),
+  chemEquilibrium: () => import('./chemEquilibrium'),
+  gasParticles: () => import('./gasParticles'),
+  graham: () => import('./graham'),
+  phaseDiagram: () => import('./phaseDiagram'),
+  galvanicCell: () => import('./galvanicCell'),
+  electrolysis: () => import('./electrolysis'),
+  organicBuilder: () => import('./organicBuilder'),
+  polymerization: () => import('./polymerization'),
+  densityBlock: () => import('./densityBlock'),
+};
