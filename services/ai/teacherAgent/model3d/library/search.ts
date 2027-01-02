@@ -116,6 +116,22 @@ function eduAsLibrary(m: EduModel): LibraryModel {
   };
 }
 
+/** A whole-phrase hit (a full keyword or name) outranks any mix of single-word hits. */
+const WHOLE_BONUS = 10;
+/** The default pick for a broad word: "atom" opens with hydrogen, "planet" with the solar system. */
+const GENERIC_BONUS = 20;
+const GENERIC_DEFAULT = new Map<string, string>(
+  Object.entries({
+    atom: 'atom.H', ذرة: 'atom.H', الذرة: 'atom.H',
+    planet: 'solar.system', planets: 'solar.system', كوكب: 'solar.system', الكوكب: 'solar.system', كواكب: 'solar.system', الكواكب: 'solar.system',
+  }).map(([k, v]): [string, string] => [foldArabic(k), v]),
+);
+
+/** Folded whole keywords and names of an education model, for exact-phrase matching. */
+function wholeNames(m: EduModel): Set<string> {
+  return new Set([...m.kw.en, ...m.kw.ar, m.en, m.ar].map((s) => foldArabic(s).replace(/\s+/g, ' ').trim()));
+}
+
 /**
  * Education models first (they are drawn from code, so always available), then the
  * library. Library entries in category misc are left out unless includeMisc is true.
@@ -135,12 +151,14 @@ export function searchModels(query: string, limit = 5, includeMisc = false): Mod
     return total;
   };
   const byScore = (a: ModelHit, b: ModelHit): number => b.score - a.score || a.model.id.localeCompare(b.model.id);
+  const phrase = foldArabic(query.slice(0, 80)).replace(/\s+/g, ' ').trim();
   const edu: ModelHit[] = [];
   for (const m of EDU_MODELS) {
-    const score = scoreOf([...m.kw.en, ...m.kw.ar].flatMap(tokens), tokens(`${m.en} ${m.ar}`), tokens(m.group));
-    const q = foldArabic(query.slice(0, 80).toLowerCase()).trim();
-    const nameHit = q.length > 0 && foldArabic(`${m.en} ${m.ar}`.toLowerCase()).includes(q) ? 1 : 0;
-    if (score > 0) edu.push({ model: eduAsLibrary(m), score: score + nameHit, kind: 'education' });
+    const tokenTotal = scoreOf([...m.kw.en, ...m.kw.ar].flatMap(tokens), tokens(`${m.en} ${m.ar}`), tokens(m.group));
+    if (tokenTotal <= 0) continue;
+    const whole = wholeNames(m).has(phrase) ? WHOLE_BONUS : 0;
+    const generic = GENERIC_DEFAULT.get(phrase) === m.id ? GENERIC_BONUS : 0;
+    edu.push({ model: eduAsLibrary(m), score: tokenTotal + whole + generic, kind: 'education' });
   }
   const lib: ModelHit[] = [];
   for (const model of LIBRARY) {

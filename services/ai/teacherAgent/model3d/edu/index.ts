@@ -8,6 +8,7 @@ import { BASIC_SHAPES, SOLID_MODELS } from './geometry';
 import { MOLECULE_MODELS } from './molecules';
 import { SPACE_MODELS } from './space';
 import { MORE_MODELS } from './more';
+import { HEART_MODEL } from './heart';
 
 export type { EduModel, EduGroup } from './kit';
 
@@ -17,6 +18,7 @@ export const EDU_MODELS: EduModel[] = [
   ...ATOM_MODELS,
   ...MOLECULE_MODELS,
   DNA_MODEL,
+  HEART_MODEL,
   ANIMAL_CELL,
   PLANT_CELL,
   ...SPACE_MODELS,
