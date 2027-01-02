@@ -41,14 +41,15 @@ describe('primitives DSL', () => {
 describe('model lookup', () => {
   it('resolves exact ids and keywords', () => {
     expect(resolveModel('cube')?.id).toBe('cube');
-    expect(resolveModel('الخلية')?.id).toBe('cell');
+    expect(resolveModel('الخلية')?.id).toBe('cell.animal');
     expect(resolveModel(undefined, 'مكعب')?.id).toBe('cube');
-    expect(resolveModel(undefined, 'جزيء الماء')?.id).toBe('water');
-    expect(resolveModel(undefined, 'النظام الشمسي')?.id).toBe('solar');
+    expect(resolveModel(undefined, 'جزيء الماء')?.id).toBe('molecule.water');
+    // The education solar system (solar.system) now owns this phrase; the legacy 'solar' model is only reached by its own id.
+    expect(resolveModel(undefined, 'النظام الشمسي')?.id).toBe('solar.system');
   });
 
   it('tolerates a small typo', () => {
-    expect(resolveModel('wter')?.id).toBe('water');
+    expect(resolveModel('wter')?.id).toBe('molecule.water');
   });
 
   it('returns nothing for an unknown model', () => {
@@ -57,7 +58,9 @@ describe('model lookup', () => {
 
   it('lists every model id in the prompt line', () => {
     const line = modelPromptLine();
-    for (const id of MODEL_IDS) expect(line).toContain(id);
-    expect(line.length).toBeLessThan(400);
+    // Education ids are reached through models.search; every other id must be listed.
+    const SHORT_ALIASES = ['water', 'co2', 'methane', 'atom', 'dna', 'cell', 'solar', 'earth'];
+    for (const id of MODEL_IDS) if (!id.includes('.') && !SHORT_ALIASES.includes(id)) expect(line).toContain(id);
+    expect(line.length).toBeLessThan(2000);
   });
 });

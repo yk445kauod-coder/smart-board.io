@@ -3,6 +3,7 @@
  * engine works offline. Animation clips use integer angular speeds, so the last
  * frame joins the first frame without a jump.
  */
+import { EDU_MODELS } from './edu/index';
 import {
   IDENTITY,
   Mat4,
@@ -551,6 +552,7 @@ export const MODELS: ModelDef[] = [
   houseModel(),
   pendulumModel(),
   gearModel(),
+  ...EDU_MODELS,
 ];
 
 /**

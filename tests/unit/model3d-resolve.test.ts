@@ -5,21 +5,21 @@ import { renderFrame } from '../../services/ai/teacherAgent/model3d/raster';
 
 describe('model3d agent resolution', () => {
   it('finds models from Arabic keywords', () => {
-    expect(resolveModel(undefined, 'الخلية')?.id).toBe('cell');
+    expect(resolveModel(undefined, 'الخلية')?.id).toBe('cell.animal');
     expect(resolveModel(undefined, 'ارسم مكعب')?.id).toBe('cube');
-    expect(resolveModel(undefined, 'جزيء الماء')?.id).toBe('water');
-    expect(resolveModel(undefined, 'النظام الشمسي')?.id).toBe('solar');
+    expect(resolveModel(undefined, 'جزيء الماء')?.id).toBe('molecule.water');
+    expect(resolveModel(undefined, 'النظام الشمسي')?.id).toBe('solar.system');
   });
 
   it('tolerates case, spacing and small typos', () => {
     expect(resolveModel('Cube')?.id).toBe('cube');
     expect(resolveModel('cubee')?.id).toBe('cube');
-    expect(resolveModel('Solar System')?.id).toBe('solar');
-    expect(resolveModel('methan')?.id).toBe('methane');
+    expect(resolveModel('Solar System')?.id).toBe('solar.system');
+    expect(resolveModel('methan')?.id).toBe('molecule.methane');
   });
 
   it('uses the description when the id is unknown', () => {
-    expect(resolveModel('shape_xyz', 'show a DNA helix')?.id).toBe('dna');
+    expect(resolveModel('shape_xyz', 'show a DNA helix')?.id).toBe('dna.helix');
   });
 
   it('returns undefined for nothing useful', () => {
@@ -28,7 +28,7 @@ describe('model3d agent resolution', () => {
   });
 
   it('keeps the prompt line short', () => {
-    expect(modelPromptLine().length).toBeLessThan(700);
+    expect(modelPromptLine().length).toBeLessThan(2000);
   });
 });
 

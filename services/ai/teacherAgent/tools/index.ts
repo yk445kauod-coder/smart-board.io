@@ -8,6 +8,7 @@ import { AgentAction } from '../schema';
 import { ToolRegistry, stageAction, type JsonSchema, type McpTool } from './registry';
 import { readTools } from './readTools';
 import { modelTools } from './modelTools';
+import { libraryTools } from './libraryTools';
 
 export const convertTool: McpTool = {
   name: 'board.convert_to_3d',
@@ -50,6 +51,6 @@ let cached: ToolRegistry | null = null;
 
 /** The one registry the agent uses. */
 export function agentRegistry(): ToolRegistry {
-  if (!cached) cached = new ToolRegistry([...readTools, ...modelTools, convertTool, ...actionTools()]);
+  if (!cached) cached = new ToolRegistry([...readTools, ...modelTools, ...libraryTools, convertTool, ...actionTools()]);
   return cached;
 }
