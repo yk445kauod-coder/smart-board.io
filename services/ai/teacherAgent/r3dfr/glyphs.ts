@@ -1,5 +1,5 @@
 /**
- * Glyph outlines for r3Dfr text. The browser shapes the text when it draws it on a 2D canvas (Arabic joining, marks
+ * Glyph outlines for r3Dfr (Realtime 3D Frame-by-Frame Rendering) text. The browser shapes the text when it draws it on a 2D canvas (Arabic joining, marks
  * and right-to-left order come from the browser's own text engine). The filled pixels are then traced into closed
  * loops, simplified, and grouped into outer outlines with the holes inside them (the counter of an "o", say).
  * No font parser and no new dependency. Pure apart from the canvas drawing, so the tracing is unit-tested in node.

@@ -1,5 +1,5 @@
 /**
- * Loads r3Dfr atlases: memory LRU, then IndexedDB, then a worker (or the main thread in slices when workers are
+ * Loads r3Dfr (Realtime 3D Frame-by-Frame Rendering) atlases: memory LRU, then IndexedDB, then a worker (or the main thread in slices when workers are
  * missing). One render runs at a time so several elements on the board do not fight for the CPU.
  */
 import { ByteLru, pruneOrder } from '../model3d/cache';

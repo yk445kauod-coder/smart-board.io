@@ -1,5 +1,5 @@
 /**
- * r3Dfr frames: builds the lit slab for an element and renders the turntable frames with the shared software
+ * r3Dfr (Realtime 3D Frame-by-Frame Rendering) frames: builds the lit slab for an element and renders the turntable frames with the shared software
  * rasteriser. Pure, so the worker, the main-thread fallback and the tests all use the same code.
  */
 import { IDENTITY, hexToRgb } from '../model3d/geom';

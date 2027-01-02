@@ -1,5 +1,5 @@
 /**
- * Cache keys for r3Dfr atlases. The key is a content hash of the outline, depth, material and colour, plus the
+ * Cache keys for r3Dfr (Realtime 3D Frame-by-Frame Rendering) atlases. The key is a content hash of the outline, depth, material and colour, plus the
  * device tier, so the same element never renders twice. Bump R3DFR_ENGINE when the renderer or mesh changes.
  */
 import type { Pt } from './mesh';
