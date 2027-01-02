@@ -547,8 +547,11 @@ export function applyAgentActions(
     const captionH = caption ? 48 : 0;
     // A scene is drawn in its own 800 x 500 units, so its labels scale with the box. Never shrink the box below
     // the full size (labels would fall under 18 px); enlarge it when the request asks for more room instead.
+    // On the narrow phone page a scene takes the whole column width, so it stays within a phone screen.
+    const narrow = isNarrowBoard();
+    const column = slideSize().w - 2 * slideMargin();
     const want = Math.max(request.w ?? SCENE_W, (request.h ?? SCENE_H) * (SCENE_W / SCENE_H));
-    const scale = Math.max(1, want / SCENE_W);
+    const scale = narrow ? column / SCENE_W : Math.max(1, want / SCENE_W);
     const w = Math.round(SCENE_W * scale);
     const h = Math.round(SCENE_H * scale);
     // Two scenes side by side need a 10% step down (labels scale with the box, 0.9 keeps them near 25 units).
