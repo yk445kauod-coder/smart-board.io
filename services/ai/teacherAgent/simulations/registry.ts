@@ -1,5 +1,9 @@
 import type { Params, SimMeta, SimModule } from './types';
-import { SIM_META } from './sims/meta';
+import { SIM_META as SIM_META_A } from './sims/meta';
+import { META_B } from './metaB';
+import { LOADERS_B } from './sims/b/loaders';
+
+const SIM_META: SimMeta[] = [...SIM_META_A, ...META_B];
 import { normalizeDigits, normalizeKey, sanitizeParams, type SanitizeReport } from './core/params';
 
 /**
@@ -26,6 +30,7 @@ const LOADERS: Record<string, () => Promise<{ default: SimModule }>> = {
   states: () => import('./sims/states'),
   ph: () => import('./sims/ph'),
   reactionRates: () => import('./sims/reactionRates'),
+  ...LOADERS_B,
 };
 
 /** Names a model or a member might use instead of the exact id. Keys are normalised. */
