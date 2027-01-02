@@ -1,6 +1,5 @@
 /**
- * Second batch of educational models: more molecules, crystal lattices, a virus, a bacterium,
- * a neuron, blood cells, an Earth cut-away, a flower, a simple circuit, a magnet with its field
+ * Second batch of educational models: more molecules, crystal lattices, a virus, blood cells, an Earth cut-away, a flower, a magnet with its field
  * and a prism. Generated from code like the rest of the kit, with named parts.
  * These are teaching pictures: sizes and angles are close to real, not exact.
  */
@@ -141,7 +140,7 @@ function graphiteSites(): Site[] {
   return out;
 }
 
-// ---------- virus, bacterium, neuron ----------
+// ---------- virus ----------
 
 function virus(): SceneBuilder {
   const b = new SceneBuilder();
@@ -154,61 +153,6 @@ function virus(): SceneBuilder {
     const d: Vec3 = [Math.cos(th) * rr, y, Math.sin(th) * rr];
     stick(b, 'spikes', '#f97316', scale3(d, 0.95), scale3(d, 1.5), 0.05);
     ball(b, 'spike_tips', '#fde68a', scale3(d, 1.6), 0.1);
-  }
-  return b;
-}
-
-function bacterium(): SceneBuilder {
-  const b = new SceneBuilder();
-  ellipsoid(b, 'cell_wall', '#86efac', [0, 0, 0], [1.0, 0.42, 0.42]);
-  const fl: Vec3[] = [];
-  for (let k = 0; k <= 60; k++) {
-    const t = k / 60;
-    const a = t * TAU * 4;
-    fl.push([1.0 + t * 2.6, 0.16 * Math.cos(a), 0.16 * Math.sin(a)]);
-  }
-  for (let k = 0; k < fl.length - 1; k++) stick(b, 'flagellum', '#fde047', fl[k] as Vec3, fl[k + 1] as Vec3, 0.03);
-  for (let k = 0; k < 14; k++) {
-    const x = -0.7 + (1.4 * k) / 13;
-    const a = k * 2.4;
-    const rad = 0.42 * Math.sqrt(1 - x * x);
-    stick(b, 'pili', '#e2e8f0', [x, rad * Math.cos(a), rad * Math.sin(a)], [x, (rad + 0.35) * Math.cos(a), (rad + 0.35) * Math.sin(a)], 0.02);
-  }
-  return b;
-}
-
-function neuron(): SceneBuilder {
-  const b = new SceneBuilder();
-  ball(b, 'cell_body', '#a78bfa', [0, 0, 0], 0.5);
-  const roots: Vec3[] = [
-    [-1, 0.6, 0],
-    [-1, -0.6, 0],
-    [-0.3, 1, 0.3],
-    [-0.4, -1, -0.2],
-    [-1, 0, 0.5],
-    [0.3, 0.9, -0.3],
-    [0.2, -0.9, 0.4],
-  ];
-  for (const r of roots) {
-    const d = norm3(r);
-    const p1 = scale3(d, 1.4);
-    stick(b, 'dendrites', '#c4b5fd', scale3(d, 0.5), p1, 0.07);
-    for (const sgn of [1, -1]) {
-      const d2 = norm3(applyDir(rotZ(sgn * 0.6), d[0], d[1], d[2]));
-      stick(b, 'dendrites', '#c4b5fd', p1, add3(p1, scale3(d2, 0.8)), 0.05);
-    }
-  }
-  stick(b, 'axon', '#fbbf24', [0.5, 0, 0], [3.6, 0, 0], 0.05);
-  for (let x = 0.9; x + 0.5 <= 3.2; x += 0.6) stick(b, 'myelin_sheath', '#e5e7eb', [x, 0, 0], [x + 0.46, 0, 0], 0.15);
-  const ends: Vec3[] = [
-    [3.95, 0.35, 0],
-    [3.95, -0.35, 0],
-    [3.95, 0, 0.35],
-    [3.95, 0, -0.35],
-  ];
-  for (const e of ends) {
-    stick(b, 'axon_terminals', '#fb7185', [3.6, 0, 0], e, 0.04);
-    ball(b, 'axon_terminals', '#fb7185', e, 0.1);
   }
   return b;
 }
@@ -247,7 +191,7 @@ function bloodCells(): SceneBuilder {
   return b;
 }
 
-// ---------- Earth cut-away, flower, circuit, magnet, prism ----------
+// ---------- Earth cut-away, flower, magnet, prism ----------
 
 function earthLayers(): SceneBuilder {
   const b = new SceneBuilder();
@@ -281,24 +225,6 @@ function flower(): SceneBuilder {
   ellipsoid(b, 'pistil', '#86efac', [0, 0.12, 0], [0.16, 0.16, 0.16]);
   stick(b, 'pistil', '#86efac', [0, 0.2, 0], [0, 1.05, 0], 0.04);
   ball(b, 'pistil', '#fde047', [0, 1.12, 0], 0.1);
-  return b;
-}
-
-function circuit(): SceneBuilder {
-  const b = new SceneBuilder();
-  const W = '#b45309';
-  stick(b, 'battery', '#64748b', [-2, -0.45, 0], [-2, 0.45, 0], 0.28);
-  stick(b, 'battery', '#facc15', [-2, 0.45, 0], [-2, 0.62, 0], 0.1);
-  stick(b, 'battery', '#facc15', [-2, -0.62, 0], [-2, -0.45, 0], 0.1);
-  stick(b, 'wires', W, [-2, 0.62, 0], [2, 0.62, 0], 0.05);
-  stick(b, 'wires', W, [2, 0.62, 0], [2, 0.32, 0], 0.05);
-  stick(b, 'wires', W, [2, 0, 0], [2, -0.62, 0], 0.05);
-  stick(b, 'wires', W, [2, -0.62, 0], [0.32, -0.62, 0], 0.05);
-  stick(b, 'wires', W, [-0.32, -0.62, 0], [-2, -0.62, 0], 0.05);
-  stick(b, 'switch', '#334155', [2, 0.32, 0], [1.6, 0.62, 0], 0.03);
-  ball(b, 'switch', '#334155', [2, 0.32, 0], 0.06);
-  ball(b, 'switch', '#facc15', [2, 0, 0], 0.06);
-  ball(b, 'bulb', '#fde047', [0, -0.62, 0], 0.32, false, true);
   return b;
 }
 
@@ -428,18 +354,6 @@ export const MORE_MODELS: EduModel[] = (() => {
       { en: ['virus', 'spike', 'corona', 'capsid', 'infection'], ar: ['فيروس', 'فيروسات', 'كورونا', 'بروتينات الشوك', 'عدوى'] },
       [{ id: 'envelope', ar: 'الغلاف الخارجي', en: 'envelope' }, { id: 'spikes', ar: 'بروتينات الشوك', en: 'spikes' }, { id: 'spike_tips', ar: 'أطراف الشوك', en: 'spike tips' }],
       virus),
-    model('bacterium.rod', 'بكتيريا عصوية', 'rod-shaped bacterium', 'biology',
-      { en: ['bacterium', 'bacteria', 'cell wall', 'flagellum', 'microbe'], ar: ['بكتيريا', 'البكتيريا', 'بكتيرية', 'جدار الخلية', 'سوط', 'ميكروب'] },
-      [{ id: 'cell_wall', ar: 'جسم الخلية وجدارها', en: 'cell body and wall' }, { id: 'flagellum', ar: 'السوط', en: 'flagellum' }, { id: 'pili', ar: 'الأهداب القصيرة', en: 'pili' }],
-      bacterium),
-    model('neuron.cell', 'الخلية العصبية', 'neuron', 'biology',
-      { en: ['neuron', 'nerve cell', 'axon', 'dendrites', 'myelin'], ar: ['عصبون', 'الخلية العصبية', 'خلية عصبية', 'العصبون', 'محور عصبي', 'تغصنات'] },
-      [
-        { id: 'cell_body', ar: 'جسم الخلية', en: 'cell body' }, { id: 'dendrites', ar: 'التغصنات (المستقبلات)', en: 'dendrites' },
-        { id: 'axon', ar: 'المحور العصبي', en: 'axon' }, { id: 'myelin_sheath', ar: 'غمد النخاعين', en: 'myelin sheath' },
-        { id: 'axon_terminals', ar: 'النهايات العصبية', en: 'axon terminals' },
-      ],
-      neuron),
     model('blood.cells', 'خلايا الدم (الحمراء والبيضاء والصفائح)', 'blood cells', 'biology',
       { en: ['blood', 'blood cells', 'red blood cell', 'white blood cell', 'platelets'], ar: ['الدم', 'كرات الدم', 'خلايا الدم', 'كرية الدم', 'كرات الدم الحمراء', 'كرات الدم البيضاء', 'الصفائح الدموية'] },
       [
@@ -463,13 +377,6 @@ export const MORE_MODELS: EduModel[] = (() => {
         { id: 'pistil', ar: 'المتاع (المدقة)', en: 'pistil' },
       ],
       flower),
-    model('circuit.simple', 'دائرة كهربية بسيطة', 'simple electric circuit', 'physics',
-      { en: ['circuit', 'electric circuit', 'battery', 'bulb', 'switch', 'electricity'], ar: ['دائرة كهربية', 'دائرة كهربائية', 'الدائرة الكهربية', 'بطارية', 'مصباح', 'مفتاح', 'كهرباء'] },
-      [
-        { id: 'battery', ar: 'البطارية', en: 'battery' }, { id: 'wires', ar: 'الأسلاك', en: 'wires' },
-        { id: 'switch', ar: 'المفتاح (مفتوح)', en: 'switch (open)' }, { id: 'bulb', ar: 'المصباح', en: 'bulb' },
-      ],
-      circuit),
     model('magnet.field', 'المغناطيس والمجال المغناطيسي', 'bar magnet and magnetic field', 'physics',
       { en: ['magnet', 'magnetic field', 'north pole', 'south pole', 'magnetism'], ar: ['مغناطيس', 'المغناطيس', 'المجال المغناطيسي', 'القطب الشمالي', 'القطب الجنوبي', 'مغناطيسية'] },
       [
