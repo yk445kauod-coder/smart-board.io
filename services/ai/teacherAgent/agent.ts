@@ -7,6 +7,8 @@ import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
 import { askApiChat, askApiChatStream } from '../assistant';
 import { parseAgentReply, extractJsonObject, type AgentAction } from './schema';
+import { readReply, runToolLoop } from './toolLoop';
+import { toolPromptLines } from './tools/prompt';
 import { applyAgentActions, nodeRect, type AgentBoard, type AgentNode, type ApplyResult } from './executor';
 import { buildTeacherMaterial } from './material';
 import { capBudget, checkDestructive, isExplicitClearRequest } from './guards';
@@ -170,6 +172,45 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
   return fitPromptLines(lines.filter(Boolean), SYSTEM_PROMPT_BUDGET_CHARS).join('\n');
 }
 
+/**
+ * The tool-format system prompt. It lists the tools generated from the registry (name and
+ * required arguments only), so the prompt stays short for small models.
+ */
+export function buildToolSystem(context: AgentContext, material: MaterialState = 'none'): string {
+  const isAr = isArabic(context.language);
+  const replyLanguage = isAr ? 'Arabic (Modern Standard, classroom-friendly)' : 'English';
+  const lines = [
+    `${AGENT_SYSTEM_START} of a classroom whiteboard.`,
+    `Subject: ${context.subject || 'general'}. ${context.topic ? `Topic: ${context.topic}.` : ''}`,
+    context.teachingMode ? `Lesson mode: ${context.teachingMode}.` : '',
+    `Write board text and the explanation in ${replyLanguage}.`,
+    modelPromptLine(),
+    'Reply with ONE JSON object only: {"explanation": "one short sentence", "calls": [{"tool": "name", "args": {...}}]}',
+    'Tools (name(required args)). Give the args by name; other args are optional:',
+    ...toolPromptLines(),
+    'Place with args.at: {"right_of": id} | {"below": id} | {"inside": region} | {"grid": {"cols": 3, "row": 0, "col": 1}}.',
+    promptIdsLine(),
+    'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900: give a region, not coordinates.',
+    'Rules:',
+    '- To look first, send only Read tools. Their results come back, then you send the board calls.',
+    '- Lesson pages are pictures first: one scene, flow, mindMap, graph or diagram per idea, short labels. Cards only for the title and one takeaway. Body text at most 25 words.',
+    '- Teach concrete facts, definitions and worked examples, not general praise.',
+    '- Text can use Markdown and LaTeX: **bold**, $x^2$, \\ce{H2O}.',
+    '- To change or remove something on the board, use its id from the board summary. Never duplicate it.',
+    '- Delete at most 4 elements in one reply. At most 25 calls. One diagram per idea, at most 2 pictures.',
+    '- Camera calls only to point at something specific.',
+    '- A simple question with no board change: "calls": [] and answer in explanation.',
+  ];
+  const materialLine =
+    material === 'matched'
+      ? '- A block of teacher files is included. Base the facts on it when relevant, and name the file in the explanation in plain words. Do not mention searching or chunks.'
+      : material === 'nomatch'
+        ? '- The teacher has uploaded files, but none of them matched this request. Do not claim the files say anything about it; answer from general knowledge and say so briefly.'
+        : '';
+  if (materialLine) lines.splice(lines.indexOf('Rules:') + 1, 0, materialLine);
+  return fitPromptLines(lines.filter(Boolean), SYSTEM_PROMPT_BUDGET_CHARS).join('\n');
+}
+
 export function buildAgentUser(message: string, summary: string, materialBlock = ''): string {
   const parts = ['Board summary (active page):', summary, ''];
   if (materialBlock) parts.push(materialBlock, '');
@@ -283,14 +324,25 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   const material = buildTeacherMaterial(input.message, input.knowledgeDocs);
   const materialState: MaterialState = material === null ? 'none' : material.sources.length > 0 ? 'matched' : 'nomatch';
-  const system = buildAgentSystem(input.context, materialState);
+  // Tool format first; the legacy action prompt is the single-shot fallback inside the loop.
+  const system = buildToolSystem(input.context, materialState);
+  const legacySystem = buildAgentSystem(input.context, materialState);
   const user = buildAgentUser(input.message, summarizeBoard(input.board, isAr, input.view), material?.block ?? '');
-  const text = await requestWithRetry(input.context, system, user, input.signal, input.onProgress);
+  const loop = await runToolLoop({
+    system,
+    legacySystem,
+    user,
+    board: input.board,
+    isAr,
+    first: (s, u) => requestWithRetry(input.context, s, u, input.signal, input.onProgress),
+    next: (s, u) => callChatOnce(input.context, s, u, input.signal, input.onProgress),
+  });
+  const text = loop.text;
   if (!text) return unchanged('unreachable');
 
-  const reply = parseAgentReply(text);
-  // Plain prose with no action envelope is not a usable answer either.
-  if (reply.malformed || extractJsonObject(text) === null) return unchanged('malformed');
+  const reply = loop.reply;
+  // Plain prose with no tool calls or action envelope is not a usable answer either.
+  if (!reply || reply.malformed || extractJsonObject(text) === null) return unchanged('malformed');
 
   const budget = capBudget(reply.actions);
   // Lesson pages are reshaped first: cards become a process or mind map, body text is cut to one page budget.
@@ -339,8 +391,9 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
     // One repair round: the model sees which actions failed and sends the whole reply again.
     // Its batch is used only when it fails less and it does not wipe more than the teacher asked for.
     if (result.skipped.length > 0 && !input.signal?.aborted) {
-      const fixedText = await callChatOnce(input.context, system, buildRepairUser(user, text, result.skipped, isAr), input.signal, input.onProgress);
-      const fixed = fixedText ? parseAgentReply(fixedText) : null;
+      const repairSystem = loop.fellBack ? legacySystem : system;
+      const fixedText = await callChatOnce(input.context, repairSystem, buildRepairUser(user, text, result.skipped, isAr), input.signal, input.onProgress);
+      const fixed = fixedText ? readReply(fixedText, input.board, isAr) : null;
       if (fixed && !fixed.malformed && fixed.actions.length > 0) {
         const fixedActions = capBudget(fixed.actions).actions;
         const wipes = checkDestructive(input.board, fixedActions).destructive && !isExplicitClearRequest(input.message);

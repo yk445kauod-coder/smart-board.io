@@ -553,6 +553,18 @@ export const MODELS: ModelDef[] = [
   gearModel(),
 ];
 
+/**
+ * Models the agent designed with the model tools. They join MODELS so the
+ * resolver and the board renderer find them by id, like the built-in ones.
+ * Only design.ts calls this; ids always start with "d_".
+ */
+export function registerDesignedModel(def: ModelDef): void {
+  if (!def.id.startsWith('d_')) throw new Error('designed model ids start with d_');
+  const i = MODELS.findIndex((m) => m.id === def.id);
+  if (i >= 0) MODELS[i] = def;
+  else MODELS.push(def);
+}
+
 export function getModel(id: string): ModelDef | undefined {
   return MODELS.find((m) => m.id === id);
 }
