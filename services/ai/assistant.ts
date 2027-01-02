@@ -1,6 +1,7 @@
 import type { BoardAction, ChatMessage, KnowledgeDoc, LessonDetail, LessonMode, LessonRequest, SearchSource, TeacherPersona } from '../../types';
 import { aiLangOf } from '../../types';
-import { textToBoardCommands, offlineProvider } from './omnirouter/providers';
+import { textToBoardCommands } from './omnirouter/providers';
+import { askKeylessDirect, KEYLESS_TIMEOUT_MS, timedSignal } from '../../src/ai/keyless';
 import { buildRoutingHint, layoutCommands } from './omnirouter/boardSchema';
 import { isPlainResponseMode } from './omnirouter/validate';
 import { buildKnowledgeContext } from '../knowledge';
@@ -269,8 +270,8 @@ export const generateLesson = async (
 
   if (isPlainResponseMode(mode)) {
     try {
-      let viaApi = await askApiChatStream(req, system, user, options.signal, options.onProgress);
-      if (!viaApi) viaApi = await askApiChat(req, system, user, options.signal);
+      let viaApi = await askApiChatStream(req, system, user, timedSignal(options.signal, KEYLESS_TIMEOUT_MS).signal, options.onProgress);
+      if (!viaApi) viaApi = await askApiChat(req, system, user, timedSignal(options.signal, KEYLESS_TIMEOUT_MS).signal);
       if (viaApi?.text?.trim()) {
         const clean = neutralizeDocText(viaApi.text);
         onSpeak(truncateForPrompt(clean, 400));
@@ -279,13 +280,22 @@ export const generateLesson = async (
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
     }
-    return isAr ? 'لم أتمكن من الوصول إلى نموذج اللغة حاليًا. حاول مرة أخرى.' : 'I could not reach the language model right now. Please try again.';
+    try {
+      const direct = await askKeylessDirect(user, { signal: options.signal, plain: true });
+      if (direct?.text) {
+        const clean = neutralizeDocText(direct.text);
+        onSpeak(truncateForPrompt(clean, 400));
+        return clean;
+      }
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+    }
+    return isAr ? 'لا يتوفر ذكاء اصطناعي الآن. حاول مرة أخرى بعد قليل.' : 'No AI is available right now. Please try again shortly.';
   }
 
-  let lastErr: string | null = null;
   try {
-    let viaApi = await askApiChatStream(req, system, user, options.signal, options.onProgress);
-    if (!viaApi) viaApi = await askApiChat(req, system, user, options.signal);
+    let viaApi = await askApiChatStream(req, system, user, timedSignal(options.signal, KEYLESS_TIMEOUT_MS).signal, options.onProgress);
+    if (!viaApi) viaApi = await askApiChat(req, system, user, timedSignal(options.signal, KEYLESS_TIMEOUT_MS).signal);
     if (viaApi) {
       const commands = textToBoardCommands(viaApi.text);
       if (commands.length > 0) {
@@ -295,31 +305,30 @@ export const generateLesson = async (
         onSpeak(reply);
         return reply;
       }
-      lastErr = 'Assistant returned no executable board commands';
     }
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    lastErr = (e as Error).message;
   }
 
-  // The board must never fail silently. Use the deterministic offline lesson
-  // when every remote provider is unavailable or returns an unusable payload.
+  // No worker model answered: try the keyless text API from the browser (45s cap).
+  // The offline builder is never drawn or shown as a lesson.
   try {
-    const offline = await offlineProvider.complete(req, system, user);
-    const commands = textToBoardCommands(offline.text);
-    if (commands.length > 0) {
-      const withLayout = layoutCommands(commands, { rtl: isAr });
-      await applyBoardCommands(withLayout, onToolCall, prompt);
-      const reply = pickReply(withLayout, isAr);
-      onSpeak(reply);
-      return reply;
+    const direct = await askKeylessDirect(user, { signal: options.signal });
+    if (direct?.text) {
+      const commands = textToBoardCommands(direct.text);
+      if (commands.length > 0) {
+        const withLayout = layoutCommands(commands, { rtl: isAr });
+        await applyBoardCommands(withLayout, onToolCall, prompt);
+        const reply = pickReply(withLayout, isAr);
+        onSpeak(reply);
+        return reply;
+      }
     }
   } catch (e) {
-    lastErr = (e as Error).message;
+    if ((e as Error).name === 'AbortError') throw e;
   }
 
-  return (isAr
-    ? 'تعذر إنشاء الدرس من مزود الذكاء الاصطناعي. لم يتم تعديل اللوحة. حاول مرة أخرى.'
-    : 'The AI provider did not return executable board commands. The board was not changed. Please try again.')
-    + (lastErr ? ` (${lastErr})` : '');
+  return isAr
+    ? 'لا يتوفر ذكاء اصطناعي الآن. لم يتم تعديل اللوحة. حاول مرة أخرى بعد قليل.'
+    : 'No AI is available right now. The board was not changed. Please try again shortly.';
 };
