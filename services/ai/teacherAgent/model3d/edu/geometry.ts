@@ -4,6 +4,7 @@
  */
 import { Mat4, SceneBuilder, Vec3, addPoly, boxMesh, coneMesh, cross3, cylinderMesh, dot3, emptyMesh, mul, norm3, placeAt, prismMesh, pyramidMesh, scale3, sphereMesh, sub3, torusMesh, translation, rotX } from '../geom';
 import { EduModel, ball, eduModel, stick } from './kit';
+const IDENTITY_M: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const IPHI = 1 / PHI;
@@ -209,4 +210,3 @@ export const BASIC_SHAPES: EduModel[] = [
   ),
 ];
 
-const IDENTITY_M: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

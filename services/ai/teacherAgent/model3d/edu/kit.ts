@@ -11,7 +11,7 @@ export const HI = sphereMesh(20, 14);
 export const LO = sphereMesh(12, 8);
 export const CYL = cylinderMesh(14);
 
-export type EduGroup = 'atoms' | 'molecules' | 'biology' | 'space' | 'geometry';
+export type EduGroup = 'atoms' | 'molecules' | 'biology' | 'space' | 'geometry' | 'physics';
 export interface Keywords {
   en: string[];
   ar: string[];
@@ -36,7 +36,30 @@ export interface EduSpec {
   build: (clip: string | null, t: number) => SceneBuilder;
 }
 
+/**
+ * Tight frame: the radius and floor height come from the drawn geometry (rest pose and a few
+ * animation phases), so every model fills its tile and nothing is clipped.
+ */
+export function fitFrame(build: EduSpec['build'], clips: ClipInfo[]): { radius: number; ground: number } {
+  const runs: [string | null, number][] = [[null, 0]];
+  for (const c of clips) for (const t of [0.25, 0.5, 0.75]) runs.push([c.id, t]);
+  let r = 0.5;
+  let low = 0;
+  for (const [clip, t] of runs) {
+    for (const o of build(clip, t).objects) {
+      const v = o.mesh.pos;
+      for (let i = 0; i < v.length; i += 3) {
+        const p = applyPoint(o.m, v[i] as number, v[i + 1] as number, v[i + 2] as number);
+        r = Math.max(r, Math.hypot(p[0], p[1], p[2]));
+        low = Math.min(low, p[1]);
+      }
+    }
+  }
+  return { radius: r * 1.12, ground: low - 0.04 * r };
+}
+
 export function eduModel(s: EduSpec): EduModel {
+  const fit = fitFrame(s.build, s.clips ?? []);
   return {
     id: s.id,
     ar: s.ar,
@@ -47,8 +70,8 @@ export function eduModel(s: EduSpec): EduModel {
     clips: s.clips ?? [],
     pitch: s.pitch,
     shadow: s.shadow,
-    radius: s.radius,
-    ground: s.ground,
+    radius: fit.radius,
+    ground: fit.ground,
     center: [0, 0, 0],
     build: s.build,
   };

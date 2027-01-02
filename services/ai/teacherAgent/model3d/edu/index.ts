@@ -7,6 +7,7 @@ import { ANIMAL_CELL, DNA_MODEL, PLANT_CELL } from './life';
 import { BASIC_SHAPES, SOLID_MODELS } from './geometry';
 import { MOLECULE_MODELS } from './molecules';
 import { SPACE_MODELS } from './space';
+import { MORE_MODELS } from './more';
 
 export type { EduModel, EduGroup } from './kit';
 
@@ -21,6 +22,7 @@ export const EDU_MODELS: EduModel[] = [
   ...SPACE_MODELS,
   ...SOLID_MODELS,
   ...BASIC_SHAPES,
+  ...MORE_MODELS,
 ];
 
 export function eduById(id: string): EduModel | undefined {
