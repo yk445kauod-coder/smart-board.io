@@ -1,0 +1,2507 @@
+{
+ "version": 1,
+ "total_bytes": 5647436,
+ "count": 45,
+ "models": [
+  {
+   "id": "arena-banner",
+   "name": {
+    "en": "Banner",
+    "ar": "لافتة"
+   },
+   "keywords": {
+    "en": [
+     "banner",
+     "sign"
+    ],
+    "ar": [
+     "لافتة",
+     "يافطة"
+    ]
+   },
+   "tags": [
+    "objects",
+    "banner",
+    "sign"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/arena-banner.glb",
+   "bytes": 7988,
+   "triangles": 228,
+   "bbox": {
+    "min": [
+     -9830.775,
+     -16792.575,
+     -3685.887
+    ],
+    "max": [
+     9830.775,
+     16793.6,
+     3685.912
+    ],
+    "size": [
+     19661.55,
+     33586.174,
+     7371.8
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/banner.glb"
+   }
+  },
+  {
+   "id": "arena-column",
+   "name": {
+    "en": "Column",
+    "ar": "عمود"
+   },
+   "keywords": {
+    "en": [
+     "column",
+     "pillar",
+     "architecture"
+    ],
+    "ar": [
+     "عمود",
+     "ركيزة",
+     "عمارة"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "column",
+    "architecture"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/arena-column.glb",
+   "bytes": 7068,
+   "triangles": 168,
+   "bbox": {
+    "min": [
+     -9881,
+     -16383,
+     -9831
+    ],
+    "max": [
+     9881,
+     16384,
+     9831
+    ],
+    "size": [
+     19762,
+     32767,
+     19662
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/column.glb"
+   }
+  },
+  {
+   "id": "arena-spear",
+   "name": {
+    "en": "Spear",
+    "ar": "رمح"
+   },
+   "keywords": {
+    "en": [
+     "spear",
+     "lance",
+     "weapon"
+    ],
+    "ar": [
+     "رمح",
+     "سلاح"
+    ]
+   },
+   "tags": [
+    "tools",
+    "spear",
+    "weapon"
+   ],
+   "category": "tools",
+   "file": "/model3d/library/arena-spear.glb",
+   "bytes": 4924,
+   "triangles": 58,
+   "bbox": {
+    "min": [
+     -2396.8,
+     -11468.1,
+     -1948.8
+    ],
+    "max": [
+     2396.8,
+     11468.8,
+     1948.8
+    ],
+    "size": [
+     4793.6,
+     22936.9,
+     3897.6
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/weapon-spear.glb"
+   }
+  },
+  {
+   "id": "arena-stairs",
+   "name": {
+    "en": "Stairs",
+    "ar": "درج"
+   },
+   "keywords": {
+    "en": [
+     "stairs",
+     "steps",
+     "staircase"
+    ],
+    "ar": [
+     "درج",
+     "سلم",
+     "درجات"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "stairs",
+    "steps"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/arena-stairs.glb",
+   "bytes": 4280,
+   "triangles": 44,
+   "bbox": {
+    "min": [
+     -16383.5,
+     -8192.75,
+     -16383.5
+    ],
+    "max": [
+     16383.5,
+     8193.25,
+     16383.5
+    ],
+    "size": [
+     32767,
+     16386,
+     32767
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/stairs.glb"
+   }
+  },
+  {
+   "id": "arena-statue",
+   "name": {
+    "en": "Statue",
+    "ar": "تمثال"
+   },
+   "keywords": {
+    "en": [
+     "statue",
+     "sculpture",
+     "monument"
+    ],
+    "ar": [
+     "تمثال",
+     "نحت",
+     "نصب"
+    ]
+   },
+   "tags": [
+    "objects",
+    "statue",
+    "sculpture"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/arena-statue.glb",
+   "bytes": 14908,
+   "triangles": 549,
+   "bbox": {
+    "min": [
+     -11469.677,
+     -21893.011,
+     -11469.677
+    ],
+    "max": [
+     11469.677,
+     21894.348,
+     11469.677
+    ],
+    "size": [
+     22939.354,
+     43787.359,
+     22939.354
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/statue.glb"
+   }
+  },
+  {
+   "id": "arena-sword",
+   "name": {
+    "en": "Sword",
+    "ar": "سيف"
+   },
+   "keywords": {
+    "en": [
+     "sword",
+     "weapon",
+     "blade"
+    ],
+    "ar": [
+     "سيف",
+     "سلاح"
+    ]
+   },
+   "tags": [
+    "tools",
+    "sword",
+    "weapon"
+   ],
+   "category": "tools",
+   "file": "/model3d/library/arena-sword.glb",
+   "bytes": 5496,
+   "triangles": 80,
+   "bbox": {
+    "min": [
+     -3408.053,
+     -8208.283,
+     -982.962
+    ],
+    "max": [
+     3408.053,
+     8207.984,
+     982.962
+    ],
+    "size": [
+     6816.105,
+     16416.267,
+     1965.924
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/weapon-sword.glb"
+   }
+  },
+  {
+   "id": "arena-tree",
+   "name": {
+    "en": "Tree",
+    "ar": "شجرة"
+   },
+   "keywords": {
+    "en": [
+     "tree",
+     "plant",
+     "forest"
+    ],
+    "ar": [
+     "شجرة",
+     "نبات",
+     "غابة"
+    ]
+   },
+   "tags": [
+    "plants",
+    "tree",
+    "plant"
+   ],
+   "category": "plants",
+   "file": "/model3d/library/arena-tree.glb",
+   "bytes": 12320,
+   "triangles": 330,
+   "bbox": {
+    "min": [
+     -10648.931,
+     -31409.026,
+     -10668.103
+    ],
+    "max": [
+     10648.931,
+     31410.943,
+     10668.103
+    ],
+    "size": [
+     21297.862,
+     62819.97,
+     21336.205
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/tree.glb"
+   }
+  },
+  {
+   "id": "arena-trophy",
+   "name": {
+    "en": "Trophy",
+    "ar": "كأس"
+   },
+   "keywords": {
+    "en": [
+     "trophy",
+     "cup",
+     "award"
+    ],
+    "ar": [
+     "كأس",
+     "جائزة"
+    ]
+   },
+   "tags": [
+    "objects",
+    "trophy",
+    "award"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/arena-trophy.glb",
+   "bytes": 9060,
+   "triangles": 244,
+   "bbox": {
+    "min": [
+     -9327.463,
+     -7821.941,
+     -7397.467
+    ],
+    "max": [
+     9327.463,
+     7822.419,
+     7397.467
+    ],
+    "size": [
+     18654.927,
+     15644.36,
+     14794.933
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/trophy.glb"
+   }
+  },
+  {
+   "id": "arena-wall-gate",
+   "name": {
+    "en": "Wall with gate",
+    "ar": "سور بباب"
+   },
+   "keywords": {
+    "en": [
+     "gate",
+     "wall",
+     "entrance",
+     "door"
+    ],
+    "ar": [
+     "بوابة",
+     "باب",
+     "سور"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "gate",
+    "wall"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/arena-wall-gate.glb",
+   "bytes": 10984,
+   "triangles": 322,
+   "bbox": {
+    "min": [
+     -16383.5,
+     -16383,
+     -9831
+    ],
+    "max": [
+     16383.5,
+     16384,
+     9831
+    ],
+    "size": [
+     32767,
+     32767,
+     19662
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/wall-gate.glb"
+   }
+  },
+  {
+   "id": "arena-weapon-rack",
+   "name": {
+    "en": "Weapon rack",
+    "ar": "حامل أسلحة"
+   },
+   "keywords": {
+    "en": [
+     "rack",
+     "weapons rack",
+     "stand",
+     "shelf"
+    ],
+    "ar": [
+     "حامل",
+     "رف",
+     "أسلحة"
+    ]
+   },
+   "tags": [
+    "furniture",
+    "rack",
+    "stand"
+   ],
+   "category": "furniture",
+   "file": "/model3d/library/arena-weapon-rack.glb",
+   "bytes": 8564,
+   "triangles": 212,
+   "bbox": {
+    "min": [
+     -11796.12,
+     -7645.447,
+     -4915.26
+    ],
+    "max": [
+     11796.12,
+     7645.914,
+     4915.26
+    ],
+    "size": [
+     23592.241,
+     15291.361,
+     9830.52
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Basic Scene (Mini Arena), Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Basic Scene (Mini Arena)",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Basic-Scene/raw/HEAD/sample/Mini%20Arena/Models/GLB%20format/weapon-rack.glb"
+   }
+  },
+  {
+   "id": "city-building-garage",
+   "name": {
+    "en": "Garage",
+    "ar": "مرآب"
+   },
+   "keywords": {
+    "en": [
+     "garage",
+     "car park",
+     "building"
+    ],
+    "ar": [
+     "مرآب",
+     "جراج",
+     "كراج",
+     "مبنى"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "building",
+    "garage"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/city-building-garage.glb",
+   "bytes": 7072,
+   "triangles": 196,
+   "bbox": {
+    "min": [
+     -16383.5,
+     -9010.725,
+     -16383.5
+    ],
+    "max": [
+     16383.5,
+     9011.275,
+     16383.5
+    ],
+    "size": [
+     32767,
+     18022,
+     32767
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/building-garage.glb"
+   }
+  },
+  {
+   "id": "city-building-small-a",
+   "name": {
+    "en": "Small building A",
+    "ar": "مبنى صغير أ"
+   },
+   "keywords": {
+    "en": [
+     "building",
+     "house",
+     "city",
+     "apartment"
+    ],
+    "ar": [
+     "مبنى",
+     "بناية",
+     "عمارة",
+     "مدينة",
+     "بيت"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "building",
+    "city"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/city-building-small-a.glb",
+   "bytes": 10952,
+   "triangles": 452,
+   "bbox": {
+    "min": [
+     -16383.5,
+     -15563.025,
+     -16383.5
+    ],
+    "max": [
+     16383.5,
+     15563.975,
+     16383.5
+    ],
+    "size": [
+     32767,
+     31127,
+     32767
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/building-small-a.glb"
+   }
+  },
+  {
+   "id": "city-building-small-b",
+   "name": {
+    "en": "Small building B",
+    "ar": "مبنى صغير ب"
+   },
+   "keywords": {
+    "en": [
+     "building",
+     "house",
+     "city",
+     "shop"
+    ],
+    "ar": [
+     "مبنى",
+     "بناية",
+     "مدينة",
+     "محل"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "building",
+    "city"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/city-building-small-b.glb",
+   "bytes": 12740,
+   "triangles": 600,
+   "bbox": {
+    "min": [
+     -16383.733,
+     -26646.948,
+     -16383.733
+    ],
+    "max": [
+     16383.733,
+     26648.574,
+     16383.733
+    ],
+    "size": [
+     32767.467,
+     53295.522,
+     32767.467
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/building-small-b.glb"
+   }
+  },
+  {
+   "id": "city-building-small-c",
+   "name": {
+    "en": "Small building C",
+    "ar": "مبنى صغير ج"
+   },
+   "keywords": {
+    "en": [
+     "building",
+     "house",
+     "city",
+     "office"
+    ],
+    "ar": [
+     "مبنى",
+     "بناية",
+     "مدينة",
+     "مكتب"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "building",
+    "city"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/city-building-small-c.glb",
+   "bytes": 15656,
+   "triangles": 834,
+   "bbox": {
+    "min": [
+     -16385.251,
+     -28670.252,
+     -16385.251
+    ],
+    "max": [
+     16385.251,
+     28672.002,
+     16385.251
+    ],
+    "size": [
+     32770.502,
+     57342.254,
+     32770.502
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/building-small-c.glb"
+   }
+  },
+  {
+   "id": "city-grass-trees-tall",
+   "name": {
+    "en": "Tall trees on grass",
+    "ar": "أشجار طويلة على العشب"
+   },
+   "keywords": {
+    "en": [
+     "tree",
+     "trees",
+     "grass",
+     "plant",
+     "forest"
+    ],
+    "ar": [
+     "شجرة",
+     "أشجار",
+     "شجر",
+     "عشب",
+     "نبات",
+     "غابة"
+    ]
+   },
+   "tags": [
+    "plants",
+    "tree",
+    "plant",
+    "grass"
+   ],
+   "category": "plants",
+   "file": "/model3d/library/city-grass-trees-tall.glb",
+   "bytes": 14736,
+   "triangles": 472,
+   "bbox": {
+    "min": [
+     -17561.993,
+     -12445.845,
+     -16483.661
+    ],
+    "max": [
+     17562.065,
+     12446.605,
+     16483.667
+    ],
+    "size": [
+     35124.059,
+     24892.45,
+     32967.328
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/grass-trees-tall.glb"
+   }
+  },
+  {
+   "id": "city-pavement-fountain",
+   "name": {
+    "en": "Fountain on pavement",
+    "ar": "نافورة على الرصيف"
+   },
+   "keywords": {
+    "en": [
+     "fountain",
+     "water",
+     "pavement"
+    ],
+    "ar": [
+     "نافورة",
+     "ماء",
+     "رصيف"
+    ]
+   },
+   "tags": [
+    "city",
+    "fountain",
+    "water"
+   ],
+   "category": "city",
+   "file": "/model3d/library/city-pavement-fountain.glb",
+   "bytes": 6404,
+   "triangles": 152,
+   "bbox": {
+    "min": [
+     -16383.5,
+     -8780.732,
+     -16383.5
+    ],
+    "max": [
+     16383.5,
+     8781.268,
+     16383.5
+    ],
+    "size": [
+     32767,
+     17562,
+     32767
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/pavement-fountain.glb"
+   }
+  },
+  {
+   "id": "city-road-intersection",
+   "name": {
+    "en": "Road intersection",
+    "ar": "تقاطع طرق"
+   },
+   "keywords": {
+    "en": [
+     "intersection",
+     "crossroad",
+     "junction",
+     "road"
+    ],
+    "ar": [
+     "تقاطع",
+     "مفترق",
+     "طريق"
+    ]
+   },
+   "tags": [
+    "city",
+    "road",
+    "intersection"
+   ],
+   "category": "city",
+   "file": "/model3d/library/city-road-intersection.glb",
+   "bytes": 5740,
+   "triangles": 154,
+   "bbox": {
+    "min": [
+     -16383.5,
+     -819.975,
+     -16383.5
+    ],
+    "max": [
+     16383.5,
+     820.025,
+     16383.5
+    ],
+    "size": [
+     32767,
+     1640,
+     32767
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/road-intersection.glb"
+   }
+  },
+  {
+   "id": "city-road-straight",
+   "name": {
+    "en": "Straight road",
+    "ar": "طريق مستقيم"
+   },
+   "keywords": {
+    "en": [
+     "road",
+     "street",
+     "straight"
+    ],
+    "ar": [
+     "طريق",
+     "شارع",
+     "مستقيم"
+    ]
+   },
+   "tags": [
+    "city",
+    "road",
+    "street"
+   ],
+   "category": "city",
+   "file": "/model3d/library/city-road-straight.glb",
+   "bytes": 4344,
+   "triangles": 54,
+   "bbox": {
+    "min": [
+     -16383.504,
+     -819.975,
+     -16383.504
+    ],
+    "max": [
+     16383.504,
+     820.025,
+     16383.504
+    ],
+    "size": [
+     32767.008,
+     1640,
+     32767.008
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit City Builder, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit City Builder",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-City-Builder/raw/HEAD/models/road-straight.glb"
+   }
+  },
+  {
+   "id": "fps-blaster",
+   "name": {
+    "en": "Laser blaster",
+    "ar": "مسدس ليزر"
+   },
+   "keywords": {
+    "en": [
+     "blaster",
+     "gun",
+     "weapon",
+     "laser"
+    ],
+    "ar": [
+     "مسدس",
+     "بندقية",
+     "سلاح",
+     "ليزر"
+    ]
+   },
+   "tags": [
+    "tools",
+    "weapon",
+    "blaster"
+   ],
+   "category": "tools",
+   "file": "/model3d/library/fps-blaster.glb",
+   "bytes": 19772,
+   "triangles": 700,
+   "bbox": {
+    "min": [
+     -12902.007,
+     -13923.795,
+     -30800.739
+    ],
+    "max": [
+     12902.007,
+     13924.645,
+     30801.219
+    ],
+    "size": [
+     25804.014,
+     27848.439,
+     61601.958
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit FPS, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit FPS",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-FPS",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-FPS/raw/HEAD/models/blaster-repeater.glb"
+   }
+  },
+  {
+   "id": "fps-flying-enemy",
+   "name": {
+    "en": "Flying creature",
+    "ar": "كائن طائر"
+   },
+   "keywords": {
+    "en": [
+     "flying",
+     "creature",
+     "bird",
+     "drone",
+     "enemy"
+    ],
+    "ar": [
+     "طائر",
+     "كائن",
+     "درون",
+     "طيران"
+    ]
+   },
+   "tags": [
+    "animals",
+    "flying",
+    "creature"
+   ],
+   "category": "animals",
+   "file": "/model3d/library/fps-flying-enemy.glb",
+   "bytes": 21164,
+   "triangles": 544,
+   "bbox": {
+    "min": [
+     -9830.753,
+     -9830.453,
+     -11468.365
+    ],
+    "max": [
+     9830.753,
+     9831.053,
+     11468.535
+    ],
+    "size": [
+     19661.506,
+     19661.506,
+     22936.9
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit FPS, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit FPS",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-FPS",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-FPS/raw/HEAD/models/enemy-flying.glb"
+   }
+  },
+  {
+   "id": "khr-abalone-shell",
+   "name": {
+    "en": "Abalone shell",
+    "ar": "صدفة بحرية"
+   },
+   "keywords": {
+    "en": [
+     "shell",
+     "abalone",
+     "sea",
+     "mollusc"
+    ],
+    "ar": [
+     "صدفة",
+     "بحر",
+     "رخويات"
+    ]
+   },
+   "tags": [
+    "animals",
+    "shell",
+    "sea",
+    "mollusc"
+   ],
+   "category": "animals",
+   "file": "/model3d/library/khr-abalone-shell.glb",
+   "bytes": 70320,
+   "triangles": 6036,
+   "bbox": {
+    "min": [
+     -3802.825,
+     -2549.763,
+     -2594.793
+    ],
+    "max": [
+     3802.825,
+     2549.763,
+     2594.793
+    ],
+    "size": [
+     7605.65,
+     5099.525,
+     5189.585
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Abby Crawford, Eric Chadwick",
+    "attribution": "IridescenceAbalone by Abby Crawford and Eric Chadwick, CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescenceAbalone",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/IridescenceAbalone/glTF-Binary/IridescenceAbalone.glb"
+   }
+  },
+  {
+   "id": "khr-box",
+   "name": {
+    "en": "Box (cube)",
+    "ar": "مكعب"
+   },
+   "keywords": {
+    "en": [
+     "box",
+     "cube",
+     "geometry",
+     "shape"
+    ],
+    "ar": [
+     "مكعب",
+     "صندوق",
+     "شكل",
+     "هندسة"
+    ]
+   },
+   "tags": [
+    "geometry",
+    "box",
+    "cube",
+    "shape"
+   ],
+   "category": "geometry",
+   "file": "/model3d/library/khr-box.glb",
+   "bytes": 1956,
+   "triangles": 12,
+   "bbox": {
+    "min": [
+     -16383.5,
+     -16383.5,
+     -16383.5
+    ],
+    "max": [
+     16383.5,
+     16383.5,
+     16383.5
+    ],
+    "size": [
+     32767,
+     32767,
+     32767
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Cesium",
+    "attribution": "Box by Cesium (2017), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Box",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb"
+   }
+  },
+  {
+   "id": "khr-broken-window",
+   "name": {
+    "en": "Broken glass window",
+    "ar": "نافذة زجاج مكسور"
+   },
+   "keywords": {
+    "en": [
+     "window",
+     "glass",
+     "broken"
+    ],
+    "ar": [
+     "نافذة",
+     "زجاج",
+     "مكسور"
+    ]
+   },
+   "tags": [
+    "buildings",
+    "window",
+    "glass"
+   ],
+   "category": "buildings",
+   "file": "/model3d/library/khr-broken-window.glb",
+   "bytes": 41492,
+   "triangles": 987,
+   "bbox": {
+    "min": [
+     -8322.814,
+     -8296.147,
+     -623.823
+    ],
+    "max": [
+     8322.818,
+     8296.654,
+     623.825
+    ],
+    "size": [
+     16645.633,
+     16592.801,
+     1247.648
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Wayfair, LLC",
+    "attribution": "GlassBrokenWindow by Wayfair, LLC (2023), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlassBrokenWindow",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/GlassBrokenWindow/glTF-Binary/GlassBrokenWindow.glb"
+   }
+  },
+  {
+   "id": "khr-cesium-man",
+   "name": {
+    "en": "Walking human figure",
+    "ar": "شخص يمشي"
+   },
+   "keywords": {
+    "en": [
+     "human",
+     "person",
+     "walking",
+     "man",
+     "body"
+    ],
+    "ar": [
+     "إنسان",
+     "رجل",
+     "شخص",
+     "جسم",
+     "يمشي"
+    ]
+   },
+   "tags": [
+    "anatomy",
+    "human",
+    "person",
+    "walking",
+    "body"
+   ],
+   "category": "anatomy",
+   "file": "/model3d/library/khr-cesium-man.glb",
+   "bytes": 97348,
+   "triangles": 4672,
+   "bbox": {
+    "min": [
+     -24759,
+     -32767,
+     -6784.001
+    ],
+    "max": [
+     24759,
+     32767,
+     6784.001
+    ],
+    "size": [
+     49518.001,
+     65534,
+     13568.002
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Cesium",
+    "attribution": "CesiumMan by Cesium (2017), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb"
+   }
+  },
+  {
+   "id": "khr-chair",
+   "name": {
+    "en": "Damask chair",
+    "ar": "كرسي"
+   },
+   "keywords": {
+    "en": [
+     "chair",
+     "seat",
+     "furniture"
+    ],
+    "ar": [
+     "كرسي",
+     "مقعد",
+     "أثاث"
+    ]
+   },
+   "tags": [
+    "furniture",
+    "chair",
+    "seat"
+   ],
+   "category": "furniture",
+   "file": "/model3d/library/khr-chair.glb",
+   "bytes": 215988,
+   "triangles": 9984,
+   "bbox": {
+    "min": [
+     -13575.603,
+     -8390.662,
+     -7875.924
+    ],
+    "max": [
+     13575.601,
+     8391.185,
+     7876.033
+    ],
+    "size": [
+     27151.204,
+     16781.847,
+     15751.957
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Wayfair",
+    "attribution": "ChairDamaskPurplegold by Wayfair (2021), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChairDamaskPurplegold",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ChairDamaskPurplegold/glTF-Binary/ChairDamaskPurplegold.glb"
+   }
+  },
+  {
+   "id": "khr-chronograph-watch",
+   "name": {
+    "en": "Chronograph watch",
+    "ar": "ساعة كرونوغراف"
+   },
+   "keywords": {
+    "en": [
+     "watch",
+     "clock",
+     "time",
+     "chronograph"
+    ],
+    "ar": [
+     "ساعة",
+     "وقت",
+     "توقيت"
+    ]
+   },
+   "tags": [
+    "tools",
+    "watch",
+    "clock",
+    "time"
+   ],
+   "category": "tools",
+   "file": "/model3d/library/khr-chronograph-watch.glb",
+   "bytes": 869572,
+   "triangles": 35562,
+   "bbox": {
+    "min": [
+     -71595.633,
+     -95277.437,
+     -88946.745
+    ],
+    "max": [
+     71595.727,
+     95277.349,
+     88943.396
+    ],
+    "size": [
+     143191.36,
+     190554.786,
+     177890.141
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Darmstadt Graphics Group (based on graphiccompressor)",
+    "attribution": "ChronographWatch by Darmstadt Graphics Group, based on graphiccompressor, CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ChronographWatch/glTF-Binary/ChronographWatch.glb"
+   }
+  },
+  {
+   "id": "khr-fox",
+   "name": {
+    "en": "Fox",
+    "ar": "ثعلب"
+   },
+   "keywords": {
+    "en": [
+     "fox",
+     "animal",
+     "mammal"
+    ],
+    "ar": [
+     "ثعلب",
+     "حيوان",
+     "ثدييات"
+    ]
+   },
+   "tags": [
+    "animals",
+    "fox",
+    "animal",
+    "mammal"
+   ],
+   "category": "animals",
+   "file": "/model3d/library/khr-fox.glb",
+   "bytes": 78584,
+   "triangles": 576,
+   "bbox": {
+    "min": [
+     -5332,
+     -16738,
+     -32767
+    ],
+    "max": [
+     5332,
+     16738,
+     32767
+    ],
+    "size": [
+     10664,
+     33476,
+     65534
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "tomkranis, AsoboStudio, scurest",
+    "attribution": "Fox by tomkranis (2014), AsoboStudio and scurest (2017), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb"
+   }
+  },
+  {
+   "id": "khr-metal-spheres",
+   "name": {
+    "en": "Metal and rough spheres",
+    "ar": "كرات معدنية وخشنة"
+   },
+   "keywords": {
+    "en": [
+     "sphere",
+     "spheres",
+     "metal",
+     "roughness",
+     "material",
+     "ball"
+    ],
+    "ar": [
+     "كرة",
+     "كرات",
+     "معدن",
+     "خشونة",
+     "مادة"
+    ]
+   },
+   "tags": [
+    "science",
+    "sphere",
+    "material",
+    "metal"
+   ],
+   "category": "science",
+   "file": "/model3d/library/khr-metal-spheres.glb",
+   "bytes": 120712,
+   "triangles": 11996,
+   "bbox": {
+    "min": [
+     -157683.513,
+     -152890.713,
+     -65504.943
+    ],
+    "max": [
+     157683.388,
+     152890.158,
+     65501.743
+    ],
+    "size": [
+     315366.9,
+     305780.871,
+     131006.686
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Analytical Graphics, Inc.",
+    "attribution": "MetalRoughSpheres by Analytical Graphics, Inc. (2017), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MetalRoughSpheres",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MetalRoughSpheres/glTF-Binary/MetalRoughSpheres.glb"
+   }
+  },
+  {
+   "id": "khr-mosquito-amber",
+   "name": {
+    "en": "Mosquito in amber",
+    "ar": "بعوضة في الكهرمان"
+   },
+   "keywords": {
+    "en": [
+     "mosquito",
+     "insect",
+     "amber",
+     "fossil",
+     "bug"
+    ],
+    "ar": [
+     "بعوضة",
+     "حشرة",
+     "كهرمان",
+     "أحفورة"
+    ]
+   },
+   "tags": [
+    "animals",
+    "mosquito",
+    "insect",
+    "amber"
+   ],
+   "category": "animals",
+   "file": "/model3d/library/khr-mosquito-amber.glb",
+   "bytes": 370720,
+   "triangles": 11998,
+   "bbox": {
+    "min": [
+     -1593.273,
+     -1632.94,
+     -1440.585
+    ],
+    "max": [
+     1593.271,
+     1632.942,
+     1440.571
+    ],
+    "size": [
+     3186.545,
+     3265.882,
+     2881.156
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Loic Norgeot, Geoffrey Marchal",
+    "attribution": "Mosquito in Amber by Loic Norgeot and Geoffrey Marchal, CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MosquitoInAmber",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MosquitoInAmber/glTF-Binary/MosquitoInAmber.glb"
+   }
+  },
+  {
+   "id": "khr-olive-dish",
+   "name": {
+    "en": "Dish with olives",
+    "ar": "طبق زيتون"
+   },
+   "keywords": {
+    "en": [
+     "dish",
+     "plate",
+     "olives",
+     "food"
+    ],
+    "ar": [
+     "طبق",
+     "زيتون",
+     "طعام"
+    ]
+   },
+   "tags": [
+    "objects",
+    "dish",
+    "plate",
+    "food"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/khr-olive-dish.glb",
+   "bytes": 180344,
+   "triangles": 11995,
+   "bbox": {
+    "min": [
+     -8719.643,
+     -5889.818,
+     -8719.643
+    ],
+    "max": [
+     8719.643,
+     5890.183,
+     8719.643
+    ],
+    "size": [
+     17439.285,
+     11780.001,
+     17439.285
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Wayfair, LLC",
+    "attribution": "IridescentDishWithOlives by Wayfair, LLC (2020), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescentDishWithOlives",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/IridescentDishWithOlives/glTF-Binary/IridescentDishWithOlives.glb"
+   }
+  },
+  {
+   "id": "khr-pot-of-coals",
+   "name": {
+    "en": "Pot of coals",
+    "ar": "وعاء الفحم"
+   },
+   "keywords": {
+    "en": [
+     "pot",
+     "coal",
+     "fire",
+     "fuel"
+    ],
+    "ar": [
+     "وعاء",
+     "فحم",
+     "نار",
+     "وقود"
+    ]
+   },
+   "tags": [
+    "objects",
+    "pot",
+    "coal",
+    "fire"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/khr-pot-of-coals.glb",
+   "bytes": 780112,
+   "triangles": 18191,
+   "bbox": {
+    "min": [
+     -1310.68,
+     -806.935,
+     -1310.68
+    ],
+    "max": [
+     1310.68,
+     806.985,
+     1310.68
+    ],
+    "size": [
+     2621.36,
+     1613.92,
+     2621.36
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Darmstadt Graphics Group GmbH",
+    "attribution": "PotOfCoals by Darmstadt Graphics Group, CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/PotOfCoals",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/PotOfCoals/glTF-Binary/PotOfCoals.glb"
+   }
+  },
+  {
+   "id": "khr-refrigerator",
+   "name": {
+    "en": "Commercial refrigerator",
+    "ar": "ثلاجة تجارية"
+   },
+   "keywords": {
+    "en": [
+     "fridge",
+     "refrigerator",
+     "appliance",
+     "cold"
+    ],
+    "ar": [
+     "ثلاجة",
+     "جهاز",
+     "تبريد"
+    ]
+   },
+   "tags": [
+    "appliances",
+    "fridge",
+    "appliance"
+   ],
+   "category": "appliances",
+   "file": "/model3d/library/khr-refrigerator.glb",
+   "bytes": 268796,
+   "triangles": 12708,
+   "bbox": {
+    "min": [
+     -14315.806,
+     -35781.133,
+     -15049.129
+    ],
+    "max": [
+     14317.973,
+     35783.317,
+     15049.131
+    ],
+    "size": [
+     28633.78,
+     71564.451,
+     30098.26
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Darmstadt Graphics Group GmbH (based on a Sketchfab model)",
+    "attribution": "CommercialRefrigerator by Darmstadt Graphics Group, CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CommercialRefrigerator",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CommercialRefrigerator/glTF-Binary/CommercialRefrigerator.glb"
+   }
+  },
+  {
+   "id": "khr-rigged-figure",
+   "name": {
+    "en": "Rigged human figure (skeleton)",
+    "ar": "هيكل بشري مفصّل"
+   },
+   "keywords": {
+    "en": [
+     "skeleton",
+     "rig",
+     "joints",
+     "bones",
+     "figure",
+     "human"
+    ],
+    "ar": [
+     "هيكل عظمي",
+     "عظام",
+     "مفاصل",
+     "جسم",
+     "إنسان"
+    ]
+   },
+   "tags": [
+    "anatomy",
+    "skeleton",
+    "rig",
+    "joints",
+    "bones"
+   ],
+   "category": "anatomy",
+   "file": "/model3d/library/khr-rigged-figure.glb",
+   "bytes": 26860,
+   "triangles": 256,
+   "bbox": {
+    "min": [
+     -26643,
+     -32767,
+     -7364
+    ],
+    "max": [
+     26643,
+     32767,
+     7364
+    ],
+    "size": [
+     53286,
+     65534,
+     14728
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Cesium",
+    "attribution": "RiggedFigure by Cesium (2017), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/RiggedFigure",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/RiggedFigure/glTF-Binary/RiggedFigure.glb"
+   }
+  },
+  {
+   "id": "khr-rigged-simple",
+   "name": {
+    "en": "Simple rigged arm (joints)",
+    "ar": "ذراع بسيطة بمفاصل"
+   },
+   "keywords": {
+    "en": [
+     "arm",
+     "joint",
+     "rig",
+     "simple",
+     "bones"
+    ],
+    "ar": [
+     "ذراع",
+     "مفصل",
+     "مفاصل",
+     "عظم"
+    ]
+   },
+   "tags": [
+    "anatomy",
+    "arm",
+    "joint",
+    "rig"
+   ],
+   "category": "anatomy",
+   "file": "/model3d/library/khr-rigged-simple.glb",
+   "bytes": 7772,
+   "triangles": 188,
+   "bbox": {
+    "min": [
+     -7160,
+     -32767,
+     -7160
+    ],
+    "max": [
+     7160,
+     32767,
+     7160
+    ],
+    "size": [
+     14320.001,
+     65534,
+     14320.001
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Cesium",
+    "attribution": "RiggedSimple by Cesium (2017), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/RiggedSimple",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/RiggedSimple/glTF-Binary/RiggedSimple.glb"
+   }
+  },
+  {
+   "id": "khr-sea-anemone",
+   "name": {
+    "en": "Sea anemone",
+    "ar": "شقائق البحر"
+   },
+   "keywords": {
+    "en": [
+     "anemone",
+     "sea",
+     "ocean",
+     "coral"
+    ],
+    "ar": [
+     "شقائق البحر",
+     "بحر",
+     "مرجان"
+    ]
+   },
+   "tags": [
+    "animals",
+    "anemone",
+    "sea",
+    "coral"
+   ],
+   "category": "animals",
+   "file": "/model3d/library/khr-sea-anemone.glb",
+   "bytes": 808748,
+   "triangles": 8746,
+   "bbox": {
+    "min": [
+     -20326,
+     -32767,
+     -32767
+    ],
+    "max": [
+     20326,
+     32767,
+     32767
+    ],
+    "size": [
+     40652,
+     65534,
+     65534
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Eric Chadwick",
+    "attribution": "ScatterAnemone by Eric Chadwick, CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ScatterAnemone",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ScatterAnemone/glTF-Binary/ScatterAnemone.glb"
+   }
+  },
+  {
+   "id": "khr-silk-pouf",
+   "name": {
+    "en": "Silk pouf",
+    "ar": "بوف حرير"
+   },
+   "keywords": {
+    "en": [
+     "pouf",
+     "ottoman",
+     "seat",
+     "silk"
+    ],
+    "ar": [
+     "بوف",
+     "كرسي صغير",
+     "حرير"
+    ]
+   },
+   "tags": [
+    "furniture",
+    "pouf",
+    "ottoman",
+    "seat"
+   ],
+   "category": "furniture",
+   "file": "/model3d/library/khr-silk-pouf.glb",
+   "bytes": 123836,
+   "triangles": 11999,
+   "bbox": {
+    "min": [
+     -9992.843,
+     -3232.853,
+     -9985.524
+    ],
+    "max": [
+     9992.843,
+     3233.05,
+     9985.524
+    ],
+    "size": [
+     19985.686,
+     6465.904,
+     19971.048
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Wayfair, LLC",
+    "attribution": "SpecularSilkPouf by Wayfair, LLC (2023), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SpecularSilkPouf",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SpecularSilkPouf/glTF-Binary/SpecularSilkPouf.glb"
+   }
+  },
+  {
+   "id": "khr-sunglasses",
+   "name": {
+    "en": "Sunglasses",
+    "ar": "نظارة شمسية"
+   },
+   "keywords": {
+    "en": [
+     "sunglasses",
+     "glasses",
+     "lens"
+    ],
+    "ar": [
+     "نظارة",
+     "نظارة شمسية",
+     "عدسة"
+    ]
+   },
+   "tags": [
+    "objects",
+    "sunglasses",
+    "glasses"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/khr-sunglasses.glb",
+   "bytes": 94816,
+   "triangles": 11992,
+   "bbox": {
+    "min": [
+     -2454.973,
+     -940.768,
+     -1944.503
+    ],
+    "max": [
+     2454.973,
+     940.826,
+     1944.307
+    ],
+    "size": [
+     4909.946,
+     1881.594,
+     3888.81
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Darmstadt Graphics Group GmbH",
+    "attribution": "SunglassesKhronos by Darmstadt Graphics Group, CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SunglassesKhronos",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SunglassesKhronos/glTF-Binary/SunglassesKhronos.glb"
+   }
+  },
+  {
+   "id": "khr-teacup",
+   "name": {
+    "en": "Teacup",
+    "ar": "فنجان شاي"
+   },
+   "keywords": {
+    "en": [
+     "teacup",
+     "cup",
+     "tea",
+     "china"
+    ],
+    "ar": [
+     "فنجان",
+     "شاي",
+     "كوب"
+    ]
+   },
+   "tags": [
+    "objects",
+    "teacup",
+    "cup",
+    "china"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/khr-teacup.glb",
+   "bytes": 1033720,
+   "triangles": 28184,
+   "bbox": {
+    "min": [
+     -2434.889,
+     -1102.065,
+     -2434.889
+    ],
+    "max": [
+     2434.889,
+     1102.137,
+     2434.889
+    ],
+    "size": [
+     4869.778,
+     2204.201,
+     4869.778
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Khronos glTF-Sample-Assets contributors (public domain)",
+    "attribution": "DiffuseTransmissionTeacup, public domain (CC0 1.0)",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionTeacup",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/DiffuseTransmissionTeacup/glTF-Binary/DiffuseTransmissionTeacup.glb"
+   }
+  },
+  {
+   "id": "khr-traffic-cone",
+   "name": {
+    "en": "Traffic cone",
+    "ar": "مخروط مرور"
+   },
+   "keywords": {
+    "en": [
+     "cone",
+     "traffic",
+     "road",
+     "safety"
+    ],
+    "ar": [
+     "مخروط",
+     "مرور",
+     "طريق",
+     "أمان"
+    ]
+   },
+   "tags": [
+    "objects",
+    "cone",
+    "traffic",
+    "safety"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/khr-traffic-cone.glb",
+   "bytes": 76856,
+   "triangles": 11999,
+   "bbox": {
+    "min": [
+     -38710.942,
+     -8499.963,
+     -38710.942
+    ],
+    "max": [
+     38710.942,
+     8500.481,
+     38710.942
+    ],
+    "size": [
+     77421.883,
+     17000.444,
+     77421.883
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "hinndia",
+    "attribution": "TrafficCone by hinndia (2024), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/TrafficCone",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/TrafficCone/glTF-Binary/TrafficCone.glb"
+   }
+  },
+  {
+   "id": "khr-velvet-sofa",
+   "name": {
+    "en": "Velvet sofa",
+    "ar": "أريكة مخمل"
+   },
+   "keywords": {
+    "en": [
+     "sofa",
+     "couch",
+     "velvet",
+     "furniture"
+    ],
+    "ar": [
+     "أريكة",
+     "كنبة",
+     "أثاث",
+     "مخمل"
+    ]
+   },
+   "tags": [
+    "furniture",
+    "sofa",
+    "couch",
+    "velvet"
+   ],
+   "category": "furniture",
+   "file": "/model3d/library/khr-velvet-sofa.glb",
+   "bytes": 64876,
+   "triangles": 4196,
+   "bbox": {
+    "min": [
+     -35854.377,
+     -9437.161,
+     -16759.059
+    ],
+    "max": [
+     35854.337,
+     9438.16,
+     16758.826
+    ],
+    "size": [
+     71708.714,
+     18875.321,
+     33517.885
+    ]
+   },
+   "licence": {
+    "spdx": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Wayfair, LLC",
+    "attribution": "GlamVelvetSofa by Wayfair, LLC (2021), CC BY 4.0",
+    "collection": "Khronos glTF-Sample-Assets",
+    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa",
+    "fileUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/GlamVelvetSofa/glTF-Binary/GlamVelvetSofa.glb"
+   }
+  },
+  {
+   "id": "platformer-character",
+   "name": {
+    "en": "Game character",
+    "ar": "شخصية"
+   },
+   "keywords": {
+    "en": [
+     "character",
+     "person",
+     "figure",
+     "human"
+    ],
+    "ar": [
+     "شخصية",
+     "إنسان",
+     "شخص"
+    ]
+   },
+   "tags": [
+    "people",
+    "character",
+    "person"
+   ],
+   "category": "people",
+   "file": "/model3d/library/platformer-character.glb",
+   "bytes": 37420,
+   "triangles": 550,
+   "bbox": {
+    "min": [
+     -9830.753,
+     -9830.253,
+     -10403.529
+    ],
+    "max": [
+     9830.753,
+     9831.253,
+     10403.517
+    ],
+    "size": [
+     19661.506,
+     19661.506,
+     20807.046
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit 3D Platformer, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit 3D Platformer",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer/raw/HEAD/models/character.glb"
+   }
+  },
+  {
+   "id": "platformer-coin",
+   "name": {
+    "en": "Coin",
+    "ar": "عملة"
+   },
+   "keywords": {
+    "en": [
+     "coin",
+     "money",
+     "round"
+    ],
+    "ar": [
+     "عملة",
+     "نقود",
+     "قرش"
+    ]
+   },
+   "tags": [
+    "objects",
+    "coin",
+    "money"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/platformer-coin.glb",
+   "bytes": 7864,
+   "triangles": 252,
+   "bbox": {
+    "min": [
+     -6798.958,
+     -6826.25,
+     -2730.208
+    ],
+    "max": [
+     6798.958,
+     6826.667,
+     2730.208
+    ],
+    "size": [
+     13597.916,
+     13652.916,
+     5460.417
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit 3D Platformer, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit 3D Platformer",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer/raw/HEAD/models/coin.glb"
+   }
+  },
+  {
+   "id": "platformer-flag",
+   "name": {
+    "en": "Flag",
+    "ar": "علم"
+   },
+   "keywords": {
+    "en": [
+     "flag",
+     "banner"
+    ],
+    "ar": [
+     "علم",
+     "راية"
+    ]
+   },
+   "tags": [
+    "objects",
+    "flag",
+    "banner"
+   ],
+   "category": "objects",
+   "file": "/model3d/library/platformer-flag.glb",
+   "bytes": 6132,
+   "triangles": 132,
+   "bbox": {
+    "min": [
+     -3275.22,
+     -20233.005,
+     -11222.203
+    ],
+    "max": [
+     3275.22,
+     20234.24,
+     11222.688
+    ],
+    "size": [
+     6550.44,
+     40467.245,
+     22444.89
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit 3D Platformer, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit 3D Platformer",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer/raw/HEAD/models/flag.glb"
+   }
+  },
+  {
+   "id": "racing-motorcycle",
+   "name": {
+    "en": "Motorcycle",
+    "ar": "دراجة نارية"
+   },
+   "keywords": {
+    "en": [
+     "motorcycle",
+     "bike",
+     "vehicle"
+    ],
+    "ar": [
+     "دراجة نارية",
+     "موتوسيكل",
+     "مركبة",
+     "عجلة"
+    ]
+   },
+   "tags": [
+    "vehicles",
+    "vehicle",
+    "motorcycle"
+   ],
+   "category": "vehicles",
+   "file": "/model3d/library/racing-motorcycle.glb",
+   "bytes": 27524,
+   "triangles": 960,
+   "bbox": {
+    "min": [
+     -17858.703,
+     -16179.266,
+     -26971.268
+    ],
+    "max": [
+     17858.703,
+     16180.811,
+     26970.679
+    ],
+    "size": [
+     35717.406,
+     32360.077,
+     53941.948
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Racing, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Racing",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Racing",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Racing/raw/HEAD/models/vehicle-motorcycle.glb"
+   }
+  },
+  {
+   "id": "racing-truck-red",
+   "name": {
+    "en": "Red truck",
+    "ar": "شاحنة حمراء"
+   },
+   "keywords": {
+    "en": [
+     "truck",
+     "lorry",
+     "vehicle"
+    ],
+    "ar": [
+     "شاحنة",
+     "عربية نقل",
+     "مركبة"
+    ]
+   },
+   "tags": [
+    "vehicles",
+    "vehicle",
+    "truck"
+   ],
+   "category": "vehicles",
+   "file": "/model3d/library/racing-truck-red.glb",
+   "bytes": 30896,
+   "triangles": 946,
+   "bbox": {
+    "min": [
+     -24575.599,
+     -16380.599,
+     -45873.797
+    ],
+    "max": [
+     24575.599,
+     16382.199,
+     45873.797
+    ],
+    "size": [
+     49151.197,
+     32762.798,
+     91747.595
+    ]
+   },
+   "licence": {
+    "spdx": "CC0-1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "Kenney (kenney.nl)",
+    "attribution": "Kenney Starter Kit Racing, Kenney (kenney.nl), CC0-1.0",
+    "collection": "Kenney Starter Kit Racing",
+    "sourceUrl": "https://github.com/KenneyNL/Starter-Kit-Racing",
+    "fileUrl": "https://github.com/KenneyNL/Starter-Kit-Racing/raw/HEAD/models/vehicle-truck-red.glb"
+   }
+  }
+ ]
+}
