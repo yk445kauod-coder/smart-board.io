@@ -37,6 +37,7 @@ import {
   type RegionName,
 } from './layout';
 import { isNarrowBoard, slideMargin, slideSize } from './layout';
+import { fitNodesToColumn } from './phoneColumn';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
 import { iconDataUrl } from './icons';
 import { chooseTemplate, regionForCard, type PageTemplate } from './templates';
@@ -288,6 +289,7 @@ export function applyAgentActions(
   const canvasBuild: BuildStep[] = [];
   let undoRequested = false;
   let lastWritten: Rect | null = null;
+  const idsBefore = new Set(board.pages.flatMap((p) => p.nodes.map((n) => n.id)));
 
   if (board.pages.length === 0) {
     board.pages.push({ id: newId(), name: isAr ? 'الصفحة 1' : 'Page 1', nodes: [], edges: [] });
@@ -1058,7 +1060,7 @@ export function applyAgentActions(
         const box = placeBox(action.w ?? 560, action.h ?? 420, action);
         const groupId = newId();
         if (!def) {
-          imageFallback(action.description ?? action.model ?? 'model', box, groupId);
+          imageFallback(action.description ?? action.model ?? (isAr ? 'رسم توضيحي' : 'Illustration'), box, groupId);
           break;
         }
         const node = pushNode({
@@ -1192,6 +1194,14 @@ export function applyAgentActions(
     }
     if (!noEffect) applied += 1;
   });
+
+  // On a phone the page is one column: the blocks this batch wrote are fitted into it, and the camera follows their fitted places.
+  if (isNarrowBoard()) {
+    const fresh = new Set(board.pages.flatMap((p) => p.nodes).filter((n) => !idsBefore.has(n.id)));
+    for (const p of board.pages) fitNodesToColumn(p.nodes, (n) => nodeRect(n), fresh);
+    const fitted = [...fresh].map((n) => nodeRect(n)).filter((r): r is Rect => r !== null);
+    if (fitted.length > 0) written.splice(0, written.length, ...fitted);
+  }
 
   // Without an explicit camera action the view visits each block written in this batch, in order
   // (the most recent few, so a long batch does not make a long tour). Each visit is one animated step.
