@@ -19,6 +19,8 @@ export interface ShellLayout {
   agentSize: number;
   /** Height of the phone bottom sheet, in pixels. Used only when agentPlacement is 'bottom'. */
   sheetHeight: number;
+  /** Phone only: the sheet is folded to a low peek while a lesson builds, so the board gets most of the height. */
+  sheetPeek?: boolean;
   toolbarHeight: number;
   topBarHeight: number;
 }

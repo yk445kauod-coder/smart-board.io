@@ -36,7 +36,9 @@ import { speakText, cancelSpeech, setTtsMode } from './services/tts';
 import { runAgentTurn, runLessonPlan, summarizeBoard, type AgentTurnInput } from './services/ai/teacherAgent/agent';
 import { animationDuration, applyCameraSteps, TOUR_PAUSE_MS, userIsMoving, type CameraStep, type Viewport } from './services/ai/teacherAgent/camera';
 import { insetsFor, fitContentFrame } from './services/ai/teacherAgent/motion/framing';
-import { planTour } from './services/ai/teacherAgent/motion/shots';
+import { planTour, planSectionTour, sectionsOfPage } from './services/ai/teacherAgent/motion/shots';
+import { wideFrame } from './services/ai/teacherAgent/motion/framing';
+import { isNarrowBoard } from './services/ai/teacherAgent/layout';
 import { BoardTracker, runShots, type BatchInfo } from './services/ai/teacherAgent/motion/runner';
 import { planReplay, type ReplayPlan } from './services/ai/teacherAgent/motion/replay';
 import { hidePointer, markEntrance, movePointer, pulseNode, setSpotlight } from './services/ai/teacherAgent/motion/pointer';
@@ -238,6 +240,57 @@ const AppContent: React.FC = () => {
     cancelTourRef.current = runShots(shots, { ...tourHooks(), speed: 1 });
   }, [readView, pauseReplay, stopTour, tourHooks]);
 
+  // After a lesson is built: the camera visits each section in order, then a wide shot of the page.
+  // A press on the board, a scroll or Escape skips the rest and lands on the wide shot.
+  const startSectionTour = useCallback(() => {
+    const v = readView();
+    if (!v) return;
+    const rects = getNodes().map((n) => {
+      const style = (n.style ?? {}) as { width?: number; height?: number };
+      return { x: n.position.x, y: n.position.y, w: n.width ?? style.width ?? 200, h: n.height ?? style.height ?? 120 };
+    });
+    const rtl = /[\u0600-\u06FF]/.test(document.body.innerText || '');
+    const insets = insetsFor(v.screen, aiOpenRef.current);
+    const shots = planSectionTour({
+      sections: sectionsOfPage(rects, rtl),
+      start: v.viewport,
+      screen: v.screen,
+      insets,
+      reduced: prefersReducedMotion(),
+      narrow: isNarrowBoard(),
+    });
+    if (shots.length === 0) return;
+    stopTour();
+    const hooks = tourHooks();
+    const onPress = (): void => skipTour();
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') skipTour(); };
+    // A visible Skip button for the tour (small, top-left, removed when the tour ends).
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.id = 'tour-skip';
+    skipBtn.textContent = 'تخطي الجولة';
+    skipBtn.setAttribute('aria-label', 'تخطي الجولة');
+    skipBtn.style.cssText = 'position:fixed;top:64px;left:12px;z-index:60;padding:6px 14px;border-radius:999px;border:1px solid #0F766E;background:#ffffff;color:#0F766E;font:600 14px system-ui,sans-serif;box-shadow:0 2px 8px rgba(15,23,42,0.18);cursor:pointer';
+    skipBtn.addEventListener('click', (e) => { e.stopPropagation(); skipTour(); });
+    document.body.appendChild(skipBtn);
+    function finishTour(): void {
+      skipBtn.remove();
+      window.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('wheel', onPress, true);
+      window.removeEventListener('keydown', onKey, true);
+    }
+    function skipTour(): void {
+      cancelTourRef.current?.();
+      cancelTourRef.current = null;
+      finishTour();
+      hooks.apply(wideFrame(v.screen, insets));
+    }
+    window.addEventListener('pointerdown', onPress, true);
+    window.addEventListener('wheel', onPress, true);
+    window.addEventListener('keydown', onKey, true);
+    cancelTourRef.current = runShots(shots, { ...hooks, speed: 1, onEnd: finishTour });
+  }, [readView, getNodes, stopTour, tourHooks]);
+
   // Lesson replay (Run Board): the current page's cards, in card order, are replayed with the same camera.
   function loadPlan(plan: ReplayPlan, beat: number): void {
     replayRef.current = plan;
@@ -398,6 +451,10 @@ const AppContent: React.FC = () => {
   const [isVisualizeModalOpen, setIsVisualizeModalOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  // While a whole lesson is built the chat folds to a strip (desktop) or a low peek (phone), so the board gets the height.
+  const [isLessonBuilding, setIsLessonBuilding] = useState(false);
+  const [chatExpanded, setChatExpanded] = useState(false);
+  const chatCollapsed = isChatOpen && isLessonBuilding && !chatExpanded;
   aiOpenRef.current = isChatOpen;
   const [isStudioOpen, setIsStudioOpen] = useState(false);
   const closeChat = useCallback(() => setIsChatOpen(false), []);
@@ -415,9 +472,9 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     setShellLayout({
       rtl: settings.language !== 'English',
-      agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : 'side',
+      agentPlacement: !isChatOpen ? 'hidden' : isPhone ? 'bottom' : chatCollapsed ? 'hidden' : 'side',
       agentSize: agentWidth,
-      sheetHeight: sheetFolded && isPhone ? 96 : Math.round(window.innerHeight * 0.8),
+      sheetHeight: sheetFolded && isPhone ? 96 : Math.round(window.innerHeight * (isPhone ? 0.55 : 0.8)),
     });
   }, [isChatOpen, isPhone, agentWidth, settings.language, sheetFolded]);
   const [isCloudOpen, setIsCloudOpen] = useState(false);
@@ -1329,6 +1386,8 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
     aiAbortRef.current = controller;
     setChatMessages(prev => [...prev, { role: 'user', text: prompt, timestamp: Date.now() }]);
     setIsAiLoading(true);
+    setIsLessonBuilding(kind === 'lesson');
+    setChatExpanded(false);
     setAiProgress(kind === 'lesson'
       ? (aiIsAr ? 'جاري تجهيز الدرس...' : 'Preparing the lesson...')
       : (aiIsAr ? 'المعلم يعمل على اللوحة...' : 'The AI Teacher is working on the board...'));
@@ -1369,6 +1428,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
         const fresh = result.ok && result.applied > 0 ? (result.board.pages[result.board.active]?.nodes ?? []).map((n) => n.id).filter((id) => !before.has(id)) : [];
         playTurnFx({ camera: result.ok ? result.camera : undefined, beats: result.ok && result.applied > 0 ? result.beats : undefined, motions: result.ok ? result.motions : undefined }, fresh);
       }
+      if (kind === 'lesson' && result.ok && result.applied > 0) startSectionTour();
       const text = result.explanation || (aiIsAr ? 'تم.' : 'Done.');
       setChatMessages(prev => [...prev, { role: 'model', text, timestamp: Date.now() }]);
       if (result.ok) speakText(text, aiLang, isMuted);
@@ -1383,6 +1443,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       if (aiAbortRef.current === controller) {
         aiAbortRef.current = null;
         setIsAiLoading(false);
+        setIsLessonBuilding(false);
         setAiProgress('');
       }
     }
@@ -1589,7 +1650,7 @@ const submitPromptToAI = useCallback(async (prompt: string, mode?: LessonMode) =
       )}
 
       {/* Board canvas */}
-      <div ref={boardBoxRef} className="flex-1 min-h-0 relative transition-[margin] duration-300 ease-out" style={{ marginInlineEnd: sideWidth }} onPointerDownCapture={() => swarm.skip()}>
+      <div ref={boardBoxRef} className="flex-1 min-h-0 min-w-0 overflow-hidden relative transition-[margin] duration-300 ease-out" style={{ marginInlineEnd: sideWidth }} onPointerDownCapture={() => swarm.skip()}>
         <canvas ref={swarmCanvasRef} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 60 }} />
         <AgentFxLayer />
         <AgentReturnChip visible={returnChip} label={aiIsAr ? 'رجوع للمعلم' : 'Back to the teacher'} onReturn={returnToAgent} />

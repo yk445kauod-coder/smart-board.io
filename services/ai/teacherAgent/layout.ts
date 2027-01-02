@@ -15,6 +15,38 @@ export interface Rect {
 export const SLIDE_W = 1600;
 export const SLIDE_H = 900;
 export const SLIDE_MARGIN = 40;
+/**
+ * Narrow board (phone width, at most 600 px): one column, 420 board units wide, so that at the
+ * fit-to-width zoom (about 0.87 on a 390 px screen) body text and labels still read at 16 px or more.
+ * Pictures stack top to bottom; the page is taller than the desktop board.
+ */
+export const NARROW_SLIDE_W = 420;
+export const NARROW_SLIDE_H = 1800;
+export const NARROW_SLIDE_MARGIN = 16;
+const NARROW_MAX_WIDTH = 600;
+let narrowOverride: boolean | null = null;
+
+/** Test hook: force the narrow layout on or off. Pass null to follow the screen again. */
+export function forceNarrowBoard(on: boolean | null): void {
+  narrowOverride = on;
+}
+
+/** True when the lesson is built for a phone-width screen. */
+export function isNarrowBoard(): boolean {
+  if (narrowOverride !== null) return narrowOverride;
+  const env = globalThis as { matchMedia?: (query: string) => { matches: boolean } };
+  return typeof env.matchMedia === 'function' && env.matchMedia(`(max-width: ${NARROW_MAX_WIDTH}px)`).matches;
+}
+
+/** Size of the board page in board units: the desktop slide, or the narrow column on a phone. */
+export function slideSize(): { w: number; h: number } {
+  return isNarrowBoard() ? { w: NARROW_SLIDE_W, h: NARROW_SLIDE_H } : { w: SLIDE_W, h: SLIDE_H };
+}
+
+/** Margin kept inside the page edge, in board units. */
+export function slideMargin(): number {
+  return isNarrowBoard() ? NARROW_SLIDE_MARGIN : SLIDE_MARGIN;
+}
 /** Space kept between two elements so text never touches a neighbour. */
 export const PLACE_GAP = 16;
 /** Scan step for free-space search, in board units. */
@@ -41,12 +73,47 @@ export const SLIDE_REGIONS: Record<Exclude<RegionName, 'below'>, Rect> = {
   'bottom-right': { x: 820, y: 540, w: 740, h: 320 },
 };
 
+/**
+ * Narrow page regions: one full-width column. Side-by-side regions become the upper or the lower
+ * half of the column, so a picture named "right" or "bottom-left" still lands inside the width.
+ */
+function narrowRegions(): Record<Exclude<RegionName, 'below'>, Rect> {
+  const m = NARROW_SLIDE_MARGIN;
+  const w = NARROW_SLIDE_W - 2 * m;
+  const top = 150;
+  const split = Math.round((NARROW_SLIDE_H - top - m) / 2);
+  const upper: Rect = { x: m, y: top, w, h: split };
+  const lowerY = top + split + PLACE_GAP;
+  const lower: Rect = { x: m, y: lowerY, w, h: NARROW_SLIDE_H - m - lowerY };
+  const full: Rect = { x: m, y: m, w, h: NARROW_SLIDE_H - 2 * m };
+  return {
+    auto: full,
+    full,
+    title: { x: m, y: m, w, h: 120 },
+    body: { x: m, y: top, w, h: NARROW_SLIDE_H - top - m },
+    left: upper,
+    right: upper,
+    center: upper,
+    'top-left': upper,
+    'top-right': upper,
+    'bottom-left': lower,
+    'bottom-right': lower,
+  };
+}
+
+/** The named regions of the board that is on screen (desktop slide or narrow column). */
+export function currentRegions(): Record<Exclude<RegionName, 'below'>, Rect> {
+  return isNarrowBoard() ? narrowRegions() : SLIDE_REGIONS;
+}
+
 /** Area a region covers. `below` depends on the page: it starts under the lowest element. */
 export function regionRect(name: RegionName, occupied: Rect[] = []): Rect {
-  if (name !== 'below') return { ...SLIDE_REGIONS[name] };
+  const size = slideSize();
+  const m = slideMargin();
+  if (name !== 'below') return { ...currentRegions()[name] };
   const lowest = occupied.reduce((max, r) => Math.max(max, r.y + r.h), 0);
-  const y = Math.min(SLIDE_H - SLIDE_MARGIN, lowest + PLACE_GAP);
-  return { x: SLIDE_MARGIN, y, w: SLIDE_W - 2 * SLIDE_MARGIN, h: Math.max(0, SLIDE_H - SLIDE_MARGIN - y) };
+  const y = Math.min(size.h - m, lowest + PLACE_GAP);
+  return { x: m, y, w: size.w - 2 * m, h: Math.max(0, size.h - m - y) };
 }
 
 /**
@@ -62,12 +129,14 @@ export function sanitizeNumber(value: unknown, min: number, max: number): number
 
 /** Keep a rectangle inside the slide margins. A rectangle too big for the slide is shrunk. */
 export function clampRect(rect: Rect): Rect {
-  const maxW = SLIDE_W - 2 * SLIDE_MARGIN;
-  const maxH = SLIDE_H - 2 * SLIDE_MARGIN;
+  const size = slideSize();
+  const m = slideMargin();
+  const maxW = size.w - 2 * m;
+  const maxH = size.h - 2 * m;
   const w = Math.min(Math.max(1, rect.w), maxW);
   const h = Math.min(Math.max(1, rect.h), maxH);
-  const x = Math.min(Math.max(SLIDE_MARGIN, rect.x), SLIDE_W - SLIDE_MARGIN - w);
-  const y = Math.min(Math.max(SLIDE_MARGIN, rect.y), SLIDE_H - SLIDE_MARGIN - h);
+  const x = Math.min(Math.max(m, rect.x), size.w - m - w);
+  const y = Math.min(Math.max(m, rect.y), size.h - m - h);
   return { x, y, w, h };
 }
 
@@ -142,8 +211,9 @@ export interface PlaceRequest {
  * - Returns null when the region is full, so the caller can start the next slide.
  */
 export function resolvePlacement(occupied: Rect[], request: PlaceRequest, rtl: boolean): Rect | null {
-  const w = Math.min(Math.max(1, request.w), SLIDE_W - 2 * SLIDE_MARGIN);
-  const h = Math.min(Math.max(1, request.h), SLIDE_H - 2 * SLIDE_MARGIN);
+  const size = slideSize();
+  const w = Math.min(Math.max(1, request.w), size.w - 2 * slideMargin());
+  const h = Math.min(Math.max(1, request.h), size.h - 2 * slideMargin());
   const area = regionRect(request.region ?? 'auto', occupied);
   const x = sanitizeNumber(request.x, -4000, 4000);
   const y = sanitizeNumber(request.y, -4000, 4000);
@@ -152,16 +222,16 @@ export function resolvePlacement(occupied: Rect[], request: PlaceRequest, rtl: b
     if (!occupied.some((o) => collides(wanted, o))) return wanted;
     // Honour the wish as far as possible: search the requested region, else the whole slide.
     const near = findSlot(occupied, w, h, regionRect(request.region ?? 'auto', occupied), rtl);
-    return near ?? findSlot(occupied, w, h, SLIDE_REGIONS.full, rtl);
+    return near ?? findSlot(occupied, w, h, currentRegions().full, rtl);
   }
   if (area.h < h || area.w < w) {
     // A named region too small for this box falls back to the whole slide.
-    return findSlot(occupied, w, h, SLIDE_REGIONS.full, rtl);
+    return findSlot(occupied, w, h, currentRegions().full, rtl);
   }
   const found = findSlot(occupied, w, h, area, rtl);
   if (found) return found;
   if (request.region && request.region !== 'auto' && request.region !== 'full') {
-    return findSlot(occupied, w, h, SLIDE_REGIONS.full, rtl);
+    return findSlot(occupied, w, h, currentRegions().full, rtl);
   }
   return null;
 }
