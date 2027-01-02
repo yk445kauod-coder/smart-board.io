@@ -1,8 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { getModel } from './models';
+import { libraryFile, loadLibraryAtlas } from './library/atlas';
+import type { ModelEdits } from './library/edits';
 import { chooseTier } from './lod';
 import { LoadedSequence, loadSequence } from './loader';
 import { YawInertia, frameIndexForYaw, pickPart, radiansPerPixel, scrubFrame, shouldAnimate } from './playback';
+import { isDoubleTap } from './library/viewerState';
+
+/** The live orbit viewer is its own chunk: it loads only when a library model is opened. */
+const LibraryViewer = lazy(() => import('./library/LibraryViewer'));
 
 /** Auto-rotate speed: one full turn every six seconds. */
 const AUTO_RAD_PER_MS = (Math.PI * 2) / 6000;
@@ -15,6 +21,8 @@ export interface ModelPlayerProps {
   labels?: boolean;
   highlight?: string;
   title?: string;
+  /** Edits for a library model (modelId "lib:<id>"). Ignored for designed models. */
+  libraryEdits?: ModelEdits;
 }
 
 type NavWithMemory = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -34,8 +42,10 @@ function FallbackPicture({ title }: { title: string }) {
   );
 }
 
-export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: ModelPlayerProps) {
-  const def = getModel(modelId);
+export function ModelPlayer({ modelId, clip, labels = true, highlight, title, libraryEdits }: ModelPlayerProps) {
+  const libId = modelId.startsWith('lib:') ? modelId.slice(4) : null;
+  const editKey = libraryEdits ? JSON.stringify(libraryEdits) : '';
+  const def = libId ? undefined : getModel(modelId);
   const clipId = def?.clips.find((c) => c.id === clip)?.id ?? null;
   const [tier] = useState(() => {
     const nav = typeof navigator !== 'undefined' ? (navigator as NavWithMemory) : undefined;
@@ -52,6 +62,9 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
   const visibleRef = useRef(true);
   const lastXRef = useRef<number | null>(null);
   const downXRef = useRef(0);
+  const downYRef = useRef(0);
+  const lastTapRef = useRef(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const reduced = prefersReducedMotion();
 
   const draw = useCallback((seq: LoadedSequence, index: number) => {
@@ -62,22 +75,26 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
     const sx = (index % cols) * width;
     const sy = Math.floor(index / cols) * height;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(seq.bitmap, sx, sy, width, height, 0, 0, canvas.width, canvas.height);
+    const side = Math.min(canvas.width, canvas.height);
+    ctx.drawImage(seq.bitmap, sx, sy, width, height, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side);
   }, []);
 
   // Load the atlas (memory, disk, or render).
   useEffect(() => {
-    if (!def) return;
+    if (!def && !libId) return;
     let alive = true;
     setLoaded(null);
     setFailed(false);
-    loadSequence({ modelId: def.id, clip: clipId, tier: tier.id }, (p) => alive && setProgress(p))
+    const job = libId
+      ? loadLibraryAtlas(libId, libraryEdits)
+      : loadSequence({ modelId: def?.id ?? '', clip: clipId, tier: tier.id }, (p) => alive && setProgress(p));
+    job
       .then((seq) => alive && setLoaded(seq))
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, [def, clipId, tier.id]);
+  }, [def, clipId, tier.id, libId, editKey]);
 
   // Draw the current frame whenever the atlas is ready.
   useEffect(() => {
@@ -94,6 +111,16 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
     io.observe(el);
     return () => io.disconnect();
   }, []);
+
+  // Double click opens the live viewer. Capture phase, so the board's own pane handlers
+  // (d3 zoom on double click) cannot swallow the event before it reaches this node.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || !libId) return;
+    const open = () => setViewerOpen(true);
+    el.addEventListener('dblclick', open, true);
+    return () => el.removeEventListener('dblclick', open, true);
+  }, [libId]);
 
   // Frame loop: auto-rotate or clip playback with frame skipping.
   useEffect(() => {
@@ -145,6 +172,7 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
     e.currentTarget.setPointerCapture?.(e.pointerId);
     lastXRef.current = e.clientX;
     downXRef.current = e.clientX;
+    downYRef.current = e.clientY;
     inertiaRef.current.grab();
   };
 
@@ -176,6 +204,16 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
       inertia.release(performance.now(), radiansPerPixel(canvasRef.current?.getBoundingClientRect().width ?? 560));
     }
     lastXRef.current = null;
+    // Two quick taps on a library model open the live viewer (touch has no dblclick here).
+    if (e.pointerType === 'touch' && libId && Math.abs(e.clientX - downXRef.current) < 10 && Math.abs(e.clientY - downYRef.current) < 10) {
+      const now = performance.now();
+      if (isDoubleTap(lastTapRef.current, now)) {
+        lastTapRef.current = 0;
+        setViewerOpen(true);
+      } else {
+        lastTapRef.current = now;
+      }
+    }
     // A tap (little movement) shows the part under the finger.
     if (Math.abs(e.clientX - downXRef.current) < 6 && labels) {
       const pt = toModelPixels(e.clientX, e.clientY);
@@ -183,15 +221,16 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
     }
   };
 
-  if (!def || failed) return <FallbackPicture title={title ?? def?.ar ?? 'نموذج'} />;
+  if ((!def && !libId) || failed) return <FallbackPicture title={title ?? def?.ar ?? 'نموذج'} />;
+  const viewerFile = libId ? libraryFile(libId) : null;
 
-  const partName = (id: string | null | undefined) => def.parts.find((p) => p.id === id)?.ar ?? null;
+  const partName = (id: string | null | undefined) => def?.parts.find((p) => p.id === id)?.ar ?? null;
   const hoverName = partName(hover);
   const highlightName = partName(highlight);
-  const legend = def.parts.length <= 6 ? def.parts : [];
+  const legend = def && def.parts.length <= 6 ? def.parts : [];
 
   return (
-    <div ref={wrapRef} className="nodrag flex h-full w-full flex-col bg-white" dir="rtl">
+    <div ref={wrapRef} className="nodrag flex h-full w-full select-none flex-col bg-white" dir="rtl">
       <div className="relative min-h-0 flex-1" style={{ touchAction: 'none' }}>
         {!loaded && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-100" aria-busy="true">
@@ -207,7 +246,7 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
           height={tier.height}
           className="h-full w-full select-none"
           role="img"
-          aria-label={title ?? def.ar}
+          aria-label={title ?? def?.ar ?? 'نموذج'}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -223,6 +262,16 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
             {highlightName}
           </div>
         )}
+        {libId && viewerFile && (
+          <button
+            type="button"
+            onClick={() => setViewerOpen(true)}
+            aria-label="عرض حر"
+            className="nodrag absolute bottom-3 right-3 z-10 min-h-10 rounded-lg bg-sky-600 px-3 text-sm font-bold text-white shadow-md hover:bg-sky-700"
+          >
+            عرض حر
+          </button>
+        )}
       </div>
       {legend.length > 0 && labels && (
         <div className="flex flex-wrap justify-center gap-2 px-3 pb-2 text-sm text-slate-600">
@@ -230,6 +279,11 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
             <span key={p.id} className="rounded bg-slate-100 px-2 py-0.5">{p.ar}</span>
           ))}
         </div>
+      )}
+      {viewerOpen && viewerFile && (
+        <Suspense fallback={null}>
+          <LibraryViewer file={viewerFile} edits={libraryEdits} title={title ?? 'نموذج'} onClose={() => setViewerOpen(false)} />
+        </Suspense>
       )}
     </div>
   );
