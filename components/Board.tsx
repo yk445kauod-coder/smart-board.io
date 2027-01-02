@@ -39,6 +39,8 @@ import {
   Model3DNode,
 } from './BoardElements';
 import { canvasNodeTypes } from '../services/ai/teacherAgent/canvas/CanvasNodes';
+import { R3dfrNode } from './R3dfrNode';
+import { R3dfrSelectionButton } from '../services/ai/teacherAgent/r3dfr/ui';
 
 const nodeTypes = {
   ...canvasNodeTypes,
@@ -64,7 +66,8 @@ const nodeTypes = {
   atlas: AtlasNode,
   periodic: PeriodicNode,
   simulation: SimulationNode,
-  model3d: Model3DNode
+  model3d: Model3DNode,
+  r3dfr: R3dfrNode
 };
 
 interface SmartBoardProps {
@@ -546,6 +549,7 @@ const SmartBoard: React.FC<SmartBoardProps> = ({
             >
                 <Background gap={20} color={themeSpec.grid} />
                 <Controls />
+                <R3dfrSelectionButton />
                 {!themeSpec.dark && <MiniMap style={{ height: 100, width: 150 }} zoomable pannable />}
                 {!isNarrowBoard() && <Panel position="top-center" className={`${themeSpec.dark ? 'bg-black/40 text-white/80' : 'bg-white/80 text-gray-500'} p-2 rounded text-xs`}>
                     {boardW}x{boardH} px

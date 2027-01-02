@@ -4,7 +4,7 @@
  * soft ground shadow, supersampling with a premultiplied box filter.
  * Output is straight RGBA bytes ready for ImageData.
  */
-import { Mat4, Scene, Vec3, applyDir, applyPoint, mul, norm3, rotX, rotY, translation } from './geom';
+import { Gloss, Mat4, Scene, Vec3, applyDir, applyPoint, mul, norm3, rotX, rotY, translation } from './geom';
 
 export interface CameraSpec {
   yaw: number;
@@ -40,6 +40,7 @@ const RIM = 0.22;
 const SPEC = 0.3;
 const SPEC_EXP = 36;
 const OUTLINE = 0.6;
+const DEFAULT_GLOSS: Gloss = { amount: SPEC, exp: SPEC_EXP };
 
 /** Camera sits at distance 3.2 radii from the model centre. */
 export function cameraDistance(radius: number): number {
@@ -54,7 +55,7 @@ export function viewMatrix(scene: Scene, cam: CameraSpec): Mat4 {
 }
 
 /** Pixel shade for one vertex. n is in view space; base is the object colour. */
-export function shadeVertex(n: Vec3, base: Vec3, emissive: boolean): [number, number, number] {
+export function shadeVertex(n: Vec3, base: Vec3, emissive: boolean, gloss: Gloss = DEFAULT_GLOSS): [number, number, number] {
   if (emissive) {
     return [Math.min(1, base[0] * 1.1), Math.min(1, base[1] * 1.1), Math.min(1, base[2] * 1.1)];
   }
@@ -68,7 +69,7 @@ export function shadeVertex(n: Vec3, base: Vec3, emissive: boolean): [number, nu
   const ndv = Math.max(0, nx * TO_CAM[0] + ny * TO_CAM[1] + nz * TO_CAM[2]);
   const rim = Math.pow(1 - ndv, 2.5) * RIM;
   const k = AMBIENT + DIFFUSE * ndl + rim;
-  const spec = Math.pow(ndh, SPEC_EXP) * SPEC;
+  const spec = Math.pow(ndh, gloss.exp) * gloss.amount;
   return [
     Math.min(1, base[0] * k + spec),
     Math.min(1, base[1] * k + spec),
@@ -178,7 +179,7 @@ export function renderFrame(scene: Scene, opts: RenderOptions): RenderResult {
       }
       const nd = applyDir(mv, norms[v * 3]!, norms[v * 3 + 1]!, norms[v * 3 + 2]!);
       const nn = norm3(nd);
-      const c = shadeVertex(nn, obj.color, obj.emissive);
+      const c = shadeVertex(nn, obj.color, obj.emissive, obj.gloss ?? DEFAULT_GLOSS);
       const k = vc ? [vc[v * 3] ?? 1, vc[v * 3 + 1] ?? 1, vc[v * 3 + 2] ?? 1] : [1, 1, 1];
       shade[v * 3] = c[0] * (k[0] ?? 1);
       shade[v * 3 + 1] = c[1] * (k[1] ?? 1);

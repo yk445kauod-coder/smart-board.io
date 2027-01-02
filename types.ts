@@ -118,7 +118,8 @@ export type ElementType =
   | 'atlas'
   | 'periodic'
   | 'simulation'
-  | 'model3d';
+  | 'model3d'
+  | 'r3dfr';
 
 // React Flow Data Interface
 export interface ElementData {
@@ -134,6 +135,9 @@ export interface ElementData {
   modelLabels?: boolean;
   modelHighlight?: string;
   libraryEdits?: unknown;
+  /** r3Dfr: 3D look laid over the source element. The source element itself is never changed. */
+  sourceId?: string;
+  r3dfr?: { points: [number, number][]; depth: number; material: string; color: string; spin: boolean };
   description?: string;
   text?: string;
   shapeType?: 'rectangle' | 'circle' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon';

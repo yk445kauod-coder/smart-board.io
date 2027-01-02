@@ -2,6 +2,7 @@ import type { MotionRequest } from './mograph/motion';
 import { AGENT_SYSTEM_START, buildPageMessage, buildPlanSystem, buildPlanUser } from '../../../shared/ai/teacherPrompts';
 import { promptIdsLine } from './simulations/registry';
 import { modelPromptLine } from './model3d';
+import { r3dfrPromptLine } from './r3dfr';
 import { normalizePlan } from './normalize';
 import { z } from 'zod';
 import type { KnowledgeDoc, LessonRequest } from '../../../types';
@@ -129,6 +130,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     context.teachingMode ? `Lesson mode: ${context.teachingMode}.` : '',
     `Write board text and the explanation in ${replyLanguage}.`,
     modelPromptLine(),
+    r3dfrPromptLine(),
     'Reply with ONE JSON object only: {"explanation": "one short sentence", "actions": [...]}',
     'Actions, one per line. Spell the "type" exactly as written here:',
     'text {text, region} | note {text, region} (also called sticky) | shape {shape: rect|ellipse|triangle|diamond, label, region}',
