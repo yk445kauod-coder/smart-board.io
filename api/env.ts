@@ -24,6 +24,9 @@ export interface Env {
   OPENROUTER_API_KEY?: string;
   OPENROUTER_MODEL?: string;
   POLLINATIONS_API_KEY?: string;
+  /** Set to 0 to turn the keyless Pollinations text layer off. */
+  POLLINATIONS_ENABLED?: string;
+  POLLINATIONS_MODEL?: string;
   CODECRAFT_API_KEY?: string;
   CODECRAFT_MODEL?: string;
   /** Gemini TTS only; never used as an LLM provider. */
