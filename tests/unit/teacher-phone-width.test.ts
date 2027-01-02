@@ -33,13 +33,13 @@ describe('narrow board decision and column', () => {
 describe('built lesson camera on the phone: fit the width, never the height', () => {
   it('a tall lesson is fitted to the screen width even when the bottom sheet covers the height', () => {
     forceNarrowBoard(true);
-    // Height fit under the sheet would be about 0.77; the width fit is (390 - 16) / 388.
+    // The whole page (420 wide) fits the screen width: (390 - 2 * pad) / 420. A height fit under the sheet would be smaller.
     const page = { x: 16, y: 16, w: 388, h: 1200 };
     const v = fitContentFrame([page], PHONE, SHEET);
     expect(v).not.toBeNull();
-    const z = (390 - 2 * PAD) / 388;
+    const z = (390 - 2 * PAD) / 420;
     expect(v!.zoom).toBeCloseTo(z, 3);
-    expect(v!.zoom).toBeGreaterThan(0.9);
+    expect(v!.zoom).toBeGreaterThan(0.88);
     // The top of the lesson sits just under the toolbar, and the column is centred on the screen.
     expect(v!.y + 16 * v!.zoom).toBeCloseTo(64 + PAD, 1);
     expect(v!.x + 210 * v!.zoom).toBeCloseTo(195, 1);
