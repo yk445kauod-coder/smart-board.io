@@ -1,5 +1,7 @@
 import type { Params, SimMeta, SimModule } from './types';
-import { SIM_META } from './sims/meta';
+import { SIM_META as BASE_META } from './sims/meta';
+import { META_A } from './metaA';
+import { LOADERS_A } from './sims/a/loaders';
 import { normalizeDigits, normalizeKey, sanitizeParams, type SanitizeReport } from './core/params';
 
 /**
@@ -7,9 +9,12 @@ import { normalizeDigits, normalizeKey, sanitizeParams, type SanitizeReport } fr
  * each simulation load through an explicit dynamic import, so every simulation is its own chunk.
  */
 
+const SIM_META: SimMeta[] = [...BASE_META, ...META_A];
+
 export const SIM_IDS: string[] = SIM_META.map((m) => m.id);
 
 const LOADERS: Record<string, () => Promise<{ default: SimModule }>> = {
+  ...LOADERS_A,
   projectile: () => import('./sims/projectile'),
   pendulum: () => import('./sims/pendulum'),
   spring: () => import('./sims/spring'),
