@@ -74,15 +74,15 @@ export function applyEditsToScene(root: THREE_NS.Object3D, edits: ModelEdits | u
   });
 }
 
-/** Centres the scene and scales its largest side to 2 units, inside a pivot that spins. */
+/** Centres the scene and scales its bounding sphere to radius 1 (so no corner is cut by the frame), inside a pivot that spins. */
 export function normalisePivot(THREE: ThreeModule, scene: THREE_NS.Object3D): THREE_NS.Group {
   const box = new THREE.Box3().setFromObject(scene);
   const size = box.getSize(new THREE.Vector3());
   const centre = box.getCenter(new THREE.Vector3());
-  const largest = Math.max(size.x, size.y, size.z) || 1;
+  const radius = size.length() / 2 || 1;
   const pivot = new THREE.Group();
   scene.position.sub(centre);
-  scene.scale.multiplyScalar(2 / largest);
+  scene.scale.multiplyScalar(1 / radius);
   pivot.add(scene);
   return pivot;
 }

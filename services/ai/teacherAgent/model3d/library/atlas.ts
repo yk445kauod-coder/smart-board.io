@@ -13,7 +13,7 @@ import { bakeLibraryTurntable, COLS, FRAME_PX, FRAMES, ROWS } from './render';
 const DB_NAME = 'hyv-model3d-library';
 const STORE = 'atlas';
 const DISK_BUDGET = 120 * 1024 * 1024;
-const ENGINE = 'lib-1';
+const ENGINE = 'lib-2';
 
 const inflight = new Map<string, Promise<LoadedSequence>>();
 const memory = new Map<string, LoadedSequence>();

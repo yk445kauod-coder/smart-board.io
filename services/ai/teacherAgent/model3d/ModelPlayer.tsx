@@ -68,7 +68,8 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
     const sx = (index % cols) * width;
     const sy = Math.floor(index / cols) * height;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(seq.bitmap, sx, sy, width, height, 0, 0, canvas.width, canvas.height);
+    const side = Math.min(canvas.width, canvas.height);
+    ctx.drawImage(seq.bitmap, sx, sy, width, height, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side);
   }, []);
 
   // Load the atlas (memory, disk, or render).
@@ -216,7 +217,7 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
           height={tier.height}
           className="h-full w-full select-none"
           role="img"
-          aria-label={title ?? def.ar}
+          aria-label={title ?? def?.ar ?? 'نموذج'}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
