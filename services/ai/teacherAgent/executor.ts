@@ -43,6 +43,7 @@ import { SCENE_H, SCENE_W } from './scenes/svgKit';
 import { parseSceneParams } from './scenes/registry';
 import { sanitizeSvg } from './scenes/sanitize';
 import { resolveModel } from './model3d';
+import { parseLibraryPlacement } from './model3d/library/placement';
 import { registerDesign, validateDesign } from './model3d/design';
 import {
   alignFor,
@@ -984,6 +985,29 @@ export function applyAgentActions(
         break;
       }
       case 'model3d': {
+        if (action.library !== undefined) {
+          // A ready-made library model. The board node loads its turntable atlas (library/atlas.ts) with the edits.
+          const lib = parseLibraryPlacement({ library: action.library, x: action.x, y: action.y, w: action.w ?? 360, h: action.h ?? 300, title: action.title, edits: action.edits });
+          if (lib.ok === false) throw new Error(lib.error);
+          const libBox = placeBox(lib.value.w, lib.value.h, action);
+          const libGroup = newId();
+          const libNode = pushNode({
+            id: newId(),
+            type: 'model3d',
+            position: { x: libBox.x, y: libBox.y },
+            data: {
+              type: 'model3d',
+              width: libBox.w,
+              height: libBox.h,
+              title: lib.value.model.name.ar,
+              modelId: `lib:${lib.value.library}`,
+              libraryEdits: lib.value.edits,
+              modelLabels: false,
+            },
+          });
+          libNode.data.groupId = libGroup;
+          break;
+        }
         // Custom primitives are checked by the model3d validator; drawing custom shapes is not wired yet, so the model comes from the id or the description.
         // A designed model (model.* tools) is checked again here and registered under its own id.
         const designed = action.design !== undefined ? validateDesign(action.design) : null;

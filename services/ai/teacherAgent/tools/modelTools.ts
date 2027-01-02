@@ -18,7 +18,8 @@ import {
   type ModelDesign,
   type Res,
 } from '../model3d/design';
-import { stageAction, type McpTool, type ToolCtx } from './registry';
+import { stageAction, type McpTool, type ToolCtx, type ToolReturn } from './registry';
+import { LIBRARY_PLACE_PROPERTIES, parseLibraryPlacement } from '../model3d/library/placement';
 
 const str = (description: string, maxLength = 40) => ({ type: 'string', description, maxLength });
 const num = (description: string, minimum?: number, maximum?: number) => ({
@@ -49,6 +50,24 @@ const PART_INPUT = {
   scale: vec3('scale x, y, z'),
   color: str('hex color like #3366cc', 9),
 };
+
+/** Stages a ready-made library model (id from models.search) with optional edits. */
+function placeLibrary(args: Record<string, unknown>): ToolReturn {
+  const parsed = parseLibraryPlacement(args);
+  if (parsed.ok === false) throw new Error(parsed.error);
+  const p = parsed.value;
+  return stageAction({
+    type: 'model3d',
+    library: p.library,
+    description: p.model.name.ar,
+    edits: p.edits,
+    x: p.x,
+    y: p.y,
+    w: p.w,
+    h: p.h,
+    ...(p.title ? { title: p.title } : {}),
+  });
+}
 
 export const modelTools: McpTool[] = [
   {
@@ -174,10 +193,20 @@ export const modelTools: McpTool[] = [
     description: 'Put a finished model on the board at x, y with a width and height.',
     inputSchema: {
       type: 'object',
-      properties: { design: DESIGN, x: num('x position'), y: num('y position'), w: num('width', 40, 1200), h: num('height', 40, 1200), title: str('title', 80) },
-      required: ['design', 'x', 'y', 'w', 'h'],
+      properties: {
+        design: DESIGN,
+        ...LIBRARY_PLACE_PROPERTIES,
+        x: num('x position'),
+        y: num('y position'),
+        w: num('width', 40, 1200),
+        h: num('height', 40, 1200),
+        title: str('title', 80),
+      },
+      required: ['x', 'y', 'w', 'h'],
     },
     handler: (args, ctx) => {
+      if (args.library !== undefined) return placeLibrary(args);
+      if (args.design === undefined) throw new Error('give a design id or a library id');
       const d = need(ctx, args.design);
       const stats = designStats(d);
       if (stats.vertices > DESIGN_MAX_VERTICES) throw new Error(`model is too heavy (${stats.vertices} vertices)`);

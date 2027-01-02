@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getModel } from './models';
+import { loadLibraryAtlas } from './library/atlas';
+import type { ModelEdits } from './library/edits';
 import { chooseTier } from './lod';
 import { LoadedSequence, loadSequence } from './loader';
 import { YawInertia, frameIndexForYaw, pickPart, radiansPerPixel, scrubFrame, shouldAnimate } from './playback';
@@ -15,6 +17,8 @@ export interface ModelPlayerProps {
   labels?: boolean;
   highlight?: string;
   title?: string;
+  /** Edits for a library model (modelId "lib:<id>"). Ignored for designed models. */
+  libraryEdits?: ModelEdits;
 }
 
 type NavWithMemory = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -34,8 +38,10 @@ function FallbackPicture({ title }: { title: string }) {
   );
 }
 
-export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: ModelPlayerProps) {
-  const def = getModel(modelId);
+export function ModelPlayer({ modelId, clip, labels = true, highlight, title, libraryEdits }: ModelPlayerProps) {
+  const libId = modelId.startsWith('lib:') ? modelId.slice(4) : null;
+  const editKey = libraryEdits ? JSON.stringify(libraryEdits) : '';
+  const def = libId ? undefined : getModel(modelId);
   const clipId = def?.clips.find((c) => c.id === clip)?.id ?? null;
   const [tier] = useState(() => {
     const nav = typeof navigator !== 'undefined' ? (navigator as NavWithMemory) : undefined;
@@ -67,17 +73,20 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
 
   // Load the atlas (memory, disk, or render).
   useEffect(() => {
-    if (!def) return;
+    if (!def && !libId) return;
     let alive = true;
     setLoaded(null);
     setFailed(false);
-    loadSequence({ modelId: def.id, clip: clipId, tier: tier.id }, (p) => alive && setProgress(p))
+    const job = libId
+      ? loadLibraryAtlas(libId, libraryEdits)
+      : loadSequence({ modelId: def?.id ?? '', clip: clipId, tier: tier.id }, (p) => alive && setProgress(p));
+    job
       .then((seq) => alive && setLoaded(seq))
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, [def, clipId, tier.id]);
+  }, [def, clipId, tier.id, libId, editKey]);
 
   // Draw the current frame whenever the atlas is ready.
   useEffect(() => {
@@ -183,12 +192,12 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title }: 
     }
   };
 
-  if (!def || failed) return <FallbackPicture title={title ?? def?.ar ?? 'نموذج'} />;
+  if ((!def && !libId) || failed) return <FallbackPicture title={title ?? def?.ar ?? 'نموذج'} />;
 
-  const partName = (id: string | null | undefined) => def.parts.find((p) => p.id === id)?.ar ?? null;
+  const partName = (id: string | null | undefined) => def?.parts.find((p) => p.id === id)?.ar ?? null;
   const hoverName = partName(hover);
   const highlightName = partName(highlight);
-  const legend = def.parts.length <= 6 ? def.parts : [];
+  const legend = def && def.parts.length <= 6 ? def.parts : [];
 
   return (
     <div ref={wrapRef} className="nodrag flex h-full w-full flex-col bg-white" dir="rtl">

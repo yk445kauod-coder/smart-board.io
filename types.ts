@@ -133,6 +133,7 @@ export interface ElementData {
   modelClip?: string;
   modelLabels?: boolean;
   modelHighlight?: string;
+  libraryEdits?: unknown;
   description?: string;
   text?: string;
   shapeType?: 'rectangle' | 'circle' | 'ellipse' | 'triangle' | 'diamond' | 'hexagon';
