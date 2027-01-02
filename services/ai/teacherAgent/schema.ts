@@ -254,6 +254,10 @@ export const AgentAction = z.discriminatedUnion('type', [
     primitives: z.array(z.unknown()).max(60).optional(),
     /** A model the agent designed with the model tools (see model3d/design.ts). Checked again there. */
     design: z.unknown().optional(),
+    /** A ready-made library model id (see model3d/library). Its edits are checked in library/edits.ts. */
+    library: z.string().trim().max(60).optional(),
+    edits: z.unknown().optional(),
+    title: z.string().trim().max(80).optional(),
     description: z.string().trim().max(200).optional(),
     animation: z.string().trim().max(40).optional(),
     highlight: z.string().trim().max(40).optional(),
