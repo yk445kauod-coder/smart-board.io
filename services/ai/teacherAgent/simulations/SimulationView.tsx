@@ -208,7 +208,7 @@ export default function SimulationView({ simId, params, autoplay = false, isAr, 
             }
             const v = typeof values[p.key] === 'number' ? (values[p.key] as number) : p.default;
             return (
-              <label key={p.key} style={{ display: 'flex', flexDirection: 'column', fontSize: 13 }}>
+              <label key={p.key} style={{ display: 'flex', flexDirection: 'column', fontSize: 14 }}>
                 <span>{label}: <strong>{Number(v.toFixed(2))}{p.unit ? ` ${p.unit}` : ''}</strong></span>
                 <input
                   type="range"
@@ -224,7 +224,7 @@ export default function SimulationView({ simId, params, autoplay = false, isAr, 
           })}
         </div>
       )}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 14 }}>
         {readouts.map((r) => (
           <span key={r.key}>
             {isAr ? r.label.ar : r.label.en}: <strong>{Number(r.value.toFixed(r.digits ?? 2))}{r.unit ? ` ${r.unit}` : ''}</strong>

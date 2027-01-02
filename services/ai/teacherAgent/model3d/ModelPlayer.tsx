@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { getModel } from './models';
 import { libraryFile, loadLibraryAtlas } from './library/atlas';
+import { eduViewerUrl, hasEduViewer } from './library/eduViewer';
 import type { ModelEdits } from './library/edits';
 import { chooseTier } from './lod';
 import { LoadedSequence, loadSequence } from './loader';
@@ -64,7 +65,11 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
   const downXRef = useRef(0);
   const downYRef = useRef(0);
   const lastTapRef = useRef(0);
-  const [viewerOpen, setViewerOpen] = useState(false);
+  /** Object URL of the GLB the live viewer shows; null when the viewer is closed. */
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  /** Library models and education models can open the live viewer. Other designed models cannot. */
+  const canOpen = !!libId || (!!def && hasEduViewer(def.id));
+  const openRef = useRef<() => void>(() => undefined);
   const reduced = prefersReducedMotion();
 
   const draw = useCallback((seq: LoadedSequence, index: number) => {
@@ -112,15 +117,28 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
     return () => io.disconnect();
   }, []);
 
+  const openViewer = () => {
+    if (viewerUrl) return;
+    const url = libId ? libraryFile(libId) : def ? eduViewerUrl(def.id) : null;
+    if (url) setViewerUrl(url);
+  };
+  openRef.current = openViewer;
+
+  // Free the object URL of an education model's GLB when the viewer closes.
+  useEffect(() => {
+    if (!viewerUrl || !viewerUrl.startsWith('blob:')) return;
+    return () => URL.revokeObjectURL(viewerUrl);
+  }, [viewerUrl]);
+
   // Double click opens the live viewer. Capture phase, so the board's own pane handlers
   // (d3 zoom on double click) cannot swallow the event before it reaches this node.
   useEffect(() => {
     const el = wrapRef.current;
-    if (!el || !libId) return;
-    const open = () => setViewerOpen(true);
+    if (!el || !canOpen) return;
+    const open = () => openRef.current();
     el.addEventListener('dblclick', open, true);
     return () => el.removeEventListener('dblclick', open, true);
-  }, [libId]);
+  }, [canOpen]);
 
   // Frame loop: auto-rotate or clip playback with frame skipping.
   useEffect(() => {
@@ -205,11 +223,11 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
     }
     lastXRef.current = null;
     // Two quick taps on a library model open the live viewer (touch has no dblclick here).
-    if (e.pointerType === 'touch' && libId && Math.abs(e.clientX - downXRef.current) < 10 && Math.abs(e.clientY - downYRef.current) < 10) {
+    if (e.pointerType === 'touch' && canOpen && Math.abs(e.clientX - downXRef.current) < 10 && Math.abs(e.clientY - downYRef.current) < 10) {
       const now = performance.now();
       if (isDoubleTap(lastTapRef.current, now)) {
         lastTapRef.current = 0;
-        setViewerOpen(true);
+        openViewer();
       } else {
         lastTapRef.current = now;
       }
@@ -222,7 +240,6 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
   };
 
   if ((!def && !libId) || failed) return <FallbackPicture title={title ?? def?.ar ?? 'نموذج'} />;
-  const viewerFile = libId ? libraryFile(libId) : null;
 
   const partName = (id: string | null | undefined) => def?.parts.find((p) => p.id === id)?.ar ?? null;
   const hoverName = partName(hover);
@@ -262,10 +279,10 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
             {highlightName}
           </div>
         )}
-        {libId && viewerFile && (
+        {canOpen && (
           <button
             type="button"
-            onClick={() => setViewerOpen(true)}
+            onClick={() => openViewer()}
             aria-label="عرض حر"
             className="nodrag absolute bottom-3 right-3 z-10 min-h-10 rounded-lg bg-sky-600 px-3 text-sm font-bold text-white shadow-md hover:bg-sky-700"
           >
@@ -280,9 +297,9 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
           ))}
         </div>
       )}
-      {viewerOpen && viewerFile && (
+      {viewerUrl && (
         <Suspense fallback={null}>
-          <LibraryViewer file={viewerFile} edits={libraryEdits} title={title ?? 'نموذج'} onClose={() => setViewerOpen(false)} />
+          <LibraryViewer file={viewerUrl} edits={libId ? libraryEdits : undefined} title={title ?? def?.ar ?? 'نموذج'} onClose={() => setViewerUrl(null)} />
         </Suspense>
       )}
     </div>

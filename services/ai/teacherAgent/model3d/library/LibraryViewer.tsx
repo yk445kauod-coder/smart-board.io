@@ -269,7 +269,7 @@ export default function LibraryViewer({ file, edits, title, onClose }: LibraryVi
             دوران تلقائي
           </button>
         </div>
-        <p className="px-4 pb-2 text-xs text-slate-500">
+        <p className="px-4 pb-2 text-sm text-slate-500">
           اسحب للدوران من أي زاوية. العجلة للتكبير، والزر الأيمن للتحريك. على الجوال: إصبع للدوران، وإصبعان للتكبير والتحريك.
         </p>
       </div>
