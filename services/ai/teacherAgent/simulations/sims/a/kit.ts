@@ -159,7 +159,7 @@ export function axes(
   ctx.strokeRect(x0, y0, w, h);
   label(ctx, xl, x0 + w / 2, y0 + h + 26, { size: 12, align: 'center', color: MUTED });
   ctx.save();
-  ctx.translate(x0 - 40, y0 + h / 2);
+  ctx.translate(Math.max(12, x0 - 40), y0 + h / 2);
   ctx.rotate(-Math.PI / 2);
   label(ctx, yl, 0, 0, { size: 12, align: 'center', color: MUTED });
   ctx.restore();

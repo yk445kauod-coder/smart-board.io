@@ -75,7 +75,7 @@ export default {
     vec(ctx, w * 0.12, h * 0.5, m.c * sc, 0, BLUE);
     label(ctx, L(isAr, 'التيار', 'Current'), w * 0.12, h * 0.5 - 12, { size: 12, color: BLUE });
     label(ctx, L(isAr, 'الضفة الأخرى', 'Far bank'), w / 2, top - 12, { size: 12, align: 'center', color: '#475569' });
-    label(ctx, L(isAr, 'نقطة الوصول المباشر', 'Straight-across target'), Math.min(Math.max(tgt, w * 0.25), w * 0.75), bottom + 18, { size: 12, align: 'center', color: '#475569' });
-    label(ctx, L(isAr, 'مسار القارب (أخضر)', 'Boat path (green)'), w / 2, h - 14, { size: 12, align: 'center', color: '#64748b' });
+    label(ctx, L(isAr, 'نقطة الوصول المباشر', 'Straight-across target'), Math.min(Math.max(tgt, w * 0.25), w * 0.75), bottom + 14, { size: 12, align: 'center', color: '#475569' });
+    label(ctx, L(isAr, 'مسار القارب (أخضر)', 'Boat path (green)'), w / 2, h - 5, { size: 12, align: 'center', color: '#64748b' });
   },
 };

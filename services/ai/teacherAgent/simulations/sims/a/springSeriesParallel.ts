@@ -49,7 +49,7 @@ export default {
     coil(ctx, sx, top, sx + seg1, top, 10, 7, BLUE, 2.5);
     coil(ctx, sx + seg1, top, sx + seg1 + seg2, top, 10, 7, ORANGE, 2.5);
     rect(ctx, sx + seg1 + seg2, top - 20, 12, 40, 3, '#334155');
-    label(ctx, L(isAr, 'توالي', 'Series'), sx + (seg1 + seg2) / 2, h * 0.22, { size: 14, align: 'center', color: '#334155' });
+    label(ctx, L(isAr, 'توالي', 'Series'), sx + (seg1 + seg2) / 2, h * 0.14, { size: 14, align: 'center', color: '#334155' });
     // Right half: parallel (both springs share the load).
     const px = w * 0.56;
     const y1 = top - 40;
@@ -61,7 +61,7 @@ export default {
     line(ctx, [[r1, y1], [r1, y2]], '#475569', 3);
     coil(ctx, r1 + 15, y1, r2 - 15, y1, 8, 6, BLUE, 2.5);
     coil(ctx, r1 + 15, y2, r2 - 15, y2, 8, 6, ORANGE, 2.5);
-    label(ctx, L(isAr, 'توازي', 'Parallel'), (r1 + r2) / 2, h * 0.22, { size: 14, align: 'center', color: '#334155' });
+    label(ctx, L(isAr, 'توازي', 'Parallel'), (r1 + r2) / 2, h * 0.14, { size: 14, align: 'center', color: '#334155' });
     label(ctx, L(isAr, 'نفس الحمل: التوالي يطيل أكثر', 'Same load: series stretches more'), w / 2, h - 14, { size: 12, align: 'center', color: '#64748b' });
   },
 };

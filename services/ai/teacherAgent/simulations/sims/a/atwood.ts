@@ -87,6 +87,6 @@ export default {
     blockSq(ctx, cx + 26, y2, s2, ORANGE, `${m.m2} kg`);
     label(ctx, L(isAr, 'آلة أتوود', 'Atwood machine'), 14, 18, { size: 13, color: '#475569' });
     label(ctx, L(isAr, 'البكرة لها كتلة وتدور', 'The pulley has mass and turns'), w - 14, 18, { size: 12, color: '#64748b', align: 'right' });
-    if (m.landed) label(ctx, L(isAr, 'وصل الحمل لأسفل', 'The heavier block reached the bottom'), w / 2, h * 0.04 + 40, { size: 12, color: '#64748b', align: 'center' });
+    if (m.landed) label(ctx, L(isAr, 'وصل الحمل لأسفل', 'The heavier block reached the bottom'), w / 2, h - 14, { size: 12, color: '#64748b', align: 'center' });
   },
 };

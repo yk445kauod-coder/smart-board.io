@@ -1,3 +1,4 @@
+import { fitLabel } from './layout';
 import type { DrawCtx, Params, Readout, SimModel, SimModule } from '../../types';
 import { num } from '../util';
 import { BLUE, ORANGE, L, R, clamp, label, paper, rect } from './kit';
@@ -71,7 +72,7 @@ export default {
       label(ctx, `${it.t.toFixed(1)}°C`, it.x + bw / 2, base - hh - 12, { size: 12, align: 'center', color: '#0f172a' });
       label(ctx, it.name, it.x + bw / 2, base + 16, { size: 12, align: 'center', color: '#334155' });
     });
-    label(ctx, L(isAr, 'درجة الحرارة (°م)', 'Temperature (°C)'), w * 0.04, h * 0.14, { size: 12, align: 'left', color: '#475569' });
+    fitLabel(ctx, L(isAr, 'درجة الحرارة (°م)', 'Temperature (°C)'), 8, w * 0.45, h * 0.14, { size: 12, align: 'left', color: '#475569' });
     label(ctx, L(isAr, 'الحرارة المفقودة = الحرارة المكتسبة', 'Heat lost equals heat gained'), w / 2, h - 14, { size: 12, align: 'center', color: '#64748b' });
   },
 };
