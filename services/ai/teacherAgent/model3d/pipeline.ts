@@ -69,12 +69,12 @@ export async function encodeAtlas(frames: Uint8ClampedArray[], tier: Tier): Prom
     const img = new ImageData(new Uint8ClampedArray(f), tier.width, tier.height);
     ctx.putImageData(img, (i % cols) * tier.width, Math.floor(i / cols) * tier.height);
   });
-  if (canvas instanceof HTMLCanvasElement) {
+  if (typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement) {
     return new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/webp', 0.92),
     );
   }
-  return canvas.convertToBlob({ type: 'image/webp', quality: 0.92 });
+  return (canvas as OffscreenCanvas).convertToBlob({ type: 'image/webp', quality: 0.92 });
 }
 
 export interface AtlasMeta {

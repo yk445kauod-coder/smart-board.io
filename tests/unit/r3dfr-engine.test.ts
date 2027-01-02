@@ -49,7 +49,7 @@ describe('r3Dfr cache key', () => {
     expect(r3dfrKey({ ...base, depth: 0.2 }, 'low')).not.toBe(k);
     expect(r3dfrKey({ ...base, material: 'glass' }, 'low')).not.toBe(k);
     expect(r3dfrKey(base, 'high')).not.toBe(k);
-    expect(k.startsWith('r3dfr-1|')).toBe(true);
+    expect(k.startsWith('r3dfr-3|')).toBe(true);
   });
 });
 

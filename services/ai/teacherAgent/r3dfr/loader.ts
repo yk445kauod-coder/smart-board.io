@@ -80,12 +80,22 @@ async function writeBlob(key: string, blob: Blob): Promise<void> {
   for (const k of drop) tx.delete(k);
 }
 
-function renderInWorker(spec: R3dfrSpec, tier: TierId, onProgress: (p: number) => void): Promise<Blob | null> {
-  if (typeof Worker === 'undefined') return Promise.resolve(null);
+/** WebGL 2 can be made here (page or worker). Checked without loading three. */
+function webgl2Available(): boolean {
+  try {
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+    return !!c.getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
+
+/** Runs one render in a worker with `type`; resolves null when the worker is missing or reports an error. */
+function runWorker(url: URL, type: 'start' | 'start-three', spec: R3dfrSpec, tier: TierId, onProgress: (p: number) => void): Promise<Blob | null> {
   return new Promise((resolve) => {
     let worker: Worker;
     try {
-      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      worker = new Worker(url, { type: 'module' });
     } catch {
       return resolve(null);
     }
@@ -105,8 +115,33 @@ function renderInWorker(spec: R3dfrSpec, tier: TierId, onProgress: (p: number) =
       worker.terminate();
       resolve(null);
     };
-    worker.postMessage({ type: 'start', spec, tier });
+    worker.postMessage({ type, spec, tier });
   });
+}
+
+function renderInWorker(spec: R3dfrSpec, tier: TierId, onProgress: (p: number) => void): Promise<Blob | null> {
+  if (typeof Worker === 'undefined') return Promise.resolve(null);
+  return runWorker(new URL('./worker.ts', import.meta.url), 'start', spec, tier, onProgress);
+}
+
+/** WebGL backend in a worker with OffscreenCanvas. Null when unsupported or when it fails. */
+function renderThreeInWorker(spec: R3dfrSpec, tier: TierId, onProgress: (p: number) => void): Promise<Blob | null> {
+  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !webgl2Available()) return Promise.resolve(null);
+  return runWorker(new URL('./threeWorker.ts', import.meta.url), 'start-three', spec, tier, onProgress);
+}
+
+/** WebGL backend on the page, for browsers without OffscreenCanvas in workers. The chunk loads only here. */
+async function renderThreeOnMainThread(spec: R3dfrSpec, tierId: TierId, onProgress: (p: number) => void): Promise<Blob | null> {
+  if (!webgl2Available()) return null;
+  try {
+    const { renderThreeFrames } = await import('./threeFrames');
+    const canvas = document.createElement('canvas');
+    const tier = TIERS[tierId];
+    const frames = renderThreeFrames(spec, tier, canvas, onProgress);
+    return await encodeAtlas(frames, tier);
+  } catch {
+    return null;
+  }
 }
 
 async function renderOnMainThread(spec: R3dfrSpec, tierId: TierId, onProgress: (p: number) => void): Promise<Blob> {
@@ -138,7 +173,14 @@ export function loadR3dfr(spec: R3dfrSpec, tierId: TierId, onProgress: (p: numbe
   const run = (async () => {
     let blob = await readBlob(key);
     if (!blob) {
-      blob = await queue(async () => (await renderInWorker(spec, tierId, onProgress)) ?? (await renderOnMainThread(spec, tierId, onProgress)));
+      // Best look first: WebGL in a worker, then WebGL on the page, then the software rasteriser (no WebGL, tests).
+      blob = await queue(
+        async () =>
+          (await renderThreeInWorker(spec, tierId, onProgress)) ??
+          (await renderThreeOnMainThread(spec, tierId, onProgress)) ??
+          (await renderInWorker(spec, tierId, onProgress)) ??
+          (await renderOnMainThread(spec, tierId, onProgress)),
+      );
       void writeBlob(key, blob).catch(() => undefined);
     }
     const atlas = await toAtlas(blob, tierId);
