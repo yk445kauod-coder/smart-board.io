@@ -8,7 +8,7 @@
  *    the first time a member opens one.
  */
 
-export type SubjectId = 'physics' | 'chemistry' | 'math' | 'biology';
+export type SubjectId = 'physics' | 'chemistry' | 'math' | 'biology' | 'earth';
 
 export interface Bilingual {
   ar: string;
