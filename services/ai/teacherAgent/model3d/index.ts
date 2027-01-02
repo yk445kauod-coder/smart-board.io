@@ -4,6 +4,7 @@
  */
 import { MODELS, getModel, ModelDef } from './models';
 import { SHAPES } from './dsl';
+import { EDU_MODELS } from './edu/index';
 
 export { MODELS, getModel } from './models';
 export type { ModelDef } from './models';
@@ -15,28 +16,33 @@ export type { TierId, Tier } from './lod';
 export const MODEL_IDS: string[] = MODELS.map((m) => m.id);
 
 /** One short line for the agent prompt: small on purpose. */
+const EDU_IDS = new Set(EDU_MODELS.map((m) => m.id));
+
+/** One line for the agent prompt. Every education id is listed so the agent can pick one without searching. */
 export function modelPromptLine(): string {
-  return `model3d (animated 3D model): model one of ${MODEL_IDS.join(', ')}; Arabic names work too; or primitives [{shape: ${SHAPES.join('|')}, position, scale, color, part}] (max 40); optional labels, animation, highlight.`;
+  const other = MODEL_IDS.filter((id) => !EDU_IDS.has(id) && !(id in ALIAS));
+  const edu = EDU_MODELS.map((m) => m.id).join(', ');
+  return `model3d (animated 3D model). Education models first, ids: ${edu}. "water molecule" = molecule.water, "cell" = cell.animal. Other ids: ${other.join(', ')}. Arabic names work too. For anything else, search with models.search (education models come first), then import it. Or primitives [{shape: ${SHAPES.join('|')}, position, scale, color, part}] (max 40); optional labels, animation, highlight.`;
 }
 
 /** Arabic and English phrases that point at a model. Longest phrases win. */
 const KEYWORDS: Record<string, string> = {
-  'جزيء الماء': 'water',
-  'جزيئ الماء': 'water',
-  'ثاني أكسيد الكربون': 'co2',
-  'ثاني اكسيد الكربون': 'co2',
-  'الميثان': 'methane',
-  'جزيء الميثان': 'methane',
-  'الخلية': 'cell',
-  'خلية': 'cell',
-  'الذرة': 'atom',
-  'ذرة': 'atom',
-  'الحمض النووي': 'dna',
-  'دي ان ايه': 'dna',
-  'النظام الشمسي': 'solar',
-  'الشمس': 'solar',
-  'الأرض': 'earth',
-  'الارض': 'earth',
+  'جزيء الماء': 'molecule.water',
+  'جزيئ الماء': 'molecule.water',
+  'ثاني أكسيد الكربون': 'molecule.co2',
+  'ثاني اكسيد الكربون': 'molecule.co2',
+  'الميثان': 'molecule.methane',
+  'جزيء الميثان': 'molecule.methane',
+  'الخلية': 'cell.animal',
+  'خلية': 'cell.animal',
+  'الذرة': 'atom.H',
+  'ذرة': 'atom.H',
+  'الحمض النووي': 'dna.helix',
+  'دي ان ايه': 'dna.helix',
+  'النظام الشمسي': 'solar.system',
+  'الشمس': 'solar.system',
+  'الأرض': 'earth.tilt',
+  'الارض': 'earth.tilt',
   'البيت': 'house',
   'منزل': 'house',
   'البندول': 'pendulum',
@@ -54,21 +60,21 @@ const KEYWORDS: Record<string, string> = {
   'ترس': 'gear',
   'تروس': 'gear',
   'ترسين': 'gear',
-  'الماء': 'water',
-  'ماء': 'water',
+  'الماء': 'molecule.water',
+  'ماء': 'molecule.water',
   'بندول': 'pendulum',
-  'ميثان': 'methane',
-  'حمض نووي': 'dna',
+  'ميثان': 'molecule.methane',
+  'حمض نووي': 'dna.helix',
   'الكرة': 'sphere',
   'الكره': 'sphere',
-  'water': 'water',
-  'co2': 'co2',
-  'methane': 'methane',
-  'cell': 'cell',
-  'atom': 'atom',
-  'dna': 'dna',
-  'solar system': 'solar',
-  'earth': 'earth',
+  'water': 'molecule.water',
+  'co2': 'molecule.co2',
+  'methane': 'molecule.methane',
+  'cell': 'cell.animal',
+  'atom': 'atom.H',
+  'dna': 'dna.helix',
+  'solar system': 'solar.system',
+  'earth': 'earth.tilt',
   'house': 'house',
   'pendulum': 'pendulum',
   'cube': 'cube',
@@ -79,14 +85,38 @@ const KEYWORDS: Record<string, string> = {
   'sphere': 'sphere',
   'torus': 'torus',
   'gear': 'gear',
-  'solar': 'solar',
+  'solar': 'solar.system',
   'gears': 'gear',
   'donut': 'torus',
-  'carbon dioxide': 'co2',
-  'water molecule': 'water',
+  'carbon dioxide': 'molecule.co2',
+  'water molecule': 'molecule.water',
+  'كوكب': 'solar.system',
+  'الكواكب': 'solar.system',
+  'خلية نباتية': 'cell.plant',
+  'الخلية النباتية': 'cell.plant',
 };
 
+for (const m of EDU_MODELS) {
+  for (const k of [...m.kw.ar, ...m.kw.en]) {
+    const key = k.toLowerCase();
+    if (key.length >= 3 && !(key in KEYWORDS)) KEYWORDS[key] = m.id;
+  }
+}
 const KEYWORD_LIST = Object.keys(KEYWORDS).sort((a, b) => b.length - a.length);
+
+/** Short names the agent often uses, mapped to the education model it should pick. */
+const ALIAS: Record<string, string> = {
+  water: 'molecule.water',
+  co2: 'molecule.co2',
+  methane: 'molecule.methane',
+  ammonia: 'molecule.ammonia',
+  benzene: 'molecule.benzene',
+  cell: 'cell.animal',
+  atom: 'atom.H',
+  dna: 'dna.helix',
+  solar: 'solar.system',
+  earth: 'earth.tilt',
+};
 
 /** Plain English words match on word edges, so "cone" does not match inside another word. Arabic is matched after normalising. */
 function mentions(text: string, key: string): boolean {
@@ -126,6 +156,8 @@ function editDistance(a: string, b: string): number {
 export function resolveModel(raw: string | undefined, description?: string): ModelDef | undefined {
   if (raw) {
     const n = normal(raw);
+    const alias = ALIAS[n];
+    if (alias && getModel(alias)) return getModel(alias);
     const exact = MODELS.find((m) => normal(m.id) === n || normal(m.en) === n || normal(m.ar) === n);
     if (exact) return exact;
     let best: ModelDef | undefined;

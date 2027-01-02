@@ -158,7 +158,7 @@ for (const s of sources) {
     name: { en: s.en, ar: s.ar },
     keywords: { en: s.kw, ar: s.kwAr },
     tags: [s.category, ...s.tags],
-    category: s.category,
+    category: 'misc',
     file: `/model3d/library/${file}`,
     bytes,
     triangles: after.triangles,

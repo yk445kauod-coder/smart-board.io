@@ -24,7 +24,7 @@
     "banner",
     "sign"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/arena-banner.glb",
    "bytes": 7988,
    "triangles": 228,
@@ -78,7 +78,7 @@
     "column",
     "architecture"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/arena-column.glb",
    "bytes": 7068,
    "triangles": 168,
@@ -131,7 +131,7 @@
     "spear",
     "weapon"
    ],
-   "category": "tools",
+   "category": "misc",
    "file": "/model3d/library/arena-spear.glb",
    "bytes": 4924,
    "triangles": 58,
@@ -185,7 +185,7 @@
     "stairs",
     "steps"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/arena-stairs.glb",
    "bytes": 4280,
    "triangles": 44,
@@ -239,7 +239,7 @@
     "statue",
     "sculpture"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/arena-statue.glb",
    "bytes": 14908,
    "triangles": 549,
@@ -292,7 +292,7 @@
     "sword",
     "weapon"
    ],
-   "category": "tools",
+   "category": "misc",
    "file": "/model3d/library/arena-sword.glb",
    "bytes": 5496,
    "triangles": 80,
@@ -346,7 +346,7 @@
     "tree",
     "plant"
    ],
-   "category": "plants",
+   "category": "misc",
    "file": "/model3d/library/arena-tree.glb",
    "bytes": 12320,
    "triangles": 330,
@@ -399,7 +399,7 @@
     "trophy",
     "award"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/arena-trophy.glb",
    "bytes": 9060,
    "triangles": 244,
@@ -454,7 +454,7 @@
     "gate",
     "wall"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/arena-wall-gate.glb",
    "bytes": 10984,
    "triangles": 322,
@@ -509,7 +509,7 @@
     "rack",
     "stand"
    ],
-   "category": "furniture",
+   "category": "misc",
    "file": "/model3d/library/arena-weapon-rack.glb",
    "bytes": 8564,
    "triangles": 212,
@@ -564,7 +564,7 @@
     "building",
     "garage"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/city-building-garage.glb",
    "bytes": 7072,
    "triangles": 196,
@@ -621,7 +621,7 @@
     "building",
     "city"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/city-building-small-a.glb",
    "bytes": 10952,
    "triangles": 452,
@@ -677,7 +677,7 @@
     "building",
     "city"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/city-building-small-b.glb",
    "bytes": 12740,
    "triangles": 600,
@@ -733,7 +733,7 @@
     "building",
     "city"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/city-building-small-c.glb",
    "bytes": 15656,
    "triangles": 834,
@@ -793,7 +793,7 @@
     "plant",
     "grass"
    ],
-   "category": "plants",
+   "category": "misc",
    "file": "/model3d/library/city-grass-trees-tall.glb",
    "bytes": 14736,
    "triangles": 472,
@@ -847,7 +847,7 @@
     "fountain",
     "water"
    ],
-   "category": "city",
+   "category": "misc",
    "file": "/model3d/library/city-pavement-fountain.glb",
    "bytes": 6404,
    "triangles": 152,
@@ -902,7 +902,7 @@
     "road",
     "intersection"
    ],
-   "category": "city",
+   "category": "misc",
    "file": "/model3d/library/city-road-intersection.glb",
    "bytes": 5740,
    "triangles": 154,
@@ -956,7 +956,7 @@
     "road",
     "street"
    ],
-   "category": "city",
+   "category": "misc",
    "file": "/model3d/library/city-road-straight.glb",
    "bytes": 4344,
    "triangles": 54,
@@ -1012,7 +1012,7 @@
     "weapon",
     "blaster"
    ],
-   "category": "tools",
+   "category": "misc",
    "file": "/model3d/library/fps-blaster.glb",
    "bytes": 19772,
    "triangles": 700,
@@ -1069,7 +1069,7 @@
     "flying",
     "creature"
    ],
-   "category": "animals",
+   "category": "misc",
    "file": "/model3d/library/fps-flying-enemy.glb",
    "bytes": 21164,
    "triangles": 544,
@@ -1125,7 +1125,7 @@
     "sea",
     "mollusc"
    ],
-   "category": "animals",
+   "category": "misc",
    "file": "/model3d/library/khr-abalone-shell.glb",
    "bytes": 70320,
    "triangles": 6036,
@@ -1182,7 +1182,7 @@
     "cube",
     "shape"
    ],
-   "category": "geometry",
+   "category": "misc",
    "file": "/model3d/library/khr-box.glb",
    "bytes": 1956,
    "triangles": 12,
@@ -1236,7 +1236,7 @@
     "window",
     "glass"
    ],
-   "category": "buildings",
+   "category": "misc",
    "file": "/model3d/library/khr-broken-window.glb",
    "bytes": 41492,
    "triangles": 987,
@@ -1296,7 +1296,7 @@
     "walking",
     "body"
    ],
-   "category": "anatomy",
+   "category": "misc",
    "file": "/model3d/library/khr-cesium-man.glb",
    "bytes": 97348,
    "triangles": 4672,
@@ -1350,7 +1350,7 @@
     "chair",
     "seat"
    ],
-   "category": "furniture",
+   "category": "misc",
    "file": "/model3d/library/khr-chair.glb",
    "bytes": 215988,
    "triangles": 9984,
@@ -1406,7 +1406,7 @@
     "clock",
     "time"
    ],
-   "category": "tools",
+   "category": "misc",
    "file": "/model3d/library/khr-chronograph-watch.glb",
    "bytes": 869572,
    "triangles": 35562,
@@ -1461,7 +1461,7 @@
     "animal",
     "mammal"
    ],
-   "category": "animals",
+   "category": "misc",
    "file": "/model3d/library/khr-fox.glb",
    "bytes": 78584,
    "triangles": 576,
@@ -1521,7 +1521,7 @@
     "material",
     "metal"
    ],
-   "category": "science",
+   "category": "misc",
    "file": "/model3d/library/khr-metal-spheres.glb",
    "bytes": 120712,
    "triangles": 11996,
@@ -1579,7 +1579,7 @@
     "insect",
     "amber"
    ],
-   "category": "animals",
+   "category": "misc",
    "file": "/model3d/library/khr-mosquito-amber.glb",
    "bytes": 370720,
    "triangles": 11998,
@@ -1635,7 +1635,7 @@
     "plate",
     "food"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/khr-olive-dish.glb",
    "bytes": 180344,
    "triangles": 11995,
@@ -1692,7 +1692,7 @@
     "coal",
     "fire"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/khr-pot-of-coals.glb",
    "bytes": 780112,
    "triangles": 18191,
@@ -1747,7 +1747,7 @@
     "fridge",
     "appliance"
    ],
-   "category": "appliances",
+   "category": "misc",
    "file": "/model3d/library/khr-refrigerator.glb",
    "bytes": 268796,
    "triangles": 12708,
@@ -1808,7 +1808,7 @@
     "joints",
     "bones"
    ],
-   "category": "anatomy",
+   "category": "misc",
    "file": "/model3d/library/khr-rigged-figure.glb",
    "bytes": 26860,
    "triangles": 256,
@@ -1866,7 +1866,7 @@
     "joint",
     "rig"
    ],
-   "category": "anatomy",
+   "category": "misc",
    "file": "/model3d/library/khr-rigged-simple.glb",
    "bytes": 7772,
    "triangles": 188,
@@ -1922,7 +1922,7 @@
     "sea",
     "coral"
    ],
-   "category": "animals",
+   "category": "misc",
    "file": "/model3d/library/khr-sea-anemone.glb",
    "bytes": 808748,
    "triangles": 8746,
@@ -1978,7 +1978,7 @@
     "ottoman",
     "seat"
    ],
-   "category": "furniture",
+   "category": "misc",
    "file": "/model3d/library/khr-silk-pouf.glb",
    "bytes": 123836,
    "triangles": 11999,
@@ -2032,7 +2032,7 @@
     "sunglasses",
     "glasses"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/khr-sunglasses.glb",
    "bytes": 94816,
    "triangles": 11992,
@@ -2088,7 +2088,7 @@
     "cup",
     "china"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/khr-teacup.glb",
    "bytes": 1033720,
    "triangles": 28184,
@@ -2145,7 +2145,7 @@
     "traffic",
     "safety"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/khr-traffic-cone.glb",
    "bytes": 76856,
    "triangles": 11999,
@@ -2202,7 +2202,7 @@
     "couch",
     "velvet"
    ],
-   "category": "furniture",
+   "category": "misc",
    "file": "/model3d/library/khr-velvet-sofa.glb",
    "bytes": 64876,
    "triangles": 4196,
@@ -2257,7 +2257,7 @@
     "character",
     "person"
    ],
-   "category": "people",
+   "category": "misc",
    "file": "/model3d/library/platformer-character.glb",
    "bytes": 37420,
    "triangles": 550,
@@ -2311,7 +2311,7 @@
     "coin",
     "money"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/platformer-coin.glb",
    "bytes": 7864,
    "triangles": 252,
@@ -2363,7 +2363,7 @@
     "flag",
     "banner"
    ],
-   "category": "objects",
+   "category": "misc",
    "file": "/model3d/library/platformer-flag.glb",
    "bytes": 6132,
    "triangles": 132,
@@ -2418,7 +2418,7 @@
     "vehicle",
     "motorcycle"
    ],
-   "category": "vehicles",
+   "category": "misc",
    "file": "/model3d/library/racing-motorcycle.glb",
    "bytes": 27524,
    "triangles": 960,
@@ -2472,7 +2472,7 @@
     "vehicle",
     "truck"
    ],
-   "category": "vehicles",
+   "category": "misc",
    "file": "/model3d/library/racing-truck-red.glb",
    "bytes": 30896,
    "triangles": 946,

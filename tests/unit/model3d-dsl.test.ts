@@ -41,14 +41,14 @@ describe('primitives DSL', () => {
 describe('model lookup', () => {
   it('resolves exact ids and keywords', () => {
     expect(resolveModel('cube')?.id).toBe('cube');
-    expect(resolveModel('الخلية')?.id).toBe('cell');
+    expect(resolveModel('الخلية')?.id).toBe('cell.animal');
     expect(resolveModel(undefined, 'مكعب')?.id).toBe('cube');
-    expect(resolveModel(undefined, 'جزيء الماء')?.id).toBe('water');
+    expect(resolveModel(undefined, 'جزيء الماء')?.id).toBe('molecule.water');
     expect(resolveModel(undefined, 'النظام الشمسي')?.id).toBe('solar');
   });
 
   it('tolerates a small typo', () => {
-    expect(resolveModel('wter')?.id).toBe('water');
+    expect(resolveModel('wter')?.id).toBe('molecule.water');
   });
 
   it('returns nothing for an unknown model', () => {
@@ -58,6 +58,6 @@ describe('model lookup', () => {
   it('lists every model id in the prompt line', () => {
     const line = modelPromptLine();
     for (const id of MODEL_IDS) expect(line).toContain(id);
-    expect(line.length).toBeLessThan(400);
+    expect(line.length).toBeLessThan(2000);
   });
 });

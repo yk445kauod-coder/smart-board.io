@@ -87,7 +87,7 @@ describe('model library search', () => {
 
 describe('models.search tool', () => {
   it('returns licence and size fields for each match', () => {
-    const out = search.handler({ query: 'fox', limit: 2 }, ctx) as { data: { count: number; results: Array<Record<string, unknown>> } };
+    const out = search.handler({ query: 'fox', limit: 2, include_misc: true }, ctx) as { data: { count: number; results: Array<Record<string, unknown>> } };
     expect(out.data.count).toBeGreaterThan(0);
     const first = out.data.results[0];
     expect(first.id).toBe('khr-fox');

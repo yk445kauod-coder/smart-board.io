@@ -5,6 +5,8 @@
  * also accepts one-letter near misses on longer words.
  */
 import manifest from './manifest.json';
+import { EDU_MODELS } from '../edu/index';
+import type { EduModel } from '../edu/kit';
 
 export interface LibraryModel {
   id: string;
@@ -91,4 +93,60 @@ export function searchLibrary(query: string, limit = 5): SearchHit[] {
   }
   hits.sort((a, b) => b.score - a.score || a.model.id.localeCompare(b.model.id));
   return hits.slice(0, Math.max(1, Math.min(limit, 10)));
+}
+
+export interface ModelHit {
+  model: LibraryModel;
+  score: number;
+  kind: 'education' | 'library';
+}
+
+function eduAsLibrary(m: EduModel): LibraryModel {
+  return {
+    id: m.id,
+    name: { en: m.en, ar: m.ar },
+    keywords: { en: m.kw.en, ar: m.kw.ar },
+    tags: [m.group],
+    category: 'education',
+    file: '',
+    bytes: 0,
+    triangles: 0,
+    bbox: null,
+    licence: { spdx: 'LicenseRef-project', url: '', author: 'Smart Board project', attribution: 'Procedural model written for the project', collection: 'education kit', sourceUrl: '' },
+  };
+}
+
+/**
+ * Education models first (they are drawn from code, so always available), then the
+ * library. Library entries in category misc are left out unless includeMisc is true.
+ */
+export function searchModels(query: string, limit = 5, includeMisc = false): ModelHit[] {
+  const qs = tokens(query.slice(0, 80));
+  if (qs.length === 0) return [];
+  const scoreOf = (kws: string[], names: string[], tags: string[]): number => {
+    let total = 0;
+    for (const q of qs) {
+      let best = 0;
+      for (const w of kws) best = Math.max(best, tokenScore(q, w));
+      for (const w of names) best = Math.max(best, tokenScore(q, w) - 0.5);
+      for (const w of tags) best = Math.max(best, tokenScore(q, w) - 0.5);
+      total += Math.max(0, best);
+    }
+    return total;
+  };
+  const byScore = (a: ModelHit, b: ModelHit): number => b.score - a.score || a.model.id.localeCompare(b.model.id);
+  const edu: ModelHit[] = [];
+  for (const m of EDU_MODELS) {
+    const score = scoreOf([...m.kw.en, ...m.kw.ar].flatMap(tokens), tokens(`${m.en} ${m.ar}`), tokens(m.group));
+    const q = foldArabic(query.slice(0, 80).toLowerCase()).trim();
+    const nameHit = q.length > 0 && foldArabic(`${m.en} ${m.ar}`.toLowerCase()).includes(q) ? 1 : 0;
+    if (score > 0) edu.push({ model: eduAsLibrary(m), score: score + nameHit, kind: 'education' });
+  }
+  const lib: ModelHit[] = [];
+  for (const model of LIBRARY) {
+    if (model.category === 'misc' && !includeMisc) continue;
+    const score = scoreOf([...model.keywords.en, ...model.keywords.ar].flatMap(tokens), tokens(`${model.name.en} ${model.name.ar}`), model.tags.flatMap(tokens));
+    if (score > 0) lib.push({ model, score, kind: 'library' });
+  }
+  return [...edu.sort(byScore), ...lib.sort(byScore)].slice(0, Math.max(1, Math.min(limit, 10)));
 }

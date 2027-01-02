@@ -11,6 +11,8 @@
  * carry the scene_ prefix because model.set_material, model.array, model.mirror and
  * model.label_part already belong to the design tools.
  */
+import { eduById } from '../model3d/edu/index';
+import { modelToGlb } from '../model3d/edu/glb';
 import { LIBRARY } from '../model3d/library/search';
 import type { DesignStore } from '../model3d/design';
 import {
@@ -85,6 +87,8 @@ const commit = (s: Scene, edit: Edit): void => {
 
 const loadOther = (args: Record<string, unknown>, ctx: ToolCtx): { asset: Asset; label: string } => {
   if (typeof args.library_id === 'string') {
+    const edu = eduById(args.library_id);
+    if (edu) return { asset: measured(parseGlb(modelToGlb(edu))), label: edu.en };
     const entry = LIBRARY.find((m) => m.id === args.library_id);
     if (!entry) throw new Error('no library model with that id');
     if (!libraryLoader) throw new Error('this model file is not available on the board yet');
