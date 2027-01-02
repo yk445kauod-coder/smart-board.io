@@ -1,5 +1,9 @@
 import { SCENE_H, SCENE_VIEWBOX, SCENE_W, SceneCanvas, esc, renderCanvas, type Box, type Lang, type ParamValue } from './svgKit';
-import { SCENE_SPECS } from './library';
+import { SCENE_SPECS as LIBRARY_SPECS } from './library';
+import { RICH_SCENE_SPECS } from './richLibrary';
+
+/** Every scene the chooser knows: plain kits first, then rich kits (earlier wins keyword ties). */
+const ALL_SCENE_SPECS: SceneSpec[] = [...LIBRARY_SPECS, ...RICH_SCENE_SPECS];
 import type { ParamSpec, SceneSpec } from './types';
 
 export type SceneParams = Record<string, ParamValue>;
@@ -7,6 +11,7 @@ export type ParseResult = { ok: true; id: string; params: SceneParams } | { ok: 
 export interface SceneRender {
   markup: string;
   parts: Record<string, Box>;
+  anchors: Record<string, { x: number; y: number }>;
 }
 
 /** Parameters every scene accepts. */
@@ -17,10 +22,10 @@ const COMMON: Record<string, ParamSpec> = {
   labels: { kind: 'string', max: 600, default: '' },
 };
 
-const BY_ID = new Map<string, SceneSpec>(SCENE_SPECS.map((s) => [s.id, s]));
+const BY_ID = new Map<string, SceneSpec>(ALL_SCENE_SPECS.map((s) => [s.id, s]));
 
 export function listSceneIds(): string[] {
-  return SCENE_SPECS.map((s) => s.id);
+  return ALL_SCENE_SPECS.map((s) => s.id);
 }
 
 export function sceneSpec(id: string): SceneSpec | undefined {
@@ -29,7 +34,7 @@ export function sceneSpec(id: string): SceneSpec | undefined {
 
 /** Compact list for the agent prompt: ids, what each is, and the parameters it takes. */
 export function sceneSummaryForPrompt(): string {
-  const lines = SCENE_SPECS.map((s) => {
+  const lines = ALL_SCENE_SPECS.map((s) => {
     const extra = Object.keys(s.params ?? {});
     return `${s.id} (${s.title[1].toLowerCase()}${extra.length ? `; ${extra.join(', ')}` : ''})`;
   });
@@ -103,7 +108,7 @@ export function renderScene(id: string, params: SceneParams, seed: string): Scen
   spec.build(canvas);
   const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SCENE_VIEWBOX}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(spec.title[lang === 'en' ? 1 : 0])}">`
     + renderCanvas(canvas) + '</svg>';
-  return { markup, parts: canvas.parts };
+  return { markup, parts: canvas.parts, anchors: canvas.anchors };
 }
 
 /** Box of one named part in the scene's own coordinates (0..800, 0..500). */
@@ -115,7 +120,7 @@ export function scenePartBox(id: string, params: SceneParams, part: string): Box
 export function matchSceneFromText(text: string): string | null {
   const hay = String(text || '').toLowerCase();
   let best: { id: string; score: number } | null = null;
-  for (const spec of SCENE_SPECS) {
+  for (const spec of ALL_SCENE_SPECS) {
     let score = 0;
     for (const word of spec.keywords) {
       if (word && hay.includes(word.toLowerCase())) score += 1;
