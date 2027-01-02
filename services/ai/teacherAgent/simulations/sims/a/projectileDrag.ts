@@ -82,8 +82,8 @@ export default {
     line(ctx, m.trail.map(([x, y]) => [f.X(x), f.Y(y)] as Pt), BLUE, 2.5);
     const last = m.trail[m.trail.length - 1] ?? [0, 0];
     dot(ctx, f.X(last[0]), f.Y(last[1]), 7, BLUE);
-    label2(ctx, L(isAr, 'خط متقطع: بدون مقاومة هواء', 'Dashed: no air drag'), w * 0.14, h * 0.07, MUTED);
-    label2(ctx, L(isAr, 'أزرق: مع مقاومة الهواء', 'Blue: with air drag'), w * 0.86, h * 0.07, BLUE);
+    label2(ctx, L(isAr, 'خط متقطع: بدون مقاومة هواء', 'Dashed: no air drag'), w * 0.14, h * 0.04, MUTED);
+    label2(ctx, L(isAr, 'أزرق: مع مقاومة الهواء', 'Blue: with air drag'), w * 0.14, h * 0.1, BLUE);
   },
 };
 

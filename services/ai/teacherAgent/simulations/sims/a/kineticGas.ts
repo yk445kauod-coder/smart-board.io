@@ -76,7 +76,7 @@ export default {
     const m = model as KG;
     const { ctx, w, h, isAr } = d;
     paper(ctx, w, h);
-    const size = Math.min(w * 0.7, h * 0.7);
+    const size = Math.min(w * 0.7, h * 0.6);
     const x0 = (w - size) / 2;
     const y0 = h * 0.14;
     const sc = size / (2 * BOX);

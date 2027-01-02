@@ -54,8 +54,8 @@ export default {
     const m = model as CP;
     const { ctx, w, h, isAr } = d;
     paper(ctx, w, h);
-    const py = h * 0.14;
-    const rod = h * 0.56;
+    const py = h * 0.22;
+    const rod = h * 0.5;
     const sc = Math.min(rod, w * 0.25) / rod;
     const piv = [w * 0.36, w * 0.64];
     const th = [m.y[0] ?? 0, m.y[1] ?? 0];

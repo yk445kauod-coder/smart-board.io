@@ -61,8 +61,8 @@ export default {
     rect(ctx, x2 + 10, manoY, colW, hNar, 2, BLUE);
     line(ctx, [[x0 + 20, manoY + hWide], [x0 + 20, yc - hw]], BLUE, 2, [3, 3]);
     void bottom;
-    label(ctx, L(isAr, 'جزء واسع: ضغط أعلى وسرعة أقل', 'Wide part: higher pressure, lower speed'), x0 + 30, h * 0.9, { size: 12, align: 'left', color: '#334155' });
-    label(ctx, L(isAr, 'جزء ضيق: سرعة أعلى وضغط أقل', 'Narrow part: higher speed, lower pressure'), x2 + 20, h * 0.9, { size: 12, align: 'left', color: '#334155' });
+    label(ctx, L(isAr, 'جزء واسع: ضغط أعلى وسرعة أقل', 'Wide part: higher pressure, lower speed'), x0 + 30, h * 0.74, { size: 12, align: 'left', color: '#334155' });
+    label(ctx, L(isAr, 'جزء ضيق: سرعة أعلى وضغط أقل', 'Narrow part: higher speed, lower pressure'), x2 + 20, h * 0.84, { size: 12, align: 'left', color: '#334155' });
     label(ctx, L(isAr, 'مانومترات تبين الضغط في كل جزء (برنولي)', 'Manometers show the pressure in each part (Bernoulli)'), w / 2, h - 14, { size: 12, align: 'center', color: '#64748b' });
   },
 };

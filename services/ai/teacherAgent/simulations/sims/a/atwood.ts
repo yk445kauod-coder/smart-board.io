@@ -69,8 +69,8 @@ export default {
     const cx = w * 0.5;
     const yP = top + 30;
     const pxm = (floor - yP - 60) / (L0 + LIMIT);
-    const s1 = 26 + 4 * Math.sqrt(m.m1);
-    const s2 = 26 + 4 * Math.sqrt(m.m2);
+    const s1 = 34 + 4 * Math.sqrt(m.m1);
+    const s2 = 34 + 4 * Math.sqrt(m.m2);
     const y1 = yP + (L0 - m.s) * pxm;
     const y2 = yP + (L0 + m.s) * pxm;
     ground(ctx, w * 0.1, w * 0.9, floor);

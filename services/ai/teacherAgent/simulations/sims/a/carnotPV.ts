@@ -53,7 +53,7 @@ export default {
     paper(ctx, w, h);
     const xmax = m.Vc * 1.15;
     const pmax = (NR * m.Th) / m.Va * 1.15;
-    const f = axes(ctx, w * 0.14, h * 0.12, w * 0.8, h * 0.7, [0, xmax], [0, pmax], L(isAr, 'الحجم V', 'Volume V'), L(isAr, 'الضغط P', 'Pressure P'));
+    const f = axes(ctx, w * 0.14, h * 0.14, w * 0.8, h * 0.6, [0, xmax], [0, pmax], L(isAr, 'الحجم V', 'Volume V'), L(isAr, 'الضغط P', 'Pressure P'));
     const iso = (T: number, v1: number, v2: number): Pt[] => {
       const pts: Pt[] = [];
       for (let i = 0; i <= 40; i++) {

@@ -72,10 +72,10 @@ export default {
     line(ctx, m.trail.map(([x, y]) => [X(x), Y(y)] as Pt), GREEN, 2.5);
     dot(ctx, X(m.x), Y(m.y), 8, ORANGE);
     const sc = 12;
-    vec(ctx, w * 0.12, h * 0.1, m.c * sc, 0, BLUE, L(isAr, 'التيار', 'Current'));
-    vec(ctx, w * 0.12, h * 0.1, m.vx * sc * 0, m.vy * sc * 0, ORANGE);
+    vec(ctx, w * 0.12, h * 0.5, m.c * sc, 0, BLUE);
+    label(ctx, L(isAr, 'التيار', 'Current'), w * 0.12, h * 0.5 - 12, { size: 12, color: BLUE });
     label(ctx, L(isAr, 'الضفة الأخرى', 'Far bank'), w / 2, top - 12, { size: 12, align: 'center', color: '#475569' });
-    label(ctx, L(isAr, 'نقطة الوصول المباشر', 'Straight-across target'), tgt, bottom + 18, { size: 12, align: 'center', color: '#475569' });
+    label(ctx, L(isAr, 'نقطة الوصول المباشر', 'Straight-across target'), Math.min(Math.max(tgt, w * 0.25), w * 0.75), bottom + 18, { size: 12, align: 'center', color: '#475569' });
     label(ctx, L(isAr, 'مسار القارب (أخضر)', 'Boat path (green)'), w / 2, h - 14, { size: 12, align: 'center', color: '#64748b' });
   },
 };

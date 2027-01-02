@@ -50,7 +50,7 @@ export default {
     const run = Math.min(w * 0.78, (laneGap * 0.9) / Math.max(0.05, tanT));
     const x0 = w * 0.1;
     names.forEach((name, i) => {
-      const y0 = h * 0.14 + i * laneGap;
+      const y0 = h * 0.2 + i * laneGap;
       const x1 = x0 + run;
       const y1 = y0 + run * tanT;
       poly(ctx, [[x0, y0], [x1, y1], [x1, y1 + 8], [x0, y0 + 8]], '#e2e8f0', '#94a3b8');

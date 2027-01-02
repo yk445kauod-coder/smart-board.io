@@ -54,8 +54,8 @@ export default {
     const { ctx, w, h, isAr } = d;
     paper(ctx, w, h);
     const cy = h * 0.42;
-    const sc = (w * 0.3) / m.A;
-    const eq = w * 0.22;
+    const sc = (w * 0.22) / m.A;
+    const eq = w * 0.2;
     const wallX = w * 0.04;
     ground(ctx, wallX, eq + m.A * sc * 1.3, cy + 50);
     const bx = eq + m.x * sc;
