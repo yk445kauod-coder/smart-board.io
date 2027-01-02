@@ -112,6 +112,16 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
     return () => io.disconnect();
   }, []);
 
+  // Double click opens the live viewer. Capture phase, so the board's own pane handlers
+  // (d3 zoom on double click) cannot swallow the event before it reaches this node.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || !libId) return;
+    const open = () => setViewerOpen(true);
+    el.addEventListener('dblclick', open, true);
+    return () => el.removeEventListener('dblclick', open, true);
+  }, [libId]);
+
   // Frame loop: auto-rotate or clip playback with frame skipping.
   useEffect(() => {
     if (!loaded || reduced) return;
@@ -220,7 +230,7 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
   const legend = def && def.parts.length <= 6 ? def.parts : [];
 
   return (
-    <div ref={wrapRef} className="nodrag flex h-full w-full select-none flex-col bg-white" dir="rtl" onDoubleClick={() => libId && setViewerOpen(true)}>
+    <div ref={wrapRef} className="nodrag flex h-full w-full select-none flex-col bg-white" dir="rtl">
       <div className="relative min-h-0 flex-1" style={{ touchAction: 'none' }}>
         {!loaded && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-100" aria-busy="true">
@@ -251,6 +261,16 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
           <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-amber-400 px-3 py-1 text-base font-bold text-slate-900 shadow">
             {highlightName}
           </div>
+        )}
+        {libId && viewerFile && (
+          <button
+            type="button"
+            onClick={() => setViewerOpen(true)}
+            aria-label="عرض حر"
+            className="nodrag absolute bottom-3 right-3 z-10 min-h-10 rounded-lg bg-sky-600 px-3 text-sm font-bold text-white shadow-md hover:bg-sky-700"
+          >
+            عرض حر
+          </button>
         )}
       </div>
       {legend.length > 0 && labels && (

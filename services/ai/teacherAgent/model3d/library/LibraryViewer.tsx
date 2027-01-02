@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type * as THREE_NS from 'three';
-import type { OrbitControls as OrbitControlsT } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { TrackballControls as TrackballControlsT } from 'three/examples/jsm/controls/TrackballControls.js';
 import type { ModelEdits } from './edits';
 import { applyEditsToScene, loadLibraryRoot, normalisePivot } from './render';
 import {
@@ -24,6 +24,8 @@ import {
 const FOV_DEG = 30;
 const MAX_DPR = 2;
 const NARROW_QUERY = '(max-width: 600px)';
+/** Auto-rotate step per frame (about one turn every nine seconds at 60 fps). */
+const AUTO_STEP_RAD = 0.012;
 
 export interface LibraryViewerProps {
   /** Public URL of the GLB, e.g. /model3d/library/<id>.glb. */
@@ -37,7 +39,7 @@ interface Live {
   renderer: THREE_NS.WebGLRenderer;
   scene: THREE_NS.Scene;
   camera: THREE_NS.PerspectiveCamera;
-  controls: OrbitControlsT;
+  controls: TrackballControlsT;
   pmrem: THREE_NS.PMREMGenerator;
   envTarget: THREE_NS.WebGLRenderTarget;
   key: THREE_NS.DirectionalLight;
@@ -88,7 +90,7 @@ export default function LibraryViewer({ file, edits, title, onClose }: LibraryVi
     (async () => {
       try {
         const { three: THREE, scene: loaded } = await loadLibraryRoot(file);
-        const { OrbitControls } = await import('three/examples/jsm/controls/OrbitControls.js');
+        const { TrackballControls } = await import('three/examples/jsm/controls/TrackballControls.js');
         const { RoomEnvironment } = await import('three/examples/jsm/environments/RoomEnvironment.js');
         if (!alive) {
           disposeTree(loaded as never);
@@ -135,18 +137,16 @@ export default function LibraryViewer({ file, edits, title, onClose }: LibraryVi
         camera.position.set(...presetOffset('iso', distance));
         camera.lookAt(0, 0, 0);
 
-        const controls = new OrbitControls(camera, canvas);
+        // Trackball, not orbit: OrbitControls stops at the poles, this one turns over the top.
+        const controls = new TrackballControls(camera, canvas);
         controls.target.set(0, 0, 0);
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.08;
+        controls.rotateSpeed = 2.4;
+        controls.zoomSpeed = 1.2;
+        controls.panSpeed = 0.6;
+        controls.staticMoving = false;
+        controls.dynamicDampingFactor = 0.12;
         controls.minDistance = 1.2;
         controls.maxDistance = 12;
-        controls.minPolarAngle = 0;
-        controls.maxPolarAngle = Math.PI;
-        controls.enablePan = true;
-        controls.screenSpacePanning = true;
-        controls.autoRotateSpeed = 2;
-        controls.autoRotate = stateRef.current.autoRotate;
         controls.update();
 
         const fit = () => {
@@ -156,12 +156,15 @@ export default function LibraryViewer({ file, edits, title, onClose }: LibraryVi
           renderer.setSize(w, h, false);
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
+          controls.handleResize();
         };
         fit();
         const resize = new ResizeObserver(fit);
         resize.observe(stage);
 
+        const up = new THREE.Vector3(0, 1, 0);
         renderer.setAnimationLoop(() => {
+          if (stateRef.current.autoRotate) camera.position.applyAxisAngle(up, AUTO_STEP_RAD);
           controls.update();
           renderer.render(scene, camera);
         });
@@ -194,18 +197,15 @@ export default function LibraryViewer({ file, edits, title, onClose }: LibraryVi
 
   useEffect(() => {
     const live = liveRef.current;
-    if (live) live.controls.autoRotate = state.autoRotate;
-  }, [state.autoRotate]);
-
-  useEffect(() => {
-    const live = liveRef.current;
     if (live) setWireframeTree(live.scene as never, state.wireframe);
   }, [state.wireframe, state.status]);
 
   const applyView = useCallback((view: ViewPreset) => {
     const live = liveRef.current;
     if (live) {
+      live.camera.up.set(0, 1, 0);
       live.camera.position.set(...presetOffset(view, live.distance));
+      live.camera.lookAt(0, 0, 0);
       live.controls.target.set(0, 0, 0);
       live.controls.update();
     }
@@ -231,7 +231,7 @@ export default function LibraryViewer({ file, edits, title, onClose }: LibraryVi
       onDoubleClick={stop}
       onClick={stop}
       onWheel={stop}
-      onKeyDown={stop}
+      onKeyDown={(e) => { if (e.key === 'Escape') onCloseRef.current(); e.stopPropagation(); }}
     >
       <div className={`flex min-h-0 flex-col overflow-hidden bg-white shadow-2xl ${panelClass}`}>
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
