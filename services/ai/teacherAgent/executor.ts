@@ -455,7 +455,8 @@ export function applyAgentActions(
             text,
             color: piece.color,
             fontSize: piece.fontSize,
-            width: piece.w,
+            // On the phone column a text box never runs past the page's right margin.
+            width: isNarrowBoard() ? Math.min(piece.w, slideSize().w - slideMargin() - (origin.x + piece.x)) : piece.w,
             dir: directionOf(text),
             align: alignFor(directionOf(text)),
             type: 'text',

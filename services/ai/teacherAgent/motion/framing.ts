@@ -105,6 +105,13 @@ export function frameRect(
   range: ZoomRange = { min: CINEMA_MIN_ZOOM, max: CINEMA_MAX_ZOOM },
   pad: number = FRAME_PAD,
 ): Viewport {
+  if (isNarrowBoard()) {
+    // A phone shot is kept to the page column: content that spills past the page edge must not zoom the page out.
+    const page = slideSize();
+    const x0 = Math.max(0, rect.x);
+    const x1 = Math.min(page.w, rect.x + rect.w);
+    if (x1 > x0) rect = { ...rect, x: x0, w: x1 - x0 };
+  }
   const box = usableBox(screen, insets, pad);
   const fit = Math.min(box.w / Math.max(1, rect.w), box.h / Math.max(1, rect.h));
   const wanted = fit < range.min ? fit : Math.min(fit, range.max);
@@ -160,7 +167,8 @@ export function fitContentFrame(rects: Rect[], screen: ScreenSize, insets: Inset
   const maxX = Math.max(...rects.map((r) => r.x + r.w));
   const maxY = Math.max(...rects.map((r) => r.y + r.h));
   const union = { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) };
-  if (isNarrowBoard()) return phoneWidthFrame(union, screen, insets);
+  // Phone: the whole page fits the screen width. Fitting the content union let text that sits past the column shrink the page.
+  if (isNarrowBoard()) return wideFrame(screen, insets);
   return frameRect(union, screen, insets, { min: 0, max: CINEMA_MAX_ZOOM });
 }
 
