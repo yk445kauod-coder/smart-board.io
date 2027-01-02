@@ -190,11 +190,15 @@ export function renderFraction(a: { num: number; den: number; style: 'bar' | 'ci
       body += fade(`<path d="${d}" fill="${on ? C.violetMid : C.violetPale}" stroke="${C.violet}" stroke-width="3"/>`, 0.3 + i * 0.15, 0.4);
     }
   } else {
-    const cellW = Math.min(120, (box.w - 120) / den);
-    const x0 = (box.w - cellW * den) / 2;
-    const y0 = cellsTop + 30;
+    // Cells never leave the box: they stop above the label (its baseline is box.h - 46, so about 100 units from the bottom)
+    // and keep a usable height even when the box is short. Width shrinks with the box, and the row stays centred.
+    const cellW = Math.max(20, Math.min(120, (box.w - 120) / den));
+    const x0 = Math.max(0, (box.w - cellW * den) / 2);
+    const floor = box.h - 100;
+    const cellH = Math.max(20, Math.min(150, floor - (cellsTop + 30)));
+    const y0 = Math.max(8, Math.min(cellsTop + 30, floor - cellH));
     for (let i = 0; i < den; i += 1) {
-      body += fade(rr(x0 + i * cellW + 3, y0, cellW - 6, 150, 14, i < numer ? C.violetMid : C.violetPale, `stroke="${C.violet}" stroke-width="3"`), 0.3 + i * 0.15, 0.4);
+      body += fade(rr(x0 + i * cellW + 3, y0, cellW - 6, cellH, 14, i < numer ? C.violetMid : C.violetPale, `stroke="${C.violet}" stroke-width="3"`), 0.3 + i * 0.15, 0.4);
     }
   }
   body += fade(tx(box.w / 2, box.h - 46, `${numer} / ${den}`, { size: 40, fill: C.violet, latin: true, weight: 800 }), 0.4 + den * 0.15, 0.5);

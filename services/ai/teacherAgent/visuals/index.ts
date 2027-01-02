@@ -29,6 +29,11 @@ export function preferredSize(a: VisualAction): { w: number; h: number } {
       if (a.kind === 'vs') return { w: 1000, h: 580 };
       if (a.kind === 'stat') return { w: 520, h: 420 };
       if (a.kind === 'cycle') return { w: 760, h: 620 };
+      if (a.kind === 'annotated') return { w: 1100, h: 620 };
+      if (a.kind === 'compare') return { w: 1000, h: 600 };
+      if (a.kind === 'flashcards') return { w: 1100, h: 620 };
+      if (a.kind === 'hero') return { w: 720, h: 620 };
+      if (a.kind === 'stats') return { w: 1000, h: 480 };
       return { w: 800, h: 560 };
     default: return { w: 720, h: 480 };
   }

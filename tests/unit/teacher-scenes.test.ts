@@ -97,6 +97,9 @@ describe('scene registry and parameters', () => {
   it('matches a scene from lesson words', () => {
     expect(matchSceneFromText('درس عن البناء الضوئي للصف الخامس')).toBe('photosynthesis');
     expect(matchSceneFromText('the water cycle and evaporation')).toBe('water_cycle');
+    expect(matchSceneFromText('the number line from 0 to 10')).toBe('number_line');
+    expect(matchSceneFromText('قوانين نيوتن والقوة')).toBe('forces');
+    expect(matchSceneFromText('الهرم الأكبر')).toBe('pyramid');
     expect(matchSceneFromText('zzz')).toBeNull();
   });
 

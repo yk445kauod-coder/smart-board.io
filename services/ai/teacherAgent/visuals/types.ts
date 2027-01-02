@@ -1,7 +1,8 @@
 /** Content of the visual actions. Shapes match the schema, so the executor passes them straight through. */
 
 export type GeometryKind = 'triangle' | 'rectangle' | 'circle' | 'angle' | 'cube' | 'prism' | 'cylinder';
-export type InfoKind = 'steps' | 'cycle' | 'vs' | 'timeline' | 'facts' | 'stat' | 'didYouKnow';
+export type InfoKind = 'steps' | 'cycle' | 'vs' | 'timeline' | 'facts' | 'stat' | 'didYouKnow'
+  | 'annotated' | 'compare' | 'flashcards' | 'hero' | 'stats';
 
 export interface PlotPoint {
   x: number;

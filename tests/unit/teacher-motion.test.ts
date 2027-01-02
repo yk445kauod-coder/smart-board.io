@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { clampZoom, type Viewport } from '../../services/ai/teacherAgent/camera';
-import { frameRect, insetsFor, wideFrame, isCloseShot, CINEMA_MIN_ZOOM, CINEMA_MAX_ZOOM, SLIDE_FRAME } from '../../services/ai/teacherAgent/motion/framing';
+import { frameRect, insetsFor, wideFrame, isCloseShot, fitContentFrame, effectiveTextPx, minZoomForText, CINEMA_MIN_ZOOM, CINEMA_MAX_ZOOM, MIN_TEXT_PX, SLIDE_FRAME, TOOLBAR_TOP } from '../../services/ai/teacherAgent/motion/framing';
+import { CANVAS_FONT } from '../../services/ai/teacherAgent/canvas/model';
 import { planTour, tourDuration, MOVE_MS } from '../../services/ai/teacherAgent/motion/shots';
 import { deriveBeats, type BeatItem } from '../../services/ai/teacherAgent/motion/beats';
 import { planReplay, BEAT_HOLD_MS } from '../../services/ai/teacherAgent/motion/replay';
@@ -54,12 +55,15 @@ describe('clampZoom and framing', () => {
     expect(isCloseShot(v)).toBe(false);
   });
 
-  it('adds no side inset for the docked panel when wide (the board box already excludes it), and the sheet at the bottom when narrow', () => {
+  it('adds no inset for a docked side panel at any width (the board box already excludes it); only the phone sheet covers the bottom', () => {
+    // Reason for the change: the old rule keyed on board width (<1280), so a 1440px desktop with the
+    // docked panel (board ~1060px wide) reserved a 42% bottom sheet it never had, and lesson text shrank to ~12px.
     expect(insetsFor(SCREEN, true).right).toBe(0);
     expect(insetsFor(SCREEN, true).bottom).toBe(0);
-    const narrow = insetsFor({ w: 900, h: 800 }, true);
-    expect(narrow.right).toBe(0);
-    expect(narrow.bottom).toBeGreaterThan(0);
+    expect(insetsFor({ w: 1060, h: 900 }, true, TOOLBAR_TOP, 'side').bottom).toBe(0);
+    const sheet = insetsFor({ w: 390, h: 844 }, true, TOOLBAR_TOP, 'bottom');
+    expect(sheet.right).toBe(0);
+    expect(sheet.bottom).toBeGreaterThan(0);
     expect(insetsFor(SCREEN, false).right).toBe(0);
   });
 
@@ -269,5 +273,28 @@ describe('easing, entrance and tween', () => {
     const end = interpolateViewport(a, b, 1);
     expect(end.x).toBeCloseTo(100, 6);
     expect(end.zoom).toBeCloseTo(2, 6);
+  });
+});
+
+describe('lesson text size on a 1440x900 desktop with the docked panel', () => {
+  // The board box is the screen minus the 380px docked panel. The page box is a measured lesson page (world units).
+  const BOARD = { w: 1060, h: 900 };
+  const PAGE = { x: 178, y: 40, w: 1382, h: 774 };
+  const side = insetsFor(BOARD, true, TOOLBAR_TOP, 'side');
+
+  it('frames a whole lesson page at zoom 0.65 or more, with nothing cropped', () => {
+    const v = fitContentFrame([PAGE], BOARD, side);
+    expect(v).not.toBeNull();
+    expect(v!.zoom).toBeGreaterThanOrEqual(0.65);
+    expect(v!.x + PAGE.x * v!.zoom).toBeGreaterThanOrEqual(0);
+    expect(v!.x + (PAGE.x + PAGE.w) * v!.zoom).toBeLessThanOrEqual(BOARD.w);
+    expect(v!.y + PAGE.y * v!.zoom).toBeGreaterThanOrEqual(TOOLBAR_TOP - TOOLBAR_TOP);
+    expect(v!.y + (PAGE.y + PAGE.h) * v!.zoom).toBeLessThanOrEqual(BOARD.h);
+  });
+
+  it('body text reads at MIN_TEXT_PX (20px) or more on screen at that zoom', () => {
+    const v = fitContentFrame([PAGE], BOARD, side)!;
+    expect(effectiveTextPx(v.zoom, CANVAS_FONT)).toBeGreaterThanOrEqual(MIN_TEXT_PX);
+    expect(minZoomForText(CANVAS_FONT)).toBeCloseTo(MIN_TEXT_PX / CANVAS_FONT, 9);
   });
 });

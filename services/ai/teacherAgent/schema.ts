@@ -294,11 +294,11 @@ export const AgentAction = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('infographic'),
-    kind: z.enum(['steps', 'cycle', 'vs', 'timeline', 'facts', 'stat', 'didYouKnow']),
+    kind: z.enum(['steps', 'cycle', 'vs', 'timeline', 'facts', 'stat', 'didYouKnow', 'annotated', 'compare', 'flashcards', 'hero', 'stats']),
     title: capText.optional(),
     items: z.array(capText).max(8).optional().transform((v) => v ?? []),
-    headers: z.array(capText).max(2).optional().transform((v) => v ?? []),
-    rows: z.array(z.array(capText).max(2)).max(6).optional().transform((v) => v ?? []),
+    headers: z.array(capText).max(3).optional().transform((v) => v ?? []),
+    rows: z.array(z.array(capText).max(3)).max(6).optional().transform((v) => v ?? []),
     ...footprint,
   }),
   z.object({

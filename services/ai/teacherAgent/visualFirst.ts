@@ -28,7 +28,8 @@ const itemText = (v: unknown): string => {
 
 /** Title and short body as free canvas text: no band, no box. Only for cards that carry no list. */
 function freeTextCard(a: Record<string, unknown>, title: string): AgentAction[] | null {
-  const body = typeof a.body === 'string' ? firstWords(a.body, BODY_WORD_BUDGET) : '';
+  // The body is not cut here: the page budget below moves the words past the limit to a new page.
+  const body = typeof a.body === 'string' ? a.body.trim() : '';
   if (!title && !body) return null;
   const pos: Record<string, unknown> = {};
   if (a.x !== undefined) pos.x = a.x;
@@ -68,7 +69,61 @@ const takeawayLine = (a: Record<string, unknown>, items: string[], title: string
   return firstWords(source, TAKEAWAY_WORDS);
 };
 
-export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): AgentAction[] {
+/** Most pictures (scenes, diagrams, graphs, process, mind maps) on one lesson page. Extra ones go to a new page. */
+export const VISUAL_BLOCK_BUDGET = 5;
+/** On phone-width screens a lesson page keeps at most three pictures; the rest go to the next page. */
+export const PHONE_VISUAL_BLOCK_BUDGET = 3;
+export function visualBlockBudget(): number {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return VISUAL_BLOCK_BUDGET;
+  return window.matchMedia('(max-width: 640px)').matches ? PHONE_VISUAL_BLOCK_BUDGET : VISUAL_BLOCK_BUDGET;
+}
+/** Most words in one label on a lesson page (diagram nodes, steps, branch labels). */
+export const LABEL_WORD_BUDGET = 4;
+/** Action types that count as one picture block on a page. */
+export const VISUAL_TYPES: ReadonlySet<string> = new Set([
+  'scene', 'image', 'process', 'mindMap', 'timeline', 'comparison', 'numberLine', 'graph', 'chart', 'plot',
+  'flow', 'cycle', 'venn', 'geometry', 'infographic', 'fraction',
+]);
+
+export interface LessonPageShape {
+  /** Actions that stay on this page. */
+  page: AgentAction[];
+  /** Actions that did not fit: pictures beyond the block budget and body words beyond the word budget. */
+  overflow: AgentAction[];
+}
+
+const clampWords = (v: unknown): unknown => (typeof v === 'string' ? firstWords(v, LABEL_WORD_BUDGET) : v);
+
+const clampBranch = (b: unknown): unknown => {
+  if (!b || typeof b !== 'object') return b;
+  const o = { ...(b as Record<string, unknown>) };
+  if (typeof o.label === 'string') o.label = clampWords(o.label);
+  if (Array.isArray(o.children)) {
+    o.children = o.children.map((c) => (c && typeof c === 'object' && typeof (c as Record<string, unknown>).label === 'string'
+      ? { ...(c as Record<string, unknown>), label: clampWords((c as Record<string, unknown>).label) }
+      : c));
+  }
+  return o;
+};
+
+/** Labels on a lesson page are at most LABEL_WORD_BUDGET words. Titles and body text are not labels and are left alone. */
+export function clampLabels(action: AgentAction): AgentAction {
+  const a: Record<string, unknown> = { ...(action as unknown as Record<string, unknown>) };
+  if (action.type === 'shape' && typeof a.label === 'string') a.label = clampWords(a.label);
+  if (action.type === 'text' && (typeof a.fontSize !== 'number' || (a.fontSize !== 24 && a.fontSize < 34)) && typeof a.text === 'string') {
+    a.text = clampWords(a.text);
+  }
+  if ((action.type === 'process' || action.type === 'cycle') && Array.isArray(a.steps)) a.steps = a.steps.map(clampWords);
+  if (action.type === 'timeline' && Array.isArray(a.events)) a.events = a.events.map(clampWords);
+  if (action.type === 'mindMap') {
+    if (typeof a.center === 'string') a.center = clampWords(a.center);
+    if (Array.isArray(a.branches)) a.branches = a.branches.map(clampBranch);
+  }
+  const parsed = AgentAction.safeParse(a);
+  return parsed.success ? parsed.data : action;
+}
+
+export function shapeLessonPage(actions: AgentAction[], isAr: boolean, first = true): LessonPageShape {
   const out: AgentAction[] = [];
   const takeaways: string[] = [];
   const numberSources: string[] = [];
@@ -95,7 +150,7 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
     // Any card that carries a list becomes a picture: steps become a process, other lists a mind map
     // with 3-5 labelled nodes joined by connectors. The title stays as large free text, no box.
     if (a.kind === 'steps' && items.length >= 2) {
-      const candidate = { type: 'process', steps: items.slice(0, 8).map((x) => firstWords(x, 6)) };
+      const candidate = { type: 'process', steps: items.slice(0, 8).map((x) => firstWords(x, LABEL_WORD_BUDGET)) };
       converted = AgentAction.safeParse(candidate).success ? AgentAction.parse(candidate) : null;
     } else if (items.length >= 2) {
       const center = firstWords(title, 4) || (isAr ? 'الفكرة' : 'Idea');
@@ -114,11 +169,27 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
     if (free) out.push(...free);
     else out.push(action);
   }
+  // At most VISUAL_BLOCK_BUDGET pictures stay on the page; the others go to the overflow page, in order.
+  const overflow: AgentAction[] = [];
+  const fitted: AgentAction[] = [];
+  let visuals = 0;
+  for (const action of out) {
+    if (!VISUAL_TYPES.has(action.type)) {
+      fitted.push(clampLabels(action));
+      continue;
+    }
+    if (visuals < visualBlockBudget()) {
+      visuals += 1;
+      fitted.push(clampLabels(action));
+    } else {
+      overflow.push(action);
+    }
+  }
   // One page budget for body text, spent in order: the first cards keep their words.
-  // Body lines of free text (24pt) count against the same budget.
+  // Body lines of free text (24pt) count against the same budget. Words past the budget move to the overflow page.
   let used = 0;
   const kept: AgentAction[] = [];
-  for (const action of out) {
+  for (const action of fitted) {
     const a = action as unknown as Record<string, unknown>;
     const key = action.type === 'card' ? 'body' : action.type === 'text' && a.fontSize === 24 ? 'text' : '';
     const body = key && typeof a[key] === 'string' ? (a[key] as string) : '';
@@ -133,6 +204,10 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
       kept.push(action);
       continue;
     }
+    // The words past the budget go to a new page as plain body text at the same size, never smaller.
+    const restText = body.trim().split(/\s+/).filter(Boolean).slice(left).join(' ');
+    const rest = AgentAction.safeParse({ type: 'text', text: restText, fontSize: 24 });
+    if (rest.success) overflow.push(rest.data);
     if (left === 0 && action.type === 'text') continue;
     const cut = left === 0 ? undefined : firstWords(body, left);
     const next: Record<string, unknown> = { ...a, [key]: cut };
@@ -142,7 +217,7 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
   }
   // Number callouts: up to two figures already on the page, each with its label, placed on the right.
   const callouts: AgentAction[] = [];
-  for (const source of numberSources) {
+  for (const source of first ? numberSources : []) {
     if (callouts.length >= CALLOUT_MAX * 2) break;
     const hit = calloutFrom(source);
     if (!hit) continue;
@@ -150,8 +225,29 @@ export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): Age
     const small = AgentAction.safeParse({ type: 'text', text: hit.label, fontSize: CALLOUT_LABEL_SIZE, region: 'right' });
     if (big.success && small.success) callouts.push(big.data, small.data);
   }
-  const strip = takeaways.length ? AgentAction.safeParse({ type: 'text', text: takeaways[0], fontSize: TAKEAWAY_SIZE, region: 'below' }) : null;
-  return [...kept, ...callouts, ...(strip?.success ? [strip.data] : [])];
+  const strip = first && takeaways.length ? AgentAction.safeParse({ type: 'text', text: takeaways[0], fontSize: TAKEAWAY_SIZE, region: 'below' }) : null;
+  return { page: [...kept, ...callouts, ...(strip?.success ? [strip.data] : [])], overflow };
+}
+
+/** Reshape a lesson page: its actions, followed by any overflow pages (each under the same caps). */
+export function normaliseVisualFirst(actions: AgentAction[], isAr: boolean): AgentAction[] {
+  return shapeLessonPage(actions, isAr).page;
+}
+
+/**
+ * Splits one page's actions into the pages a lesson needs. The first entry is the page itself; each
+ * later entry is a new page for what did not fit. Pages never shrink text to fit.
+ */
+export function fitLessonPages(actions: AgentAction[], isAr: boolean): AgentAction[][] {
+  const first = shapeLessonPage(actions, isAr, true);
+  const pages: AgentAction[][] = [first.page];
+  let pending = first.overflow;
+  for (let guard = 0; pending.length > 0 && guard < 20; guard += 1) {
+    const next = shapeLessonPage(pending, isAr, false);
+    pages.push(next.page);
+    pending = next.overflow;
+  }
+  return pages;
 }
 
 export interface PageVisualScore {

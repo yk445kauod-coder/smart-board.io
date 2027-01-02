@@ -21,7 +21,7 @@ import {
   type DiagramShape,
 } from './diagrams';
 import {
-  SLIDE_FRAME,
+  currentSlideFrame,
   FOLLOW_MAX_ZOOM,
   type CameraStep,
 } from './camera';
@@ -36,6 +36,7 @@ import {
   type Rect,
   type RegionName,
 } from './layout';
+import { isNarrowBoard, slideMargin, slideSize } from './layout';
 import { cardWidthOptions, layoutCard, type CardPiece } from './cards';
 import { iconDataUrl } from './icons';
 import { chooseTemplate, regionForCard, type PageTemplate } from './templates';
@@ -124,13 +125,15 @@ export interface ApplyResult {
 }
 
 export const MAX_NODES_PER_PAGE = 400;
+/** Infographic kinds drawn with more width than height (see placeVisual). */
+const RICH_INFO_KINDS: string[] = ['annotated', 'compare', 'flashcards', 'hero', 'stats'];
 const DEFAULT_NOTE_W = 260;
 const DEFAULT_TEXT_W = 420;
 const FLOW_BOX_W = 240;
 const FLOW_BOX_H = 120;
 const FLOW_GAP = 90;
 const MAX_NUMBER_LINE_TICKS = 40;
-const SHAPE_LABEL_SIZE = 24;
+const SHAPE_LABEL_SIZE = 28;
 /** Diagram sizes tried in order when the full size does not fit the free room. */
 const DIAGRAM_SCALES = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
 /** Most camera visits for the blocks of one batch. */
@@ -361,6 +364,18 @@ export function applyAgentActions(
       const hit = resolveAt(where.at, { targets, occupied, size: sizes[0], rtl: isAr });
       if (hit.rect) return remember(hit.rect, 0);
     }
+    // A named region is tried at every size before any fallback. Without this, a box wider than its
+    // region jumped to the whole slide at its full size (over the neighbours), and the next box then had
+    // no room and opened a new slide: the second block was hidden on a page the teacher did not see.
+    const named = where.region && where.region !== 'auto' && where.region !== 'full' && where.x === undefined && where.y === undefined
+      ? regionRect(where.region, occupied) : null;
+    if (named) {
+      const inside = (r: Rect): boolean => r.x >= named.x && r.y >= named.y && r.x + r.w <= named.x + named.w && r.y + r.h <= named.y + named.h;
+      for (let index = 0; index < sizes.length; index += 1) {
+        const rect = resolvePlacement(occupied, { ...sizes[index], region: where.region }, isAr);
+        if (rect && inside(rect)) return remember(rect, index);
+      }
+    }
     for (let index = 0; index < sizes.length; index += 1) {
       const rect = resolvePlacement(occupied, { ...sizes[index], x: where.x, y: where.y, region: where.region }, isAr);
       if (rect) return remember(rect, index);
@@ -455,10 +470,14 @@ export function applyAgentActions(
     layoutFn: (w: number, h: number) => DiagramLayout,
   ): void => {
     const def = DIAGRAM_SIZE[kind] ?? { w: 1000, h: 600 };
-    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
-    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
+    const narrow = isNarrowBoard();
+    const page = slideSize();
+    const margin = slideMargin();
+    // On the narrow page a diagram takes the whole column width; only its height steps down.
+    const w = narrow ? page.w - 2 * margin : Math.min(request.w ?? def.w, page.w - 2 * margin);
+    const h = Math.min(request.h ?? def.h, page.h - 2 * margin);
     // A diagram that does not fit the free room is scaled down (its layout is redrawn at the smaller size).
-    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: narrow ? w : Math.round(w * s), h: Math.round(h * s) }));
     const { rect: box } = placeFitting(sizes, request);
     placeLayout(layoutFn(box.w, box.h), { x: box.x, y: box.y }, kind);
   };
@@ -466,9 +485,19 @@ export function applyAgentActions(
   /** Visual teaching element: one SVG picture, shrunk in steps until it fits the free room. */
   const placeVisual = (visual: VisualAction, request: { x?: number; y?: number; w?: number; h?: number; region?: RegionName }): void => {
     const def = preferredSize(visual);
-    const w = Math.min(request.w ?? def.w, SLIDE_W - 2 * SLIDE_MARGIN);
-    const h = Math.min(request.h ?? def.h, SLIDE_H - 2 * SLIDE_MARGIN);
-    const sizes = DIAGRAM_SCALES.map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) }));
+    const narrow = isNarrowBoard();
+    const page = slideSize();
+    const margin = slideMargin();
+    const w = narrow ? page.w - 2 * margin : Math.min(request.w ?? def.w, page.w - 2 * margin);
+    const h = Math.min(request.h ?? def.h, page.h - 2 * margin);
+    const sizes = DIAGRAM_SCALES.map((s) => ({ w: narrow ? w : Math.round(w * s), h: Math.round(h * s) }));
+    // Rich infographics need width more than height: in a named region they keep the full height and take the
+    // region's width before a uniform shrink, which made the flashcards' cards too narrow to read.
+    const named = request.region && request.region !== 'auto' && request.region !== 'full' && request.region !== 'below';
+    if (visual.type === 'infographic' && RICH_INFO_KINDS.includes(visual.kind) && named) {
+      const regionW = regionRect(request.region as RegionName).w;
+      if (regionW < w) sizes.unshift({ w: regionW, h });
+    }
     const { rect: box } = placeFitting(sizes, request);
     const node = pushNode({
       id: newId(),
@@ -501,7 +530,12 @@ export function applyAgentActions(
   /** Like placeFitting, but a scene never opens a new slide: null when no size fits the slide it is on. */
   const placeOnPage = (sizes: Array<{ w: number; h: number }>, where: Placement): Rect | null => {
     const occupied = occupiedRects(page().nodes);
-    for (const size of sizes) {
+    // Sizes that fit the named region go first, so a half-slide scene steps down inside its half
+    // instead of taking the full-size spot that would cover the other half.
+    const area = regionRect(where.region ?? 'auto', occupied);
+    const fits = (s: { w: number; h: number }): boolean => s.w <= area.w && s.h <= area.h;
+    const ordered = [...sizes].sort((a, b) => Number(fits(b)) - Number(fits(a)));
+    for (const size of ordered) {
       const rect = resolvePlacement(occupied, { ...size, x: where.x, y: where.y, region: where.region }, isAr);
       if (rect) return remember(rect, 0).rect;
     }
@@ -511,10 +545,17 @@ export function applyAgentActions(
   /** A scene or drawn figure: a hero box with an optional caption under it, scaled down until it fits the room left on this slide. */
   const placeScene = (request: Placement & { w?: number; h?: number }, caption: string, data: Record<string, unknown>): boolean => {
     const captionH = caption ? 48 : 0;
-    const w = Math.min(request.w ?? SCENE_W, SLIDE_W - 2 * SLIDE_MARGIN);
-    const h = Math.min(request.h ?? SCENE_H, SLIDE_H - 2 * SLIDE_MARGIN);
-    // Smaller sizes than diagrams: a scene on a card-heavy page must shrink, not move to a blank slide nobody sees.
-    const sizes = [...DIAGRAM_SCALES, 0.4, 0.3].map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
+    // A scene is drawn in its own 800 x 500 units, so its labels scale with the box. Never shrink the box below
+    // the full size (labels would fall under 18 px); enlarge it when the request asks for more room instead.
+    // On the narrow phone page a scene takes the whole column width, so it stays within a phone screen.
+    const narrow = isNarrowBoard();
+    const column = slideSize().w - 2 * slideMargin();
+    const want = Math.max(request.w ?? SCENE_W, (request.h ?? SCENE_H) * (SCENE_W / SCENE_H));
+    const scale = narrow ? column / SCENE_W : Math.max(1, want / SCENE_W);
+    const w = Math.round(SCENE_W * scale);
+    const h = Math.round(SCENE_H * scale);
+    // Two scenes side by side need a 10% step down (labels scale with the box, 0.9 keeps them near 25 units).
+    const sizes = [1, 0.9].map((s) => ({ w: Math.round(w * s), h: Math.round(h * s) + captionH }));
     const box = placeOnPage(sizes, request);
     if (!box) return false;
     const id = newId();
@@ -540,7 +581,7 @@ export function applyAgentActions(
       id: newId(),
       type: 'text',
       position: { x: box.x + 24, y: box.y + box.h / 2 - 24 },
-      data: { text: label, color: '#334155', fontSize: 22, width: box.w - 48, align: 'center', dir: directionOf(label), type: 'text' },
+      data: { text: label, color: '#334155', fontSize: 26, width: box.w - 48, align: 'center', dir: directionOf(label), type: 'text' },
     });
     tile.data.groupId = groupId;
     caption.data.groupId = groupId;
@@ -837,7 +878,7 @@ export function applyAgentActions(
         break;
       }
       case 'mindMap': {
-        placeDiagram('mindMap', action, (w, h) => layoutMindMap(action, w, h, isAr));
+        placeDiagram('mindMap', action, (w, h) => layoutMindMap(action, w, h, isAr, isNarrowBoard()));
         break;
       }
       case 'process': {
@@ -1033,7 +1074,7 @@ export function applyAgentActions(
       }
       case 'camera.fit': {
         explicitCamera = true;
-        const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : SLIDE_FRAME;
+        const rect = action.region ? regionRect(action.region, occupiedRects(page().nodes)) : currentSlideFrame();
         camera.push({ kind: 'frame', rect });
         noEffect = true;
         break;
