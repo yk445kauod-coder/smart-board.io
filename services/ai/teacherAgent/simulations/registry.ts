@@ -133,9 +133,9 @@ export async function loadSim(id: string): Promise<SimModule> {
   return mod.default;
 }
 
-/** One short line for the assistant prompt. */
-export function promptIdsLine(): string {
-  return `simulation {sim: ${SIM_IDS.join('|')}, params, autoplay}`;
+/** The simulation lines for the assistant prompt: a short header, then the ids in lines of at most 480 characters. */
+export function promptIdsLine(): string[] {
+  return ['simulation {sim, params, autoplay}. sim is one of these ids:', ...simIdLines()];
 }
 
 export function listByText(query: string): SimMeta[] {
@@ -150,3 +150,14 @@ export function listByText(query: string): SimMeta[] {
 }
 
 export type { Params };
+
+/** The simulation ids, wrapped into lines of at most 480 characters so each prompt line stays short. */
+export function simIdLines(): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const id of SIM_IDS) {
+    if (cur && `${cur}|${id}`.length > 480) { out.push(cur); cur = id; } else cur = cur ? `${cur}|${id}` : id;
+  }
+  if (cur) out.push(cur);
+  return out;
+}

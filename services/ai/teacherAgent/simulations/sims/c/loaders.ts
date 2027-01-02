@@ -19,7 +19,6 @@ export const LOADERS_C: Record<string, () => Promise<{ default: SimModule }>> = 
   maxwellBoltzmann: () => import('./maxwellBoltzmann'),
   energyProfile: () => import('./energyProfile'),
   chemEquilibrium: () => import('./chemEquilibrium'),
-  calorimetry: () => import('./calorimetry'),
   gasParticles: () => import('./gasParticles'),
   graham: () => import('./graham'),
   phaseDiagram: () => import('./phaseDiagram'),

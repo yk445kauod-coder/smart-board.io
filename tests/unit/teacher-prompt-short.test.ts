@@ -21,7 +21,7 @@ describe('short agent prompt', () => {
 
   it('keeps one line per action group, not a long manual', () => {
     const lines = prompt.split('\n');
-    expect(lines.length).toBeLessThanOrEqual(40);
+    expect(lines.length).toBeLessThanOrEqual(45);
     expect(lines.every((l) => l.length <= 600)).toBe(true);
   });
 });

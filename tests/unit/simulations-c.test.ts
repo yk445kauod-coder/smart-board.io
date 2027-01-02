@@ -44,7 +44,7 @@ describe('batch C simulations', () => {
   it('has one loader and one meta entry per sim, with unique ids', () => {
     const ids = META_C.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBe(26);
+    expect(ids.length).toBe(25); // calorimetry now lives in batch A only
     for (const id of ids) expect(LOADERS_C[id]).toBeDefined();
   });
 

@@ -17,7 +17,6 @@ import { resolveImages, type ImageResolver } from './images';
 import { collides, regionRect, SLIDE_H, SLIDE_W, type Rect, type RegionName } from './layout';
 import type { CameraStep, ScreenSize, Viewport } from './camera';
 import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
-import { SIM_IDS } from './simulations/registry';
 import { fitLessonPages, fitPromptLines, normaliseVisualFirst, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
 import { ARC_PROMPT_LINE, looseSentencesToMap, orderByArc, upgradePlainCards } from './lessonArc';
 import { buildWorldDigest, DIGEST_TOKEN_BUDGET } from './world';
@@ -118,7 +117,8 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, view?: AgentVie
 export type MaterialState = 'none' | 'matched' | 'nomatch';
 
 /** Character budget for the agent system prompt (about 1000 tokens), so small-context models still fit. */
-export const SYSTEM_PROMPT_BUDGET_CHARS = 6000;
+// Raised from 6000 when the simulation batches added about 1,000 characters of sim ids.
+export const SYSTEM_PROMPT_BUDGET_CHARS = 7500;
 
 export function buildAgentSystem(context: AgentContext, material: MaterialState = 'none'): string {
   const isAr = isArabic(context.language);
@@ -143,7 +143,6 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'infographic {kind, items, headers, rows} | image {description, caption, frame}',
     'svg {svg, caption, preset}: one inline SVG picture (sanitised; viewBox 0 0 1600 900)',
     'infographic kinds: annotated, compare, flashcards, hero, stats (rows [[front,back]] or [[value,caption]])',
-    `simulation {sim: ${SIM_IDS.join('|')}, params, autoplay}`,
     'motion {target or targets: [ids], preset: pop|pulse|shake|fade|reveal|draw|sweep, stagger} | motion {preset: intro_title|counter|concept_reveal, text, value}',
     'camera.focus {id|region|last} | camera.zoom {zoom} | camera.pan {dx, dy} | camera.fit {region}',
     'effects: "beats": [{"effects": [{"kind": spotlight|pulse|sweep|laserTrail|pointer|drawOn|appear|disappear|shake|stamp|zoomCallout|penTrail, "target": id}]}]',
@@ -151,7 +150,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'resize {id, w, h} | restyle {id, color, bold} | replaceText {id, find, replace} | duplicate {id, at} | swap {a, b} | group {ids} | layer {id, to} | annotate {id, kind} | clearRegion {region} | undoLast {}',
     'Place with "at": {"right_of": id} | {"below": id} | {"inside": region} | {"between": [id, id]} | {"align": "left|center|right|top|middle|bottom"} | {"grid": {"cols": 3, "row": 0, "col": 1}} | {"near": id}.',
     ...scenePromptLines(),
-    promptIdsLine(),
+    ...promptIdsLine(),
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900 and the board finds free space: give a region, not coordinates.',
     'Rules:',
     '- Lesson pages are pictures first: one scene, flow, mindMap, graph or diagram per idea, with short labels (max 6 words each). Cards only for the page title and one takeaway strip. Body text on a page: at most 25 words in total.',
@@ -192,7 +191,7 @@ export function buildToolSystem(context: AgentContext, material: MaterialState =
     'Tools (name(required args)). Give the args by name; other args are optional:',
     ...toolPromptLines(),
     'Place with args.at: {"right_of": id} | {"below": id} | {"inside": region} | {"grid": {"cols": 3, "row": 0, "col": 1}}.',
-    promptIdsLine(),
+    ...promptIdsLine(),
     'Regions: title, body, left, right, center, full, below, top-left, top-right, bottom-left, bottom-right. The slide is 1600x900: give a region, not coordinates.',
     'Rules:',
     '- To look first, send only Read tools. Their results come back, then you send the board calls.',

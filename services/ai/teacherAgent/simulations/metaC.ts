@@ -120,12 +120,6 @@ export const META_C: SimMeta[] = [
     params: [num('pressure', 'Pressure', 'الضغط', 0.2, 5, 0.01, 1, 'atm'), num('temp', 'Temperature', 'الحرارة', 280, 400, 1, 298, 'K')],
   },
   {
-    id: 'calorimetry', subject: 'chemistry', title: { ar: 'قياس الحرارة (المسعر)', en: 'Calorimetry' },
-    summary: { ar: 'q = m × c × ΔT للماء في مسعر', en: 'q = m × c × ΔT for water in a calorimeter' },
-    keywords: ['حرارة', 'مسعر', 'سعة حرارية', 'calorimetry', 'heat', 'specific heat', 'q = mcΔT'],
-    params: [num('mass', 'Water mass', 'كتلة الماء', 50, 500, 1, 200, 'g'), num('heat', 'Heat energy', 'الطاقة الحرارية', 0, 20, 0.1, 5, 'kJ')],
-  },
-  {
     id: 'gasParticles', subject: 'chemistry', title: { ar: 'نموذج الجسيمات للغازات', en: 'Gas particle model (combined gas law)' },
     summary: { ar: 'الحرارة والحجم يغيران الضغط، وحركة الجسيمات تتبعهم', en: 'Temperature and volume change pressure; particles follow' },
     keywords: ['غاز', 'ضغط', 'حجم', 'حرارة', 'جسيمات', 'gas law', 'particles', 'pressure', 'combined gas law', 'PV/T'],

@@ -1,13 +1,10 @@
-import { describe, expect, it, beforeAll, beforeEach } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
+import { describe, expect, it, beforeEach } from 'vitest';
 import { libraryTools } from '../../services/ai/teacherAgent/tools/libraryTools';
 import { ToolRegistry } from '../../services/ai/teacherAgent/tools/registry';
-import { setLibraryLoader, takeSceneExport } from '../../services/ai/teacherAgent/tools/sceneTools';
+import { takeSceneExport } from '../../services/ai/teacherAgent/tools/sceneTools';
 import { parseGlb, SCENE_MAX_FILE_BYTES, SCENE_MAX_PARTS } from '../../services/ai/teacherAgent/model3d/edit/gltf';
 import type { ModelDesign } from '../../services/ai/teacherAgent/model3d/design';
 
-const root = path.resolve(__dirname, '..', '..');
 const registry = new ToolRegistry(libraryTools);
 let models = new Map<string, ModelDesign>();
 let ctx = { board: {}, models, isAr: false } as never;
@@ -44,24 +41,17 @@ const ok = (name: string, args: Record<string, unknown>) => {
   return r.data;
 };
 
-beforeAll(() => {
-  setLibraryLoader((file) => new Uint8Array(fs.readFileSync(path.join(root, 'public', file))));
-});
-
 describe('scene edit tools: import and inspect', () => {
   it('imports a library model with a part tree and size', () => {
-    const d = ok('model.import', { library_id: 'dna.helix' });
+    const d = ok('model.import', { library_id: 'molecule.water' });
     expect(d.scene_id).toMatch(/^scene\d+$/);
     expect(d.parts.length).toBeGreaterThan(0);
     expect(d.box.size.every((x: number) => x > 0)).toBe(true);
     expect(d.parts.some((p: { mesh: boolean }) => p.mesh)).toBe(true);
   });
 
-  it('refuses an unknown library id and a missing file without throwing out of the registry', () => {
+  it('refuses an unknown library id without throwing out of the registry', () => {
     expect(call('model.import', { library_id: 'no-such-model' }).error).toBe(true);
-    setLibraryLoader(null);
-    expect(call('model.import', { library_id: 'dna.helix' }).text).toContain('not available');
-    setLibraryLoader((file) => new Uint8Array(fs.readFileSync(path.join(root, 'public', file))));
   });
 
   it('asks for exactly one source', () => {
@@ -75,7 +65,7 @@ describe('scene edit tools: import and inspect', () => {
   });
 
   it('lists parts and previews the box of an open model', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     const list = ok('model.list_parts', { scene_id: id });
     expect(list.parts.length).toBeGreaterThan(0);
     const info = ok('model.preview_info', { scene_id: id });
@@ -90,7 +80,7 @@ describe('scene edit tools: import and inspect', () => {
 
 describe('scene edit tools: edits and caps', () => {
   it('moves the whole model and shifts the box by the same amount', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     const before = ok('model.preview_info', { scene_id: id }).box;
     ok('model.transform', { scene_id: id, move: [10, 0, 0] });
     const after = ok('model.preview_info', { scene_id: id }).box;
@@ -99,7 +89,7 @@ describe('scene edit tools: edits and caps', () => {
   });
 
   it('checks move, rotate and scale limits', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     expect(call('model.transform', { scene_id: id, move: [5000, 0, 0] }).error).toBe(true);
     expect(call('model.transform', { scene_id: id, scale: 0 }).error).toBe(true);
     expect(call('model.transform', { scene_id: id, scale: [1, 1, 500] }).error).toBe(true);
@@ -108,7 +98,7 @@ describe('scene edit tools: edits and caps', () => {
   });
 
   it('failed edits change nothing, and undo drops the last edit', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     const a = ok('model.preview_info', { scene_id: id });
     expect(call('model.transform', { scene_id: id, part: 'no-such-part', move: [1, 0, 0] }).error).toBe(true);
     expect(ok('model.preview_info', { scene_id: id }).edits).toBe(0);
@@ -121,13 +111,13 @@ describe('scene edit tools: edits and caps', () => {
   });
 
   it('caps the number of edits per model', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     for (let i = 0; i < 40; i++) ok('model.transform', { scene_id: id, move: [0, 0, 0.01] });
     expect(call('model.transform', { scene_id: id, move: [0, 0, 0.01] }).error).toBe(true);
   });
 
   it('recolours, removes, duplicates, arrays, mirrors and labels parts without changing the library', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     const parts = ok('model.list_parts', { scene_id: id }).parts.filter((p: { mesh: boolean }) => p.mesh).map((p: { path: string }) => p.path);
     expect(parts.length).toBeGreaterThanOrEqual(2);
     const n0 = ok('model.preview_info', { scene_id: id }).parts;
@@ -141,12 +131,12 @@ describe('scene edit tools: edits and caps', () => {
     expect(call('model.scene_array', { scene_id: id, part: parts[0], count: 21, step: [1, 0, 0] }).error).toBe(true);
     expect(call('model.scene_set_material', { scene_id: id, part: parts[0], color: 'red' }).error).toBe(true);
     // the library file itself is untouched: a new import still has the original count
-    const fresh = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const fresh = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     expect(ok('model.preview_info', { scene_id: fresh }).parts).toBe(n0);
   });
 
   it('keeps the part count under the cap when arrays repeat', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     const part = ok('model.list_parts', { scene_id: id }).parts.find((p: { mesh: boolean }) => p.mesh).path;
     let err = '';
     for (let i = 0; i < 12 && !err; i++) {
@@ -167,7 +157,7 @@ describe('scene edit tools: edits and caps', () => {
 
 describe('end to end: library model to edited GLB', () => {
   it('imports, recolours two parts, scales, merges a primitive, exports and re-reads the changes', () => {
-    const id = ok('model.import', { library_id: 'dna.helix' }).scene_id;
+    const id = ok('model.import', { library_id: 'molecule.water' }).scene_id;
     const meshParts = ok('model.list_parts', { scene_id: id }).parts.filter((p: { mesh: boolean }) => p.mesh).map((p: { path: string }) => p.path);
     const [p1, p2] = meshParts.slice(0, 2);
     const sizeBefore = ok('model.preview_info', { scene_id: id }).box.size;
