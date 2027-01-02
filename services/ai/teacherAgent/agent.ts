@@ -200,7 +200,7 @@ export function buildToolSystem(context: AgentContext, material: MaterialState =
     material === 'matched'
       ? '- A block of teacher files is included. Base the facts on it when relevant, and name the file in the explanation in plain words. Do not mention searching or chunks.'
       : material === 'nomatch'
-        ? '- The teacher has uploaded files, but none matched this request. Answer from general knowledge and say so briefly.'
+        ? '- The teacher has uploaded files, but none of them matched this request. Do not claim the files say anything about it; answer from general knowledge and say so briefly.'
         : '';
   if (materialLine) lines.splice(lines.indexOf('Rules:') + 1, 0, materialLine);
   return fitPromptLines(lines.filter(Boolean), SYSTEM_PROMPT_BUDGET_CHARS).join('\n');
