@@ -118,7 +118,7 @@ export function summarizeBoard(board: AgentBoard, isAr: boolean, view?: AgentVie
 export type MaterialState = 'none' | 'matched' | 'nomatch';
 
 /** Character budget for the agent system prompt (about 1000 tokens), so small-context models still fit. */
-export const SYSTEM_PROMPT_BUDGET_CHARS = 4200;
+export const SYSTEM_PROMPT_BUDGET_CHARS = 6000;
 
 export function buildAgentSystem(context: AgentContext, material: MaterialState = 'none'): string {
   const isAr = isArabic(context.language);
@@ -141,6 +141,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     'numberLine {min, max, step} | formula {tex} | solve {steps, notes} | plot {fns, xRange, yRange, points} | graph {xRange, yRange, points}',
     'chart {kind, labels, values} | fraction {num, den} | geometry {kind, labels, angles} | venn {first, second, both} | quiz {question, choices, answer}',
     'infographic {kind, items, headers, rows} | image {description, caption, frame}',
+    'svg {svg, caption, preset}: one inline SVG picture (sanitised; viewBox 0 0 1600 900)',
     'infographic kinds: annotated, compare, flashcards, hero, stats (rows [[front,back]] or [[value,caption]])',
     `simulation {sim: ${SIM_IDS.join('|')}, params, autoplay}`,
     'motion {target or targets: [ids], preset: pop|pulse|shake|fade|reveal|draw|sweep, stagger} | motion {preset: intro_title|counter|concept_reveal, text, value}',

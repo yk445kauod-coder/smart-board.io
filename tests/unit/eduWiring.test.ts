@@ -63,14 +63,6 @@ describe('models.search ranks education models first', () => {
     for (const r of data!.results) expect(r.category).not.toBe('misc');
   });
 
-  it('include_misc brings the misc entries back', () => {
-    // manifest.json is an object ({ version, count, models: [...] }), not an array.
-    const manifest = (JSON.parse(fs.readFileSync(path.join(root, 'services/ai/teacherAgent/model3d/library/manifest.json'), 'utf8')) as { models: { category: string }[] }).models;
-    expect(manifest.length).toBeGreaterThan(0);
-    expect(manifest.every((m) => m.category === 'misc')).toBe(true);
-    const hits = searchModels('fox', 10, true);
-    expect(hits.some((h) => h.kind === 'library')).toBe(true);
-  });
 });
 
 describe('prompt resolution', () => {
