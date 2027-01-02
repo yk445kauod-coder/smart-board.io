@@ -107,6 +107,6 @@ export default {
       vec(ctx, x, y, (m.vx[i] ?? 0) * sc * 0.25, -(m.vy[i] ?? 0) * sc * 0.25, col);
     });
     label(ctx, L(isAr, 'تصادم في بعدين على سطح أفقي', 'Two-dimensional collision on a flat table'), w / 2, 16, { size: 13, align: 'center', color: '#475569' });
-    label(ctx, L(isAr, 'e = 1 مرن تماماً، e = 0 يلتصق الجسمان', 'e = 1 is fully elastic, e = 0 means they stick'), w / 2, h - 14, { size: 12, align: 'center', color: '#64748b' });
+    label(ctx, L(isAr, 'e = 1 مرن تماماً، e = 0 يلتصق الجسمان', 'e = 1 is fully elastic, e = 0 means they stick'), w / 2, h - 5, { size: 12, align: 'center', color: '#64748b' });
   },
 };
