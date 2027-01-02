@@ -13,7 +13,6 @@
  */
 import { eduById } from '../model3d/edu/index';
 import { modelToGlb } from '../model3d/edu/glb';
-import { LIBRARY } from '../model3d/library/search';
 import type { DesignStore } from '../model3d/design';
 import {
   applyEdit,
@@ -35,12 +34,6 @@ import {
 } from '../model3d/edit/gltf';
 import type { McpTool, ToolCtx } from './registry';
 
-type Loader = (file: string) => Uint8Array | null;
-let libraryLoader: Loader | null = null;
-/** The host sets how library files are read (the board serves them under /model3d/library). */
-export function setLibraryLoader(fn: Loader | null): void {
-  libraryLoader = fn;
-}
 
 interface Scene {
   id: string;
@@ -89,12 +82,7 @@ const loadOther = (args: Record<string, unknown>, ctx: ToolCtx): { asset: Asset;
   if (typeof args.library_id === 'string') {
     const edu = eduById(args.library_id);
     if (edu) return { asset: measured(parseGlb(modelToGlb(edu))), label: edu.en };
-    const entry = LIBRARY.find((m) => m.id === args.library_id);
-    if (!entry) throw new Error('no library model with that id');
-    if (!libraryLoader) throw new Error('this model file is not available on the board yet');
-    const bytes = libraryLoader(entry.file);
-    if (!bytes) throw new Error('this model file is not available on the board yet');
-    return { asset: measured(parseGlb(bytes)), label: entry.name.en };
+    throw new Error('no library model with that id');
   }
   if (typeof args.design_id === 'string') {
     const d = ctx.models.get(args.design_id);

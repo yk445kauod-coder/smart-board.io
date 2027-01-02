@@ -4,7 +4,6 @@
  * folds spelling variants (alef forms, taa marbuta, alef maksura, diacritics) and
  * also accepts one-letter near misses on longer words.
  */
-import manifest from './manifest.json';
 import { EDU_MODELS } from '../edu/index';
 import type { EduModel } from '../edu/kit';
 
@@ -21,7 +20,8 @@ export interface LibraryModel {
   licence: { spdx: string; url: string; author: string; attribution: string; collection: string; sourceUrl: string };
 }
 
-export const LIBRARY: LibraryModel[] = (manifest as { models: LibraryModel[] }).models;
+/** The Kenney and Khronos models were removed (not educational). Only education models are searched. */
+export const LIBRARY: LibraryModel[] = [];
 
 /** Folds Arabic spelling variants so that common misspellings still match. */
 export function foldArabic(s: string): string {

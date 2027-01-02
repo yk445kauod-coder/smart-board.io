@@ -51,7 +51,7 @@ export function parseLibraryPlacement(args: Record<string, unknown>): PlacementR
 
 /** JSON schema fragment added to model.place_on_board for the library form. */
 export const LIBRARY_PLACE_PROPERTIES = {
-  library: { type: 'string', maxLength: 60, description: 'Library model id from models.search, e.g. "khr-teacup".' },
+  library: { type: 'string', maxLength: 60, description: 'Library model id from models.search, e.g. "molecule.water".' },
   edits: {
     type: 'object',
     description: 'Optional changes to the library model: rotateSpeed (0.2 to 3) and parts keyed by part name ("*" for all), each with color, metalness, roughness, emissive, emissiveIntensity, opacity, visible, position, rotation, scale.',
