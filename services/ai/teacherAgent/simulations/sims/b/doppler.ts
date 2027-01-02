@@ -32,7 +32,7 @@ function create(p: Params): SimModel {
         m.nextEmit += EMIT_EVERY;
       }
       // Drop fronts that have left the picture.
-      m.fronts = m.fronts.filter((fr) => (m.t - fr.born) * C * 0.25 < 260);
+      m.fronts = m.fronts.filter((fr) => (m.t - fr.born) * C * 0.25 < 150);
     },
     readouts() {
       const fa = (f * C) / (C - v);
@@ -68,7 +68,7 @@ export default {
       const x = ox + (fr.x - m.src) * scale;
       ctx.save();
       ctx.strokeStyle = K.blue;
-      ctx.globalAlpha = Math.max(0.12, 1 - r / 260);
+      ctx.globalAlpha = Math.max(0.12, 1 - r / 150);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(x, cy, Math.max(1, r), 0, Math.PI * 2);

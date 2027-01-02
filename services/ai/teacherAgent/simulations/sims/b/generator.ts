@@ -49,9 +49,9 @@ export default {
     const t = (ar: string, en: string) => (d.isAr ? ar : en);
     card(d, t('المولد الكهربي (3D تقريبي)', 'Electric generator (3D-ish view)'));
     // Simple perspective projection of the rotating coil. Field points left to right (x).
-    const cx = w * 0.3;
+    const cx = w * 0.36;
     const cy = h * 0.46;
-    const scale = Math.min(w, h) * 0.22;
+    const scale = Math.min(w, h) * 0.17;
     const th = m.omega * m.t;
     const proj = (x: number, y: number, z: number): [number, number] => {
       // Viewer looks from the front and slightly above.

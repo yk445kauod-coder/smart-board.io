@@ -47,7 +47,7 @@ export default {
       const y = Y(levelE(n));
       seg(ctx, [[lx, y], [rx, y]], n === from || n === to ? K.blue : K.faint, n === from || n === to ? 3 : 1.5);
       label(ctx, `n=${n}`, lx - 8, y + 4, { size: 12, color: K.sub, align: 'right' });
-      label(ctx, `${fmt(levelE(n), 2)} eV`, rx + 8, y + 4, { size: 11, color: K.sub, align: 'left' });
+      if (n <= 4) label(ctx, `${fmt(levelE(n), 2)} eV`, rx + 8, y + 4, { size: 11, color: K.sub, align: 'left' });
     }
     // Transition arrow.
     if (from !== to) {
