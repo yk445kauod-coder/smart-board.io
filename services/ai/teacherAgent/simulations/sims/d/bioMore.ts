@@ -1,3 +1,4 @@
+import { fitLegend, yTitle } from './layout';
 import type { Bar, DrawCtx, Params, SimModel, SimModule } from '../../types';
 import { K, box, card, clamp, dot, fmt, label, legend, meter, plot, ro, seg, smooth, strokeFn, tr } from './kit';
 import { num } from '../util';
@@ -655,13 +656,15 @@ function sirDraw(d: DrawCtx, model: SimModel): void {
   const { ctx, w, h } = d;
   card(d, tr(d, 'انتشار الوباء (نموذج SIR)', 'Epidemic spread (SIR model)'));
   const tEnd = m.hist.reduce((acc, s) => Math.max(acc, s[0] ?? 0), 0);
-  const pl = plot(ctx, [58, 56, w - 26, h - 70], [0, Math.max(20, tEnd)], [0, 1], tr(d, 'الأيام', 'Days'), tr(d, 'نسبة السكان', 'Share of people'));
+  const pl = plot(ctx, [58, 56, w - 26, h - 70], [0, Math.max(20, tEnd)], [0, 1], tr(d, 'الأيام', 'Days'), '');
+  yTitle(ctx, tr(d, 'نسبة السكان', 'Share of people'), pl.x0, pl.y0, w, { size: 12 });
   seg(ctx, m.hist.map((s) => [pl.X(s[0] ?? 0), pl.Y(s[1] ?? 0)]), K.blue, 2.5);
   seg(ctx, m.hist.map((s) => [pl.X(s[0] ?? 0), pl.Y(s[2] ?? 0)]), K.red, 2.8);
   seg(ctx, m.hist.map((s) => [pl.X(s[0] ?? 0), pl.Y(s[3] ?? 0)]), K.green, 2.5);
-  legend(ctx, pl.x0 + 12, pl.y0 + 12, K.blue, tr(d, 'معرضون', 'Susceptible'));
-  legend(ctx, pl.x0 + 12, pl.y0 + 28, K.red, tr(d, 'مصابون', 'Infected'));
-  legend(ctx, pl.x0 + 12, pl.y0 + 44, K.green, tr(d, 'متعافون/مطعّمون', 'Recovered/vaccinated'));
+  const third = (pl.x1 - pl.x0) / 3;
+  fitLegend(ctx, pl.x0 + 6, h - 16, K.blue, tr(d, 'معرضون', 'Susceptible'), false, pl.x0, pl.x0 + third - 4);
+  fitLegend(ctx, pl.x0 + third + 6, h - 16, K.red, tr(d, 'مصابون', 'Infected'), false, pl.x0 + third, pl.x0 + 2 * third - 4);
+  fitLegend(ctx, pl.x0 + 2 * third + 6, h - 16, K.green, tr(d, 'متعافون/مطعّمون', 'Recovered/vaccinated'), false, pl.x0 + 2 * third, pl.x1);
 }
 
 export const sirEpidemic = {

@@ -1,5 +1,6 @@
+import { fitLabel, fitLegend } from './layout';
 import type { Bar, DrawCtx, Params, SimModel, SimModule } from '../../types';
-import { K, card, clamp, dot, fmt, legend, label, plot, ro, seg, tr } from './kit';
+import { K, card, clamp, dot, fmt, label, plot, ro, seg, tr } from './kit';
 import { num } from '../util';
 
 interface NS extends SimModel {
@@ -98,14 +99,13 @@ export default {
       const rw = Math.floor(i / cols);
       rabbit(ctx, gx + (c + 0.5) * (gw / cols), gy + (rw + 0.7) * (gh / rows), r, (i * 7) % 60 < dark);
     }
-    const lx = d.isAr ? w - 36 : gx + 4;
-    legend(ctx, lx, h - 46, K.ink, tr(d, 'داكن (AA أو Aa)', 'Dark (AA or Aa)'), d.isAr);
-    legend(ctx, lx, h - 28, '#cbd5e1', tr(d, 'فاتح (aa)', 'Light (aa)'), d.isAr);
+        fitLegend(ctx, d.isAr ? w * 0.5 - 4 : gx + 4, h - 46, K.ink, tr(d, 'داكن (AA أو Aa)', 'Dark (AA or Aa)'), d.isAr, gx, w * 0.5 - 4);
+    fitLegend(ctx, d.isAr ? w * 0.5 - 4 : gx + 4, h - 28, '#cbd5e1', tr(d, 'فاتح (aa)', 'Light (aa)'), d.isAr, gx, w * 0.5 - 4);
     const pl = plot(ctx, [w * 0.55, 64, w - 26, h - 70], [0, Math.max(10, m.gen)], [0, 1], tr(d, 'الجيل', 'Generation'), 'p');
     const n = m.hist.length;
     const pts = m.hist.map((v, i) => [pl.X(Math.max(0, m.gen - (n - 1 - i))), pl.Y(v)]);
     seg(ctx, pts, K.violet, 2.5);
     dot(ctx, pl.X(m.gen), pl.Y(m.p), 4, K.violet);
-    label(ctx, tr(d, `ضغط الاختيار s = ${fmt(m.s, 2)}`, `Selection s = ${fmt(m.s, 2)}`), w * 0.55 + (w - 26 - w * 0.55) / 2, h - 18, { size: 12, color: K.sub, align: 'center' });
+    fitLabel(ctx, tr(d, `ضغط الاختيار s = ${fmt(m.s, 2)}`, `Selection s = ${fmt(m.s, 2)}`), w * 0.55, w - 26, h - 18, { size: 12, color: K.sub, align: 'center' });
   },
 } satisfies SimModule;
