@@ -1,0 +1,40 @@
+{
+  "infog-ar": {
+    "_label": "HAND-WRITTEN test replies (not model output): new infographic kinds, Arabic",
+    "topic": "درس عن البناء الضوئي للصف الخامس الابتدائي",
+    "plan": {
+      "title": "البناء الضوئي",
+      "pages": [
+        { "title": "أجزاء الورقة", "points": ["وظيفة كل جزء في الورقة"] },
+        { "title": "مقارنة وبطاقات", "points": ["الفرق بين الكائنات ومراجعة سريعة"] },
+        { "title": "أرقام مهمة", "points": ["مدخلات ونواتج البناء الضوئي"] }
+      ]
+    },
+    "pages": {
+      "1": {
+        "explanation": "Hand-written test: annotated leaf with callouts, and a hero definition card.",
+        "actions": [
+          { "type": "addPage", "title": "أجزاء الورقة" },
+          { "type": "infographic", "kind": "annotated", "title": "أجزاء ورقة النبات", "items": ["البشرة: تحمي الورقة", "الكلوروفيل: يمتص ضوء الشمس", "الثغور: تدخل منها الغازات", "العروق: تنقل الماء والغذاء"], "headers": ["الورقة"], "rows": [], "region": "left" },
+          { "type": "infographic", "kind": "hero", "title": "تعريف سريع", "items": ["عملية يصنع بها النبات غذاءه من الماء وثاني أكسيد الكربون بمساعدة ضوء الشمس.", "مثال: النبات الأخضر في الحديقة يصنع غذاءه بنفسه."], "headers": ["البناء الضوئي"], "rows": [], "region": "right" }
+        ]
+      },
+      "2": {
+        "explanation": "Hand-written test: comparison with header icons, and flip flashcards.",
+        "actions": [
+          { "type": "addPage", "title": "مقارنة وبطاقات" },
+          { "type": "infographic", "kind": "compare", "title": "النبات والحيوان والفطر", "items": [], "headers": ["النبات", "الحيوان", "الفطر"], "rows": [["يصنع غذاءه بنفسه", "يأكل غيره", "يمتص غذاءه"], ["له جدار خلوي", "ليس له جدار خلوي", "له جدار من الكيتين"], ["يعيش في التربة والماء", "يتحرك بحرية", "ينمو في الرطوبة"]], "region": "left" },
+          { "type": "infographic", "kind": "flashcards", "title": "بطاقات مراجعة", "items": [], "headers": [], "rows": [["البناء الضوئي", "تحويل الضوء إلى غذاء"], ["الكلوروفيل", "الصبغة الخضراء التي تمتص الضوء"], ["الثغور", "فتحات في الورقة تدخل منها الغازات"]], "region": "right" }
+        ]
+      },
+      "3": {
+        "explanation": "Hand-written test: stat tiles that count up, and the fraction bar that was overflowing.",
+        "actions": [
+          { "type": "addPage", "title": "أرقام مهمة" },
+          { "type": "infographic", "kind": "stats", "title": "أرقام من الدرس", "items": [], "headers": [], "rows": [["3", "مدخلات أساسية"], ["2", "ناتجان رئيسيان: الغذاء والأكسجين"], ["1", "مكان: الورقة الخضراء"], ["6", "خطوات رئيسية في الدرس"]], "region": "left" },
+          { "type": "fraction", "num": 1, "den": 2, "style": "bar", "title": "نصف الشيء", "region": "right" }
+        ]
+      }
+    }
+  }
+}

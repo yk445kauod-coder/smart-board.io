@@ -7,15 +7,15 @@ import { estimateLines } from '../diagrams';
 
 /** Smallest text the canvas draws. Matches the board rule: at least 22px at fit zoom. */
 export const CANVAS_FONT = 30;
-export const TITLE_FONT = 34;
-export const HEADING_FONT = 40;
+export const TITLE_FONT = 48;
+export const HEADING_FONT = 48;
 export const LINE_HEIGHT = 1.6;
 /** Inner padding of a note or pill. */
 export const PAD = 16;
 /** Space between siblings. Also the minimum gap that keeps shadows and tilt clear. */
 export const GAP = 20;
 export const FRAME_PAD = 24;
-export const FRAME_TITLE_H = 64;
+export const FRAME_TITLE_H = 80;
 export const NOTE_W = 260;
 
 /** Sticky note paper colours (soft, Miro-like). */

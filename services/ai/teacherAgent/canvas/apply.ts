@@ -7,7 +7,7 @@
  * Notes that cannot fit a frame are folded into a "+N" note and reported as truncated.
  */
 import type { AgentBoard, AgentEdge, AgentNode, AgentPage } from '../executor';
-import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, resolvePlacement, type Rect } from '../layout';
+import { resolvePlacement, slideMargin, slideSize, type Rect } from '../layout';
 import { textDir } from '../rtl';
 import { attachEdge, spanRect, anchorPoint } from './connectors';
 import { fitLayout, type LNode, type Layout } from './layouts';
@@ -48,7 +48,11 @@ export interface CanvasApplyResult {
   truncated: number;
 }
 
-const BOX = { w: SLIDE_W - 2 * SLIDE_MARGIN, h: SLIDE_H - 2 * SLIDE_MARGIN };
+const boxFor = (): { w: number; h: number } => {
+  const page = slideSize();
+  const margin = slideMargin();
+  return { w: page.w - 2 * margin, h: page.h - 2 * margin };
+};
 /** Shrinking steps tried on the current slide. A smaller layout must not drop anything. */
 const SHRINK = [1, 0.9, 0.8, 0.7];
 const BUILD_KIND: Record<LNode['kind'], BuildStep['kind']> = {
@@ -75,7 +79,7 @@ function fitOnPage(
   const rootLabel = rtl ? 'الفكرة الرئيسية' : 'Main idea';
   const steps = allowDrop ? [1] : SHRINK;
   for (const s of steps) {
-    const box = { w: Math.floor(BOX.w * s), h: Math.floor(BOX.h * s) };
+    const box = { w: Math.floor(boxFor().w * s), h: Math.floor(boxFor().h * s) };
     const { layout, dropped } = fitLayout(spec, box, { rtl, rootLabel });
     if (layout.nodes.length === 0) return null;
     if (!allowDrop && dropped > 0) continue;

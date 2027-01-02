@@ -4,7 +4,7 @@
  * These functions are pure so they can be tested without a browser; the App
  * applies the resulting viewport with setViewport (animated, and never during a manual pan).
  */
-import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, type Rect, type RegionName, regionRect } from './layout';
+import { SLIDE_H, SLIDE_MARGIN, SLIDE_W, isNarrowBoard, slideMargin, slideSize, type Rect, type RegionName, regionRect } from './layout';
 
 export interface Viewport {
   x: number;
@@ -29,6 +29,10 @@ export const ANIMATION_MS = 650;
 /** Pause between two camera visits in a tour, so the member sees each piece before the view moves on. */
 export const TOUR_PAUSE_MS = 900;
 const FRAME_PADDING = 60;
+/** Screens this narrow (phones) fit a page with a thin margin and may zoom below the desktop floor. */
+const PHONE_MAX_WIDTH = 640;
+const PHONE_FRAME_PADDING = 8;
+export const PHONE_MIN_ZOOM = 0.2;
 
 /** One resolved camera step. The executor turns schema actions (id, region, last) into these. */
 export type CameraStep =
@@ -51,10 +55,20 @@ function usableArea(screen: ScreenSize): { w: number; h: number; cx: number; cy:
 /** Viewport that shows a board rectangle centred on the visible part of the screen, zoomed to fit with padding. */
 export function viewportFor(rect: Rect, screen: ScreenSize, maxZoom: number = MAX_ZOOM): Viewport {
   const area = usableArea(screen);
-  const availW = Math.max(1, area.w - 2 * FRAME_PADDING);
-  const availH = Math.max(1, area.h - 2 * FRAME_PADDING);
+  // Phone: the whole page must fit the screen width. The desktop zoom floor (0.35) would make a
+  // 1520-wide page 530 px wide on a 390 px screen, so the phone floor is lower and the margin thinner.
+  const phone = screen.w <= PHONE_MAX_WIDTH;
+  const pad = phone ? PHONE_FRAME_PADDING : FRAME_PADDING;
+  const floor = phone ? PHONE_MIN_ZOOM : MIN_ZOOM;
+  const availW = Math.max(1, area.w - 2 * pad);
+  const availH = Math.max(1, area.h - 2 * pad);
   const fit = Math.min(availW / Math.max(1, rect.w), availH / Math.max(1, rect.h));
-  const zoom = Math.min(clampZoom(fit), Math.max(MIN_ZOOM, maxZoom));
+  const zoom = Math.min(Math.min(MAX_ZOOM, Math.max(floor, fit)), Math.max(floor, maxZoom));
+  if (isNarrowBoard() && rect.h * (availW / Math.max(1, rect.w)) > availH) {
+    // Phone page taller than the screen: fit the width and start at the top of the block (the tour goes down).
+    const z = Math.min(MAX_ZOOM, Math.max(floor, Math.min(availW / Math.max(1, rect.w), maxZoom)));
+    return { x: area.cx - (rect.x + rect.w / 2) * z, y: (screen.insets?.top ?? 0) + PHONE_FRAME_PADDING - rect.y * z, zoom: z };
+  }
   const cx = rect.x + rect.w / 2;
   const cy = rect.y + rect.h / 2;
   return { x: area.cx - cx * zoom, y: area.cy - cy * zoom, zoom };
@@ -91,7 +105,12 @@ export function regionFrame(name: RegionName | undefined): Rect {
 }
 
 /** The whole slide, for a fit-to-page action. */
-export const SLIDE_FRAME: Rect = { x: SLIDE_MARGIN, y: SLIDE_MARGIN, w: SLIDE_W - 2 * SLIDE_MARGIN, h: SLIDE_H - 2 * SLIDE_MARGIN };
+/** The whole page on screen, in board units: the desktop slide, or the narrow phone column. */
+export function currentSlideFrame(): Rect {
+  const size = slideSize();
+  const m = slideMargin();
+  return { x: m, y: m, w: size.w - 2 * m, h: size.h - 2 * m };
+}
 
 /** True while the member is moving the board by hand, so the camera should stay still. */
 export function userIsMoving(lastUserMoveAt: number | null, now: number, holdMs = USER_PAN_HOLD_MS): boolean {

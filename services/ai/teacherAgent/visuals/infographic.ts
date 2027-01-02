@@ -1,6 +1,7 @@
 import { C, SERIES } from './palette';
 import { arrowMarker, badge, fade, fitSize, grad, hasAr, icon, num, panel, pl, rr, svgDoc, tx, wrapText } from './svgKit';
 import type { InfoKind } from './types';
+import { annotated, compare, flashcards, hero, stats } from './infoRich';
 
 const TITLE = (t: string | undefined, w: number): string => (t ? tx(w / 2, 66, t, { size: 30, fill: C.ink, weight: 800 }) : '');
 const ICONS = ['check', 'star', 'bulb', 'leaf', 'bolt'] as const;
@@ -22,7 +23,7 @@ function steps(items: string[], box: { w: number; h: number }, title?: string): 
     const y = top + r * ch + 10;
     const bw = cw - 24;
     const bh = ch - 28;
-    const size = fitSize(it, bw - 40, bh - 150, [26, 24, 22]);
+    const size = fitSize(it, bw - 40, bh - 150, [32, 30, 28, 26, 24, 22]);
     const lines = wrapText(it, bw - 40, size);
     body += fade(rr(x, y, bw, bh, 24, C.tealPale, `stroke="${C.tealLight}" stroke-width="3"`)
       + badge(x + bw / 2, y + 62, 40, 's0', String(i + 1), 34)
@@ -56,7 +57,7 @@ function cycle(items: string[], box: { w: number; h: number }, title?: string): 
   }
   items.slice(0, n).forEach((it, i) => {
     const p = pts[i];
-    const size = fitSize(it, 220, 80, [26, 24, 22]);
+    const size = fitSize(it, 220, 80, [32, 30, 28, 26, 24, 22]);
     const lines = wrapText(it, 220, size).slice(0, 2);
     body += fade(`<g>${`<circle cx="${num(p.x)}" cy="${num(p.y)}" r="52" fill="url(#s${(i + 2) % SERIES.length})" filter="url(#shs)"/>`}`
       + lines.map((l, k) => tx(p.x, p.y + 8 + (k - (lines.length - 1) / 2) * size * 1.3, l, { size, fill: '#ffffff', weight: 800 })).join('')
@@ -77,7 +78,7 @@ function vs(headers: string[], rows: string[][], box: { w: number; h: number }, 
     body += fade(rr(side.x, top, half, box.h - top - 40, 26, side.pale, `stroke="${side.color}" stroke-width="4"`)
       + tx(side.x + half / 2, top + 60, side.head, { size: 32, fill: side.color, weight: 800 }), 0.3 + si * 0.4, 0.6, 14);
     col.slice(0, 6).forEach((item, i) => {
-      const size = fitSize(item, half - 80, 70, [26, 24, 22]);
+      const size = fitSize(item, half - 80, 70, [32, 30, 28, 26, 24, 22]);
       const lines = wrapText(item, half - 80, size).slice(0, 2);
       body += fade(`<circle cx="${num(side.x + 44)}" cy="${num(top + 130 + i * 92 + 16)}" r="14" fill="${side.color}"/>`
         + lines.map((l, k) => tx(side.x + half - 30, top + 130 + i * 92 + 24 + k * size * 1.3, l, { size, fill: C.ink, anchor: 'end', weight: 700 })).join(''), 0.9 + si * 0.4 + i * 0.25, 0.5, 10);
@@ -99,7 +100,7 @@ function timeline(items: string[], box: { w: number; h: number }, title?: string
   items.slice(0, n).forEach((it, i) => {
     const x = n === 1 ? box.w / 2 : x0 + ((x1 - x0) * i) / (n - 1);
     const up = i % 2 === 0;
-    const size = fitSize(it, 260, 150, [26, 24, 22]);
+    const size = fitSize(it, 260, 150, [32, 30, 28, 26, 24, 22]);
     const lines = wrapText(it, 260, size).slice(0, 4);
     const ty = up ? y - 70 : y + 90;
     body += fade(`<line x1="${num(x)}" y1="${num(y)}" x2="${num(x)}" y2="${num(up ? y - 26 : y + 26)}" stroke="${C.amber}" stroke-width="4"/>`
@@ -117,7 +118,7 @@ function facts(items: string[], box: { w: number; h: number }, title?: string): 
   let body = panel(box.w, box.h, C.sky) + TITLE(title, box.w);
   items.slice(0, n).forEach((it, i) => {
     const y = top + i * rowH;
-    const size = fitSize(it, box.w - 230, rowH - 24, [28, 26, 24, 22]);
+    const size = fitSize(it, box.w - 230, rowH - 24, [32, 30, 28, 26, 24, 22]);
     const lines = wrapText(it, box.w - 230, size).slice(0, 2);
     body += fade(rr(60, y + 6, box.w - 120, rowH - 18, 20, C.skyPale)
       + badge(110, y + rowH / 2 - 2, 26, `s${(i + 4) % SERIES.length}`, String(i + 1), 26)
@@ -142,7 +143,7 @@ function stat(items: string[], box: { w: number; h: number }, title?: string): s
 /** "Did you know" badge with a bulb, and the fact in a rounded bubble. */
 function didYouKnow(items: string[], box: { w: number; h: number }, title?: string): string {
   const fact = items.join(' ') || '';
-  const size = fitSize(fact, box.w - 260, box.h - 200, [34, 32, 30, 28, 26, 24, 22]);
+  const size = fitSize(fact, box.w - 260, box.h - 200, [36, 34, 32, 30, 28, 26, 24, 22]);
   const lines = wrapText(fact, box.w - 260, size).slice(0, 6);
   let body = panel(box.w, box.h, C.amber) + TITLE(title ?? 'هل تعلم؟', box.w);
   body += fade(`<circle cx="${num(box.w / 2)}" cy="${num(140)}" r="58" fill="url(#s2)" filter="url(#sh)"/>`
@@ -165,7 +166,7 @@ export function renderQuiz(a: { question: string; choices: string[]; answer?: nu
   a.choices.slice(0, n).forEach((c, i) => {
     const y = top + i * rowH;
     const correct = a.answer === i;
-    const size = fitSize(c, box.w - 220, rowH - 20, [28, 26, 24, 22]);
+    const size = fitSize(c, box.w - 220, rowH - 20, [32, 30, 28, 26, 24, 22]);
     const lines = wrapText(c, box.w - 220, size).slice(0, 2);
     const fill = correct ? C.greenPale : C.violetPale;
     const stroke = correct ? C.green : C.violetLight;
@@ -189,6 +190,11 @@ export function renderInfographic(a: { kind: InfoKind; title?: string; items: st
     case 'timeline': return svgDoc(box.w, box.h, timeline(a.items, box, a.title), GRADS);
     case 'facts': return svgDoc(box.w, box.h, facts(a.items, box, a.title), GRADS);
     case 'stat': return svgDoc(box.w, box.h, stat(a.items, box, a.title), GRADS);
+    case 'annotated': return svgDoc(box.w, box.h, annotated(a, box), GRADS);
+    case 'compare': return svgDoc(box.w, box.h, compare(a, box), GRADS);
+    case 'flashcards': return svgDoc(box.w, box.h, flashcards(a, box), GRADS);
+    case 'hero': return svgDoc(box.w, box.h, hero(a, box), GRADS);
+    case 'stats': return svgDoc(box.w, box.h, stats(a, box), GRADS);
     default: return svgDoc(box.w, box.h, didYouKnow(a.items, box, a.title), GRADS);
   }
 }
