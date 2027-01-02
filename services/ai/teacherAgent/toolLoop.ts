@@ -38,7 +38,48 @@ export interface StageResult {
   errors: string[];
 }
 
-/** Checks every call on a scratch model store. Nothing is applied here: the caller applies the actions once. */
+const COLOUR_NAMES: Record<string, string> = {
+  red: '#e53935', green: '#43a047', blue: '#1e88e5', yellow: '#fdd835', orange: '#fb8c00', purple: '#8e24aa', pink: '#ec407a',
+  white: '#ffffff', black: '#212121', grey: '#9e9e9e', gray: '#9e9e9e', brown: '#8d6e63',
+};
+
+const KIND_ALIASES: Record<string, string> = {
+  atom: 'sphere', ball: 'sphere', bead: 'sphere', bond: 'cylinder', stick: 'cylinder', rod: 'cylinder', tube: 'cylinder', cube: 'box', cuboid: 'box', block: 'box', cap: 'capsule',
+};
+
+/** Model ids must be lowercase letters, digits or underscores (molecule.water becomes molecule_water). */
+export function modelIdFix(value: string): string {
+  const fixed = value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+/, '').slice(0, 32);
+  return fixed || value;
+}
+
+/** Part ids follow the same rule as model ids, up to 40 characters. */
+export function partIdFix(value: string): string {
+  const fixed = value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+/, 'p').slice(0, 40);
+  return fixed || value;
+}
+
+/** Fixes the argument slips the live keyless replies made: dotted model ids, uppercase part ids and non-listed part kinds. */
+export function repairModelArgs(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (!name.startsWith('model.')) return args;
+  const out: Record<string, unknown> = { ...args };
+  if (typeof out.design === 'string') out.design = modelIdFix(out.design);
+  if (name === 'model.create' && typeof out.id === 'string') out.id = modelIdFix(out.id);
+  if (name !== 'model.create') {
+    if (typeof out.id === 'string') out.id = partIdFix(out.id);
+    if (typeof out.part === 'string') out.part = partIdFix(out.part);
+    if (typeof out.newId === 'string') out.newId = partIdFix(out.newId);
+    if (Array.isArray(out.parts)) out.parts = out.parts.map((x) => (typeof x === 'string' ? partIdFix(x) : x));
+  }
+  if (out.colour === undefined && typeof out.color === 'string') {
+    out.colour = out.color;
+    delete out.color;
+  }
+  if (typeof out.colour === 'string' && !/^#[0-9a-fA-F]{6}$/.test(out.colour)) out.colour = COLOUR_NAMES[out.colour.trim().toLowerCase()] ?? out.colour;
+  if (name === 'model.add_part' && typeof out.kind === 'string') out.kind = KIND_ALIASES[out.kind.toLowerCase()] ?? out.kind;
+  return out;
+}
+
 export function stageCalls(registry: ToolRegistry, calls: ToolCall[], board: AgentBoard, isAr: boolean): StageResult {
   if (calls.length > TOOL_MAX_CALLS) return { ok: false, actions: [], errors: [`too many calls, at most ${TOOL_MAX_CALLS}`] };
   const models: DesignStore = new Map();
@@ -52,7 +93,7 @@ export function stageCalls(registry: ToolRegistry, calls: ToolCall[], board: Age
     }
     // Near-miss shapes (op, sticky, middle...) are repaired by the same normaliser as the legacy path.
     const tool = registry.resolve(call.name);
-    let args = call.arguments;
+    let args: Record<string, unknown> = repairModelArgs(call.name, call.arguments);
     if (tool?.kind === 'action') {
       const { type: _type, ...rest } = normalizeAction({ type: tool.name.replace(/^board\./, ''), ...call.arguments }) as Record<string, unknown>;
       args = rest;
