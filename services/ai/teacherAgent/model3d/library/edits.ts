@@ -138,7 +138,7 @@ export function normalizeEdits(raw: unknown): EditResult {
     for (const name of names) {
       if (name.length === 0 || name.length > MAX_PART_NAME) return { ok: false, error: `part name must be 1 to ${MAX_PART_NAME} characters` };
       const p = normalizePartEdit(raw.parts[name], `parts.${name.slice(0, 30)}`);
-      if (!p.ok) return p;
+      if (p.ok === false) return { ok: false, error: p.error };
       if (Object.keys(p.value).length > 0) parts[name] = p.value;
     }
     if (Object.keys(parts).length > 0) out.parts = parts;
@@ -177,7 +177,7 @@ export function hashText(text: string): string {
 /** Hash of the edits alone. Edits that differ only in key order or in empty overrides hash the same. */
 export function editsHash(edits: ModelEdits | undefined): string {
   const clean = edits ? normalizeEdits(edits) : { ok: true as const, value: { version: EDIT_VERSION } as ModelEdits };
-  if (!clean.ok) throw new Error(clean.error);
+  if (clean.ok === false) throw new Error(clean.error);
   return hashText(canonicalJson(clean.value));
 }
 

@@ -45,7 +45,7 @@ export function parseLibraryPlacement(args: Record<string, unknown>): PlacementR
     title = args.title.trim() || undefined;
   }
   const edits = normalizeEdits(args.edits);
-  if (!edits.ok) return edits;
+  if (edits.ok === false) return { ok: false, error: edits.error };
   return { ok: true, value: { library: model.id, model, x, y, w, h, ...(title ? { title } : {}), edits: edits.value } };
 }
 

@@ -103,7 +103,7 @@ export function libraryFile(modelId: string): string | null {
  */
 export function loadLibraryAtlas(modelId: string, edits: ModelEdits | undefined): Promise<LoadedSequence> {
   const clean = normalizeEdits(edits);
-  if (!clean.ok) return Promise.reject(new Error(clean.error));
+  if (clean.ok === false) return Promise.reject(new Error(clean.error));
   const file = libraryFile(modelId);
   if (!file) return Promise.reject(new Error('unknown library model'));
   const key = libraryCacheKey(modelId, clean.value, ENGINE);
