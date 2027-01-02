@@ -1,10 +1,16 @@
+import { boardFontStack } from '../shared/board/fonts';
+import { toSafeBoardHtml } from './boardHtml';
+import { useRichHtml } from '../services/ai/teacherAgent/richtext/useRichHtml';
+import '../services/ai/teacherAgent/richtext/rich.css';
 import React, { memo, useState, useEffect, useRef } from 'react';
 import { Icon } from './Icon';
 import { Handle, Position, NodeResizer } from 'reactflow';
 import type { NodeProps } from 'reactflow';
 import { ElementData } from '../types';
+import SimulationView from '../services/ai/teacherAgent/simulations/SimulationView';
 import { WORLD, EGYPT, WORLD_PINS, PIN_BY_ID, AtlasRegion } from '../data/atlas';
 import { ELEMENT_BY_NUMBER, CATEGORY_COLOR } from '../data/periodic';
+import { ModelPlayer } from '../services/ai/teacherAgent/model3d/ModelPlayer';
 
 const getFontClass = (text: string) => {
     const isArabic = /[\u0600-\u06FF]/.test(text || "");
@@ -132,6 +138,7 @@ export const RulerNode = memo(({ id, data, selected }: NodeProps<ElementData>) =
 
 export const NoteNode = memo(({ id, data, selected }: NodeProps<ElementData>) => {
     const [isEditing, setIsEditing] = useState(false);
+    const richNote = useRichHtml(data.content || '', (data as unknown as { format?: unknown }).format);
     const [content, setContent] = useState(data.content || '');
     const fontClass = getFontClass(content);
     const rotation = data.rotation || (Math.random() - 0.5) * 2; 
@@ -193,7 +200,7 @@ export const NoteNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                     onBlur={handleBlur}
                     className={`note-content text-xl font-medium break-words w-full text-gray-800 ${fontClass} outline-none ${isEditing ? 'cursor-text' : 'cursor-pointer'}`}
                     dir="auto"
-                    dangerouslySetInnerHTML={{ __html: isEditing ? content : content.replace(/\n/g, '<br />') }}
+                    dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(content) : (richNote ?? toSafeBoardHtml(content).replace(/\n/g, '<br />')) }}
                 />
             </div>
             <Handle type="source" position={Position.Bottom} className="opacity-0" />
@@ -230,7 +237,7 @@ export const ListNode = memo(({ data, selected }: NodeProps<ElementData>) => {
             {data.items?.map((item, idx) => (
                 <li key={idx} className={`text-lg text-gray-600 flex items-start gap-3 ${fontClass}`} dir="auto">
                 <div className="mt-1.5 w-2 h-2 rounded-full bg-indigo-400 flex-shrink-0"></div>
-                <span className="leading-snug" dangerouslySetInnerHTML={{__html: item}}></span>
+                <span className="leading-snug" dangerouslySetInnerHTML={{__html: toSafeBoardHtml(item)}}></span>
                 </li>
             ))}
             </ul>
@@ -241,6 +248,13 @@ export const ListNode = memo(({ data, selected }: NodeProps<ElementData>) => {
   );
 });
 
+/** Animated pseudo-3D model on the board. Drag inside it scrubs or spins; the node itself does not move. */
+export const Model3DNode = memo(({ data }: NodeProps<ElementData>) => (
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ width: data.width ?? 560, height: data.height ?? 420 }}>
+        <ModelPlayer modelId={data.modelId ?? ''} clip={data.modelClip} labels={data.modelLabels !== false} highlight={data.modelHighlight} title={data.description} />
+    </div>
+));
+
 export const ImageNode = memo(({ data, selected }: NodeProps<ElementData>) => {
   const rotation = data.rotation || 0;
   const [loading, setLoading] = useState(true);
@@ -250,8 +264,8 @@ export const ImageNode = memo(({ data, selected }: NodeProps<ElementData>) => {
     <div className="relative group" style={{ transform: `rotate(${rotation}deg)` }}>
       <Handle type="target" position={Position.Top} className="opacity-0" />
       <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
-      <div className={`p-4 bg-white shadow-xl rounded-xl border border-gray-100 transition-all ${selected ? 'ring-4 ring-indigo-300 scale-105' : 'hover:shadow-2xl'}`}>
-        <div className="bg-gray-50 rounded-lg overflow-hidden relative flex items-center justify-center" style={{ width: data.width || 288, height: data.height || 256 }}>
+      <div className={`${data.bare ? '' : 'p-4 bg-white shadow-xl rounded-xl border border-gray-100'} transition-all ${selected ? 'ring-4 ring-indigo-300 scale-105' : 'hover:shadow-2xl'}`}>
+        <div className={`${data.bare ? '' : 'bg-gray-50 rounded-lg'} overflow-hidden relative flex items-center justify-center`} style={{ width: data.width || 288, height: data.height || 256 }}>
            {data.url && !error ? (
              <>
                 {loading && (
@@ -335,6 +349,12 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
     const [isEditing, setIsEditing] = useState(false);
     const [text, setText] = useState(data.text || 'Type something...');
     const fontClass = getFontClass(text);
+    const richText = useRichHtml(text, (data as unknown as { format?: unknown }).format);
+    // Layout fields written by the AI Teacher (font size, colour, weight, alignment, direction).
+    const extra = data as unknown as { fontSize?: number; color?: string; bold?: boolean; align?: 'left' | 'right' | 'center'; dir?: string; fontFamily?: string };
+    const fontPx = Math.max(22, extra.fontSize ?? 22);
+    const dirAttr = extra.dir === 'rtl' || extra.dir === 'ltr' ? extra.dir : 'auto';
+    // Text is escaped before it goes into the DOM, so a generated or pasted string cannot inject markup.
 
     useEffect(() => { setText(data.text || 'Type something...'); }, [data.text]);
 
@@ -365,9 +385,10 @@ export const TextNode = memo(({ id, data, selected }: NodeProps<ElementData>) =>
                 suppressContentEditableWarning
                 onInput={handleInput}
                 onBlur={handleBlur}
-                className={`text-content p-4 text-xl leading-relaxed break-words w-full h-full outline-none border-l-4 border-transparent hover:border-gray-300 focus:border-indigo-500 transition-colors text-gray-700 ${fontClass} ${isEditing ? 'cursor-text bg-white/50 rounded-r' : 'cursor-pointer'}`}
-                dir="auto"
-                dangerouslySetInnerHTML={{ __html: isEditing ? text : text.replace(/\n/g, '<br />') }}
+                className={`text-content px-2 py-1 break-words w-full h-full outline-none border-l-4 border-transparent hover:border-gray-300 focus:border-indigo-500 transition-colors text-gray-700 ${fontClass} ${isEditing ? 'cursor-text bg-white/50 rounded-r' : 'cursor-pointer'}`}
+                style={{ fontSize: fontPx, lineHeight: 1.6, color: extra.color, fontWeight: extra.bold ? 700 : undefined, textAlign: extra.align, fontFamily: extra.fontFamily ? boardFontStack(extra.fontFamily) : undefined }}
+                dir={dirAttr}
+                dangerouslySetInnerHTML={{ __html: isEditing ? toSafeBoardHtml(text) : (richText ?? toSafeBoardHtml(text).replace(/\n/g, '<br />')) }}
             />
             <Handle type="source" position={Position.Bottom} className="opacity-0" />
         </div>
@@ -386,7 +407,7 @@ export const ShapeNode = memo(({ data, selected }: NodeProps<ElementData>) => {
       <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
       <div className={`transition-transform duration-300 ${selected ? 'scale-105 drop-shadow-xl' : 'drop-shadow-md hover:scale-105'}`}>
       {data.shapeType === 'rectangle' && (
-        <div className="rounded-lg flex items-center justify-center" style={{ width: w, height: h, backgroundColor: bg, border: `2px solid ${border}` }}></div>
+        <div className="flex items-center justify-center" style={{ width: w, height: h, backgroundColor: bg, border: `2px solid ${border}`, borderRadius: data.radius ?? 8, boxShadow: data.shadow ? '0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.08)' : undefined }}></div>
       )}
       {data.shapeType === 'circle' && (
         <div className="rounded-full flex items-center justify-center" style={{ width: w, height: h, backgroundColor: bg, border: `2px solid ${border}` }}></div>
@@ -490,7 +511,7 @@ export const ComparisonNode = memo(({ data, selected }: NodeProps<ElementData>) 
                 {col.items?.map((item, itemIdx) => (
                   <li key={itemIdx} className={`text-base text-gray-600 flex items-start gap-3 ${fontClass}`} dir="auto">
                      <i className={`fa-solid ${colIdx === 0 ? 'fa-check text-[#e8b45a]' : 'fa-star text-orange-400'} mt-1 text-sm`}></i>
-                    <span className="leading-snug" dangerouslySetInnerHTML={{__html: item}}></span>
+                    <span className="leading-snug" dangerouslySetInnerHTML={{__html: toSafeBoardHtml(item)}}></span>
                   </li>
                 ))}
               </ul>
@@ -538,6 +559,7 @@ export const StickyNode = memo(({ id, data, selected }: NodeProps<ElementData>) 
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState(data.content || '');
   const fontClass = getFontClass(content);
+  const richNote = useRichHtml(content, (data as unknown as { format?: unknown }).format);
   const rotation = data.rotation || (Math.random() - 0.5) * 2;
 
   useEffect(() => { setContent(data.content || ''); }, [data.content]);
@@ -567,7 +589,7 @@ export const StickyNode = memo(({ id, data, selected }: NodeProps<ElementData>) 
           onBlur={handleBlur}
           className={`text-xl font-medium break-words w-full text-gray-800 ${fontClass} outline-none ${isEditing ? 'cursor-text' : 'cursor-pointer'}`}
           dir="auto"
-          dangerouslySetInnerHTML={{ __html: content.replace(/\n/g, '<br />') }}
+          dangerouslySetInnerHTML={{ __html: richNote ?? toSafeBoardHtml(content).replace(/\n/g, '<br />') }}
         />
       </div>
       <Handle type="source" position={Position.Bottom} className="opacity-0" />
@@ -597,7 +619,7 @@ export const TableNode = memo(({ data, selected }: NodeProps<ElementData>) => {
               <tr key={ri} className={ri % 2 ? 'bg-gray-50' : 'bg-white'}>
                 {row.slice(0, 6).map((cell, ci) => (
                   <td key={ci} className={`px-3 py-2 border border-gray-100 text-gray-700 max-w-[14rem] ${getFontClass(cell)}`} dir="auto"
-                    dangerouslySetInnerHTML={{ __html: cell || '\u00A0' }} />
+                    dangerouslySetInnerHTML={{ __html: toSafeBoardHtml(cell) || '\u00A0' }} />
                 ))}
               </tr>
             ))}
@@ -620,7 +642,7 @@ export const EquationNode = memo(({ data, selected }: NodeProps<ElementData>) =>
       <Handle type="target" position={Position.Top} className="opacity-0" />
       <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
       <div className={`px-5 py-4 bg-white rounded-xl shadow-xl border-2 border-indigo-200 min-w-[12rem] text-center transition-all ${selected ? 'ring-4 ring-indigo-300' : 'hover:shadow-2xl'}`} dir="auto">
-        <div className={`text-xl font-semibold text-indigo-800 ${fontClass}`} dangerouslySetInnerHTML={{ __html: display }} />
+        <div className={`text-xl font-semibold text-indigo-800 ${fontClass}`} dangerouslySetInnerHTML={{ __html: toSafeBoardHtml(display) }} />
         {data.title && <div className="mt-1 text-xs text-gray-400">{data.title}</div>}
       </div>
       <Handle type="source" position={Position.Bottom} className="opacity-0" />
@@ -649,7 +671,10 @@ export const ArrowNode = memo(({ data, selected }: NodeProps<ElementData>) => {
         <line x1={to.x} y1={to.y} x2={p1.x} y2={p1.y} stroke={color} strokeWidth={2.5} />
         <line x1={to.x} y1={to.y} x2={p2.x} y2={p2.y} stroke={color} strokeWidth={2.5} />
         {data.label && (
-          <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2 - 6} textAnchor="middle" fontSize="13" fill="#333" className={`${getFontClass(data.label)} select-none`}>{data.label}</text>
+          <g>
+            <rect x={(from.x + to.x) / 2 - (data.label.length * 22 * 0.62 + 24) / 2} y={(from.y + to.y) / 2 - 36} width={data.label.length * 22 * 0.62 + 24} height={40} rx={20} fill="#ffffff" stroke="#CBD5E1" strokeWidth={2} />
+            <text x={(from.x + to.x) / 2} y={(from.y + to.y) / 2 - 7} textAnchor="middle" fontSize="22" fill="#1F2937" className={`${getFontClass(data.label)} select-none`}>{data.label}</text>
+          </g>
         )}
       </svg>
     </div>
@@ -952,6 +977,19 @@ export const PeriodicNode = memo(({ data, selected }: NodeProps<ElementData>) =>
           </div>
         </div>
       </div>
+      <Handle type="source" position={Position.Bottom} className="opacity-0" />
+    </div>
+  );
+});
+
+export const SimulationNode = memo(({ data, selected }: NodeProps<ElementData>) => {
+  return (
+    <div className={`relative group rounded-xl ${selected ? 'ring-4 ring-indigo-300' : ''}`} style={{ width: data.width || 560, height: data.height || 420 }}>
+      <Handle type="target" position={Position.Top} className="opacity-0" />
+      <DeleteHandle id={data.id} onDelete={(window as any).deleteNode} />
+      {data.simId && (
+        <SimulationView simId={data.simId} params={data.simParams} autoplay={data.simAutoplay} isAr={data.simIsAr ?? false} />
+      )}
       <Handle type="source" position={Position.Bottom} className="opacity-0" />
     </div>
   );

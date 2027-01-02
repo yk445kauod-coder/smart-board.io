@@ -1,6 +1,7 @@
 import type { Env } from '../env';
 import type { AiTask, AiUsage, CompletionRequest, ProviderAdapter, ProviderCompletion } from '../../shared/ai/router';
 import { ModelRouter, ProviderError } from '../../shared/ai/router';
+import { AGENT_SYSTEM_START, PLAN_SYSTEM_START } from '../../shared/ai/teacherPrompts';
 import type { ProviderCatalogEntry, ProviderOverrides } from '../../shared/ai/provider-settings';
 import { isRetryableStatus } from '../../shared/errors';
 
@@ -204,7 +205,11 @@ const COMPACT_LESSON_PROMPT = `أنت SmartBoard AI. أعد JSON فقط بلا �
 كل خطوة يجب أن تحتوي معلومة أو تعريفًا أو مثالًا أو سؤالًا محددًا، لا كلامًا عامًا.
 لا تضع نصاً فوق نص، ولا إحداثيات خارج اللوحة. اجعل say جملة أو جملتين.`;
 
-function compactLessonMessages(messages: CompletionRequest['messages']): CompletionRequest['messages'] {
+export function compactLessonMessages(messages: CompletionRequest['messages']): CompletionRequest['messages'] {
+  // Agent turns and lesson plans carry their own schema; replacing it with the legacy ops prompt would break them.
+  const keeps = (message: CompletionRequest['messages'][number]) =>
+    message.role === 'system' && (message.content.startsWith(AGENT_SYSTEM_START) || message.content.startsWith(PLAN_SYSTEM_START));
+  if (messages.some(keeps)) return messages;
   const request = [...messages].reverse().find((message) => message.role === 'user');
   return [
     { role: 'system', content: COMPACT_LESSON_PROMPT },

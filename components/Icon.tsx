@@ -1,4 +1,9 @@
 import {
+  MoreVertical,
+  Moon,
+  Search,
+  Share2,
+  Sun,
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
@@ -102,6 +107,12 @@ import {
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
+  search: Search,
+  dashboard: LayoutGrid,
+  light_mode: Sun,
+  dark_mode: Moon,
+  ios_share: Share2,
+  more_vert: MoreVertical,
   account_circle: CircleUserRound,
   account_tree: Network,
   balance: Scale,

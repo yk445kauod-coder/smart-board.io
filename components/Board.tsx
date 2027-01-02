@@ -13,6 +13,7 @@ import type { Node, Edge } from 'reactflow';
 import { getStroke } from 'perfect-freehand';
 import { ToolType, ElementData, BoardTheme } from '../types';
 import { THEMES } from '../data/themes';
+import { SceneNode } from '../services/ai/teacherAgent/scenes/SceneNode';
 import { 
   NoteNode, 
   ListNode, 
@@ -33,13 +34,18 @@ import {
   FlowchartNode,
   TimelineNode,
   AtlasNode,
-  PeriodicNode
+  PeriodicNode,
+  SimulationNode,
+  Model3DNode,
 } from './BoardElements';
+import { canvasNodeTypes } from '../services/ai/teacherAgent/canvas/CanvasNodes';
 
 const nodeTypes = {
+  ...canvasNodeTypes,
   note: NoteNode,
   list: ListNode,
   image: ImageNode,
+  scene: SceneNode,
   wordArt: WordArtNode,
   shape: ShapeNode,
   code: CodeNode,
@@ -56,7 +62,9 @@ const nodeTypes = {
   flowchart: FlowchartNode,
   timeline: TimelineNode,
   atlas: AtlasNode,
-  periodic: PeriodicNode
+  periodic: PeriodicNode,
+  simulation: SimulationNode,
+  model3d: Model3DNode
 };
 
 interface SmartBoardProps {
@@ -78,6 +86,8 @@ interface SmartBoardProps {
   activeShape?: string;
   /** Whether to auto-correct freehand into neat shapes */
   smartShapes?: boolean;
+  /** Called when the member moves the board by hand (drag, scroll, zoom). The camera holds still for a few seconds after it. */
+  onUserViewportMove?: () => void;
 }
 
 const BOARD_WIDTH = 1600;
@@ -193,7 +203,8 @@ const detectNeatShape = (
   return null;
 };
 
-const SmartBoard: React.FC<SmartBoardProps> = ({ 
+const SmartBoard: React.FC<SmartBoardProps> = ({
+  onUserViewportMove,
   nodes, 
   edges, 
   onNodesChange, 
@@ -509,6 +520,11 @@ const SmartBoard: React.FC<SmartBoardProps> = ({
                 onConnect={onConnect}
                 nodeTypes={nodeTypes}
                 connectionMode={ConnectionMode.Loose}
+                onMoveStart={(event: unknown) => {
+                  // Only a real gesture (mouse, touch, wheel) carries a source event. The camera's own
+                  // programmatic moves do not, so they must not hold the camera still.
+                  if ((event as { sourceEvent?: unknown } | null)?.sourceEvent) onUserViewportMove?.();
+                }}
                 minZoom={0.5}
                 maxZoom={3}
                 translateExtent={isSlides ? [[0, 0], [BOARD_WIDTH, BOARD_HEIGHT]] : [[-20000, -20000], [20000, 20000]]}
@@ -529,7 +545,7 @@ const SmartBoard: React.FC<SmartBoardProps> = ({
                 <Background gap={20} color={themeSpec.grid} />
                 <Controls />
                 {!themeSpec.dark && <MiniMap style={{ height: 100, width: 150 }} zoomable pannable />}
-                <Panel position="top-right" className={`${themeSpec.dark ? 'bg-black/40 text-white/80' : 'bg-white/80 text-gray-500'} p-2 rounded text-xs`}>
+                <Panel position="top-center" className={`${themeSpec.dark ? 'bg-black/40 text-white/80' : 'bg-white/80 text-gray-500'} p-2 rounded text-xs`}>
                     {BOARD_WIDTH}x{BOARD_HEIGHT} px
                 </Panel>
             </ReactFlow>

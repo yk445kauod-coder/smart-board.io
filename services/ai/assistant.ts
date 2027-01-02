@@ -140,17 +140,57 @@ await onToolCall('connect', { ...cmd, from: src, to: dst }, originalMessage);
 }
 }
 
-type ChatResult = { text: string; provider?: string; model?: string };
+export type ChatResult = { text: string; provider?: string; model?: string };
 
-async function askApiChat(req: LessonRequest, system: string, user: string, signal?: AbortSignal): Promise<ChatResult | null> {
+/** How long the AI server may take to start answering before an attempt counts as failed. */
+export const AI_REQUEST_TIMEOUT_MS = 40_000;
+const AI_RETRY_DELAY_MS = 1_000;
+
+/**
+ * A signal for one request. It aborts when the caller aborts, or after timeoutMs if the
+ * server has not answered yet (disarm() once the response headers arrive, so a long
+ * stream is not cut short). A caller abort keeps its AbortError; a timeout is a
+ * TimeoutError, which callers treat as a failed attempt, not a cancel.
+ */
+function requestSignal(outer: AbortSignal | undefined, timeoutMs: number | undefined): { signal: AbortSignal; disarm: () => void; release: () => void } {
+  const controller = new AbortController();
+  const timer = timeoutMs === undefined
+    ? undefined
+    : setTimeout(() => controller.abort(new DOMException('AI request timed out', 'TimeoutError')), timeoutMs);
+  const disarm = () => clearTimeout(timer);
+  const forward = () => controller.abort(outer?.reason);
+  if (outer?.aborted) forward();
+  else outer?.addEventListener('abort', forward, { once: true });
+  return {
+    signal: controller.signal,
+    disarm,
+    release: () => {
+      disarm();
+      outer?.removeEventListener('abort', forward);
+    },
+  };
+}
+
+/** Runs one remote attempt and, if it failed (not cancelled), tries once more after a short pause. */
+async function withOneRetry(attempt: () => Promise<ChatResult | null>, signal: AbortSignal | undefined): Promise<ChatResult | null> {
+  const first = await attempt();
+  if (first) return first;
+  await new Promise((resolve) => setTimeout(resolve, AI_RETRY_DELAY_MS));
+  signal?.throwIfAborted();
+  return attempt();
+}
+
+export async function askApiChat(req: LessonRequest, system: string, user: string, signal?: AbortSignal, timeoutMs?: number): Promise<ChatResult | null> {
+  const request = requestSignal(signal, timeoutMs);
   try {
     const apiBase = (globalThis as any).__SMARTBOARD_API_BASE__ || '';
     const res = await fetch(`${apiBase}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ req, system, user }),
-      signal,
+      signal: request.signal,
     });
+    request.disarm();
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
       console.warn('[api/chat]', res.status, (errData as any)?.error || '');
@@ -163,24 +203,29 @@ async function askApiChat(req: LessonRequest, system: string, user: string, sign
     if ((e as Error).name === 'AbortError') throw e;
     console.warn('[api/chat] fetch failed:', (e as Error).message);
     return null;
+  } finally {
+    request.release();
   }
 }
 
-async function askApiChatStream(
+export async function askApiChatStream(
   req: LessonRequest,
   system: string,
   user: string,
   signal: AbortSignal | undefined,
   onProgress?: (text: string) => void,
+  timeoutMs?: number,
 ): Promise<ChatResult | null> {
+  const request = requestSignal(signal, timeoutMs);
   try {
     const apiBase = (globalThis as any).__SMARTBOARD_API_BASE__ || '';
     const res = await fetch(`${apiBase}/api/chat/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ req, system, user }),
-      signal,
+      signal: request.signal,
     });
+    request.disarm();
     if (!res.ok || !res.body) return null;
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -227,6 +272,8 @@ async function askApiChatStream(
     if ((e as Error).name === 'AbortError') throw e;
     console.warn('[api/chat/stream] failed:', (e as Error).message);
     return null;
+  } finally {
+    request.release();
   }
 }
 
@@ -267,10 +314,15 @@ export const generateLesson = async (
   const system = buildAssistantSystem(mode, aiLanguage, settings.subject, settings) + '\n' + (MODE_HINT[mode] || MODE_HINT['full-lesson']);
   const user = buildUserPrompt(req, call.knowledgeDocs || []);
 
+  // One remote attempt is streaming first, then the plain endpoint; it is retried once on failure.
+  const askRemote = () => withOneRetry(async () => {
+    const streamed = await askApiChatStream(req, system, user, options.signal, options.onProgress, AI_REQUEST_TIMEOUT_MS);
+    return streamed ?? (await askApiChat(req, system, user, options.signal, AI_REQUEST_TIMEOUT_MS));
+  }, options.signal);
+
   if (isPlainResponseMode(mode)) {
     try {
-      let viaApi = await askApiChatStream(req, system, user, options.signal, options.onProgress);
-      if (!viaApi) viaApi = await askApiChat(req, system, user, options.signal);
+      const viaApi = await askRemote();
       if (viaApi?.text?.trim()) {
         const clean = neutralizeDocText(viaApi.text);
         onSpeak(truncateForPrompt(clean, 400));
@@ -284,8 +336,7 @@ export const generateLesson = async (
 
   let lastErr: string | null = null;
   try {
-    let viaApi = await askApiChatStream(req, system, user, options.signal, options.onProgress);
-    if (!viaApi) viaApi = await askApiChat(req, system, user, options.signal);
+    const viaApi = await askRemote();
     if (viaApi) {
       const commands = textToBoardCommands(viaApi.text);
       if (commands.length > 0) {
@@ -318,8 +369,9 @@ export const generateLesson = async (
     lastErr = (e as Error).message;
   }
 
-  return (isAr
+  // Raw error text stays in the console; the member sees a plain message only.
+  if (lastErr) console.warn('[assistant] lesson generation failed:', lastErr);
+  return isAr
     ? 'تعذر إنشاء الدرس من مزود الذكاء الاصطناعي. لم يتم تعديل اللوحة. حاول مرة أخرى.'
-    : 'The AI provider did not return executable board commands. The board was not changed. Please try again.')
-    + (lastErr ? ` (${lastErr})` : '');
+    : 'The AI provider did not return executable board commands. The board was not changed. Please try again.';
 };
