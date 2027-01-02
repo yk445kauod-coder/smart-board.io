@@ -52,6 +52,7 @@ export function buildPageMessage(plan: LessonOutline, index: number): string {
     'A title card for the page is allowed, and one short takeaway card at most. At most 25 words of body text on the page.',
     isLast ? 'On this last page, end with a short summary card that recaps the lesson.' : '',
     `Cover these points: ${page.points.join('; ')}.`,
+    'Order the page as a lesson: hook (picture and one question), concept picture, steps as a process, worked example, check (quiz or simulation), recap line.',
     'Steps become a process, parts become a labelled diagram, a set of ideas becomes a mind map, numbers become a graph or infographic.',
   ].filter(Boolean).join(' ');
 }

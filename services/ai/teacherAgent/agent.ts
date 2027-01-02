@@ -16,6 +16,7 @@ import type { CameraStep, ScreenSize, Viewport } from './camera';
 import { fallbackSceneAction, scenePromptLines } from './scenes/chooser';
 import { SIM_IDS } from './simulations/registry';
 import { fitLessonPages, fitPromptLines, normaliseVisualFirst, scorePageVisuals, VISUAL_REPAIR_LINE } from './visualFirst';
+import { ARC_PROMPT_LINE, looseSentencesToMap, orderByArc, upgradePlainCards } from './lessonArc';
 import { buildWorldDigest, DIGEST_TOKEN_BUDGET } from './world';
 import { defaultEffectsFor, sanitizeBeats, type FxBeat } from './agentFx';
 
@@ -155,6 +156,7 @@ export function buildAgentSystem(context: AgentContext, material: MaterialState 
     '- Delete at most 4 elements in one reply. At most 25 actions. One diagram per idea, at most 2 pictures.',
     '- Camera actions only to point at something specific.',
     '- A simple question with no board change: "actions": [] and answer in explanation.',
+    ARC_PROMPT_LINE,
   ];
   // Placed right after the rules so the character budget below never drops it.
   const materialLine =
@@ -292,8 +294,9 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<AgentTurnResu
 
   const budget = capBudget(reply.actions);
   // Lesson pages are reshaped first: cards become a process or mind map, body text is cut to one page budget.
-  // Over the page caps (pictures, body words), the extra actions go to new pages, never smaller type.
-  const shapedPages = input.visualPage ? fitLessonPages(budget.actions, isAr) : [budget.actions];
+  // Each page is first put in lesson-arc order (hook, concept, process, example, check, recap), then split to new pages when over the caps (pictures, body words), never smaller type.
+  const arcOrdered = input.visualPage ? orderByArc(looseSentencesToMap(upgradePlainCards(normaliseVisualFirst(budget.actions, isAr)), isAr)) : budget.actions;
+  const shapedPages = input.visualPage ? fitLessonPages(arcOrdered, isAr) : [arcOrdered];
   const shaped = shapedPages[0] ?? [];
   // When the model drew no picture, a scene that matches the lesson words is added (a generic one on lesson pages), so the page is never bare text.
   const actions = fallbackSceneAction(shaped, `${input.message} ${reply.explanation}`, isAr, input.visualPage === true);
