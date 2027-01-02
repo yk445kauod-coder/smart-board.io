@@ -57,7 +57,7 @@ export interface TeacherPersona {
   subject: string;
   personality: string;
   voice: 'male' | 'female';
-  ttsMode?: 'gemini' | 'browser' | 'off';
+  ttsMode?: 'gemini' | 'off';
   mode?: TeachingMode;
   topic?: string;
   /** Cursor swarm effect for AI Teacher edits. Undefined or true means on; manual drawing never uses it. */
