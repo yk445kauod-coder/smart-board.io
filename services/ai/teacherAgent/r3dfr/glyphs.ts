@@ -30,12 +30,61 @@ const MAX_WIDTH = 2600;
 const PAD = 16;
 const SIMPLIFY_PX = 1.1;
 
-/** Font stack and direction: Arabic script goes right to left with the Arabic families first. */
+/** The bundled font files (public/fonts) r3Dfr text is drawn with. Arabic uses the bundled Cairo Arabic file, Latin the Cairo Latin one. */
+export const BUNDLED_FONT_FILES = {
+  arabic: 'fonts/cairo/cairo-arabic-700-normal.woff2',
+  latin: 'fonts/cairo/cairo-latin-700-normal.woff2',
+} as const;
+export const ARABIC_FAMILY = 'R3dfr Cairo Arabic';
+export const LATIN_FAMILY = 'R3dfr Cairo Latin';
+
+interface FaceSet {
+  add(face: unknown): void;
+}
+
+interface FontEnv {
+  fetch: (url: string) => Promise<{ ok: boolean; arrayBuffer(): Promise<ArrayBuffer> }>;
+  FontFace: new (family: string, source: ArrayBuffer) => { load(): Promise<unknown> };
+  /** A worker has self.fonts; a page has only document.fonts. */
+  fonts?: FaceSet;
+  document?: { fonts: FaceSet };
+}
+
+let fontsReady: Promise<void> | null = null;
+
+/**
+ * Loads the bundled Cairo files into the page or worker font set, once, so canvas text uses them and never a system
+ * font. Rejects when a file is missing; a later call tries again.
+ */
+export function loadBundledFonts(baseUrl = '/'): Promise<void> {
+  if (!fontsReady) {
+    const env = globalThis as unknown as FontEnv;
+    const one = async (family: string, file: string): Promise<void> => {
+      const res = await env.fetch(baseUrl + file);
+      if (!res.ok) throw new Error(`bundled font missing: ${file}`);
+      const faces = env.fonts ?? env.document?.fonts;
+      if (!faces) throw new Error('no font set in this context');
+      const face = new env.FontFace(family, await res.arrayBuffer());
+      await face.load();
+      faces.add(face);
+    };
+    fontsReady = Promise.all([one(ARABIC_FAMILY, BUNDLED_FONT_FILES.arabic), one(LATIN_FAMILY, BUNDLED_FONT_FILES.latin)]).then(
+      () => undefined,
+      (e) => {
+        fontsReady = null;
+        throw e;
+      },
+    );
+  }
+  return fontsReady;
+}
+
+/** Font stack and direction: Arabic script goes right to left with the bundled Arabic file first. */
 export function fontFor(text: string): { family: string; rtl: boolean } {
   const rtl = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/.test(text);
   return rtl
-    ? { family: '"Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif', rtl: true }
-    : { family: '"Noto Sans", "Segoe UI", Arial, Helvetica, sans-serif', rtl: false };
+    ? { family: `"${ARABIC_FAMILY}", "${LATIN_FAMILY}", sans-serif`, rtl: true }
+    : { family: `"${LATIN_FAMILY}", "${ARABIC_FAMILY}", sans-serif`, rtl: false };
 }
 
 /** Draws the text in white on transparent and returns the filled pixels cropped to the glyphs. Null when empty. */

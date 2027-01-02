@@ -306,20 +306,26 @@ export function bodyMaterial(id: MaterialId, color: THREE.Color, depth: number):
       };
     }
     case 'glass': {
-      // Transmission refracts whatever opaque geometry sits behind the glass, and the studio environment gives the
-      // reflections. The tint is kept in attenuation so thick parts read darker than thin ones.
+      // Glass is see-through by alpha, not by transmission. The frames are transparent PNGs, and a transmission pass
+      // refracts an empty backdrop, which reads black. A pale cool tint, a partly open body, a clearcoat and the studio
+      // environment give the clear look and the highlights. Both faces draw so the back edge shows through.
       return {
         body: new THREE.MeshPhysicalMaterial({
-          color: color.clone().lerp(white, 0.55),
+          color: color.clone().lerp(white, 0.7),
           metalness: 0,
-          roughness: 0.02,
-          transmission: 1,
-          thickness: depth * 2 + 0.05,
+          roughness: 0.03,
+          transparent: true,
+          opacity: 0.4,
+          depthWrite: false,
+          side: THREE.DoubleSide,
           ior: 1.5,
+          thickness: depth * 2 + 0.05,
           specularIntensity: 1,
-          envMapIntensity: 1.8,
-          attenuationColor: color,
-          attenuationDistance: 0.22,
+          clearcoat: 1,
+          clearcoatRoughness: 0.02,
+          envMapIntensity: 2.4,
+          attenuationColor: color.clone().lerp(white, 0.5),
+          attenuationDistance: 0.5,
         }),
         textures: [],
       };

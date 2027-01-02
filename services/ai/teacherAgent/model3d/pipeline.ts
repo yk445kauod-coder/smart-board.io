@@ -74,7 +74,7 @@ export async function encodeAtlas(frames: Uint8ClampedArray[], tier: Tier): Prom
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode failed'))), 'image/webp', 0.92),
     );
   }
-  return canvas.convertToBlob({ type: 'image/webp', quality: 0.92 });
+  return (canvas as OffscreenCanvas).convertToBlob({ type: 'image/webp', quality: 0.92 });
 }
 
 export interface AtlasMeta {

@@ -8,6 +8,7 @@ import { TIERS, TierId } from '../model3d/lod';
 import { encodeAtlas } from '../model3d/pipeline';
 import type { R3dfrSpec } from './frames';
 import { renderThreeFrames } from './threeFrames';
+import { loadBundledFonts } from './glyphs';
 
 interface StartMessage {
   type: 'start-three';
@@ -20,6 +21,7 @@ self.onmessage = async (ev: MessageEvent<StartMessage>) => {
   if (msg.type !== 'start-three') return;
   try {
     const tier = TIERS[msg.tier];
+    await loadBundledFonts();
     const canvas = new OffscreenCanvas(tier.width * tier.ss, tier.height * tier.ss);
     const frames = renderThreeFrames(msg.spec, tier, canvas, (value) => self.postMessage({ type: 'progress', value }));
     const blob = await encodeAtlas(frames, tier);
