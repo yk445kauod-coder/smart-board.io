@@ -252,6 +252,8 @@ export const AgentAction = z.discriminatedUnion('type', [
     type: z.literal('model3d'),
     model: z.string().trim().max(80).optional(),
     primitives: z.array(z.unknown()).max(60).optional(),
+    /** A model the agent designed with the model tools (see model3d/design.ts). Checked again there. */
+    design: z.unknown().optional(),
     description: z.string().trim().max(200).optional(),
     animation: z.string().trim().max(40).optional(),
     highlight: z.string().trim().max(40).optional(),
