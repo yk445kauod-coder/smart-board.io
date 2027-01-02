@@ -311,11 +311,11 @@ export function bodyMaterial(id: MaterialId, color: THREE.Color, depth: number):
       // environment give the clear look and the highlights. Both faces draw so the back edge shows through.
       return {
         body: new THREE.MeshPhysicalMaterial({
-          color: color.clone().lerp(white, 0.7),
+          color: color.clone().lerp(white, 0.55),
           metalness: 0,
           roughness: 0.03,
           transparent: true,
-          opacity: 0.4,
+          opacity: 0.62,
           depthWrite: false,
           side: THREE.DoubleSide,
           ior: 1.5,
@@ -323,8 +323,8 @@ export function bodyMaterial(id: MaterialId, color: THREE.Color, depth: number):
           specularIntensity: 1,
           clearcoat: 1,
           clearcoatRoughness: 0.02,
-          envMapIntensity: 2.4,
-          attenuationColor: color.clone().lerp(white, 0.5),
+          envMapIntensity: 3.2,
+          attenuationColor: color.clone().lerp(white, 0.25),
           attenuationDistance: 0.5,
         }),
         textures: [],
