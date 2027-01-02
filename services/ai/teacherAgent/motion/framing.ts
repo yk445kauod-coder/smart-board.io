@@ -137,7 +137,8 @@ export function wideFrame(screen: ScreenSize, insets: Insets): Viewport {
     const page = slideSize();
     const box = usableBox(screen, insets, PHONE_FRAME_PAD);
     const zoom = Math.min(MAX_ZOOM, Math.max(PHONE_MIN_ZOOM, box.w / Math.max(1, page.w)));
-    return { x: box.x + box.w / 2 - (page.w / 2) * zoom, y: box.y, zoom };
+    // The page's top margin (one slideMargin) sits just under the toolbar; the content starts at the box top.
+    return { x: box.x + box.w / 2 - (page.w / 2) * zoom, y: box.y - slideMargin() * zoom, zoom };
   }
   return frameRect(slideFrame(), screen, insets, { min: 0, max: MAX_ZOOM }, WIDE_PAD);
 }
@@ -158,7 +159,20 @@ export function fitContentFrame(rects: Rect[], screen: ScreenSize, insets: Inset
   const minY = Math.min(...rects.map((r) => r.y));
   const maxX = Math.max(...rects.map((r) => r.x + r.w));
   const maxY = Math.max(...rects.map((r) => r.y + r.h));
-  return frameRect({ x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) }, screen, insets, { min: 0, max: CINEMA_MAX_ZOOM });
+  const union = { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) };
+  if (isNarrowBoard()) return phoneWidthFrame(union, screen, insets);
+  return frameRect(union, screen, insets, { min: 0, max: CINEMA_MAX_ZOOM });
+}
+
+/**
+ * Phone: the block fits the usable WIDTH, whatever its height, and is shown from its top under the toolbar.
+ * A height fit would shrink a built lesson to the space left above the bottom sheet (about 0.77 on a phone),
+ * which is too small to read; the section tour then moves down the page in close windows instead.
+ */
+export function phoneWidthFrame(rect: Rect, screen: ScreenSize, insets: Insets, pad: number = PHONE_FRAME_PAD): Viewport {
+  const box = usableBox(screen, insets, pad);
+  const z = Math.min(MAX_ZOOM, Math.max(PHONE_MIN_ZOOM, box.w / Math.max(1, rect.w)));
+  return { x: box.x + box.w / 2 - (rect.x + rect.w / 2) * z, y: box.y - rect.y * z, zoom: z };
 }
 
 /**

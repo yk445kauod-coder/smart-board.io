@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { insetsFor, wideFrame, usableBox, SLIDE_FRAME, PHONE_CLOSE_MIN_ZOOM, CINEMA_MIN_ZOOM } from '../../services/ai/teacherAgent/motion/framing';
+import { insetsFor, wideFrame, usableBox, SLIDE_FRAME, PHONE_CLOSE_MIN_ZOOM, PHONE_FRAME_PAD, CINEMA_MIN_ZOOM } from '../../services/ai/teacherAgent/motion/framing';
 import { planSectionTour, sectionsOfPage, tourDuration, SECTION_HOLD_MS, SECTION_MOVE_MS } from '../../services/ai/teacherAgent/motion/shots';
 import type { Rect } from '../../services/ai/teacherAgent/layout';
 import type { Viewport } from '../../services/ai/teacherAgent/camera';
@@ -45,7 +45,8 @@ describe('section tour', () => {
   it('never crops a section, on desktop or on a phone', () => {
     for (const [screen, narrow] of [[DESK, false], [PHONE, true]] as const) {
       const insets = insetsFor(screen, narrow, 64, narrow ? 'bottom' : 'right');
-      const box = usableBox(screen, insets);
+      // The phone camera frames with the thin phone padding (8 px), so the box to check is that one.
+      const box = usableBox(screen, insets, narrow ? PHONE_FRAME_PAD : undefined);
       const shots = planSectionTour({ sections: SECTIONS, start, screen, insets, reduced: false, narrow });
       SECTIONS.forEach((rect, i) => {
         expect(insideBox(screenBox(rect, shots[i].view), box)).toBe(true);
