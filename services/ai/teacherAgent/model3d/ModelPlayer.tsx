@@ -1,10 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { getModel } from './models';
-import { loadLibraryAtlas } from './library/atlas';
+import { libraryFile, loadLibraryAtlas } from './library/atlas';
 import type { ModelEdits } from './library/edits';
 import { chooseTier } from './lod';
 import { LoadedSequence, loadSequence } from './loader';
 import { YawInertia, frameIndexForYaw, pickPart, radiansPerPixel, scrubFrame, shouldAnimate } from './playback';
+import { isDoubleTap } from './library/viewerState';
+
+/** The live orbit viewer is its own chunk: it loads only when a library model is opened. */
+const LibraryViewer = lazy(() => import('./library/LibraryViewer'));
 
 /** Auto-rotate speed: one full turn every six seconds. */
 const AUTO_RAD_PER_MS = (Math.PI * 2) / 6000;
@@ -58,6 +62,9 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
   const visibleRef = useRef(true);
   const lastXRef = useRef<number | null>(null);
   const downXRef = useRef(0);
+  const downYRef = useRef(0);
+  const lastTapRef = useRef(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const reduced = prefersReducedMotion();
 
   const draw = useCallback((seq: LoadedSequence, index: number) => {
@@ -155,6 +162,7 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
     e.currentTarget.setPointerCapture?.(e.pointerId);
     lastXRef.current = e.clientX;
     downXRef.current = e.clientX;
+    downYRef.current = e.clientY;
     inertiaRef.current.grab();
   };
 
@@ -186,6 +194,16 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
       inertia.release(performance.now(), radiansPerPixel(canvasRef.current?.getBoundingClientRect().width ?? 560));
     }
     lastXRef.current = null;
+    // Two quick taps on a library model open the live viewer (touch has no dblclick here).
+    if (e.pointerType === 'touch' && libId && Math.abs(e.clientX - downXRef.current) < 10 && Math.abs(e.clientY - downYRef.current) < 10) {
+      const now = performance.now();
+      if (isDoubleTap(lastTapRef.current, now)) {
+        lastTapRef.current = 0;
+        setViewerOpen(true);
+      } else {
+        lastTapRef.current = now;
+      }
+    }
     // A tap (little movement) shows the part under the finger.
     if (Math.abs(e.clientX - downXRef.current) < 6 && labels) {
       const pt = toModelPixels(e.clientX, e.clientY);
@@ -194,6 +212,7 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
   };
 
   if ((!def && !libId) || failed) return <FallbackPicture title={title ?? def?.ar ?? 'نموذج'} />;
+  const viewerFile = libId ? libraryFile(libId) : null;
 
   const partName = (id: string | null | undefined) => def?.parts.find((p) => p.id === id)?.ar ?? null;
   const hoverName = partName(hover);
@@ -201,7 +220,7 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
   const legend = def && def.parts.length <= 6 ? def.parts : [];
 
   return (
-    <div ref={wrapRef} className="nodrag flex h-full w-full flex-col bg-white" dir="rtl">
+    <div ref={wrapRef} className="nodrag flex h-full w-full select-none flex-col bg-white" dir="rtl" onDoubleClick={() => libId && setViewerOpen(true)}>
       <div className="relative min-h-0 flex-1" style={{ touchAction: 'none' }}>
         {!loaded && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-100" aria-busy="true">
@@ -240,6 +259,11 @@ export function ModelPlayer({ modelId, clip, labels = true, highlight, title, li
             <span key={p.id} className="rounded bg-slate-100 px-2 py-0.5">{p.ar}</span>
           ))}
         </div>
+      )}
+      {viewerOpen && viewerFile && (
+        <Suspense fallback={null}>
+          <LibraryViewer file={viewerFile} edits={libraryEdits} title={title ?? 'نموذج'} onClose={() => setViewerOpen(false)} />
+        </Suspense>
       )}
     </div>
   );
