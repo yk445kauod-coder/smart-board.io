@@ -31,7 +31,7 @@ const FOCUSABLE =
  * or moved with the arrow keys. On phones it is a modal bottom sheet with a focus trap.
  * Esc closes it in both forms, and focus goes back to the control that opened it.
  */
-export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWidthChange, rtl, phone, title, busy = false, onCollapsedChange, children }) => {
+export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWidthChange, rtl, phone, title, busy = false, onCollapsedChange, progress = '', onExpand, children }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -81,7 +81,7 @@ export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWi
     return (
       <button
         type="button"
-        onClick={onExpand}
+        onClick={() => { setCollapsed(false); onExpand?.(); }}
         dir={dir}
         aria-label={expandLabel}
         className="fixed bottom-[84px] start-1/2 z-[150] flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-elev-12"
@@ -150,7 +150,7 @@ export const AgentDock: React.FC<AgentDockProps> = ({ open, onClose, width, onWi
           {collapsed ? (
             <button
               type="button"
-              onClick={onExpand}
+              onClick={() => { setCollapsed(false); onExpand?.(); }}
               aria-label={expandLabel}
               className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-2 text-sm font-semibold text-slate-800"
             >
