@@ -15,7 +15,7 @@ describe('model3d agent resolution', () => {
     expect(resolveModel('Cube')?.id).toBe('cube');
     expect(resolveModel('cubee')?.id).toBe('cube');
     expect(resolveModel('Solar System')?.id).toBe('solar.system');
-    expect(resolveModel('methan')?.id).toBe('methane');
+    expect(resolveModel('methan')?.id).toBe('molecule.methane');
   });
 
   it('uses the description when the id is unknown', () => {

@@ -18,11 +18,14 @@ export const MODEL_IDS: string[] = MODELS.map((m) => m.id);
 /** One short line for the agent prompt: small on purpose. */
 const EDU_IDS = new Set(EDU_MODELS.map((m) => m.id));
 
-/** One line for the agent prompt. Every education id is listed so the agent can pick one without searching. */
+/** Education ids the agent should see in its prompt. Everything else is found with models.search. */
+const COMMON_EDU_IDS = ['molecule.water', 'cell.animal', 'heart', 'solar.system'];
+
+/** One line for the agent prompt (kept under 600 characters, the prompt budget splits longer lines). */
 export function modelPromptLine(): string {
   const other = MODEL_IDS.filter((id) => !EDU_IDS.has(id) && !(id in ALIAS));
-  const edu = EDU_MODELS.map((m) => m.id).join(', ');
-  return `model3d (animated 3D model). Education models first, ids: ${edu}. "water molecule" = molecule.water, "cell" = cell.animal. Other ids: ${other.join(', ')}. Arabic names work too. For anything else, search with models.search (education models come first), then import it. Or primitives [{shape: ${SHAPES.join('|')}, position, scale, color, part}] (max 40); optional labels, animation, highlight.`;
+  const common = COMMON_EDU_IDS.filter((id) => EDU_IDS.has(id));
+  return `model3d (animated 3D model). Education models come first in models.search (Arabic and English work). Ids: ${common.join(", ")}. Other ids: ${other.join(", ")}. Any other topic: models.search, then import.`;
 }
 
 /** Arabic and English phrases that point at a model. Longest phrases win. */
@@ -153,15 +156,30 @@ function editDistance(a: string, b: string): number {
  * Resolves what the agent asked for. Tolerates case, spacing and one or two
  * typos; falls back to keywords in the free-text description.
  */
+/** A legacy id that has an education model (water, cell, ...) resolves to that model. */
+function viaAlias(m: ModelDef): ModelDef {
+  const target = ALIAS[m.id];
+  return (target && getModel(target)) || m;
+}
+
 export function resolveModel(raw: string | undefined, description?: string): ModelDef | undefined {
   if (raw) {
     const n = normal(raw);
     const alias = ALIAS[n];
     if (alias && getModel(alias)) return getModel(alias);
     const exact = MODELS.find((m) => normal(m.id) === n || normal(m.en) === n || normal(m.ar) === n);
-    if (exact) return exact;
+    if (exact) return viaAlias(exact);
     let best: ModelDef | undefined;
     let bestD = 3;
+    // Short names first, so "wter" means the water molecule, not the legacy 'water' model (ties go to the alias).
+    for (const [key, target] of Object.entries(ALIAS)) {
+      const d = editDistance(n, key);
+      const m = getModel(target);
+      if (m && d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
     for (const m of MODELS) {
       for (const cand of [m.id, m.en, m.ar]) {
         const d = editDistance(n, normal(cand));
@@ -171,7 +189,7 @@ export function resolveModel(raw: string | undefined, description?: string): Mod
         }
       }
     }
-    if (best) return best;
+    if (best) return viaAlias(best);
   }
   const text = [raw, description].filter(Boolean).join(' ');
   if (text) {
